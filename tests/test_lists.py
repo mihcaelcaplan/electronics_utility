@@ -57,7 +57,8 @@ def test_a_board_with_only_minor_types_has_an_empty_main_list_and_all_its_notes(
 
 def test_the_main_list_stops_at_five_and_says_why_the_sixth_is_a_note(tmp_path):
     names = ["SPI_SCK", "SPI_MOSI", "SPI_MISO", "I2S_BCLK", "I2S_MCLK", "QSPI_CLK", "SD_CLK"]
-    r = result(make(tmp_path, C4, SLOT4, [*(trace(n, 5 + 4 * i) for i, n in enumerate(names)), FAR]))
+    own = {"In1.Cu": [("GND", [*SLOT4["In1.Cu"][0][1], *((27, 6.5 + 4 * i, 33, 7.5 + 4 * i) for i in range(7))])], "In2.Cu": [GND]}  # one opening for each net
+    r = result(make(tmp_path, C4, own, [*(trace(n, 5 + 4 * i) for i, n in enumerate(names)), FAR]))
     assert len(rows(r)) == 5 and r["lists"]["empty"] is None
     over = [f for f in rows(r, "notes") if f["check"] == "return_gap"]
     assert len(over) == 2 and all("5 others rank higher" in f["list_reason"] for f in over)
@@ -214,7 +215,7 @@ def bridge(gate_y=12):
 
 def test_only_a_low_side_gate_without_its_source_beside_it_needs_the_plane(tmp_path):
     lists = lambda extra, n: {f["nets"][0]: f["list"] for f in of(result(make(tmp_path, C4, SLOT4, [*bridge(), *extra, FAR], name=n)), "return_gap")}  # noqa: E731
-    assert lists([], "a") == {"GH": "notes", "GL": "main", "PH_SW": "notes"}
+    assert lists([], "a") == {"GL": "main", "PH_SW": "notes"}  # GH returns through PH_SW: not measured against the ground
     assert lists([("seg", "F.Cu", "PGND", (10, 31.5), (50, 31.5))], "b")["GL"] == "notes"
 
 

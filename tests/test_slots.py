@@ -7,7 +7,7 @@ import pytest
 from emc_advisor.findings import MAIN_MAX, Finding, rank
 from emc_advisor.project import Setup
 
-from .test_lists import of, result, rows, trace
+from .test_lists import SLOT4, of, result, rows, trace
 from .test_return_path import C4, FAR, GND, SCK, make
 from .test_rules import SOLID, part
 
@@ -70,7 +70,7 @@ def test_the_track_is_named_with_its_length_and_the_nets_that_cross(tmp_path):
     assert f["list"] == "main" and f["title"].startswith("SENSE cuts a 39 mm slot in the ground on In1.Cu") and "SPI_SCK" in f["title"] and "I2S_BCLK" in f["title"]
     assert f["metric_value"] == pytest.approx(39.4, abs=0.6) and f["extra"]["serious"] == ["clock"]
     ends = {c["net"]: c["to_end_mm"] for c in f["extra"]["slot"]["crossing"]}
-    assert ends[SCK] == pytest.approx(19.7, abs=0.6) and "Route SENSE on another layer" in f["fix"]
+    assert ends[SCK] == pytest.approx(19.7, abs=0.6) and "Route SENSE on F.Cu or B.Cu" in f["fix"] and "not on In2.Cu" in f["fix"]
     # it stands in for the gaps it explains: one place, nothing lost
     gaps = [g for g in of(r, "return_gap") if g["key"] in (SCK, "I2S_BCLK")]
     assert len(rows(r)) == 1 and len(gaps) == 2 and all(g["merged_into"] == f["id"] for g in gaps)
@@ -115,6 +115,21 @@ def test_another_opening_of_the_same_net_keeps_its_own_place(tmp_path):
     r = result(make(tmp_path, C4, more, [CUTTER, down(SCK, 30), FAR]))
     gap = next(g for g in of(r, "return_gap") if g["key"] == SCK)
     assert SCK not in slots_of(r)[0]["extra"]["covers"] and gap["list"] == "main" and not gap["merged_into"]
+
+
+def test_nets_over_one_opening_take_one_place_and_nets_far_apart_in_it_do_not(tmp_path):
+    names = ["SPI_SCK", "I2S_BCLK", "SD_CLK"]  # three nets of nothing in common but the hole; the last is 24 mm away
+    r = result(make(tmp_path, C4, SLOT4, [*(trace(n, y) for n, y in zip(names, (5, 9, 33))), FAR]))
+    first, far = sorted(rows(r), key=lambda f: -len(f["group"]["members"]))
+    assert {m["name"] for m in first["group"]["members"]} == {"SPI_SCK", "I2S_BCLK"} and far["nets"][0] == "SD_CLK"
+    assert "also" in first["group"]["title"] and len(of(r, "return_gap")) == 3
+
+
+def test_a_slot_names_every_track_that_cuts_where_the_nets_cross(tmp_path):
+    r = result(make(tmp_path, C4, WIDE, [CUTTER, trace("/AUX", 20.05, 20, 40, "In1.Cu"), trace("/ELSEWHERE", 20.05, 11, 15, "In1.Cu"), down(SCK, 30), FAR]))
+    f, = slots_of(r)
+    assert f["extra"]["slot"]["cutters"] == ["/SENSE", "/AUX"] and f["title"].startswith("SENSE and AUX cut a 39 mm slot")
+    assert "Move all of them" in f["fix"] and "ELSEWHERE" in f["explanation"]
 
 
 # ---- two grounds joined by one part ------------------------------------------------------------------------------------
@@ -169,5 +184,29 @@ def test_the_main_list_never_grows_beyond_its_limit_with_slots_and_connectors():
     assert len(leads(many)) == MAIN_MAX
 
 
+def test_a_far_capacitor_of_a_quiet_part_is_a_note_with_the_reason():
+    def far(ref, **extra):
+        return Finding("edge_decap", f"decap:{ref}:VCC", f"Nearest decoupling cap for {ref}.VCC is 58 mm away", "e", "distance", 58.0, "mm", 5.0, 1.0, 0.9,
+                       nets=["VCC"], refs=[ref], subject=ref, extra=extra)
+    loud, quiet = far("U1"), far("U5", quiet="a small EEPROM")
+    rank([loud, quiet])
+    assert (loud.list, quiet.list, quiet.list_reason) == ("main", "notes", "a small EEPROM")
+
+
 def test_solid_ground_gives_no_slot(tmp_path):
     assert not slots_of(result(make(tmp_path, C4, SOLID, [down(SCK, 30), FAR])))
+
+
+def test_the_fix_never_sends_a_track_into_a_whole_plane_but_offers_a_poured_signal_layer(tmp_path):
+    poured = {**WIDE, "B.Cu": [GND]}  # B.Cu is poured and carries most of the tracks
+    busy = [trace(f"/N{i}", 5 + i, layer="B.Cu") for i in range(6)]
+    f, = slots_of(result(make(tmp_path, C4, poured, [CUTTER, down(SCK, 30), *busy, FAR])))
+    offered, kept = f["fix"].split("so that")[0], f["fix"].split("not on ")[1].split(":")[0]
+    assert "B.Cu" in offered and "In2.Cu" not in offered and kept == "In2.Cu"
+
+
+def test_an_inner_plane_that_is_whole_under_the_run_is_kept_out_however_busy_it_is_elsewhere(tmp_path):
+    cu = {**WIDE, "In2.Cu": [GND]}
+    busy = [trace(f"/N{i}", 32 + i, layer="In2.Cu") for i in range(4)]  # well away from the slot at y = 20
+    f, = slots_of(result(make(tmp_path, C4, cu, [CUTTER, down(SCK, 30, 5, 30), *busy, FAR])))
+    assert "not on In2.Cu" in f["fix"]

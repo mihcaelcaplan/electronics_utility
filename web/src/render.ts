@@ -138,6 +138,7 @@ export class BoardView {
     canvas.addEventListener("wheel", (e) => this.onWheel(e), { passive: false });
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     canvas.addEventListener("mousedown", (e) => {
+      this.stopFlight?.();
       const at = this.toBoard(e);
       // with a tool active, the left button uses the tool; the right (or middle) button pans
       if (this.tool !== "view" && e.button === 0) {
@@ -591,6 +592,72 @@ export class BoardView {
     else this.draw();
   }
 
+  /** What is highlighted now. */
+  get shown(): Finding | null {
+    return this.finding;
+  }
+
+  /** Where the view stands: the whole board, or a spot and its zoom. */
+  camera(): { fitted: boolean; scale: number; ox: number; oy: number } {
+    return { fitted: this.fitted, scale: this.scale, ox: this.ox, oy: this.oy };
+  }
+
+  look(c: ReturnType<BoardView["camera"]>) {
+    if (c.fitted) return this.fit();
+    Object.assign(this, c);
+    this.draw();
+  }
+
+  private flight = 0;
+
+  /** Do ``change``, then travel to where it put the view instead of jumping there. False if you took over on the way. */
+  glide(change: () => void, ms: number): Promise<boolean> {
+    this.stopFlight?.();
+    const a = this.camera();
+    change();
+    const b = this.camera(), w = this.canvas.clientWidth / 2, h = this.canvas.clientHeight / 2;
+    const still = a.scale === b.scale && a.ox === b.ox && a.oy === b.oy;
+    if (still || document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return Promise.resolve(true);
+    // the spot in the middle and the zoom go over evenly
+    const mid = (c: typeof a) => [(w - c.ox) / c.scale, (h - c.oy) / c.scale];
+    const [ma, mb] = [mid(a), mid(b)];
+    const put = (k: number) => {
+      const s = a.scale * Math.pow(b.scale / a.scale, k);
+      const t = Math.abs(b.scale - a.scale) < 1e-6 ? k : (1 / s - 1 / a.scale) / (1 / b.scale - 1 / a.scale); // straight on screen while zooming
+      this.scale = s;
+      this.ox = w - (ma[0] + (mb[0] - ma[0]) * t) * s;
+      this.oy = h - (ma[1] + (mb[1] - ma[1]) * t) * s;
+    };
+    put(0);
+    this.fitted = false;
+    this.draw(); // what is new shows before the view moves
+    return new Promise((done) => {
+      let t0 = 0, last = "";
+      const key = () => `${this.scale} ${this.ox} ${this.oy}`;
+      const end = (ok: boolean) => (this.stopFlight = null, clearTimeout(late), done(ok));
+      const arrive = () => {
+        cancelAnimationFrame(this.flight);
+        Object.assign(this, b);
+        this.draw();
+        end(true);
+      };
+      const late = window.setTimeout(arrive, ms + 200); // a page behind others gets no frames
+      this.stopFlight = () => (cancelAnimationFrame(this.flight), end(false));
+      const step = (t: number) => {
+        if (last && key() !== last) return end(false); // you, or something else, moved it
+        t0 ||= t;
+        const k = Math.min(1, (t - t0) / ms);
+        if (k >= 1) return arrive();
+        put(k * k * (3 - 2 * k));
+        last = key();
+        this.quickDraw();
+        this.flight = requestAnimationFrame(step);
+      };
+      this.flight = requestAnimationFrame(() => (this.flight = requestAnimationFrame(step)));
+    });
+  }
+  private stopFlight: (() => void) | null = null;
+
   fit() {
     const b = this.geom?.bounds;
     if (!b) return this.draw();
@@ -616,6 +683,7 @@ export class BoardView {
 
   private onWheel(e: WheelEvent) {
     e.preventDefault();
+    this.stopFlight?.();
     const r = this.canvas.getBoundingClientRect();
     const mx = e.clientX - r.left;
     const my = e.clientY - r.top;
@@ -644,6 +712,7 @@ export class BoardView {
       return;
     }
     this.frame = requestAnimationFrame(() => {
+      if (this.full) return this.fullFrame(); // asked for since
       this.frame = 0;
       const ctx = this.ctx;
       const dpr = window.devicePixelRatio || 1;
@@ -683,12 +752,29 @@ export class BoardView {
     this.draw();
   }
 
+  private full = false; // a sharp frame is wanted: one that is only stretched must not take its place
+  private onPaint: (() => void)[] = [];
+
   draw() {
+    this.full = true;
     if (this.frame) return;
-    this.frame = requestAnimationFrame(() => {
-      this.frame = 0;
-      this.paint();
-      this.keepShot();
+    this.frame = requestAnimationFrame(() => this.fullFrame());
+  }
+
+  private fullFrame() {
+    this.frame = 0;
+    this.full = false;
+    this.paint();
+    this.keepShot();
+    for (const f of this.onPaint.splice(0)) f();
+  }
+
+  /** Draw it sharp; true once that is on screen, false if the browser gave no frame in time. */
+  painted(ms = 1000): Promise<boolean> {
+    return new Promise((done) => {
+      const late = window.setTimeout(() => done(false), ms);
+      this.onPaint.push(() => (clearTimeout(late), done(true)));
+      this.draw();
     });
   }
 

@@ -11,6 +11,7 @@
       <button id="openBtn" class="btn">Open<span class="long"> board</span>…</button>
       <div class="boardname" id="boardName">No board open</div>
       <div class="spacer"></div>
+      <label class="pill followbox" id="followBox" title="On: the board and the cards go where Claude points, unless you are doing something. Off: only a line with Show appears." hidden><input type="checkbox" id="followTop" /> Follow Claude</label>
       <span class="pill" id="syncPill" hidden></span>
       <span class="kicad-wrap"><button class="pill" id="kicadPill" title="KiCad connection"></button><div id="kicadPop" class="kicad-pop" hidden></div></span>
     </header>
@@ -25,7 +26,16 @@
         <div id="pieceTip" class="piecetip" hidden></div>
         <div id="hud" class="hud" hidden></div>
         <div id="handoffBar" class="handoffbar" hidden></div>
+        <div class="agentlines">
+          <div id="claudeLine" class="agentline claude" role="status" hidden>
+            <span class="say"><b></b><span></span></span>
+            <button class="btn sm" data-c="before" aria-pressed="false">Before</button><button class="btn sm" data-c="after" aria-pressed="true">After</button>
+            <button class="btn sm" data-c="show">Show</button><button class="btn sm" data-c="back">Back</button>
+            <label class="followbox"><input type="checkbox" id="followLine" /> Follow Claude</label>
+            <button class="btn sm" data-c="close" aria-label="Dismiss" title="Dismiss">×</button>
+          </div>
         <div id="agentLine" class="agentline" role="status" hidden><span class="say"><b></b><span></span></span><button class="btn sm" data-a="show">Show</button><button class="btn sm" data-a="close" aria-label="Dismiss" title="Dismiss">×</button></div>
+        </div>
         <div class="legend">
           <span class="forloop"><i class="sw loop"></i>loop path</span>
           <span class="forloop"><i class="sw loopret"></i>ground return</span>

@@ -22,7 +22,6 @@ from __future__ import annotations
 import fnmatch
 import json
 import re
-import tempfile
 import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -184,7 +183,7 @@ class _Bench:
                 f'(setup (pad_to_mask_clearance 0))\n(net 0 "")\n{nets}' + "\n".join(self.items) + "\n)\n")
         from .fab_rules import _ALL_TYPES
 
-        with tempfile.TemporaryDirectory(prefix="emc-rules-") as d:
+        with kicad_run.folder("emc-rules-") as d:
             pcb = Path(d) / "rules.kicad_pcb"
             pcb.write_text(text)
             pcb.with_suffix(".kicad_dru").write_text(dru + "\n" + "\n".join(self.rules) + "\n")

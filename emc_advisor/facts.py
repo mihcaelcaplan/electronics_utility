@@ -154,10 +154,20 @@ class Facts(Copper):
                     if d[j] > NEAR_MM:
                         break
                     if n not in nets and (r := self.ctx.roles.get(n)) is not None and r.role != "ground" and (n not in best or d[j] < best[n][0]):
-                        best[n] = (float(d[j]), xs[j][3], l)
+                        best[n] = (float(d[j]), xs[j][3], l, self._over(tracks, n, l, line, xs[j]) if d[j] <= 0 else "")
         near = sorted(best.items(), key=lambda x: x[1][0])
-        near = near[:max(2, min(4, sum(d <= 0 for _, (d, _, _) in near)))]
-        return "; ".join(f"{f'{d:.2f} mm from' if d > 0 else 'OVERLAPS the copper of'} {q(n)} ({role(self.ctx, n)}), {what} on {ref(l)}" for n, (d, what, l) in near)
+        near = near[:max(2, min(4, sum(d <= 0 for _, (d, *_) in near)))]
+        return "; ".join(f"{f'{d:.2f} mm from' if d > 0 else 'OVERLAPS the copper of'} {q(n)} ({role(self.ctx, n)}), {what} on {ref(l)}{over}" for n, (d, what, l, over) in near)
+
+    def _over(self, tracks: list, n: str, l: str, line, other: tuple) -> str:
+        """Where two nets touch, and whether they did so before."""
+        p = shapely.ops.nearest_points(line, other[1])[0]
+        out = f", at ({p.x:.1f}, {p.y:.1f})"
+        if not self.was:
+            return out
+        old = lambda net: [t.line.buffer(t.width / 2) for t in self.was.tracks.get(net, ()) if t.layer == l]  # noqa: E731
+        ours, theirs = unary_union([x for net in {t.net for t in tracks} for x in old(net)]), unary_union(old(n)) if other[3] == "trace" else other[1]
+        return out + (", as before" if ours.intersects(theirs) else ", NEW with this edit")
 
     def loops_of(self, refs: set, nets: set) -> list[str]:
         out = []

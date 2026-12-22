@@ -279,7 +279,7 @@ class FixPlan:
     kind: str
     summary: str
     vias: list[NewVia]
-    unplaced: list[dict]  # targets with no legal spot: {uuid, at, reason}
+    unplaced: list[dict]  # targets with no legal spot: {uuid, at, reason, blocked_by (see Placer.blockers)}, for stitching also area_mm2
     metric_name: str
     before: float
     after: float
@@ -289,6 +289,7 @@ class FixPlan:
     chosen: int = 0
     drc: str = "pending"  # pending | passed
     drc_notes: list[str] = field(default_factory=list)
+    also: dict | None = None  # stitching: the other of its two numbers, {metric_name, before, after, unit}
 
     @property
     def zone_edits(self) -> list[ZoneEdit]:
@@ -319,6 +320,7 @@ class FixPlan:
             "before": round(self.before, 2),
             "after": round(self.after, 2),
             "unit": self.unit,
+            "also": self.also,
             "drc": self.drc,
             "drc_notes": self.drc_notes,
         }
@@ -565,6 +567,49 @@ class Placer:
             return False
         return True
 
+    def blockers(self, at, net: str, size: float, drill: float) -> list[dict]:
+        """What keeps a ``net`` via from this centre, worst first: ``{"kind", "layer", "net", "part", "uuid", "missing_mm"}``.
+        ``missing_mm`` is how much farther away it would have to be. The same rules as ``region``."""
+        R, here, out = size / 2, Point(at), []
+
+        def add(kind, missing, layer="", other="", part="", uid=""):
+            if missing > 1e-3:
+                out.append({"kind": kind, "layer": layer, "net": other, "part": part, "uuid": uid, "missing_mm": round(float(missing), 2)})
+
+        if not hasattr(self, "_pad_of"):
+            self._pad_of = {id(p.poly): p for p in self.ctx.board.pads}
+            self._via_ids = {v.uuid for v in self.ctx.board.vias if v.uuid}
+        for l in self.cu:
+            idx = self.trees[l].query(here, predicate="dwithin", distance=R + self.most(l, net))
+            idx = idx[(self.nets[l][idx] != net) | self.ispad[l][idx]]
+            need = R + np.where(self.nets[l][idx] != net, self.gaps(l, idx, net), self.rules.clearance)
+            for i, n, d in zip(idx, need, shapely.distance(here, self.geoms[l][idx])):
+                pad = self._pad_of.get(id(self.geoms[l][i])) if self.ispad[l][i] else None
+                uid = pad.uuid if pad else str(self.uids[l][i])
+                kind = "pad" if self.ispad[l][i] else "pour" if self.isfill[l][i] else "via" if uid in self._via_ids else "trace"
+                add(kind, n - d, l, str(self.nets[l][i]), f"{pad.footprint}.{pad.number}" if pad else "", uid)
+        if self.hole_tree is not None and not out:  # else a through pad or via would be named twice
+            for i in self.hole_tree.query(here.buffer(2.0)):
+                c, r = self.holes[int(i)]
+                add("hole", self.rules.hole_gap(size, drill, r) - math.dist(c, at), uid=self.hole_owner[int(i)])
+        if not self.keepouts.is_empty:
+            add("keepout", R - self.keepouts.distance(here))
+        if self.outline is not None:
+            edge = self.outline.boundary.distance(here)
+            add("edge", R + self.rules.edge - (edge if self.outline.contains(here) else -edge))
+        if not self.ctx.barrier(net).is_empty:
+            add("isolation", R - self.ctx.barrier(net).distance(here))
+        seen: dict[tuple, dict] = {}
+        for b in sorted(out, key=lambda b: -b["missing_mm"]):
+            seen.setdefault((b["kind"], b["layer"], b["net"], b["part"]), b)  # one line per trace, not per segment
+        return list(seen.values())
+
+    def best_try(self, xs, ys, net: str, size: float, drill: float) -> tuple[list[float], list[dict]]:
+        """Of these centres the one with the least in its way, and what that is. First one that only pours block:
+        those a person may let give way."""
+        tries = [([round(float(x), 3), round(float(y), 3)], self.blockers((x, y), net, size, drill)) for x, y in zip(xs, ys)]
+        return min(tries, key=lambda t: (any(b["kind"] != "pour" for b in t[1]), len(t[1]), sum(b["missing_mm"] for b in t[1])))
+
     def check(self, at, net: str, size: float, drill: float, extra: list[NewVia]) -> bool:
         reg = self.region(at, 0.01, net, size, drill, extra)
         return bool(shapely.contains_xy(reg, at[0], at[1]))
@@ -627,13 +672,15 @@ class Rejected(set):
 
     def __init__(self, keys=(), areas=()):
         super().__init__(keys)
-        self.areas = list(areas)  # [(x, y, radius)]
+        self.areas = list(areas)  # [(shape, why)]
 
     def __contains__(self, key) -> bool:
-        if super().__contains__(key):
-            return True
+        return super().__contains__(key) or bool(self.why(key))
+
+    def why(self, key: str) -> str:
+        """Why a via with this key is not placed there, if it is in a place to keep clear."""
         m = _VIA_KEY.search(key) if self.areas else None
-        return bool(m) and any(math.dist((float(m[1]), float(m[2])), (x, y)) < r for x, y, r in self.areas)
+        return next((why for shape, why in self.areas if shapely.contains_xy(shape, float(m[1]), float(m[2]))), "") if m else ""
 
     def __or__(self, other):
         return Rejected(set.union(self, other), self.areas)
@@ -753,6 +800,31 @@ def plan_return_vias(ctx: Context, f: Finding, placer: Placer, rejected: set[str
     return _plan_return_vias(ctx, f, placer, rejected | lost, taken, spots, None)
 
 
+def blocked_words(ctx: Context, blocked: list[dict], most: int = 3) -> str:
+    """"the /5v pour on In2.Cu; the trace /SCK on F.Cu, 0.21 mm too close"."""
+    said = []
+    for b in blocked[:most]:
+        name = ctx.name(b["net"]) if b["net"] else ""
+        what = {"pour": f"the {name} pour", "trace": f"the trace {name}", "via": f"a via of {name}", "pad": f"pad {b['part']}", "hole": "a hole", "keepout": "a keep-out area",
+                "edge": "the board edge", "isolation": "an isolation gap"}[b["kind"]]
+        said.append(what + (f" on {b['layer']}" if b["layer"] else "") + ("" if b["kind"] == "pour" else f", {b['missing_mm']:.2f} mm too close"))
+    return "; ".join(said) + (f"; and {len(blocked) - most} more" if len(blocked) > most else "")
+
+
+def only_pours(blocked: list[dict]) -> bool:
+    """Only other nets' pours are in the way: a via is possible there if they give way, which this fix does not do."""
+    return bool(blocked) and all(b["kind"] == "pour" for b in blocked)
+
+
+def without_cutting(ctx: Context, blocked: list[dict]) -> str:
+    return "without cutting into " + " and ".join(dict.fromkeys(f"the {ctx.name(b['net'])} pour on {b['layer']}" for b in blocked))
+
+
+def _barred_near(rejected: set[str], at, reach: float) -> str:
+    """Why KiCad's verdict keeps a place within ``reach`` clear, if it does."""
+    return next((why for shape, why in getattr(rejected, "areas", []) if shape.distance(Point(at)) <= reach), "")
+
+
 def _plan_return_vias(ctx: Context, f: Finding, placer: Placer, rejected: set[str], taken: list[NewVia],
                       spots: dict | None, cutter: PourCuts | None) -> FixPlan | None:
     if f.extra.get("need") == "cap":
@@ -794,10 +866,15 @@ def _plan_return_vias(ctx: Context, f: Finding, placer: Placer, rejected: set[st
             if best is not None:
                 break
         if best is None:
-            unplaced.append({"uuid": s["uuid"], "at": list(at), "reason": "no legal spot for a via within "
+            barred = _barred_near(rejected, at, REACH_MAX_MM)
+            blocked = placer.best_try(*_around(at, s["size"] / 2 + sizes[-1][0] / 2 + rules.clearance + 0.002, REACH_MAX_MM), net, *sizes[-1])[1]
+            unplaced.append({"uuid": s["uuid"], "at": list(at), "reason": f"left out: {barred}" if barred else
+                             f"no via fits within {REACH_MAX_MM} mm {without_cutting(ctx, blocked)}, and no cut was found that keeps the pour's "
+                             f"connections and lets the via reach {ctx.name(net)} copper" if only_pours(blocked) and not (cutter and cutter.blocked) else "no legal spot for a via within "
                              f"{REACH_MAX_MM} mm (other nets' copper, pads or holes in the way, or no {net} copper there)"
                              + ("; one fits if a pour gives way, but another proposed fix trims that pour: "
-                                "apply that fix first" if cutter and cutter.blocked else "")})
+                                "apply that fix first" if cutter and cutter.blocked else ""),
+                             "blocked_by": blocked, "only_pours": only_pours(blocked)})
             continue
         if mine and best.note != "placed by you":
             best.note = "your spot is no longer legal (the board changed or KiCad's DRC rejected it), so it went back to the nearest legal one"
@@ -813,7 +890,7 @@ def _plan_return_vias(ctx: Context, f: Finding, placer: Placer, rejected: set[st
     n = len(placed)
     summary = f"Add {n} {placed[0].net} via{'s' if n > 1 else ''}"
     if unplaced:
-        summary += f"; {len(unplaced)} signal via(s) have no legal spot"
+        summary += f"; {len(unplaced)} signal via(s) get none"
     variants = []
     edits = cutter.edits() if cutter else []
     if edits:
@@ -831,6 +908,13 @@ def _plan_return_vias(ctx: Context, f: Finding, placer: Placer, rejected: set[st
 # ---- edge fence (check 6) --------------------------------------------------------------------
 
 FENCE_PITCH_MM = 3.0  # rule of thumb for via fences on boards like this; not from a cited source
+
+
+def _around(at, r0: float, r1: float) -> tuple:
+    """A coarse look around ``at``: some 40 centres between two distances."""
+    rs = np.linspace(min(r0, r1), r1, 3)
+    a = np.linspace(0, 2 * math.pi, 14, endpoint=False)
+    return np.concatenate([at[0] + r * np.cos(a) for r in rs]), np.concatenate([at[1] + r * np.sin(a) for r in rs])
 
 
 def _pick(placer: Placer, xs, ys, score, net, size, drill, rejected, conn_layers, need: int = 1):
@@ -884,6 +968,28 @@ def fence_cover(ctx: Context, runs: list[dict]) -> tuple[float, float]:
 IO_GND_VIA_MM = 1.0  # via edge to pad edge; rule of thumb for a short path to the plane
 
 
+def _no_io_via(ctx: Context, placer: Placer, pad, rejected: set[str], no_copper: bool, no_track: bool) -> dict:
+    """Why this ground pad gets no via of its own."""
+    name, near = f"{pad.footprint}.{pad.number}", f"within {IO_GND_VIA_MM:g} mm of"
+    size, drill = min([(placer.rules.via_size, placer.rules.via_drill)] + [tuple(a) for a in placer.rules.alternates])
+    x0, y0, x1, y1 = pad.poly.bounds
+    out = {"uuid": pad.uuid, "at": [round(q, 3) for q in pad.center], "blocked_by": []}
+    if barred := _barred_near(rejected, pad.center, math.hypot(x1 - x0, y1 - y0) / 2 + IO_GND_VIA_MM + size / 2):
+        return out | {"reason": f"{name} is left out: {barred}"}
+    if no_track:
+        return out | {"reason": f"a via fits {near} {name}, but not the short track to it"}
+    if no_copper:
+        return out | {"reason": f"a via fits {near} {name}, but there is no {ctx.name(pad.net)} copper under it on another layer"}
+    rim = pad.poly.buffer(size / 2 + placer.rules.clearance + 0.01), pad.poly.buffer(size / 2 + IO_GND_VIA_MM)
+    spots = np.concatenate([shapely.get_coordinates(shapely.line_interpolate_point(g.exterior, np.linspace(0, 1, 20, endpoint=False), normalized=True)) for g in rim])
+    at, blocked = placer.best_try(spots[:, 0], spots[:, 1], pad.net, size, drill)
+    if not blocked:
+        return out | {"reason": f"the spots tried {near} {name} were rejected by KiCad's check, or another proposed via takes the room"}
+    if only_pours(blocked):
+        return out | {"at": at, "blocked_by": blocked, "only_pours": True, "reason": f"no via fits {near} {name} {without_cutting(ctx, blocked)}"}
+    return out | {"at": at, "blocked_by": blocked, "only_pours": False, "reason": f"no legal spot {near} {name}: in the way {'are' if len(blocked) > 1 else 'is'} {blocked_words(ctx, blocked)}"}
+
+
 def plan_io_ground(ctx: Context, f: Finding, placer: Placer, rejected: set[str], taken: list[NewVia]) -> FixPlan | None:
     targets = f.extra.get("pads") or []
     pads = {p.uuid: p for p in ctx.board.pads}
@@ -900,6 +1006,7 @@ def plan_io_ground(ctx: Context, f: Finding, placer: Placer, rejected: set[str],
         net = pad.net
         others = [l for l in placer.cu if l != layer]
         best = None
+        no_copper = no_track = False  # why a legal spot was not taken
         for size, drill in [(rules.via_size, rules.via_drill)] + [tuple(a) for a in rules.alternates]:
             R = size / 2
             x0, y0, x1, y1 = pad.poly.bounds
@@ -928,11 +1035,13 @@ def plan_io_ground(ctx: Context, f: Finding, placer: Placer, rejected: set[str],
             for i in order[:60]:
                 v = _pick(placer, xs[i : i + 1], ys[i : i + 1], np.array([0.0]), net, size, drill, rejected, others)
                 if v is None:
+                    no_copper = no_copper or _pick(placer, xs[i : i + 1], ys[i : i + 1], np.array([0.0]), net, size, drill, set(), others) is None
                     continue
                 tr = None
                 if not linked[i]:
                     w = round(min(0.4, (min(x1 - x0, y1 - y0))), 3)
                     if not placer.track_ok(pad.center, v.at, w, layer, net):
+                        no_track = True
                         continue
                     tr = NewTrack((round(pad.center[0], 3), round(pad.center[1], 3)), v.at, w, layer, net)
                     if tr.key in rejected:
@@ -944,7 +1053,7 @@ def plan_io_ground(ctx: Context, f: Finding, placer: Placer, rejected: set[str],
             if best is not None:
                 break
         if best is None:
-            unplaced.append({"uuid": pad.uuid, "at": list(pad.center), "reason": f"no legal spot within {IO_GND_VIA_MM:g} mm of {pad.footprint}.{pad.number}"})
+            unplaced.append(_no_io_via(ctx, placer, pad, rejected, no_copper, no_track))
             after.append(t["d"])
             continue
         placed.append(best[0])
@@ -970,6 +1079,11 @@ def plan_io_ground(ctx: Context, f: Finding, placer: Placer, rejected: set[str],
 
 STITCH_MAX_MM = 5.0  # rule of thumb: no point of overlapping ground farther than this from a via
 STITCH_MAX_VIAS = 80
+# own choices for a fix that leaves the worst spot and only makes the badly stitched area smaller. A via in the open mends up
+# to 78 mm² (5 mm around it), so one that mends less than 5 mm² is not worth its hole
+STITCH_VIA_MM2 = 5
+STITCH_FIX_MM2 = 25  # and all of them together at least this, and the share VISIBLE_SHARE asks for
+STITCH_TELL = 6  # places that stay blocked and are named, the largest first
 
 
 def stitch_overlap(ctx: Context, net: str):
@@ -998,6 +1112,66 @@ def stitch_grid(ctx: Context, net: str, step: float = 1.0):
     tree = shapely.STRtree(shapely.points(np.array(holes)))
     _, d = tree.query_nearest(shapely.points(pts), return_distance=True, all_matches=False)
     return ov, layers, pts, d
+
+
+def _stitch_by_area(placer: Placer, net: str, layers: list[str], pts, d, alone, cx, cy, size: float, drill: float, rejected: set[str]):
+    """Up to STITCH_MAX_VIAS vias, each where it mends the most ground that is still far from one. Returns
+    (vias, distances, distances with this fix only)."""
+    placed: list[NewVia] = []
+    d, alone = d.copy(), alone.copy()
+    far = d > STITCH_MAX_MM
+    if not len(cx) or not far.any():
+        return placed, d, alone
+    tree = shapely.STRtree(shapely.points(pts[far]))
+    near, which = tree.query(shapely.points(np.c_[cx, cy]), predicate="dwithin", distance=STITCH_MAX_MM)
+    todo, free = np.ones(int(far.sum()), bool), np.ones(len(cx), bool)
+    while len(placed) < STITCH_MAX_VIAS:
+        gain = np.bincount(near[todo[which]], minlength=len(cx)) * free
+        j = int(np.argmax(gain))
+        if gain[j] < STITCH_VIA_MM2:
+            break
+        v = NewVia((float(cx[j]), float(cy[j])), size, drill, net, placer.span, connects=[l for l in layers if shapely.contains_xy(placer.ground_fill(l, net), cx[j], cy[j])])
+        if v.key in rejected:
+            free[j] = False
+            continue
+        placed.append(v)
+        todo[which[near == j]] = False
+        dd = np.hypot(pts[:, 0] - v.at[0], pts[:, 1] - v.at[1])
+        d, alone = np.minimum(d, dd), np.minimum(alone, dd)
+        free &= np.hypot(cx - v.at[0], cy - v.at[1]) >= size + placer.rules.hole_to_hole
+    return placed, d, alone
+
+
+def _stitch_try(placer: Placer, net: str, layers: list[str], p, size: float, drill: float) -> tuple[list[float], list[dict]]:
+    """The best place for a stitching via within 1.5 mm of ``p``, and what is in its way."""
+    step = np.arange(-1.5, 1.51, 0.5)
+    dx, dy = (g.ravel() for g in np.meshgrid(step, step))
+    xs, ys = p[0] + dx, p[1] + dy
+    ok = sum(shapely.contains_xy(placer.ground_fill(l, net), xs, ys).astype(int) for l in layers) >= 2
+    return placer.best_try(xs[ok], ys[ok], net, size, drill) if ok.any() else ([round(float(q), 3) for q in p], [])
+
+
+def _stitch_blocked(ctx: Context, placer: Placer, net: str, layers: list[str], pts, d, size: float, drill: float) -> list[dict]:
+    """The places where one more via would mend the most ground, and what is in its way there."""
+    far = pts[d > STITCH_MAX_MM]
+    out: list[dict] = []
+    if not len(far):
+        return out
+    tree = shapely.STRtree(shapely.points(far))
+    at, which = tree.query(shapely.points(far), predicate="dwithin", distance=STITCH_MAX_MM)
+    todo = np.ones(len(far), bool)
+    for _ in range(STITCH_TELL):
+        gain = np.bincount(at[todo[which]], minlength=len(far))
+        j = int(np.argmax(gain))
+        if gain[j] < STITCH_VIA_MM2:
+            break
+        todo[which[at == j]] = False
+        spot, blocked = _stitch_try(placer, net, layers, far[j], size, drill)
+        if blocked:
+            out.append({"uuid": "", "at": spot, "area_mm2": int(gain[j]), "blocked_by": blocked, "only_pours": only_pours(blocked),
+                        "reason": f"a via at ({spot[0]:.1f}, {spot[1]:.1f}) would mend {int(gain[j])} mm², but " + (
+                            f"none fits here {without_cutting(ctx, blocked)}" if only_pours(blocked) else f"in its way {'are' if len(blocked) > 1 else 'is'} {blocked_words(ctx, blocked)}")})
+    return out
 
 
 def plan_stitching(ctx: Context, f: Finding, placer: Placer, rejected: set[str], taken: list[NewVia]) -> FixPlan | None:
@@ -1030,9 +1204,10 @@ def plan_stitching(ctx: Context, f: Finding, placer: Placer, rejected: set[str],
         tv = np.array([v.at for v in taken])
         clear = np.min(np.hypot(cx[:, None] - tv[:, 0], cy[:, None] - tv[:, 1]), axis=1) >= size + rules.hole_to_hole
         cx, cy = cx[clear], cy[clear]
+    first, spots = (d.copy(), alone.copy()), (cx, cy)
     pick_d = d.copy()
     placed: list[NewVia] = []
-    unplaced = 0
+    left_out: dict[str, list] = {}  # why -> the first place given up for it
     while len(placed) < STITCH_MAX_VIAS and len(pick_d) and pick_d.max() > STITCH_MAX_MM:
         i = int(np.argmax(pick_d))
         p = pts[i]
@@ -1047,7 +1222,8 @@ def plan_stitching(ctx: Context, f: Finding, placer: Placer, rejected: set[str],
                 best = v
                 break
         if best is None:
-            unplaced += 1
+            if barred := _barred_near(rejected, p, 1.5):
+                left_out.setdefault(barred, [round(float(p[0]), 3), round(float(p[1]), 3)])
             pick_d[np.hypot(pts[:, 0] - p[0], pts[:, 1] - p[1]) <= 1.5] = -1
             continue
         placed.append(best)
@@ -1056,19 +1232,45 @@ def plan_stitching(ctx: Context, f: Finding, placer: Placer, rejected: set[str],
         pick_d = np.where(pick_d < 0, pick_d, np.minimum(pick_d, dd))
         far_enough = np.hypot(cx - best.at[0], cy - best.at[1]) >= size + rules.hole_to_hole
         cx, cy = cx[far_enough], cy[far_enough]
+    # where the worst spot cannot be mended, vias that mend the most area
+    by_area = not _helps(f.metric_value, float(min(alone.max(), 99.0)))
+    if by_area:
+        (d, alone), (cx, cy) = first, spots
+        before = int((alone > STITCH_MAX_MM).sum())
+        placed, d, alone = _stitch_by_area(placer, net, layers, pts, d, alone, cx, cy, size, drill, rejected)
+        after = int((alone > STITCH_MAX_MM).sum())
+        if before - after < max(STITCH_FIX_MM2, VISIBLE_SHARE * before):
+            if placed:
+                f.extra["too_little"] = f"the vias that fit would mend only {before - after} of the {before} mm² more than {STITCH_MAX_MM:g} mm from one, too little to be worth them"
+            placed, d, alone = [], *first
+    unplaced = [{"uuid": "", "at": at, "reason": f"left out: {why}", "blocked_by": []} for why, at in left_out.items()]
+    n_barred = len(unplaced)
+    unplaced += _stitch_blocked(ctx, placer, net, layers, pts, d, size, drill)
     if not placed:
-        return FixPlan(f.id, "stitching", "No legal spot for stitching vias in the far areas.", [], [],
+        return FixPlan(f.id, "stitching", "No legal spot for stitching vias in the far areas.", [], unplaced,
                        f.metric_name, f.metric_value, f.metric_value, f.metric_unit)
     left, own = float(d.max()), float(alone.max())
     summary = f"Add {len(placed)} {net} stitching via(s)"
-    if left > STITCH_MAX_MM:
-        summary += (f"; some overlap stays up to {left:.1f} mm from a via, where a through via would hit another net "
-                    "(usually another pour on an inner layer or dense routing)")
+    none_fits = "no via fits near it"
+    if left > STITCH_MAX_MM and only_pours(_stitch_try(placer, net, layers, pts[int(np.argmax(d))], size, drill)[1]):
+        none_fits += " without cutting into another net's pour"
+    if by_area:
+        summary += (f": ground more than {STITCH_MAX_MM:g} mm from a via shrinks from {before} to {after} mm². The farthest spot is still {own:.1f} mm from one: "
+                    + none_fits)
+    elif left > STITCH_MAX_MM:
+        summary += (f"; some overlap stays up to {left:.1f} mm from a via"
+                    + (f": this fix stops at {STITCH_MAX_VIAS} vias" if len(placed) >= STITCH_MAX_VIAS else f": {none_fits}"))
     else:
         summary += f" so no overlapping ground is more than {STITCH_MAX_MM:g} mm from one"
+    if n_barred:
+        summary += f"; {n_barred} spot{'s' if n_barred > 1 else ''} left out"
+    area = {"metric_name": f"ground more than {STITCH_MAX_MM:g} mm from a via", "before": f.extra["far_mm2"], "after": int((alone > STITCH_MAX_MM).sum()), "unit": "mm²"}
+    worst = {"metric_name": f.metric_name, "before": f.metric_value, "after": round(own, 2), "unit": f.metric_unit}
+    if by_area:
+        return FixPlan(f.id, "stitching", summary, placed, unplaced, **area, also=worst)
     if own > left + 0.05:
         summary += f". That counts the ground vias of the other proposed fixes; without them up to {own:.1f} mm remains"
-    return FixPlan(f.id, "stitching", summary, placed, [], f.metric_name, f.metric_value, own, f.metric_unit)
+    return FixPlan(f.id, "stitching", summary, placed, unplaced, f.metric_name, f.metric_value, own, f.metric_unit, also=area)
 
 
 # ---- switch-node trim (check 5) -------------------------------------------------------------------
@@ -1226,12 +1428,14 @@ def _only_if_it_helps(f: Finding, plan: FixPlan) -> FixPlan | None:
     """The plan, or None with a sentence in the finding when nothing in it visibly improves the
     finding's own measure. That measure is the worst spot: mending only the others is no fix."""
     if plan.empty:
+        f.extra["blocked"] = plan.unplaced
         return plan
     best = min([v["after"] for v in plan.variants] or [plan.after])
     plan.variants = [v for v in plan.variants if _helps(plan.before, v["after"])]
     if _helps(plan.before, best):
         return plan
-    why = "; ".join(sorted({u["reason"] for u in plan.unplaced if u.get("reason")}))
+    f.extra["blocked"] = plan.unplaced
+    why = "; ".join(list(dict.fromkeys(u["reason"] for u in plan.unplaced if u.get("reason")))[:3])
     size = lambda v: f.extra["not_measured"] if v >= 99.0 and f.extra.get("not_measured") else f"{v:.2f} {f.metric_unit}"  # noqa: E731
     f.fix += (f" No automatic fix is offered: the best one found leaves the {f.metric_name} at {size(best)} (now {size(plan.before)})"
               + (f"; {why}" if why else "") + ".")

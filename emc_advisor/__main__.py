@@ -1,4 +1,4 @@
-"""Command line: ``python -m emc_advisor report BOARD`` ``python -m emc_advisor serve [BOARD]`` or ``... mcp``."""
+"""Command line: ``python -m emc_advisor report BOARD`` ``python -m emc_advisor serve [BOARD]``, ``... mcp`` or ``... wait``."""
 
 from __future__ import annotations
 
@@ -19,6 +19,10 @@ def main(argv: list[str] | None = None) -> int:
     sp.add_argument("--port", type=int, default=8765)
     sp.add_argument("--host", default="127.0.0.1")
     sub.add_parser("mcp", help="tools for an agent, on top of the running advisor (started by the agent's client, not by hand)")
+    wp = sub.add_parser("wait", help="wait for the next significant save, print its changes and end; for an agent to run in the background")
+    wp.add_argument("--since", type=int, required=True, help="the number after `next since=` in the last answer")
+    wp.add_argument("--at", default="", help="as in the `wait command` of the last answer: what the agent knows")
+    wp.add_argument("--timeout", type=float, default=8 * 3600, help="seconds; then it ends without news")
     args = ap.parse_args(argv)
 
     if args.cmd == "report":
@@ -59,12 +63,14 @@ def main(argv: list[str] | None = None) -> int:
         run(args.board, host=args.host, port=args.port)
         return 0
 
-    if args.cmd == "mcp":
+    if args.cmd in ("mcp", "wait"):
         try:
-            from .mcp import serve
+            from .mcp import serve, wait
         except ModuleNotFoundError as e:
             print(f"{e}. The agent tools need the optional extra: pip install 'emc-advisor[mcp]'", file=sys.stderr)
             return 1
+        if args.cmd == "wait":
+            return wait(args.since, args.at, args.timeout)
         serve()
         return 0
     return 1

@@ -3,14 +3,17 @@ The boards are synthetic; every case is told apart by pins, parts and wiring, ne
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
 from emc_advisor.analysis import analyse, build_context
 from emc_advisor.board import load_board
-from emc_advisor.checks import ALL_CHECKS, _plug_in_board, check_return_via
+from emc_advisor.checks import ALL_CHECKS, _high_side_gate, _plug_in_board, check_return_via
 from emc_advisor.fixes import Placer, design_rules, plan_fixes
 from emc_advisor.project import Setup
+from emc_advisor.roles import connector_candidates
 
 from .test_return_path import C4, FAR, GND, P3, SCK, change, make
 from .test_roles_inference import board_of, roles_of, two
@@ -78,6 +81,55 @@ def test_a_resistor_in_a_branch_is_no_filter_of_the_line(tmp_path):
     j = part("J1", (5, 20), (0, 0, SCK, "1"), (0, 2, "GND", "2"), lib="Connector:Conn_01x02")
     r = part("R1", (28, 22), (-0.5, 0, SCK), (0.5, 0, "ALT"), value="33", lib="x:R_0402")
     assert not [f for f in findings(make(tmp_path, C4, SOLID, [chip, j, r]), "connector") if "R1" in f["refs"] and "is" in f["title"] and "mm from" in f["title"]]
+
+
+CON = "TerminalBlock:Screw_1x02"
+
+
+def test_a_clamp_is_not_moved_away_from_what_it_protects(tmp_path):
+    d = part("D1", (12, 20), (0, 0, "AUX", "A"), (0, 1, "GND", "K"), value="ESD5V0", lib="Diode_SMD:TVS")
+    j = lambda ref, x: part(ref, (x, 20), (0, 0, "AUX", "1"), (0, 2, "GND", "2"), lib=CON)  # noqa: E731
+    u = part("U1", (40, 30), (0, 0, "+3V3", "VDD", "power_in"), (0, 1, "GND", "GND", "power_in"), (0, 2, "AUX", "AIN"))
+    f, = [f for f in findings(make(tmp_path, C4, SOLID, [d, j("J1", 9), j("J2", 50), u]), "connector") if "D1" in f["refs"]]
+    assert "Leave D1" in f["fix"] and "J1" in f["fix"] and "right at J2" in f["fix"] and "Move" not in f["fix"]
+    f, = [f for f in findings(make(tmp_path, C4, SOLID, [d, j("J2", 50), u], name="one"), "connector") if "D1" in f["refs"]]
+    assert f["fix"].startswith("Move D1 next to J2")  # the neighbour: a clamp that stands at nothing
+
+
+def test_a_clamp_array_stays_for_all_its_lines(tmp_path):
+    d = part("U5", (12, 20), (0, 0, "AUX", "IO1"), (0, 1, "GND", "GND"), (0, 2, "AUX2", "IO2"), value="ESD array", lib="x:TVS_SOT23")
+    near = part("J1", (9, 20), (0, 0, "AUX", "1"), (0, 2, "GND", "2"), lib=CON)
+    far = part("J2", (50, 20), (0, 0, "AUX2", "1"), (0, 2, "GND", "2"), lib=CON)
+    f, = [f for f in findings(make(tmp_path, C4, SOLID, [d, near, far]), "connector") if "AUX2" in f["nets"]]
+    assert "Leave U5" in f["fix"] and "J1" in f["fix"]
+
+
+def test_a_clamp_stays_at_its_transistors_and_a_filter_coil_at_its_stage(tmp_path):
+    d = part("D1", (12, 20), (0, 0, "PACK", "K"), (0, 1, "RET", "A"), value="SMCJ70A", lib="Diode_SMD:D_SMC")
+    q = part("Q1", (16, 20), (0, 0, "PACK", "D"), (0, 1, "G1", "G"), (0, 2, "LOAD", "S"))
+    j = part("J2", (50, 20), (0, 0, "RET", "1"), (0, 2, "GND", "2"), lib=CON)
+    f, = [f for f in findings(make(tmp_path, C4, SOLID, [d, q, j]), "connector") if "D1" in f["refs"]]
+    assert "Leave D1" in f["fix"] and "Q1" in f["fix"]
+    amp = part("U1", (10, 20), (0, 0, "PVDD", "PVDD", "power_in"), (0, 1, "GND", "GND", "power_in"), (2, 0, "OUT+", "OUTP"), (2, 1, "OUT-", "OUTN"))
+    j = part("J2", (50, 20), (0, 0, "SPK", "1"), (0, 2, "GND", "2"), lib=CON)
+    f, = [f for f in findings(make(tmp_path, C4, SOLID, [amp, coil("L1", (16, 20), "OUT+", "SPK"), j], name="amp"), "connector") if "L1" in f["refs"]]
+    assert "Leave L1" in f["fix"] and "Move" not in f["fix"]
+    f, = [f for f in findings(make(tmp_path, C4, SOLID, [amp, coil("L1", (16, 20), "OUT+", "SPK"), j], name="as"), "connector", Setup(roles={"OUT+": "analog"})) if "L1" in f["refs"]]
+    assert "Leave L1" in f["fix"]  # and where the output was read as an audio line
+
+
+@pytest.mark.parametrize("role", ["clock", "fast_digital", "rf"])
+def test_no_ferrite_and_no_capacitor_on_a_fast_line(tmp_path, role):
+    u = part("U1", (40, 20), (0, 0, "+3V3", "VDD", "power_in"), (0, 1, "GND", "GND", "power_in"), (0, 2, "LINE", "PA1"))
+    j = part("J1", (5, 20), (0, 0, "LINE", "1"), (0, 2, "GND", "2"), lib=CON)
+    path = make(tmp_path, C4, SOLID, [u, j])
+    for f in findings(path, setup=Setup(roles={"LINE": role})):
+        if "LINE" in f["nets"]:
+            assert "ferrite plus" not in f["fix"]
+    f, = [f for f in findings(path, "connector", Setup(roles={"LINE": role}))]
+    assert "low-capacitance ESD part" in f["fix"] and "No ferrite or capacitor" in f["fix"]
+    f, = [f for f in findings(path, "connector", Setup(roles={"LINE": "analog"}))]
+    assert "ferrite plus capacitor" in f["fix"]  # the neighbour: a slow line keeps its filter
 
 
 # ---- B2. the inductor's distance is measured from what switches ---------------------------------------------
@@ -199,6 +251,54 @@ def test_a_chip_without_pin_names_still_reports_a_far_capacitor(tmp_path):
     assert f["refs"][0] == "U1" and f["metric_value"] > 20 and "100 nF" in f["fix"]
 
 
+def test_a_far_capacitor_at_a_quiet_part_is_a_note(tmp_path):
+    far = cap("C1", (45, 20), "+5V", "GND")
+    vdd, gnd = ("+5V", "VDD", "power_in"), ("GND", "GND", "power_in")
+    ldo = chip(("+5V", "VI", "power_in"), ("+3V3", "VO", "power_out"), gnd)
+    f, = [f for f in bare(tmp_path, ldo, far) if "U1.VI" in f["title"]]
+    assert f["list"] == "notes" and "linear regulator" in f["extra"]["quiet"] and "The chip's switching current" not in f["explanation"]
+    f, = bare(tmp_path, chip(vdd, gnd, ("SDA", "SDA", "bidirectional"), ("SCL", "SCL", "input"), ("GND", "WP", "input")), far)
+    assert f["list"] == "notes" and "memory" in f["extra"]["quiet"]
+    led = part("D1", (30, 30), (0, 0, "LAMP", "A"), (0, 1, "GND", "K"), value="LED", lib="LED_SMD:LED_0603")
+    gate = chip(vdd, gnd, ("STATE", "A", "input"), ("LAMP", "Y", "output"))
+    f, = bare(tmp_path, gate, led, far)
+    assert f["list"] == "notes" and "LED" in f["extra"]["quiet"]
+    # the neighbours: a sensor on the same bus, a gate that also drives something else, a regulator without any capacitor
+    f, = bare(tmp_path, chip(vdd, gnd, ("SDA", "SDA", "bidirectional"), ("SCL", "SCL", "input"), ("IRQ", "INT", "output")), far)
+    assert "quiet" not in f["extra"]
+    f, = bare(tmp_path, gate, led, part("J9", (50, 40), (0, 0, "LAMP", "1"), (0, 1, "GND", "2"), lib=CON), far)
+    assert "quiet" not in f["extra"]
+    f, = bare(tmp_path, chip(vdd, gnd, ("PROG", "PROG", "input"), ("LAMP", "STAT", "output")), led, far)
+    assert "quiet" not in f["extra"]  # a charger with a status LED
+    f, = [f for f in bare(tmp_path, ldo) if "U1.VI" in f["title"]]
+    assert "quiet" not in f["extra"]
+
+
+def test_a_capacitor_beyond_99_mm_has_one_number(tmp_path):
+    f, = bare(tmp_path, chip(("+5V", "VDD", "power_in"), ("GND", "GND", "power_in")), cap("C1", (140, 20), "+5V", "GND"))
+    assert f["metric_value"] > 99 and f"{f['metric_value']:.1f} mm" in f["title"]
+
+
+# ---- round three: exits behind a filter, high-side gates ---------------------------------------------------------
+
+
+def test_a_pad_ahead_of_the_output_inductor_is_no_cable_exit(tmp_path):
+    amp = part("U1", (10, 20), (0, 0, "PVDD", "PVDD", "power_in"), (0, 1, "GND", "GND", "power_in"), (0, 2, "BST", "BSTP", "passive"), (2, 0, "OUTX", "OUTP", "output"))
+    pad = lambda ref, x, net: part(ref, (x, 20), (0, 0, net, "1", "passive", THT), lib="TestPoint:TestPoint_THTPad")  # noqa: E731
+    guess = lambda path: {c["ref"]: c["guess"] for c in connector_candidates(load_board(path))}  # noqa: E731
+    got = guess(make(tmp_path, C4, SOLID, [amp, pad("Pad1", 14, "OUTX"), coil("L1", (20, 20), "OUTX", "SPK"), pad("Pad2", 40, "SPK")]))
+    assert got == {"Pad1": "none", "Pad2": "cable"}
+    assert guess(make(tmp_path, C4, SOLID, [amp, pad("Pad1", 14, "OUTX")], name="alone"))["Pad1"] == "cable"  # the neighbour: nothing behind it
+
+
+def test_a_high_side_gate_is_not_judged_against_the_ground(tmp_path):
+    roles = {"HGATE": "gate_drive", "LGATE": "gate_drive", "PH": "switch_node"}
+    q1 = part("Q1", (40, 15), (0, 0, "VM", "D"), (0, 1, "HGATE", "G"), (0, 2, "PH", "S"))
+    q2 = part("Q2", (40, 30), (0, 0, "PH", "D"), (0, 1, "LGATE", "G"), (0, 2, "GND", "S"))
+    ctx = SimpleNamespace(role=lambda n: roles.get(n, "other"), gate_ends=None, board=load_board(make(tmp_path, C4, SOLID, [q1, q2])), pads_by_net={})
+    assert _high_side_gate(ctx, "HGATE") and not _high_side_gate(ctx, "LGATE")
+
+
 def test_a_floating_supply_is_decoupled_to_its_own_return(tmp_path):
     drv = chip(("+3V3", "VDDI", "power_in"), ("GND", "GND", "power_in"), ("VISO", "VDDA", "power_in"), ("COM_A", "VSSA", "power_in"))
     near = cap("C1", (18.5, 20), "+3V3", "GND")
@@ -221,6 +321,15 @@ def test_headers_and_plug_in_boards_are_left_alone_but_power_modules_are_not(tmp
     assert not bare(tmp_path, header) and not bare(tmp_path, devkit)
     f, = bare(tmp_path, module)
     assert "+Vin" in f["title"]
+
+
+def test_a_soldered_module_with_named_voltages_still_needs_its_capacitors(tmp_path):
+    ports = [(3, i, f"P{i}", f"PA{i}") for i in range(10)]
+    gnss = part("U1", (20, 20), (0, 0, "+3V3", "VDD_3V3", "power_in"), (0, 1, "+1V8", "1V8_OUT", "power_out"), (0, 2, "+2V8", "2V8_OUT", "power_out"), (0, 3, "GND", "GND", "power_in"), *ports)
+    radio = part("U1", (20, 20), (0, 0, "+3V3", "3V3", "power_in"), (0, 1, "+3V3", "VBAT", "power_in"), (0, 2, "GND", "GND", "power_in"), (0, 5, "GND", "GND", "power_in", THT), *ports)
+    for p in (gnss, radio):
+        f, = bare(tmp_path, p)
+        assert f["refs"][0] == "U1" and "no decoupling cap" in f["title"]
 
 
 def test_a_controller_board_with_its_own_regulator_is_a_plug_in_board(tmp_path):

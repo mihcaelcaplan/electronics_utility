@@ -30,7 +30,6 @@ import re
 import os
 import shutil
 import subprocess
-import tempfile
 import threading
 import time
 import uuid
@@ -143,7 +142,7 @@ def _longest_lists(cli: str, mtime: float) -> dict[str, int]:
     """How many of 600 faults of a kind this KiCad lists. Raises ``DrcUnavailable`` when it cannot be told."""
     pairs = "\n".join(f'(segment (start 0 {k}) (end 5 {k}) (width 0.2) (layer "F.Cu") (net 1) (uuid "{uuid.uuid4()}"))\n'
                       f'(segment (start 0 {k + 0.25}) (end 5 {k + 0.25}) (width 0.2) (layer "F.Cu") (net 2) (uuid "{uuid.uuid4()}"))' for k in range(600))
-    with tempfile.TemporaryDirectory(prefix="emc-caps-") as d, kicad_run.label("how many faults of a kind this KiCad lists"):
+    with kicad_run.folder("emc-caps-") as d, kicad_run.label("how many faults of a kind this KiCad lists"):
         pcb = Path(d) / "caps.kicad_pcb"
         pcb.write_text('(kicad_pcb (version 20241229) (generator "emc_advisor") (general (thickness 1.6))\n(layers (0 "F.Cu" signal) (2 "B.Cu" signal) (25 "Edge.Cuts" user))\n'
                        f'(setup (pad_to_mask_clearance 0))\n(net 0 "")\n(net 1 "a")\n(net 2 "b")\n{pairs}\n)\n')
@@ -214,7 +213,7 @@ def _run_project(board_path: Path, text: str, allow_cut: bool, root: list | None
     if why := problem(rules, text):
         raise DrcUnavailable(f"the check against the project's rules could not run: {why}. Nothing is marked as passed. Fix it in KiCad under Board Setup, Custom Rules.")
     body, sentinel = _with_sentinel(text)
-    with tempfile.TemporaryDirectory(prefix="emc-drc-") as d:
+    with kicad_run.folder("emc-drc-") as d:
         dst = Path(d) / board_path.name
         dst.write_text(body)
         pro = board_path.with_suffix(".kicad_pro")
@@ -335,7 +334,7 @@ def _add(r: dict, item: dict) -> None:
 
 
 NEAR_MM = 3.0  # own choice: a new error that names nothing we added is held against an addition within this distance
-AVOID_MM = 1.5  # own choice: kept clear around a via whose replacement caused the same error again
+AVOID_MM = 1.5  # own choice: kept clear around a via whose replacement caused the same error again, if no piece of copper can be named
 
 
 def verify(board_path: Path, vias: list[NewVia], tracks: list[NewTrack] | None = None, zones: list[ZoneEdit] | None = None,
@@ -429,9 +428,35 @@ def _find_cause(result: dict[str, dict], orphans: list[dict], board_path: Path, 
         here = getattr(x, "at", None)
         r["caused"] = [(w, tuple(here) if here else None) for w in targets]
         if here and hints:
-            r["avoid"] = (here[0], here[1], AVOID_MM)
+            r["avoid"] = _keep_clear(board_path, x, orphans, [e for e in els if isinstance(e, NewVia)])
         if clear < len(moves) or not els or len(els) == clear or not shows(els):
             return  # without a move, the ones after it may not fit any more: undo it, then all is checked again
+
+
+def _keep_clear(board_path: Path, via: NewVia, orphans: list[dict], others: list[NewVia]) -> tuple:
+    """(where no replacement for this via may go, why). A via that ties a loose piece of a pour to its net does so
+    from anywhere in the piece. So that is the whole piece, on the layers the error names, unless it is the net's
+    main copper there or holds another new via, which did no harm. Else it is a circle."""
+    from shapely.geometry import Point
+
+    from .board import load_board
+
+    spot, shapes, area = Point(via.at), [Point(via.at).buffer(AVOID_MM)], 0.0
+    board = load_board(board_path)
+    named = " ".join(i.get("description", "") for o in orphans for i in o.get("items", []) if i.get("description", "").startswith("Zone"))
+    for l in board.copper_layers:
+        if not re.search(rf"(?<![\w.]){re.escape(l)}(?!\w)", named):
+            continue
+        pieces = sorted((p for z in board.zones if z.net == via.net for p in z.fills.get(l, []) if p is not None and not p.is_empty), key=lambda p: p.area)
+        for p in pieces[:-1]:
+            whole = p.buffer(via.size / 2)  # a via at its edge still touches it
+            if whole.covers(spot) and not any(whole.covers(Point(v.at)) for v in others if v.net == via.net):
+                shapes.append(whole)
+                area = max(area, p.area)
+    from shapely.ops import unary_union
+
+    where = f"this {area:.0f} mm² piece of {via.net} copper" if area else f"{AVOID_MM:g} mm of ({via.at[0]:.2f}, {via.at[1]:.2f})"
+    return unary_union(shapes), f'a via {"in" if area else "within"} {where} makes KiCad report "{orphans[0].get("description")}", and so did its replacement'
 
 
 def _judge(report: dict, board_path: Path, vias, tracks, zones, moves, owner: dict[str, set], build, again: dict | None = None,

@@ -17,7 +17,7 @@ from dataclasses import replace
 
 import numpy as np
 import shapely
-from shapely.geometry import LineString, Point
+from shapely.geometry import LineString, Point, box
 from shapely.ops import linemerge, substring, unary_union
 
 from .checks import _openings
@@ -27,6 +27,9 @@ SLOT_MIN_MM = 10.0  # own choice: around a shorter slot the way is short
 SIDE_REACH_MM = 2.0  # own choice: ground this close on both sides of a track means that the track parts it
 SAMPLE_MM = 0.5
 BESIDE_MM = 0.6  # own choice: tracks whose edges are this close share one slot
+CUTS_MM = 1.0  # own choice: a track this close to where a net crosses cuts the ground there too
+WHOLE_SHARE = 0.1  # own choice: a poured layer with less signal track than this share of the busiest layer is a plane to keep whole
+WHOLE_HERE = 0.8  # own choice: an inner layer with ground under this much of the run is whole there, however busy it is elsewhere
 SLOT_KEY = "#slot:"
 
 
@@ -97,13 +100,39 @@ def _slots_on(ctx: Context, layer: str) -> list[dict]:
         lines = [cuts[i][1] for i in idx]
         area = unary_union([cuts[i][1].buffer(cuts[i][2] / 2 + SIDE_REACH_MM, quad_segs=2) for i in idx])
         shapely.prepare(area)
-        out.append({"layer": layer, "net": net, "length": length[net], "lines": per[net], "all": lines, "area": area, "ends": _ends(per[net]),
+        out.append({"layer": layer, "net": net, "length": length[net], "lines": per[net], "per": dict(per), "all": lines, "area": area, "ends": _ends(per[net]),
                     "nets": sorted(per, key=lambda n: (-length[n], n)), "width": max(cuts[i][2] for i in idx)})
     return out
 
 
 def _gaps(f: Finding) -> list[tuple[str, LineString]]:
     return [(s.layer, LineString(s.coords)) for s in f.shapes if s.style == "problem" and s.type == "line" and s.layer]
+
+
+def with_hole(ctx: Context, findings: list[Finding]) -> list[Finding]:
+    """The gap findings with ``extra["hole"]``: which opening of the reference planes the longest gap lies in. Two nets
+    over the same opening have one cause (``findings._links`` merges them where they cross it close together)."""
+    known: dict[str, list] = {}
+
+    def holes(layer: str) -> list:
+        if layer not in known:
+            ref = ctx.reference_copper(layer)
+            void = Point() if ref.is_empty else box(*ref.bounds).buffer(1.0, join_style="mitre").difference(ref)
+            known[layer] = [g for g in getattr(void, "geoms", [void]) if g.geom_type == "Polygon" and not g.is_empty]
+        return known[layer]
+
+    out = []
+    for f in findings:
+        gaps = _gaps(f) if f.check == "return_gap" and f.nets and f.key == f.nets[0] else []
+        if gaps:
+            layer, line = max(gaps, key=lambda g: (g[1].length, g[0]))
+            near = min(holes(layer), key=lambda h: h.distance(line), default=None)
+            if near is not None and near.distance(line) < 0.05:
+                at, planes = near.representative_point(), ctx.reference_planes(layer)
+                f = replace(f, extra={**f.extra, "hole": {"id": f"{'+'.join(planes)}@{at.x:.1f},{at.y:.1f}", "planes": planes,
+                                                          "line": [[r3(x), r3(y)] for x, y in line.coords]}})
+        out.append(f)
+    return out
 
 
 def _kind(ctx: Context, f: Finding) -> str | None:
@@ -120,7 +149,7 @@ def _crossings(ctx: Context, slot: dict, gaps: list[tuple[Finding, list]]) -> li
     out = []
     for f, pieces in gaps:
         net = f.nets[0]
-        if net in slot["nets"] or net in partner:
+        if net in slot["nets"] or net in partner or f.extra.get("returns_in"):  # its return runs elsewhere: the slot does nothing to it
             continue
         here = [g for l, g in pieces if slot["layer"] in ctx.reference_planes(l) and slot["area"].intersects(g)]
         if not here:
@@ -133,8 +162,10 @@ def _crossings(ctx: Context, slot: dict, gaps: list[tuple[Finding, list]]) -> li
         away = [p for _, g in pieces if not slot["area"].covers(g) for p in [g.difference(slot["area"])] if not p.is_empty]
         left = max(_openings(away)) if away else 0.0
         change = f.extra.get("reference_change")
-        out.append({"finding": f, "net": net, "at": at, "way": way, "kind": _kind(ctx, f),
-                    "only": left < GAP_OPENING_MM and not (change and not change.get("bridged_by"))})
+        longest = LineString(f.extra["hole"]["line"]) if f.extra.get("hole") else None
+        main = longest is not None and any(g.equals_exact(longest, 0.01) for g in here)  # its longest gap is this slot
+        out.append({"finding": f, "net": net, "at": at, "way": way, "kind": _kind(ctx, f), "over": whole,
+                    "only": (main or left < GAP_OPENING_MM) and not (change and not change.get("bridged_by"))})
     return out
 
 
@@ -166,7 +197,11 @@ def slot(ctx: Context, findings: list[Finding]) -> Finding | None:
     name, layer = ctx.name(s["net"]), s["layer"]
     crossing = [ctx.name(c["net"]) for c in [*first, *rest]]
     listed = _some(crossing)
-    beside = [ctx.name(n) for n in s["nets"][1:]]
+    # every track that parts the ground where a net crosses: moving one of them alone leaves the slot
+    spot = unary_union([c["over"] for c in over])
+    cutters = [s["net"], *(n for n in s["nets"][1:] if min(g.distance(spot) for g in s["per"][n]) <= CUTS_MM)]
+    named, several = _some([ctx.name(n) for n in cutters]), len(cutters) > 1
+    beside = [ctx.name(n) for n in s["nets"][1:] if n not in cutters]
     shapes = line_shapes(unary_union(s["lines"]), layer, "problem", r3(s["width"] + 0.3))
     for c in [*first, *rest]:
         for t in ctx.tracks_by_net.get(c["net"], []):
@@ -176,24 +211,52 @@ def slot(ctx: Context, findings: list[Finding]) -> Finding | None:
     way = max(c["way"] for c in first)
     f = Finding(
         check="return_gap", key=f"{SLOT_KEY}{layer}:{s['net']}",
-        title=f"{name} cuts a {s['length']:.0f} mm slot in the ground on {layer}, and {listed} cross{'es' if len(crossing) == 1 else ''} it",
+        title=f"{named} cut{'' if several else 's'} a {s['length']:.0f} mm slot in the ground on {layer}, and {listed} cross{'es' if len(crossing) == 1 else ''} it",
         explanation=(f"{name} runs {s['length']:.1f} mm on {layer} with ground on both sides, so it parts the ground there"
+                     + (f", and {_some([ctx.name(n) for n in cutters[1:]])} cut{'s' if len(cutters) == 2 else ''} it beside {name}, where the nets cross" if several else "")
                      + (f"; {_some(beside)} run{'s' if len(beside) == 1 else ''} in the same slot" if beside else "") + f". {listed} cross{'es' if len(crossing) == 1 else ''} it on the next layer. "
                      f"The return current on {layer} cannot follow across the slot. It has to go round its end, up to {way:.0f} mm away, or through another plane, and the loop grows by that much. "
-                     "The cause is this one track, so it is reported once instead of per crossing net."),
+                     f"The cause is {'these tracks together' if several else 'this one track'}, so it is reported once instead of per crossing net."),
         metric_name="slot length", metric_value=r3(s["length"]), metric_unit="mm", threshold=SLOT_MIN_MM,
         severity=saturate(s["length"], 20.0), confidence=max(ctx.net_conf(c["net"]) for c in first),
         nets=[s["net"], *(c["net"] for c in [*first, *rest])], layers=[layer],
         item_uuids=[t.uuid for t in ctx.tracks_by_net.get(s["net"], []) if t.layer == layer and t.uuid], shapes=shapes,
-        fix=(f"Route {name} on another layer, so that the ground on {layer} stays whole under {_some(crossing, 3)}. "
-             f"If it has to stay on {layer}, keep that stretch short and away from where they cross."),
+        fix=_slot_fix(ctx, _some([ctx.name(n) for n in cutters], 99), several, layer, _some(crossing, 3), unary_union(s["lines"])),
         aggressor=max(ctx.aggressor(c["net"]) for c in first), subject=name,
         assumptions=[f"a slot counts from {SLOT_MIN_MM:g} mm, with ground within {SIDE_REACH_MM:g} mm on both sides of the track, crossed more than {GAP_OPENING_MM:g} mm from its end (own choices)"],
-        extra={"slot": {"layer": layer, "net": s["net"], "length_mm": r3(s["length"]), "beside": s["nets"][1:],
+        extra={"slot": {"layer": layer, "net": s["net"], "length_mm": r3(s["length"]), "beside": s["nets"][1:], "cutters": cutters,
                         "crossing": [{"net": c["net"], "kind": c["kind"], "at": [r3(c["at"].x), r3(c["at"].y)], "to_end_mm": r3(c["way"])} for c in [*first, *rest]]},
                "serious": sorted({c["kind"] for c in serious}), "covers": sorted(f.key for f in others),
                "replaces": sorted(f.key for f in others if _main_group(f)[0] is not None)})
     return f
+
+
+def _slot_fix(ctx: Context, named: str, several: bool, layer: str, crossing: str, run) -> str:
+    """Where the tracks may go: only to a layer that carries no plane that is whole there, or the slot moves into the next ground."""
+    routed = {l: 0.0 for l in ctx.board.copper_layers}
+    for net, ts in ctx.tracks_by_net.items():
+        for t in ts:
+            if net not in ctx.return_nets and t.layer in routed:
+                routed[t.layer] += t.line.length
+    most = max(routed.values(), default=0.0)
+    outer = (ctx.board.copper_layers[0], ctx.board.copper_layers[-1])
+
+    def whole(l: str) -> bool:
+        if not ctx.planes.get(l) or not ctx.planes[l].is_plane:
+            return False
+        return routed[l] < WHOLE_SHARE * most or l not in outer and ctx.fill(l, frozenset(ctx.return_nets)).intersection(run).length >= WHOLE_HERE * run.length
+
+    planes = [l for l in routed if l != layer and whole(l)]
+    free = [l for l in ctx.board.copper_layers if l != layer and l not in planes]
+    has = "they have" if several else "it has"
+    keep = f", not on {_some(planes)}: that would only cut the plane there" if planes else ""
+    if free:
+        text = f"Route {named} on {', '.join(free[:-1]) + ' or ' * (len(free) > 1) + free[-1]}, so that the ground on {layer} stays whole under {crossing}{keep}. "
+    else:
+        text = f"Route {named} round the place where {crossing} cross{'' if ' and ' in crossing or ',' in crossing else 'es'}{keep}. "
+    if several:
+        text += "Move all of them: one that stays leaves the slot. "
+    return text + f"If {has} to stay on {layer}, keep that stretch short and away from where they cross."
 
 
 def _some(names: list[str], n: int = 4) -> str:
@@ -252,6 +315,6 @@ def kept_apart(ctx: Context, f: Finding) -> Finding:
 
 
 def refine(ctx: Context, findings: list[Finding]) -> list[Finding]:
-    out = [kept_apart(ctx, with_joint(ctx, f)) for f in findings]
+    out = with_hole(ctx, [kept_apart(ctx, with_joint(ctx, f)) for f in findings])
     found = slot(ctx, out)
     return [*out, found] if found else out

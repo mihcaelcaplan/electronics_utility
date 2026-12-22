@@ -1293,6 +1293,35 @@ class Finder:
                           reason=f"{owner.ref} rectifies a winding of {t.ref}, whose other side is switched elsewhere" if rectifies else f"{owner.ref} switches a winding of {t.ref}",
                           unsure=[*doubt, "which pins belong to one winding was read from the nets"], share=rectifies)
 
+    def _pair_loop(self, d: Footprint, n: str, t: Footprint) -> Loop | None:
+        """Two diodes in series on a winding pin, as in a doubler, a half-bridge or a full-bridge rectifier: the current jumps
+        from one to the other while the winding's own current runs on. The fast loop is both diodes and the output
+        capacitor, or the two capacitors in series across the output; the winding is not in it."""
+        def ends(f):
+            return [{p.net for p in f.pads if p.net and re.match(rf"^{x}\d?$", _pin(p), re.I)} for x in ("(?:A|ANODE)", "(?:K|C|CATHODE)")]
+
+        up = n in ends(d)[0]  # the current leaves the winding pin through this diode
+        far = [p for p in d.pads if p.net and p.net != n]
+        out, best = far[0].net, []
+        for e in self.on(n, "D"):
+            a, k = ends(e)
+            if e.ref == d.ref or _CLAMP.search(f"{e.value} {e.lib_id}") or n not in (k if up else a) or n not in ends(d)[0] | ends(d)[1]:
+                continue
+            low = [p for p in e.pads if p.net and p.net != n]
+            if len({p.net for p in low}) != 1 or low[0].net == out:
+                continue
+            path = [far, [p for p in d.pads if p.net == n], [p for p in e.pads if p.net == n], low]
+            args = dict(owner=d, kind="flyback-secondary", what="secondary", pins=far, switch=n, need="output", share=True, hop=False)
+            why = f"{d.ref} and {e.ref} take turns on a winding of {t.ref}: the current jumps between them, and the winding is not in the fast loop"
+            found = [self.close(path=path, returns=self.ctx.ground_nets if low[0].net in self.ctx.ground_nets else {low[0].net}, reason=why, **args)]
+            for c in self.on(low[0].net, "C"):  # two capacitors in series across the output, the winding's other end between them
+                mids = self._other(c, low[0].net) - self.ctx.ground_nets - {out, n}
+                if len(mids) == 1 and self.enough({"farads": parse_farads(c.value)}):
+                    m = mids.pop()
+                    found.append(self.close(path=[*path, [p for p in c.pads if p.net == low[0].net], [p for p in c.pads if p.net == m]], returns={m}, reason=f"{why}; {c.ref} is in series in it", **args))
+            best += [l for l in found if l.ring and not l.missing]
+        return min(best, key=lambda l: l.m["length"] if l.m else _long(l.ring), default=None)
+
     def rectifiers(self, t: Footprint, used: set[str], owner: str) -> list[Loop]:
         """Diodes that rectify the windings of a transformer that something switches. The current returns to whichever
         winding pin the output capacitor's other end leads to."""
@@ -1306,6 +1335,10 @@ class Finder:
                 if not_fitted(d):
                     if n not in self.ctx.power_nets:
                         self.skip(d, f"it would rectify a winding of {t.ref}, but it is marked as not fitted", nets={n})
+                    continue
+                if pair := self._pair_loop(d, n, t):
+                    if not any({id(p) for p in pair.ring} == {id(p) for p in l.ring} for l in out):  # both diodes of the pair lead to it
+                        out.append(pair)
                     continue
                 own = [p for p in t.pads if p.net in self.ctx.ground_nets - used] or [p for p in t.pads if p.net in self.ctx.ground_nets]
                 back = own or [p for p in t.pads if p.net in {m for c in self.on(far[0].net, "C") for m in self._other(c, far[0].net)} and p.net != n]

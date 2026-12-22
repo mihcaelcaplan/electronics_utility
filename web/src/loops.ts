@@ -138,6 +138,10 @@ export class LoopScreen implements Overlay {
 
   private find = (id: string | null) => this.list?.loops.find((l) => l.id === id) ?? null;
   has = (id: string) => !!this.find(id);
+  /** What is open on the screen. */
+  get at(): string | null {
+    return this.sel;
+  }
   private unknown = (id: string | null) => (id?.startsWith("?") ? (this.list?.not_known.find((x) => x.ref === id.slice(1)) ?? null) : null);
   private get loop(): Loop | null { return this.find(this.sel); }
   private get draft(): Draft | null { return (this.sel && this.drafts.get(this.sel)) || null; }

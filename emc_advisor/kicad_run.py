@@ -4,25 +4,38 @@ A ``Run`` is one check that can be watched and stopped. The checking code does n
 through a context variable, which ``carry`` takes into thread pools. Stopping a run ends its KiCad processes, and
 every later start in it fails, so the callers unwind and remove their own temporary folders.
 
+No KiCad outlives the advisor. ``end_all`` runs at its end and on Ctrl+C, SIGTERM and SIGHUP (``on_signals``). After a
+crash or SIGKILL nothing can run, so every temporary folder says whose it is and what runs in it, and the next start
+ends what is certainly left over (``sweep``).
+
 Whoever is told ``Stopped`` or ``TooLong`` knows nothing about the board: it was not checked.
 """
 
 from __future__ import annotations
 
 import atexit
+import glob
+import json
 import os
 import re
+import shutil
 import signal
 import subprocess
+import tempfile
 import threading
 import time
 from contextlib import contextmanager
 from contextvars import ContextVar, copy_context
+from pathlib import Path
 
 _RUN: ContextVar["Run | None"] = ContextVar("kicad_run", default=None)
 _LABEL: ContextVar[str] = ContextVar("kicad_run_label", default="")
 _LIVE: set[subprocess.Popen] = set()  # every KiCad started here, to end them with the server
-_GUARD = threading.Lock()
+_FOLDERS: set[str] = set()  # our temporary folders that exist now
+_starting: list[int] = []  # one entry per KiCad that is just being started
+_closing = threading.Event()  # the advisor is ending: nothing is started any more
+_OWNER, _STARTED = ".emc-owner.json", ".emc-run-"  # in each folder: which advisor made it, and each KiCad started in it
+_SAME_S = 3.0  # how far a start time read from the system may be from the one written down
 SEARCH_RUNS = 30  # per check: one cause among 100 changes takes about 8
 
 
@@ -132,11 +145,17 @@ def run(args: list[str], timeout: float) -> subprocess.CompletedProcess:
     with job._lock:  # a stop comes either before the start or finds the process
         if job.stopped:
             raise Stopped(job.stopped)
-        p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True, errors="replace", process_group=0)
+        _starting.append(1)  # ``end_all`` waits for it: a KiCad it does not know about would stay
+        try:
+            if _closing.is_set():
+                raise Stopped(_CLOSED)
+            p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True, errors="replace", process_group=0)
+            _LIVE.add(p)
+        finally:
+            _starting.pop()
         job._procs[p] = _LABEL.get() or "the project's rules"
-    with _GUARD:
-        _LIVE.add(p)
     try:
+        _write_down(p, args[-1])
         out, err = p.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
         raise TooLong(f"KiCad did not finish within {span(timeout)}")
@@ -147,15 +166,124 @@ def run(args: list[str], timeout: float) -> subprocess.CompletedProcess:
             f.close()
         with job._lock:
             job._procs.pop(p, None)
-        with _GUARD:
-            _LIVE.discard(p)
+        _LIVE.discard(p)
+    if _closing.is_set():
+        raise Stopped(_CLOSED)
     job.check()
     return subprocess.CompletedProcess(args, p.returncode, out, err)
 
 
+_CLOSED = "the advisor was closed"
+
+
+@contextmanager
+def folder(prefix: str):
+    """A temporary folder for one KiCad check. It goes with the check, or with the advisor."""
+    if _closing.is_set():
+        raise Stopped(_CLOSED)
+    with tempfile.TemporaryDirectory(prefix=prefix) as d:
+        _FOLDERS.add(d)
+        try:
+            (Path(d) / _OWNER).write_text(json.dumps({"pid": os.getpid(), "at": time.time()}))
+            yield d
+        finally:
+            _FOLDERS.discard(d)
+
+
+def _write_down(p: subprocess.Popen, board: str) -> None:
+    """For ``sweep``, should the advisor die."""
+    d = os.path.dirname(board)
+    if d in _FOLDERS:
+        try:
+            Path(d, f"{_STARTED}{p.pid}.json").write_text(json.dumps({"pid": p.pid, "at": time.time()}))
+        except OSError:
+            pass  # the folder is just being removed: so is KiCad
+
+
 @atexit.register
-def _end_all() -> None:
-    with _GUARD:
-        live = list(_LIVE)
-    for p in live:
+def end_all() -> None:
+    """End every KiCad started here and remove the temporary folders. It may run inside a signal handler, which can
+    interrupt anything, so it takes no lock."""
+    _closing.set()
+    until = time.monotonic() + 1
+    while _starting and time.monotonic() < until:
+        time.sleep(0.005)
+    for p in _snapshot(_LIVE):
         _kill(p)
+    while (left := [d for d in _snapshot(_FOLDERS) if os.path.isdir(d)]) and time.monotonic() < until:
+        for d in left:
+            shutil.rmtree(d, ignore_errors=True)
+
+
+def _snapshot(s: set) -> list:
+    while True:
+        try:
+            return list(s)
+        except RuntimeError:  # another thread changed it meanwhile
+            pass
+
+
+def on_signals() -> None:
+    """Have the signals that end the advisor end its KiCads first. Then they do what they did before."""
+    for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        before = signal.getsignal(sig)
+        if before is signal.SIG_IGN:
+            continue  # nohup: it is meant to go on
+
+        def handle(num, frame, before=before) -> None:
+            end_all()
+            if callable(before):
+                before(num, frame)
+            else:
+                signal.signal(num, signal.SIG_DFL)
+                signal.raise_signal(num)
+
+        signal.signal(sig, handle)
+
+
+def _processes() -> dict[int, tuple[int, int, float, str]]:
+    """Every process: pid -> (its group, its user, when it started, its command line)."""
+    out = subprocess.run(["ps", "-axww", "-o", "pid=,pgid=,uid=,lstart=,command="], capture_output=True, text=True, errors="replace", timeout=20,
+                         env={**os.environ, "LC_ALL": "C"}).stdout
+    got = {}
+    for line in out.splitlines():
+        if m := re.match(r"\s*(\d+)\s+(\d+)\s+(\d+)\s+(\w+\s+\w+\s+\d+\s+[\d:]+\s+\d+)\s+(.*)", line):
+            got[int(m[1])] = (int(m[2]), int(m[3]), time.mktime(time.strptime(" ".join(m[4].split()), "%a %b %d %H:%M:%S %Y")), m[5])
+    return got
+
+
+def sweep() -> int:
+    """End the KiCads that an advisor left behind when it crashed or was killed, and remove their folders. Returns how
+    many it ended. One is ended only if all of this holds: the advisor that made the folder no longer runs, the number
+    and the start time are the ones written down there, and its command line is a check of a board in that folder."""
+    ended = 0
+    try:
+        now = _processes()
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return 0
+    if os.getpid() not in now:
+        return 0  # the list cannot be read here: nothing is certain
+    for owner in glob.glob(os.path.join(glob.escape(tempfile.gettempdir()), "emc-*", _OWNER)):
+        d = os.path.dirname(owner)
+        try:
+            if os.path.islink(d) or os.stat(d).st_uid != os.getuid():
+                continue
+            made = json.loads(Path(owner).read_text())
+            who = now.get(int(made["pid"]))
+            if who and who[2] <= made["at"] + _SAME_S:
+                continue  # that advisor still runs; a later process with its number would have started after the folder was made
+            for note in glob.glob(os.path.join(glob.escape(d), f"{_STARTED}*.json")):
+                run = json.loads(Path(note).read_text())
+                pid = int(run["pid"])
+                if pid not in now:
+                    continue
+                group, user, since, command = now[pid]
+                if group == pid and user == os.getuid() and abs(since - run["at"]) <= _SAME_S and " pcb drc " in command and f" {d}/" in command:
+                    os.killpg(pid, signal.SIGKILL)
+                    ended += 1
+                    del now[pid]
+            if not any(d in command for *_, command in now.values()):
+                shutil.rmtree(d, ignore_errors=True)
+        except (OSError, ValueError, KeyError, TypeError):
+            continue  # not certain: left alone
+    return ended

@@ -1477,6 +1477,35 @@ BOARD_TO_BOARD_HINT = re.compile(r"pin_?header|pin_?socket|header|socket|mezzani
 _NOT_CONNECTOR_PREFIXES = {"R", "C", "L", "FB", "U", "IC", "Q", "D", "Y", "H", "MH", "TP", "SW", "F", "LED"}
 
 
+def _filtered_exits(board: Board, driven: set[str]) -> tuple[set[str], set[str]]:
+    """(switching outputs that go on through an inductor or ferrite to a connector or wire pad, the nets of those exits).
+    A bare pad on the first kind is a measuring point; the cable is on the second. A supply made from the output is no exit."""
+    links: dict[str, set[str]] = {}
+    ends: set[str] = set()
+    for fp in board.footprints:
+        nets = {p.net for p in fp.pads if p.net}
+        if part_kind(fp) in ("L", "FB"):
+            if len(nets) == 2 and len(fp.pads) == 2:
+                a, b = nets
+                links.setdefault(a, set()).add(b)
+                links.setdefault(b, set()).add(a)
+        elif is_connector(fp) or (any(p.kind == "thru_hole" for p in fp.pads) and fp.prefix not in _NOT_CONNECTOR_PREFIXES and not is_ic(fp)):
+            ends |= nets
+    ahead, behind = set(), set()
+    for net in driven:
+        seen, todo = {net}, [net]
+        while todo:
+            for n in links.get(todo.pop(), ()):
+                if n not in seen and n not in driven and not _is_rail_name(n):
+                    seen.add(n)
+                    todo.append(n)
+        found = (seen - {net}) & ends
+        if found:
+            ahead.add(net)
+            behind |= found
+    return ahead, behind
+
+
 def connector_candidates(board: Board) -> list[dict]:
     """Footprints where a cable could attach: connectors, plus other through-hole parts (wire pads).
 
@@ -1484,6 +1513,7 @@ def connector_candidates(board: Board) -> list[dict]:
     """
     out = []
     driven = {n for n, (kind, _, _) in _switching_pins(board).items() if kind == "bridge"}
+    ahead, behind = _filtered_exits(board, driven)
     for fp in board.footprints:
         th = [p for p in fp.pads if p.kind == "thru_hole"]
         conn = is_connector(fp)
@@ -1492,6 +1522,10 @@ def connector_candidates(board: Board) -> list[dict]:
         text = fp.lib_id + " " + fp.value
         if _cable_hint(fp):
             guess, why = "cable", "footprint looks like a cable connector"
+        elif not conn and any(p.net in ahead for p in fp.pads):
+            guess, why = "none", "a pad ahead of the output filter: the wires leave behind the inductor"
+        elif not conn and any(p.net in behind for p in fp.pads):
+            guess, why = "cable", "carries an amplifier or motor output behind its filter, which normally leaves on wires"
         elif any(p.net in driven for p in fp.pads):
             guess, why = "cable", "carries amplifier or motor outputs, which normally leave on wires"
         elif BOARD_TO_BOARD_HINT.search(text):

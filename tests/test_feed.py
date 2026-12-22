@@ -116,14 +116,14 @@ def test_a_moved_part_gives_a_block_with_its_edit_and_its_result(base):
     out, counted = blocks(base(BOARD), base(swap(BOARD, C1_FAR)))
     assert len(out) == 1
     lines = out[0].splitlines()
-    assert lines[0] == 'b:1 PART C1 "100n" moved 15.0 mm right, to (30.0, 25.0); no trace of its nets near it changed' and lines[1].startswith('  ~ footprint C1 "100n" at (15,25) -> (30,25)')
-    assert lines[2].startswith("  WORSE f:") and 'decoupling U1 "/3v3": 12.9 -> 25.6 mm, limit 5' in lines[2]
+    assert lines[0] == 'b:1 PART C1 "100n" moved 15.0 mm right, to (30.0, 25.0); no trace of its nets near it was moved or redrawn' and lines[1].startswith('  ~ footprint C1 "100n" at (15,25) -> (30,25)')
+    assert lines[2].startswith("  WORSE f:") and 'decoupling U1 "/3v3": 12.9 -> 25.6 mm, limit 5 (pin to' in lines[2]
     assert "unchanged" in counted
 
 
 def test_a_small_move_is_only_counted(base):
     out, counted = blocks(base(BOARD), base(swap(BOARD, ("(at 15 25 90)", "(at 15.08 25 90)"))))
-    assert out == [] and counted.startswith("1 part change")
+    assert out == [] and counted.startswith("1 part change [C1 moved 0.08 mm right")
 
 
 def test_a_rerouted_clock_lists_its_edits_and_is_no_concern(base):
@@ -242,7 +242,7 @@ def test_small_changes_add_up(base):
     a, b, c = base(BOARD), base(swap(BOARD, ("(at 15 25 90)", "(at 15.08 25 90)"))), base(swap(BOARD, ("(at 15 25 90)", "(at 15.6 25 90)")))
     f = Feed()
     full(f, a)
-    assert save(f, b) == [] and f.state["p"]["counted"].startswith("1 part change (detail b:1)")
+    assert save(f, b) == [] and f.state["p"]["counted"].endswith("(detail b:1)")
     assert "~ footprint C1" in "\n".join(f.blocks[1]["full"])
     full(f, b)
     assert len(save(f, c)) == 1
@@ -259,7 +259,7 @@ def test_outdated_fills_hold_the_plane_results_and_a_refill_releases_them(base):
     full(f, covered)
     assert f.state["p"]["fills_stale"] and f.marks["p"].held
     now = save(f, refilled)
-    assert len(now) == 1 and now[0].startswith("The zone fills are current again.") and "1 zone refilled" in f.state["p"]["counted"]
+    assert len(now) == 1 and now[0].startswith("No copper lies in another net's fill any more") and "1 zone refilled" in f.state["p"]["counted"]
     text = "\n".join(full(f, refilled))
     assert "RESULTS held until the refill" in text and "WORSE" in text and "plane gaps" in text  # compared with the version whose fills were good
 
@@ -418,3 +418,25 @@ def test_the_pointer_is_a_line_and_changes_nothing_else(client):
     client.post("/api/pointer", json={"id": f"f:{fid}", "show": False})
     assert client.get("/api/status").json()["pointer"]["n"] == 1 and client.get("/api/analysis").json() == was
     assert client.post("/api/pointer", json={"id": "f:nope"}).status_code == 404
+
+
+# ---- the advisor's own fixes --------------------------------------------------------------------
+
+
+def test_a_fix_the_user_applied_is_named_and_what_came_of_it(base, monkeypatch):
+    """The advisor's own record of a batch turns counted vias into one message; a roll back is told as one."""
+    via = '  (via (at {0} 2) (size 0.6) (drill 0.3) (layers "F.Cu" "B.Cu") (net 1) (uuid "fix{0}"))\n'
+    record = {"target": "board", "vias": ["fix3", "fix4"], "zones": {}, "track_edits": [], "group": "g", "rolled_back": None,
+              "findings": [{"id": "abc", "title": "GND pours overlap", "metric": "farthest from a via", "before": 31.2, "after": 21.4, "unit": "mm"}]}
+    monkeypatch.setattr(fd, "written", lambda path: (record,))
+    plain, done = base(BOARD), base(swap(BOARD, ("  (gr_rect", via.format(3) + via.format(4) + "  (gr_rect")))
+    out, counted = blocks(plain, done)
+    assert out[0].startswith("b:1 THE USER APPLIED THE ADVISOR'S fix f:abc, on the page: 2 vias written") and "31.2 -> 21.4 mm" in out[0] and "ground via" not in counted
+    record["rolled_back"] = {"at": 1}
+    out, _ = blocks(done, plain)
+    assert out[0].startswith("b:1 THE USER ROLLED BACK THE ADVISOR'S fix f:abc") and "2 vias gone" in out[0]
+
+
+def test_another_value_is_never_a_small_change(base):
+    out, _ = blocks(base(BOARD), base(swap(BOARD, ('"Value" "100n"', '"Value" "0"'))))
+    assert len(out) == 1 and 'PART C1' in out[0] and 'value "100n" -> ' in out[0]

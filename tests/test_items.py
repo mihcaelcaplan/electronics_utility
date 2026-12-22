@@ -9,7 +9,7 @@ from collections import Counter
 import pytest
 
 from emc_advisor import sexpr as sx
-from emc_advisor.items import Reader, apply_fields, edits, lines
+from emc_advisor.items import Edit, Reader, apply_fields, edits, fields, lines
 
 from .test_compare import BOARD
 
@@ -109,3 +109,16 @@ def test_net_classes_and_rules_of_the_project_are_items():
     es, _ = edits(a, b)
     text = [t for t, _ in lines(es)]
     assert applied(a, es) == b.multiset() and '~ netclass "Default": clearance 0.2 -> 0.25' in text and any(t.startswith('+ (netclass_pattern "/C*"') for t in text)
+
+
+def test_ids_are_counted_and_never_printed():
+    ids = [f"{i:08x}-0000-4000-8000-000000000000" for i in range(80)]
+
+    def group(n):
+        return ("group", ("mine",), (("members", tuple(ids[:n]), ()),))
+
+    for long in (False, True):
+        for e in (Edit("+", "group", None, group(80)), Edit("~", "group", group(3), group(80), fields(group(3), group(80)))):
+            text = lines([e], long)[0][0]
+            assert "0000-4000" not in text and len(text) < 200
+    assert "80_items" in lines([Edit("+", "group", None, group(80))], True)[0][0]

@@ -100,7 +100,8 @@ export interface Preview {
   tracks: NewTrack[];
   variants: Variant[];
   chosen: number;
-  unplaced: { uuid: string; at: [number, number]; reason: string }[];
+  unplaced: { uuid: string; at: [number, number]; reason: string; area_mm2?: number; blocked_by?: { kind: string; layer: string; net: string; part: string; uuid: string; missing_mm: number }[]; only_pours?: boolean }[]; // only_pours: a via is possible there if those pours give way
+  also?: { metric_name: string; before: number; after: number; unit: string } | null; // stitching: the other of its two numbers
   metric_name: string;
   before: number;
   after: number;

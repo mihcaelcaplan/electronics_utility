@@ -65,6 +65,11 @@ def test_what_an_edit_cut_apart_is_said(tmp_path):
 def test_a_trace_over_another_net_overlaps_it(tmp_path):
     _, f = board(tmp_path, BOARD.replace('(end 12 7)', '(end 12 4)'))
     assert 'OVERLAPS the copper of "/DATA_one"' in f.of_net("/CLK", f.tracks["/CLK"])
+    g = Facts(f.ctx, {"loops": []}, was=f.board)
+    assert ", at (" in f.of_net("/CLK", f.tracks["/CLK"]) and "as before" in g.of_net("/CLK", g.tracks["/CLK"])
+    (tmp_path / "old").mkdir()
+    g = Facts(f.ctx, {"loops": []}, was=board(tmp_path / "old")[1].board)
+    assert "NEW with this edit" in g.of_net("/CLK", g.tracks["/CLK"])
 
 
 def test_a_part_moved_off_its_trace_says_which_pads_are_bare(tmp_path):

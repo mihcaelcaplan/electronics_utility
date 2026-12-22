@@ -18,6 +18,10 @@ class KiCadUnavailable(RuntimeError):
     pass
 
 
+class KiCadBusy(KiCadUnavailable):
+    """The user is routing, dragging or in a dialog: KiCad takes no call then."""
+
+
 def _connect(timeout_ms: int = 1500):
     try:
         from kipy import KiCad
@@ -175,6 +179,79 @@ def select(board_path: str, uuids: list[str], zoom: bool = True) -> dict:
     return {"selected": len(items), "requested": len(set(uuids)), "zoomed": zoomed}
 
 
+class _Id:
+    """All that KiCad needs of an item to select it."""
+
+    def __init__(self, uuid: str) -> None:
+        self.id = _ids([uuid])[0]
+
+
+def _now(call):
+    """One call for an agent: it never waits for a busy user."""
+    try:
+        return call()
+    except Exception as e:
+        if "busy" in str(e).lower():
+            raise KiCadBusy("the user is in the middle of something in KiCad (routing, dragging, a dialog, or an item with edit handles), so nothing was touched") from e
+        if isinstance(e, KiCadUnavailable):
+            raise
+        raise KiCadUnavailable(f"KiCad did not take it ({type(e).__name__})") from e
+
+
+def open_board(board_path: str):
+    """The board as KiCad has it open; KiCadBusy while a tool or a dialog is active. KiCad 9 answers many questions then as well (its layers, its
+    selection, the whole board), so it is asked for something that it does refuse: the outline of no item at all."""
+    board = _now(lambda: _board_for(board_path))
+    _now(lambda: board.get_item_bounding_box([]))
+    return board
+
+
+def _done(kicad, action: str) -> bool:
+    """Run a KiCad action; False if KiCad does not know it (it says so in the answer, not with an error)."""
+    from kipy.proto.common.commands import editor_commands_pb2 as ec
+
+    r = _now(lambda: kicad.run_action(action))
+    return getattr(r, "status", None) == ec.RunActionStatus.RAS_OK
+
+
+def look(board_path: str) -> dict:
+    """The view as it is: visible layers, active layer, the uuids of the selection. KiCad does not tell where it is zoomed."""
+    board = open_board(board_path)
+    return {"layers": [int(x) for x in _now(board.get_visible_layers)], "active": int(_now(board.get_active_layer)), "selection": [i.id.value for i in _now(board.get_selection)]}
+
+
+def show(board_path: str, select: list[str] | None, frame: list[str], whole: bool, layers: list[int] | None, active: int | str, highlight: bool, selection: list[str], front: bool, clear: bool = False) -> dict:
+    """Only the view: layers, zoom, highlight, selection. ``frame``: items to zoom to; ``select``: what is selected at the end, or None or [] to
+    keep ``selection``, what the user had. No commit, no item is made or changed."""
+    kicad = _now(lambda: _connect(timeout_ms=10000))
+    board = _now(lambda: _board_for(board_path))
+    out = {"zoomed": False, "selected": 0, "asked": len(select or []), "highlighted": False, "layers_set": layers is not None, "active_set": active != "", "front": False}
+    if layers is not None:
+        _now(lambda: board.set_visible_layers(layers))
+    if active != "":
+        _now(lambda: board.set_active_layer(active if isinstance(active, int) else layer_id(active)))
+    if clear:
+        _done(kicad, CLEAR_HIGHLIGHT_ACTIONS[0])
+    if whole:
+        out["zoomed"] = _done(kicad, "common.Control.zoomFitObjects")
+    if frame or select is not None:
+        final = select or selection
+        try:
+            if frame:
+                _now(board.clear_selection)
+                got = _now(lambda: board.add_to_selection([_Id(u) for u in frame]))
+                out["zoomed"] = bool(got) and _done(kicad, ZOOM_ACTIONS[0])
+        finally:  # whatever happened, the user does not keep our helpers selected
+            _now(board.clear_selection)
+            got = _now(lambda: board.add_to_selection([_Id(u) for u in final])) if final else []
+        out["selected"] = len(got)
+        if highlight and got:
+            out["highlighted"] = _done(kicad, HIGHLIGHT_ACTIONS[0])
+    if front:
+        out["front"] = bring_to_front()
+    return out | {k: v for k, v in zip(("layers", "active"), ([int(x) for x in _now(board.get_visible_layers)], int(_now(board.get_active_layer))))}
+
+
 GUIDE_LAYER = "BL_Cmts_User"  # User.Comments: never fabricated
 
 
@@ -229,6 +306,11 @@ def _board_for(board_path: str):
 
 HIGHLIGHT_ACTIONS = ("pcbnew.EditorControl.highlightNetSelection",)
 CLEAR_HIGHLIGHT_ACTIONS = ("pcbnew.EditorControl.clearHighlight",)
+
+
+def layer_id(name: str) -> int:
+    """AttributeError: no such layer."""
+    return int(_layer_id(name))
 
 
 def _layer_id(name: str):

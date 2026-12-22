@@ -371,11 +371,22 @@ def test_a_refused_board_says_why_in_plain_words(client, tmp_path, monkeypatch):
     r = client.post("/api/open", json={"path": str(old)})
     assert r.status_code == 422 and r.json()["detail"].startswith("old.kicad_pcb was saved by KiCad 5 or older")
     # named when the server starts: it still starts, and the page can say what happened
+    import signal
+
     import uvicorn
 
+    def no_loop(self, sockets=None):  # the start itself runs, only the waiting for requests does not
+        self.started = True
+
     monkeypatch.setattr(server, "state", server.State())
-    monkeypatch.setattr(uvicorn, "run", lambda *a, **k: None)
-    server.run(str(old))
+    monkeypatch.setattr(uvicorn.Server, "run", no_loop)
+    monkeypatch.setattr(server.kicad_run, "sweep", lambda *a, **k: None)
+    before = {x: signal.getsignal(x) for x in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+    try:
+        server.run(str(old))
+    finally:
+        for x, h in before.items():
+            signal.signal(x, h)
     s = client.get("/api/status").json()
     assert s["open"] is False and "KiCad 5 or older" in s["refused"]["reason"]
 

@@ -175,8 +175,10 @@ def test_copies_of_a_block_take_one_place_and_say_which_they_are(tmp_path, chs):
     slot = {"In1.Cu": [("GND", [(1, 1, 28, 39), (32, 1, 59, 39)])], "In2.Cu": [GND]}
     segs = [("seg", "F.Cu", f"/{ch}/SPI_SCK", (10, 6 + 6 * i), (50, 6 + 6 * i)) for i, ch in enumerate(chs, 1)] + [("seg", "F.Cu", f"/{chs[0]}/SPI_MOSI", (10, 30), (50, 30))]
     fs = findings(make(tmp_path, C4, slot, [*segs, FAR]), "return_gap")
-    shown = [f for f in fs if not f["folded"]]
-    assert len(fs) == 4 and sorted(f["title"].split(" crosses")[0].split("/")[-1] for f in shown) == ["SPI_MOSI", "SPI_SCK"]
+    shown, = [f for f in fs if not f["folded"]]
+    # SPI_MOSI crosses the same opening 6 mm from the last copy: one hole, one place, and it is named inside
+    assert len(fs) == 4 and {m["id"] for m in shown["group"]["members"]} == {f["id"] for f in fs}
+    assert "SPI_MOSI: 4 mm" in shown["group"]["title"] and "SPI_MOSI: 4 mm" in shown["group"]["note"]  # one of its name, so without its sheet
     sck = [f for f in fs if "SPI_SCK" in f["title"]]
     assert {f["title"].split(" crosses")[0] for f in sck} == {f"{ch}/SPI_SCK" for ch in chs}
     assert {f["merged_into"] for f in sck if f["folded"]} == {next(f["id"] for f in sck if not f["folded"])}

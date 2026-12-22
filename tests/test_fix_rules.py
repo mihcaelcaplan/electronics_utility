@@ -208,7 +208,7 @@ def test_the_same_error_after_a_replacement_costs_two_runs_and_keeps_the_place_c
     assert spot == lost_spoke.vias[23].at and "avoid" not in r[lost_spoke.vias[23].key]
     lost_spoke.runs.clear()
     r = lost_spoke.check(again={what: [spot]})
-    assert lost_spoke.blamed(r) == [23] and len(lost_spoke.runs) == 3 and r[lost_spoke.vias[23].key]["avoid"][:2] == spot
+    assert lost_spoke.blamed(r) == [23] and len(lost_spoke.runs) == 3 and r[lost_spoke.vias[23].key]["avoid"][0].contains(Point(spot))
 
 
 def test_a_cause_that_is_not_found_in_time_is_no_verdict(lost_spoke):
@@ -231,10 +231,30 @@ def test_a_near_change_is_replaced_first_and_not_blamed_twice(lost_spoke):
     assert lost_spoke.blamed(lost_spoke.check(again={what: []})) == [23]
 
 
+def test_the_whole_loose_piece_is_kept_clear_and_nothing_else(tmp_path, monkeypatch):
+    """kicad-multichannel-unrouted: any via in a 33 mm² island beside C2 ties it to ground, 1.5 mm away as well."""
+    from types import SimpleNamespace
+
+    from shapely.geometry import box
+
+    from emc_advisor import board as board_mod
+
+    island, main = box(10, 10, 20, 13), box(30, 0, 80, 40)
+    z = SimpleNamespace(net="GND", fills={"F.Cu": [island, main], "In1.Cu": [box(0, 0, 80, 40)]})
+    monkeypatch.setattr(board_mod, "load_board", lambda *_: SimpleNamespace(copper_layers=["F.Cu", "In1.Cu"], zones=[z]))
+    err = [{"description": "Thermal relief", "items": [{"description": "Zone [GND] on F.Cu"}, {"description": "PTH pad 2 [GND] of C2"}]}]
+    shape, why = drc._keep_clear(tmp_path, gnd(11, 11), err, [gnd(40, 20)])
+    assert shape.contains(Point(19.5, 12.5)) and shape.contains(Point(20.2, 11)) and not shape.contains(Point(21, 11)) and not shape.contains(Point(40, 20))
+    assert "30 mm² piece of GND copper" in why and "Thermal relief" in why
+    for via, others in ((gnd(40, 20), []), (gnd(11, 11), [gnd(18, 11)])):  # the main pour; a piece where another new via did no harm
+        shape, why = drc._keep_clear(tmp_path, via, err, others)
+        assert shape.area < 7.1 and "within 1.5 mm" in why
+
+
 def test_a_place_to_keep_clear_rejects_every_via_there():
     from emc_advisor.fixes import Rejected
 
-    r = Rejected({"k"}, [(10, 10, 1.5)])
+    r = Rejected({"k"}, [(Point(10, 10).buffer(1.5), "because")])
     for s in (r, r | {"x"}):
         assert "k" in s and gnd(10.9, 10.9).key in s and gnd(11.2, 11.2).key not in s and gnd(-10, 10).key not in s
         assert NewTrack((10, 10), (11, 10), 0.3, "F.Cu", "GND").key not in s and "zone:u:F.Cu:abc" not in s

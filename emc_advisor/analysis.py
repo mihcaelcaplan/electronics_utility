@@ -90,7 +90,9 @@ def _finding_out(f: Finding, plans: dict, setup: Setup, skipped: set[str], held:
     if plan is not None and not plan.empty:
         d["fix_kind"] = "preview"
     elif plan is not None:
-        d["fix"] += " No legal spot was found for one automatically: " + "; ".join(sorted({u["reason"] for u in plan.unplaced}))[:300]
+        little = f.extra.get("too_little")
+        d["fix"] += (f" No automatic fix is offered: {little}. " if little else " No fix is offered automatically: ") + "; ".join(
+            list(dict.fromkeys(u["reason"] for u in plan.unplaced))[:3] or ["no spot was found for a via"])
     if f.id in setup.waivers:
         d["decision"], d["waiver"] = "waived", setup.waivers[f.id]
     elif f.id in setup.accepted:

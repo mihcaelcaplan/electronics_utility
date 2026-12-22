@@ -9,6 +9,7 @@ import json
 import math
 import os
 import re
+import signal
 import threading
 import time
 import uuid
@@ -712,7 +713,7 @@ state = State()
 
 # reads, and calls that only act on KiCad: fine while a batch is being written
 DURING_WRITE = ("/api/loops/detail", "/api/loops/validate", "/api/loops/try", "/api/moves/pick", "/api/moves/preview", "/api/moves/dropped/seen", "/api/fix/via/try", "/api/kicad/select", "/api/kicad/view/restore",
-                "/api/feed/local", "/api/pointer", "/api/check/cancel")
+                "/api/feed/local", "/api/pointer", "/api/view", "/api/view/shown", "/api/check/cancel")
 ANY_BOARD = ("/api/open", "/api/status", "/api/projects")
 
 
@@ -2286,6 +2287,8 @@ def run(board: str | None, host: str = "127.0.0.1", port: int = 8765) -> None:
 
     if host not in ("127.0.0.1", "localhost", "::1"):
         raise SystemExit("refusing to bind outside localhost: design files never leave the machine")
+    kicad_run.on_signals()
+    threading.Thread(target=kicad_run.sweep, daemon=True).start()
     if board:
         try:
             state.open(board)
@@ -2296,4 +2299,18 @@ def run(board: str | None, host: str = "127.0.0.1", port: int = 8765) -> None:
     if not WEB_DIST.exists():
         print("web view not built yet: run `npm run build` in tools/emc-advisor/web (API still available)")
     print(f"EMC advisor on http://{host}:{port}")
-    uvicorn.run(app, host=host, port=port, log_level="warning")
+
+    class Server(uvicorn.Server):
+        def handle_exit(self, sig, frame) -> None:  # it then waits for open requests: a KiCad in one of them must not go on
+            kicad_run.end_all()
+            super().handle_exit(sig, frame)
+
+    server = Server(uvicorn.Config(app, host=host, port=port, log_level="warning"))
+    if signal.getsignal(signal.SIGHUP) is not signal.SIG_IGN:
+        signal.signal(signal.SIGHUP, server.handle_exit)  # uvicorn itself only listens to the other two
+    try:
+        server.run()
+    except KeyboardInterrupt:
+        pass
+    if not server.started:
+        raise SystemExit(3)

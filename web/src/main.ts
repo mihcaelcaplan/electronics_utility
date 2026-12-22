@@ -1,3 +1,4 @@
+import { Cowork } from "./cowork";
 import "./style.css";
 import { api, conn, kicadRefill, moveApi, partsApi, type DroppedMove, type Handoff, type PartsChoice } from "./api";
 import { inUse, setHtml, shortcutsOff } from "./live";
@@ -214,7 +215,7 @@ async function adopt(a: Analysis): Promise<void> {
     const f = a.findings.find((x) => !x.merged_into && !!group && x.group?.id === group) ?? rowOf(a, selected);
     selected = f?.id ?? null;
     if (member && !(f && membersOf(a, f).some((x) => x.id === member))) member = null;
-    view.setFinding(onBoard());
+    if (!loopScreen.active) view.setFinding(onBoard()); // the loop screen has the board to itself
   }
 }
 
@@ -231,6 +232,7 @@ function onBoard(): Finding | null {
 
 /** Start over with another board (or the first one). */
 async function showBoard(a: Analysis): Promise<void> {
+  cowork.forget();
   if (setupFlow.active) setupFlow.close();
   if (!$("batchView").hidden) showBatch(false);
   if (loopScreen.active) showLoops(false);
@@ -781,7 +783,7 @@ function previewBlock(f: Finding): string {
   const fab = analysis!.fab.fab ?? "";
   const old = tooOld();
   const unplacedNote = (u: { reason: string }) =>
-    p.kind === "return_via" ? `one signal via has no legal spot: ${u.reason}` : u.reason;
+    p.kind === "return_via" ? `one signal via gets none: ${u.reason}` : u.reason;
   const notes = [
     ...new Set(p.vias.filter((v) => v.note).map((v) => v.note)),
     ...[...new Set(p.unplaced.map(unplacedNote))],
@@ -819,6 +821,7 @@ function previewBlock(f: Finding): string {
       <div class="ba">
         <span class="muted">${esc(p.metric_name)}</span>
         <b class="before">${fmtNum(p.before)} ${esc(p.unit)}</b><span class="arrow">→</span><b class="${improved && !over ? "after" : over ? "warn-text" : ""}">${fmtNum(p.after)} ${esc(p.unit)}</b>
+        ${p.also ? `<span class="muted">${esc(p.also.metric_name)} ${fmtNum(p.also.before)} → ${fmtNum(p.also.after)} ${esc(p.also.unit)}</span>` : ""}
         ${over ? `<span class="tag warn">still above ${fmtNum(f.threshold)}</span>` : ""}
         <span class="seg-group"><button class="seg ${showBefore ? "on" : ""}" data-act="before">Before</button><button class="seg ${showBefore ? "" : "on"}" data-act="after">After</button><kbd>b</kbd></span>
       </div>
@@ -1004,7 +1007,7 @@ function renderDismissed() {
 }
 
 function updateGhosts() {
-  if (!analysis) return view.setGhosts([]);
+  if (!analysis || loopScreen.active) return view.setGhosts([]);
   const g: BoardView["ghosts"] = [];
   const tracks: BoardView["ghostTracks"] = [];
   const trims: BoardView["trims"] = [];
@@ -1197,7 +1200,7 @@ function select(id: string | null, zoom = false) {
 
 // ---- hand-off: reroute in KiCad, pick the result up when it is saved --------------------------
 
-type HandoffState = { label: string; check?: string; key?: string; metric?: number; unit?: string; r: Handoff; result?: string; good?: boolean };
+type HandoffState = { label: string; check?: string; key?: string; metric?: number; area?: number; unit?: string; r: Handoff; result?: string; good?: boolean };
 let handoff: HandoffState | null = null;
 
 let kicadOff = "Checking whether KiCad has this board open…"; // why KiCad cannot act on this board; "" if it can
@@ -1235,6 +1238,7 @@ async function rerouteInKiCad(o: { finding?: Finding; uuids?: string[]; ripUp: b
       check: o.finding?.check,
       key: o.finding?.key,
       metric: o.finding?.metric_value,
+      area: o.finding?.extra?.far_mm2 as number | undefined,
       unit: o.finding?.metric_unit,
       r,
     };
@@ -1301,8 +1305,10 @@ function handoffResult() {
       h.result = `<b class="good-text">Resolved</b>: the finding is gone (was ${h.metric}${u}).`;
       h.good = true;
     } else {
-      const better = (h.metric ?? 0) > f.metric_value + 1e-9;
-      h.result = `${esc(f.metric_name)}: ${h.metric}${u} → <b class="${better ? "good-text" : "warn-text"}">${f.metric_value}${u}</b>${better ? "" : " (not better yet: keep going and save again)"}`;
+      const area = f.extra?.far_mm2 as number | undefined; // stitching: less badly tied ground counts too, if the farthest spot is no worse
+      const less = h.area != null && area != null && area < h.area && f.metric_value <= (h.metric ?? 0) + 0.1;
+      const better = less || (h.metric ?? 0) > f.metric_value + 1e-9;
+      h.result = `${less ? `Ground far from a via: ${h.area} mm² → <b class="good-text">${area} mm²</b>. ` : ""}${esc(f.metric_name)}: ${h.metric}${u} → <b class="${better ? "good-text" : "warn-text"}">${f.metric_value}${u}</b>${better ? "" : " (not better yet: keep going and save again)"}`;
       h.good = better;
     }
   } else {
@@ -1654,7 +1660,7 @@ function setSync(s: Sync, why = "") {
 function renderSync() {
   const pill = $("syncPill");
   if (!analysis && sync !== "offline") return (pill.hidden = true);
-  pill.hidden = false;
+  pill.hidden = $("followBox").hidden = false;
   if (inUse(pill, renderSync)) return;
   const at = analysis ? new Date(analysis.analysed_at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
   const auto = ` <label class="auto" title="Re-analyse by itself when the board file changes"><input type="checkbox" id="autoBox" ${autoReanalyse ? "checked" : ""}/> auto</label>`;
@@ -1710,6 +1716,77 @@ async function reanalyse() {
   }
 }
 
+// ---- Claude shows something ----------------------------------------------------------------
+
+const cowork = new Cowork(
+  {
+    view,
+    findings: () => analysis?.findings ?? [],
+    hasLoop: async (id) => {
+      await loopScreen.refresh();
+      return loopScreen.has(id);
+    },
+    copper: () => analysis?.board.copper_layers ?? [],
+    ready: () => !!analysis && !loading && $("switched").hidden,
+    open: () =>
+      document.querySelector("dialog[open], .blocking:not([hidden])") || !$("kicadPop").hidden
+        ? "a dialog is open"
+        : setupFlow.active
+          ? "the setup is open"
+          : !$("batchView").hidden
+            ? "the batch is open"
+            : moves.tool !== "view"
+              ? "a move is open"
+              : waiving
+                ? "a waiver is being written"
+                : answering
+                  ? "an answer is being worked out"
+                  : "",
+    loopOpen: () => (loopScreen.active ? (loopScreen.at ?? "") : null),
+    clear: () => {
+      if (setupFlow.active) setupFlow.close();
+      if (!$("batchView").hidden) showBatch(false);
+      if (moves.tool !== "view") moves.setTool("view");
+      if (loopScreen.active) showLoops(false);
+    },
+    select: (id) => select(id),
+    shape: onBoard,
+    preview: (before) => {
+      const f = current();
+      if (!f?.preview) return false;
+      showBefore = before;
+      updateGhosts();
+      renderFindings();
+      return true;
+    },
+    loop: (id) => (loopScreen.active ? loopScreen.open(id) : showLoops(true, id)),
+    layersChanged: () => {
+      renderLayerBar();
+      renderPointer(lastStatus);
+    },
+    remember: () => {
+      const was = { selected, member, showBefore, openNoteType, scrolledTo, loop: loopScreen.active ? loopScreen.at : undefined, top: document.querySelector(".panel")!.scrollTop };
+      return () => {
+        if (loopScreen.active && was.loop === undefined) showLoops(false);
+        const at = analysis && was.selected ? rowOf(analysis, was.selected) : null; // it may be gone since
+        ({ showBefore, openNoteType } = was);
+        waiving = null;
+        selected = at?.id ?? null;
+        member = at ? was.member : null;
+        scrolledTo = selected; // the panel goes back to where it was, not to the card
+        if (was.loop !== undefined) showLoops(true, was.loop ?? undefined);
+        else view.setFinding(onBoard());
+        renderFindings();
+        updateGhosts();
+        changes.render();
+        document.querySelector(".panel")!.scrollTop = was.top;
+      };
+    },
+  },
+  $("claudeLine"),
+  [$<HTMLInputElement>("followTop"), $<HTMLInputElement>("followLine")],
+);
+
 /** Ask the server where things stand, and catch up. */
 let pointer: Pointer | null = null;
 const pointersClosed = new Set<string>(); // session and number of those you dismissed
@@ -1724,7 +1801,7 @@ function renderPointer(s: Status) {
     if (label.textContent !== a) label.textContent = a;
     if (note.textContent !== b) note.textContent = b;
   }
-  el.hidden = !pointer;
+  el.hidden = !pointer || cowork.showing; // one line at a time
 }
 
 $("agentLine").addEventListener("click", (e) => {

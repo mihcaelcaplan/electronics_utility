@@ -407,8 +407,21 @@ def name(c: tuple) -> str:
 VIA, TRACK = {"at", "size", "drill", "layers", "net"}, {"start", "mid", "end", "width", "layer", "net"}
 
 
+UUID = re.compile(r"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
+
+
+def _no_ids(x: tuple) -> tuple:
+    """Names of an item, or an item, with ids as a count: they say nothing to a reader, and a group has one for every member."""
+    if len(x) == 3 and isinstance(x[0], str) and isinstance(x[1], tuple) and isinstance(x[2], tuple):
+        return x[0], _no_ids(x[1]), tuple(map(_no_ids, x[2]))
+    rest = tuple(_no_ids(a) if isinstance(a, tuple) else a for a in x if not (isinstance(a, str) and UUID.fullmatch(a)))
+    n = len(x) - len(rest)
+    return rest + ((f"{n}_item{'s' if n > 1 else ''}",) if n else ())
+
+
 def whole(c: tuple, long: bool = False) -> str:
     """An added or removed item."""
+    c = _no_ids(c)
     k = c[0]
     if k == "via":
         return f"{name(c)} {_xy(atoms(c, 'at'))} {_drilled(c)}{_extras(c, VIA, long)}"
@@ -426,6 +439,7 @@ def whole(c: tuple, long: bool = False) -> str:
 
 
 def _value(v, long: bool) -> str:
+    v = _no_ids(v)
     if len(v) == 3 and isinstance(v[0], str) and isinstance(v[1], tuple):
         return lisp(v, 10**9 if long else 100)
     return " ".join(_word(a) if isinstance(a, str) else lisp(a, 10**9 if long else 60) for a in v) or "nothing"

@@ -260,3 +260,66 @@ def test_the_same_parts_numbered_as_chips_are_listed_and_never_closed_through_th
     items = [(i[0], {"Q1": "U11", "Q2": "U12"}.get(i[1], i[1]), *i[2:]) for i in items]
     v = see(tmp_path, items)
     assert not v.loops and "U12" in {s["ref"] for s in v.skipped}
+
+
+# ---- rectifiers: when the winding is in the fast loop, and when it is not ---------------------------------------
+
+
+def secondary(b, *items):
+    """A transformer switched by Q1; its secondary runs from W1 to the net ``b``."""
+    t = part("T1", (30, 15), (0, 0, "+12V", "AA"), (0, 4, "DR", "AB"), (8, 0, "W1", "SA"), (8, 4, b, "SB"), value="TRAFO", lib="Transformer:EE16")
+    return [t, nfet("Q1", (24, 19), "DR", "G", "GND"), cap("C1", (24, 13), "+12V", "GND"), *items]
+
+
+def rectifier_loops(tmp_path, items):
+    return {l.owner: l for l in see(tmp_path, items).loops if l.kind == "flyback-secondary"}
+
+
+def through(l):
+    return list(dict.fromkeys(p.footprint for p in l.ring))
+
+
+def dio(ref, at, a, k):
+    return part(ref, at, (0, 0, k, "K"), (2, 0, a, "A"), value="SS34", lib="Diode_SMD:D_SMB")
+
+
+UP, DOWN = dio("D1", (42, 14), "W1", "VOUT"), dio("D2", (42, 18), "GND", "W1")
+
+
+def test_a_doubler_closes_through_both_diodes_and_both_capacitors(tmp_path):
+    l, = rectifier_loops(tmp_path, secondary("MID", UP, DOWN, cap("C2", (47, 14), "VOUT", "MID"), cap("C3", (47, 18), "MID", "GND"))).values()
+    assert through(l) == ["C2", "D1", "D2", "C3"] and not l.missing and not l.scored
+
+
+def test_one_capacitor_across_the_output_closes_it_if_that_is_shorter(tmp_path):
+    split = [cap("C2", (47, 9), "VOUT", "MID"), cap("C3", (47, 23), "MID", "GND")]
+    l, = rectifier_loops(tmp_path, secondary("MID", UP, DOWN, *split, cap("C4", (46, 16), "VOUT", "GND"))).values()
+    assert through(l) == ["C4", "D1", "D2"]
+
+
+def test_a_negative_output_of_two_diodes(tmp_path):
+    l, = rectifier_loops(tmp_path, secondary("MID", dio("D1", (42, 14), "VNEG", "W1"), dio("D2", (42, 18), "W1", "GND"), cap("C2", (47, 14), "VNEG", "MID"), cap("C3", (47, 18), "MID", "GND"))).values()
+    assert "T1" not in through(l) and {"D1", "D2"} < set(through(l))
+
+
+def test_a_full_bridge_rectifier_leaves_the_winding_out(tmp_path):
+    v = rectifier_loops(tmp_path, secondary("W2", UP, DOWN, dio("D3", (42, 22), "W2", "VOUT"), dio("D4", (42, 26), "GND", "W2"), cap("C2", (47, 18), "VOUT", "GND")))
+    assert {o: set(through(l)) for o, l in v.items()} == {"D1": {"C2", "D1", "D2"}, "D3": {"C2", "D3", "D4"}}
+
+
+@pytest.mark.parametrize("more", [
+    [],  # a flyback
+    [part("R5", (38, 10), (0, 0, "W1"), (1, 0, "SN"), value="10", lib="x:R_0805"), cap("C5", (40, 10), "SN", "GND", "1nF")],  # with a snubber
+    [part("D2", (42, 18), (0, 0, "W1", "K"), (2, 0, "GND", "A"), value="SMBJ24A", lib="x:SMB")],  # with a clamp
+    [dio("D2", (42, 18), "W1", "VOUT")],  # with a second diode side by side
+])
+def test_in_a_flyback_the_winding_stays_in_the_loop(tmp_path, more):
+    v = rectifier_loops(tmp_path, secondary("GND", UP, *more, cap("C2", (47, 15), "VOUT", "GND")))
+    assert v and all("T1" in through(l) for l in v.values())
+
+
+def test_in_a_forward_converter_the_winding_stays_in_the_loop(tmp_path):
+    # the second diode sits behind the first, on the inductor's side, not on the winding
+    items = secondary("GND", dio("D1", (42, 14), "W1", "SW2"), dio("D2", (46, 18), "GND", "SW2"), coil("L1", (50, 12), "SW2", "VOUT"), cap("C2", (56, 14), "VOUT", "GND"))
+    v = L.find_loops(context(board(tmp_path, items)))
+    assert not any({"D1", "D2"} <= set(through(l)) and "T1" not in through(l) for l in v.loops)

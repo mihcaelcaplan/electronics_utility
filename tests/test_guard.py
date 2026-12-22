@@ -134,6 +134,73 @@ def test_a_net_whose_worst_via_has_no_room_is_not_offered_a_via_elsewhere(tmp_pa
     assert "No automatic fix is offered" in f["fix"]
 
 
+def _walled(tmp_path, planes):
+    """Four grounds; a supply pour on In2.Cu keeps vias out of what it covers."""
+    return make(tmp_path, C4, {"F.Cu": [GND], "In1.Cu": [GND], "In2.Cu": [("+3V3", planes)], "B.Cu": [GND]}, [FAR, *(("via", "GND", (15.3, y)) for y in (3, 11, 20, 29, 37))])
+
+
+def _stitch(path):
+    f, = [f for f in analyse(path)[1]["findings"] if f["check"] == "stitching"]
+    return f
+
+
+def test_stitching_may_only_shrink_the_area_when_the_worst_spot_is_blocked(tmp_path):
+    """A board after its first 80 vias: a supply pour covers the farthest spot, and 1883 mm² beside it stayed as they were."""
+    path = _walled(tmp_path, [(16, 1, 59, 39)])  # all but the left side
+    f = _stitch(path)
+    p = f["preview"]
+    far = lambda f: int(re.search(r"with (\d+) mm²", f["title"])[1])  # noqa: E731
+    assert (p["metric_name"], p["unit"], p["before"]) == ("ground more than 5 mm from a via", "mm²", far(f))
+    assert "The farthest spot is still" in p["summary"] and f"{p['after']} mm²" in p["summary"]
+    assert p["before"] - p["after"] >= 5 * len(p["vias"])  # no via for next to nothing
+    assert p["also"]["before"] == f["metric_value"] and p["also"]["after"] == pytest.approx(f["metric_value"], abs=0.1) and p["also"]["unit"] == "mm"
+    again = _stitch(apply(path, f))
+    assert far(again) == pytest.approx(p["after"], abs=2) and again["preview"] is None  # what is left is blocked
+    b = again["extra"]["blocked"][0]
+    assert b["area_mm2"] > 50 and b["at"][0] > 15 and [(x["kind"], x["layer"], x["net"]) for x in b["blocked_by"]] == [("pour", "In2.Cu", "+3V3")]
+    assert b["blocked_by"][0]["missing_mm"] > 0.3 and "none fits here without cutting into the +3V3 pour on In2.Cu" in again["fix"]
+    assert b["only_pours"] and "without cutting into another net's pour" in p["summary"] and "No legal spot" not in again["fix"]
+
+
+def test_a_few_square_millimetres_are_not_worth_a_stitching_fix(tmp_path, monkeypatch):
+    path = _walled(tmp_path, [(16, 1, 59, 39)])
+    gain = _stitch(path)["preview"]
+    monkeypatch.setattr(fixes, "STITCH_FIX_MM2", gain["before"] - gain["after"] + 1)
+    f = _stitch(path)
+    assert f["preview"] is None and "too little to be worth them" in f["fix"] and "No fix is offered automatically" not in f["fix"]
+    monkeypatch.setattr(fixes, "STITCH_FIX_MM2", 25)
+    monkeypatch.setattr(fixes, "STITCH_VIA_MM2", 82)  # more than any via can mend
+    assert _stitch(path)["preview"] is None
+
+
+def test_what_is_in_the_way_is_named(tmp_path):
+    from emc_advisor.analysis import build_context
+    from emc_advisor.fixes import Placer, design_rules
+    from emc_advisor.project import Setup
+
+    b = load_board(make(tmp_path, C4, {"In1.Cu": [GND]}, [("seg", "F.Cu", SCK, (10, 20), (20, 20)), ("via", "SPI_MOSI", (30, 20)), cap("C1", (40, 20), "+3V3", "GND"), FAR]))
+    pl = Placer(build_context(b, Setup())[0], design_rules(b))
+    near = lambda x, y: [(q["kind"], q["layer"], q["net"], q["part"]) for q in pl.blockers((x, y), "GND", 0.6, 0.3)]  # noqa: E731
+    assert near(15, 20.2) == [("trace", "F.Cu", SCK, "")] and near(15, 25) == []
+    assert {k[0] for k in near(30.3, 20)} == {"via"} and near(0.1, 30)[0][0] == "edge"
+    pads = {q for x in (39.5, 40.5) for q in near(x, 20)}
+    assert {q[3] for q in pads} == {"C1.1", "C1.2"} and {q[0] for q in pads} == {"pad"}
+    for x, y in ((15, 20.2), (15, 25), (30.3, 20), (30.7, 20.5), (31, 20), (0.1, 30), (39.5, 20)):  # it agrees with what may be placed
+        assert (not near(x, y)) == pl.check((x, y), "GND", 0.6, 0.3, [])
+    q, = pl.blockers((15, 20.2), "GND", 0.6, 0.3)
+    assert pl.check((15, 20.2 + q["missing_mm"] + 0.01), "GND", 0.6, 0.3, [])  # that much farther away it fits
+
+
+def test_an_io_ground_without_room_says_what_is_in_the_way(tmp_path):
+    wall = "".join(f'  (segment (start {x} {y}) (end {x + 14} {y}) (width 0.3) (layer "B.Cu") (net 2) (uuid "wall-{x}-{y}"))\n' for x in (0,) for y in [21 + 0.5 * k for k in range(18)])
+    path = write(tmp_path, BOARD.replace("  (gr_rect", ESD + wall + "  (gr_rect"))
+    fs = [f for f in analyse(path)[1]["findings"] if f["check"] == "io_ground" and f["refs"] == ["D1"]]
+    f, = fs
+    u = ((f["preview"] or {}).get("unplaced") or f["extra"]["blocked"])[0]
+    assert not u["only_pours"] and u["blocked_by"][0]["kind"] == "trace" and u["blocked_by"][0]["layer"] == "B.Cu"
+    assert "no legal spot within 1 mm of D1." in u["reason"] and "on B.Cu" in u["reason"]
+
+
 # ---- files in older formats, and pours without an id ------------------------------------------------
 
 

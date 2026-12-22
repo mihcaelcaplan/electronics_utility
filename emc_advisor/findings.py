@@ -712,6 +712,8 @@ def _main_group(f: Finding) -> tuple[int | None, str]:
         line = x.get("line")
         return (RETURN_PATH_GROUP, f"a gap under a {line}") if line else (REST, "a gap in the return path")
     if f.check == "edge_decap" and f.key.startswith("decap:"):
+        if x.get("quiet"):  # checks.py: the part draws too little fast current for this to matter
+            return None, x["quiet"]
         return DECOUPLING, "a supply pin without a capacitor close by"
     if f.check == "connector" and x.get("exposed"):
         return REST, x["exposed"]
@@ -792,6 +794,31 @@ def _bundles(findings: list[Finding]) -> dict[int, tuple]:
     return out
 
 
+# Own choice, set on 15 graded questions: with less of its length outside the parts, a loop is about as short as its parts allow
+ASK_OUTSIDE_MM = 16.0
+HOLE_REACH_MM = 10.0  # own choice: one opening can span the board; nets that cross it this close to the worst one share the fix
+
+
+def _holes(findings: list[Finding], bundles: dict[int, tuple]) -> dict[int, tuple]:
+    """{id(finding): key} for gaps that would each take a place and lie in the same opening of the same plane
+    (``extra["hole"]``, slots.py), close together."""
+    rows: dict[str, list[Finding]] = {}
+    for f in findings:
+        if (h := f.extra.get("hole")) and _main_group(f)[0] is not None:
+            rows.setdefault(h["id"], []).append(f)
+    out = {}
+    for hole, fs in rows.items():
+        left = sorted(fs, key=lambda f: (-f.score, -f.metric_value, f.key))
+        lines = {id(f): LineString(f.extra["hole"]["line"]) for f in left}
+        while left:
+            worst, *left = left
+            near = [f for f in left if lines[id(f)].distance(lines[id(worst)]) <= HOLE_REACH_MM]
+            left = [f for f in left if all(f is not n for n in near)]
+            if min(len({fault_key(f) for f in [worst, *near]}), len({bundles.get(id(f)) for f in [worst, *near]})) > 1:  # a pair or a bundle is one fault already, under its own id
+                out |= {id(f): ("hole", hole, min(g.key for g in [worst, *near])) for f in [worst, *near]}
+    return out
+
+
 def _port(f: Finding) -> tuple[str, ...] | None:
     """The connector an unprotected line leaves on, and the kind of line: one bare connector is one fault and one part or
     row of parts cures it. USB data, speaker outputs and analog lines need different parts, so they stay apart. The
@@ -806,7 +833,10 @@ def _port(f: Finding) -> tuple[str, ...] | None:
 def _links(findings: list[Finding], idle: set[str] = frozenset()) -> dict[int, list[tuple]]:
     """{id(finding): keys of the larger faults it is part of}: gaps of one bundle at one place, the lines of one bare
     connector, and the gaps one track makes by cutting the ground."""
-    out = {i: [k] for i, k in _bundles(findings).items()}
+    bundles = _bundles(findings)
+    out = {i: [k] for i, k in bundles.items()}
+    for i, k in _holes(findings, bundles).items():
+        out.setdefault(i, []).append(k)
     for f in findings:
         if port := _port(f):
             out.setdefault(id(f), []).append(port)
@@ -820,7 +850,7 @@ def _links(findings: list[Finding], idle: set[str] = frozenset()) -> dict[int, l
     return out
 
 
-_LARGER = ("cut", "port", "gaps")  # which key names a fault that several of these make up
+_LARGER = ("cut", "port", "hole", "gaps")  # which key names a fault that several of these make up
 
 
 def _about(f: Finding) -> str:
@@ -835,7 +865,7 @@ def _merge(key: tuple, fs: list[Finding], groups: dict[int, int | None]) -> Find
     order = lambda f: (REST + 1 if groups[id(f)] is None else groups[id(f)], -f.score, f.id)  # noqa: E731
     best = min(fs, key=order)
     alike = [f for f in fs if f.check == best.check and groups[id(f)] == groups[id(best)] and f.metric_name.split(" (")[0] == best.metric_name.split(" (")[0]]
-    lead = next((f for f in fs if f.key.startswith("#slot:") and groups[id(f)] == groups[id(best)]), None) or max(alike, key=lambda f: (f.metric_value, f.score, f.id))
+    lead = next((f for f in fs if f.key.startswith("#slot:") and groups[id(f)] == groups[id(best)]), None) or max(alike, key=lambda f: (f.score, f.metric_value, f.id) if key[0] == "hole" else (f.metric_value, f.score, f.id))
     rest = sorted((f for f in fs if f is not lead), key=order)
 
     def number(f: Finding) -> str:
@@ -846,9 +876,12 @@ def _merge(key: tuple, fs: list[Finding], groups: dict[int, int | None]) -> Find
     also = ", ".join(_about(f) + (f": {n}" if (n := number(f)) else "") + (f" ({f.metric_name})" if f.check != lead.check else "") for f in rest)
     others = dict.fromkeys(_about(f) + (f": {number(f)}" if f.check == lead.check and number(f) else "") for f in rest if _about(f) != _about(lead))
     others = [n for n in others if ":" in n or not any(m.startswith(n + ":") for m in others)]  # with its number, if it has one
-    title = lead.title + (f" (also {', '.join(others)})" if others else "")
+    more = f" and {len(others) - 4} more" if key[0] == "hole" and len(others) > 5 else ""
+    title = lead.title + (f" (also {', '.join(others[:4] if more else others)}{more})" if others else "")
     if lead.key.startswith("#slot:"):
-        title = lead.title  # it names them
+        near = [o for f, o in ((f, _about(f)) for f in rest) if f.nets and f.nets[0] not in lead.nets]
+        near = list(dict.fromkeys(near))  # over the same opening, beside the slot; the others are named already
+        title = lead.title + (f" (also {', '.join(near[:4])}{f' and {len(near) - 4} more' if len(near) > 4 else ''})" if near else "")
     elif key[0] == "port" and len(names := sorted({_about(f) for f in fs if _port(f)})) > 2:
         title = f"{len(names)} lines leave the board on {key[1]} with no filter or protection part: {', '.join(names[:4])}" + (f" and {len(names) - 4} more" if len(names) > 4 else "")
     lead.group = {
@@ -900,8 +933,12 @@ def _rank(findings: list[Finding], enclosure: str, idle: set[str] = frozenset())
             groups[id(f)], f.list_reason = None, "the nets that cross it keep their own entries, or rank too low for the main list"
         faults.setdefault(fault_key(f), []).append(f)
     asked = sorted((f for f in findings if f.check == "hot_loop" and f.extra.get("loop") == "question"), key=lambda f: (-f.score, f.id))
-    for f in asked[1:]:
-        groups[id(f)], f.list_reason = None, "one loop is asked about at a time"
+    for i, f in enumerate(asked):
+        out = f.extra.get("outside")
+        if i:
+            groups[id(f)], f.list_reason = None, "one loop is asked about at a time"
+        elif out is not None and out < ASK_OUTSIDE_MM and not f.extra.get("reported"):  # "reported": it stands for a loop over a limit
+            groups[id(f)], f.list_reason = None, f"only {out:.0f} mm of its {f.extra['length']:.0f} mm lie outside the parts, so it is short for its parts; you can still check it on the loop screen"
     links = _links(findings, idle)
     joined: dict[tuple, tuple] = {}  # key of a fault -> key of the one it is part of
 

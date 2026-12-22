@@ -27,7 +27,6 @@ from __future__ import annotations
 
 import json
 import re
-import tempfile
 import uuid
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -547,7 +546,7 @@ def _pass(text: str, b: Build, limits: list[Limit], holes: tuple[dict, dict], ti
     limits = [x for x in limits if x.by_kicad]
     if not limits:
         return [], set()
-    with tempfile.TemporaryDirectory(prefix="emc-fab-") as d:
+    with kicad_run.folder("emc-fab-") as d:
         pcb, coupon = write_fab_project(d, "board", text, limits)
         with kicad_run.label(f"{b.fab}'s " + ("limits" if any(x.kind == "hard" for x in limits) else "cost notes and recommendations")):
             raw = _run_cli(pcb, timeout)

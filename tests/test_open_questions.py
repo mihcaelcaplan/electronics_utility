@@ -38,7 +38,7 @@ def loops_of(r):
 
 
 def busy(tmp_path):
-    items = [*BUCK, far_cap(24), FAR]
+    items = [*BUCK, far_cap(26), FAR]
     for i in range(6):  # connectors and data lines enough for a dozen questions
         items += [part(f"J{i + 2}", (4 + 9 * i, 36), (0, 0, f"/L{i}"), (0, 1, "GND"), lib="Connector:PinHeader_1x02"), part(f"U{i + 5}", (4 + 9 * i, 30), (0, 0, f"/L{i}", "OUT"), (0, 1, "GND", "GND"))]
     return board(tmp_path, items)
@@ -55,7 +55,7 @@ def test_each_choice_says_what_it_would_change(tmp_path):
     d = ask(busy(tmp_path)).to_dict()
     json.dumps(d)
     q = next(q for q in d["questions"] if q["kind"] == "loop")
-    assert q["text"] == "This is your longest switching loop: U1, C1, 24 mm. Is this the path?"
+    assert q["text"] == "This is your longest switching loop: U1, C1, 26 mm. Is this the path?"
     assert [a["id"] for a in q["answers"]] == ["yes", "fine", "no", "unsure", "later"]
     by_id = {a["id"]: a["changes"] for a in q["answers"]}
     assert q["text"] in by_id["no"]["leave"] and by_id["unsure"] is None and by_id["later"] is None
@@ -71,7 +71,7 @@ def test_without_time_there_are_still_questions(tmp_path):
 
 @pytest.mark.parametrize("choice, state", [("yes", "confirmed"), ("fine", "fine"), ("no", "rejected")])
 def test_an_answer_about_the_loop_survives_a_save_and_is_not_asked_again(tmp_path, choice, state):
-    path = board(tmp_path, [*BUCK, far_cap(24)])
+    path = board(tmp_path, [*BUCK, far_cap(26)])
     o = ask(path)
     q, = [q for q in o.questions if q.kind == "loop"]
     r = after(path, o.answer(q.id, choice))
@@ -82,18 +82,26 @@ def test_an_answer_about_the_loop_survives_a_save_and_is_not_asked_again(tmp_pat
     assert back.loops == {} and [q.kind for q in ask(path, back).questions].count("loop") == 1
 
 
+def test_a_loop_that_is_short_for_its_parts_is_a_note_and_not_asked_about(tmp_path):
+    for mm, name in ((21, "short"), (26, "long")):  # 6 mm of either lie inside the parts
+        path = board(tmp_path, [*BUCK, far_cap(mm)], name=name)
+        f, = [f for f in analyse(path)[1]["findings"] if f["extra"].get("loop") == "question"]
+        assert f["list"] == ("main" if name == "long" else "notes") and bool([q for q in ask(path).questions if q.kind == "loop"]) == (name == "long")
+        assert name == "long" or "short for its parts" in f["list_reason"] and "loop screen" in f["list_reason"]
+
+
 def test_not_sure_about_the_loop_holds_until_it_changes(tmp_path):
-    path = board(tmp_path, [*BUCK, far_cap(24)])
+    path = board(tmp_path, [*BUCK, far_cap(26)])
     o = ask(path)
     q, = [q for q in o.questions if q.kind == "loop"]
     unsure = o.answer(q.id, "unsure")
     assert not [q for q in ask(path, unsure).questions if q.kind == "loop"]
     (tmp_path / "n").mkdir()
-    assert [q for q in ask(board(tmp_path / "n", [*BUCK, far_cap(22)]), unsure).questions if q.kind == "loop"]
+    assert [q for q in ask(board(tmp_path / "n", [*BUCK, far_cap(25)]), unsure).questions if q.kind == "loop"]
 
 
 def test_an_answer_about_one_loop_leaves_the_others_alone(tmp_path):
-    path = board(tmp_path, [*BUCK, far_cap(24)])
+    path = board(tmp_path, [*BUCK, far_cap(26)])
     o = ask(path)
     q, = [q for q in o.questions if q.kind == "loop"]
     other = {"id": "other", "state": "confirmed", "owner": {"ref": "U9"}, "steps": [{"ref": "U9", "pin": "1", "net": "X"}]}
