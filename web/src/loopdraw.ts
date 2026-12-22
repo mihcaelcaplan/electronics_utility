@@ -95,19 +95,6 @@ function edgeDistance(poly: number[], x: number, y: number): number {
 /** Length round the closed path. */
 export const roundLength = (pts: XY[]) => pts.reduce((s, p, i) => s + Math.hypot(p[0] - pts[(i + 1) % pts.length][0], p[1] - pts[(i + 1) % pts.length][1]), 0);
 
-/** Does the closed path cross itself? Its area is then smaller than it looks for its length. */
-export function crosses(pts: XY[]): boolean {
-  const side = (a: XY, b: XY, c: XY) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
-  const n = pts.length;
-  for (let i = 0; i < n; i++)
-    for (let j = i + 2; j < n; j++) {
-      if (i === 0 && j === n - 1) continue;
-      const a = pts[i], b = pts[i + 1], c = pts[j], d = pts[(j + 1) % n];
-      if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return true;
-    }
-  return false;
-}
-
 export interface Scene {
   steps: LoopStep[];
   ret: string; // the return net: both ends on it, and a segment is ground return

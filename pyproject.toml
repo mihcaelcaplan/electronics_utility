@@ -12,6 +12,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "httpx2"]
+mcp = ["mcp>=2.4,<3"]
 
 [tool.setuptools]
 packages = ["emc_advisor"]

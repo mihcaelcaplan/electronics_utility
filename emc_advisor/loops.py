@@ -18,7 +18,13 @@ What is proposed (``Finder``), from pins, part types and connections, never from
 - a sense resistor of a chip, in its supply or its low side, carries the switched current and is in the loop
 - flyback: primary and secondary, measured but not scored: the transformer's leakage usually dominates (background)
 
-Everything else is listed as "loop not known, pick it". Lengths are drawn through pad centres; the numbers rank
+- a chip with power supply, power ground and output but no switch pin: its inductor is inside, and the loop is that
+  of its input capacitor; always a question to the user
+
+A switch pin is known by its name or by what it drives: an inductor or a winding that leads to a net with a
+capacitor, from a net without one, must be switched (derived).
+
+Everything else that switches by its connections is listed as "loop not known, pick it", never left out in silence. Lengths are drawn through pad centres; the numbers rank
 layouts, they predict nothing, and no finding prints an inductance.
 
 Where each constant comes from is said beside it: *derived*, *vendor*, *project default* or *own choice*.
@@ -37,18 +43,19 @@ from itertools import product
 import numpy as np
 import shapely
 import shapely.affinity
-from shapely.geometry import LineString, Point, Polygon
+from shapely.geometry import LinearRing, LineString, MultiPoint, Point, Polygon
 from shapely.ops import unary_union
 
 from .board import Footprint, Pad, _rot, not_fitted, parse_ohms
 from .findings import Context, Finding, Shape, fill_small_holes, poly_shapes, r3, saturate
-from .roles import (_AMP_OUT_PIN, _AMP_SUPPLY_PIN, _BRIDGE_OUT_PIN, _MOTOR_OUT_PIN, _MOTOR_PIN, _PH_PIN, _SW_PIN, DEFAULT_EDGE_NS, SHUNT_OHM, is_ic,
-                    part_kind)
+from .roles import (_AMP_OUT_PIN, _AMP_SUPPLY_PIN, _BRIDGE_OUT_PIN, _MOTOR_OUT_PIN, _MOTOR_PIN, _PH_PIN, _SW_PIN, DEFAULT_EDGE_NS, SHUNT_OHM,
+                    _GATE_HIGH_PIN, _GATE_LOW_PIN, is_connector, is_ic, part_kind, part_words)
 
 # ---- constants -----------------------------------------------------------------------------------------
 
 LOCAL_CAP_MM = 10.0  # own choice: with no capacitor this close to the pin, that is the finding
 FAR_CAP_MM = 5.0  # project default, not physics: from here on the capacitor's distance itself counts
+MIN_COIL_H = 100e-9  # own choice: smaller inductors match radios or filter noise; those of converters start about here (background)
 MIN_CAP_F = 100e-9  # own choice; the reason is derived: 5 A for 10 ns moves 0.5 V on 100 nF, but 50 V on 1 nF
 SMALL_CAP_F = 1e-6  # own choice: a loop closed by less than this is asked where its next larger capacitor is
 LARGER = 1.5  # own choice: "larger" means at least this many times the value
@@ -75,16 +82,29 @@ USER_STATES = ("confirmed", "corrected", "drawn")
 _SUPPLY_PIN = re.compile(r"^(?:[A-Z]{0,4}V(?:DD|CC|IN|BAT|BUS|SYS|S|M|IO|I|P)|IN|PV|V\+)(?:$|[_+A-Z0-9])", re.I)
 _CONTROL_PIN = re.compile(r"^(?:V?(?:EN|SEL|REF|SENSE|SET|MON|OK)|INH|INT|IN[+\-PN]|VS(?:S|YNC|EL|ENSE|\d+$)|VP(?:P|ROG)|[A-Z]*LIM|N?(?:STDBY|STBY|STANDBY|SHDN|SLEEP|SLP|RESET|RST)\w?$)", re.I)
 _PRIMARY_SUPPLY = re.compile(r"^(?:PVDD|PVCC|PVIN|VIN|PV)[_A-Z0-9]*$", re.I)
-_POWER_IN = re.compile(r"^(?:PVDD|PVCC|PVIN|VINP?|IN|PV|V\+|VI|VM|VS|VBB|VMOT|SPKVDD|VDDP|VCCP)(?:_?[A-D0-9]{1,3})?(?:_\d+)?$", re.I)
+_POWER_IN = re.compile(r"^(?:PVDD|PVCC|PVIN|\+?VINP?|IN|PV|V\+|VI|VMM?|VS|VBB|VMOT|VSUP|VPWR|HVIN|SPKVDD|VDDP|VCCP|VDD_?SPK)(?:_?[A-D0-9]{1,3})?(?:_\d+)?$", re.I)
 _MID_PIN = re.compile(r"^[PV]MID\d?$", re.I)  # a charger's switched supply, after its input transistor
-_OUT_PIN = re.compile(r"^(?:P?V?OUT_?\d?|VO\d?)$", re.I)
+_OUT_PIN = re.compile(r"^(?:P?V?OUT_?\d?|\+?VOUT(?:_?[A-D0-9]{1,2})?(?:_\d+)?|VO\d?)$", re.I)
 _GND_PIN = re.compile(r"^(?:[PAD]?GND\d*|VSS\w*|EP|PAD|EPAD|THERMAL_?PAD|EXPOSED_?PAD)$", re.I)
 _ANY_GND = re.compile(r"^(?:[PADS]?GND[_A-D0-9]*|P?VSS[_A-Z0-9]*|COM|V-|EP|E?PAD|PADGND|TAB\w*|THERMAL_?PAD|EXPOSED_?PAD|PP)$", re.I)
 _POWER_GND = re.compile(r"^(?:PGND|PVSS)[_A-D0-9]*$", re.I)
 _QUIET_GND = re.compile(r"^(?:[ADS]GND|AVSS|DVSS)[_A-D0-9]*$", re.I)
-_LOW_SENSE = re.compile(r"^(?:BR[AB]|[AB]I?SEN(?:SE)?|I?SEN(?:SE)?_?[AB]?|LSS\d?|CS[NP]?)$", re.I)
+_LOW_SENSE = re.compile(r"^(?:[A-D]?_?(?:BR|I?SEN(?:SE)?|LSS|RS|SR|CS)_?(?:[A-D]|\d|[NP])?)$", re.I)  # only counts with a low resistor to ground on it, or on ground itself
 _HIGH_SENSE = re.compile(r"^(?:[IO]?LIM|I?SEN(?:SE)?[NP+\-]?|CS[NP+\-]?|ISNS\w?)$", re.I)
 _DRAIN_PIN = re.compile(r"^(?:D|DRAIN)\d?$", re.I)
+_TOUCHES = re.compile(r"^(?:V?FB\w*|I?SEN(?:SE)?\w*|V?SNS\w*|CS\w*|ISNS\w*|VS(?:_?[A-CU-W])?\d?|SH[A-CU-W\d]?|HS\w?|V?REF\w*|COMP\w*|EN\w*|AIN\w*|.*(?:RF|ANT|LNA|XTAL|XT[AB]|MIC|BIAS).*)$", re.I)  # such a pin looks at a net, it does not switch it
+_FLYING = re.compile(r"^(?:C(?:P|AP|FLY)?\d?_?[PN+-]|CP[OIHL]|CAP\d?[+-]|FLY\w*)$", re.I)  # a charge pump's flying capacitor
+_LOGIC_IN = re.compile(r"^(?:[A-D]?_?IN_?[A-D1-4][12A-D]?|[A-D]IN[12]|[HL]IN\w?|I?PWM\w*|PH(?:ASE)?|DIR|STEP|MODE|N?SLEEP|N?STBY)$", re.I)
+_ANALOG_IN = re.compile(r"^(?:[+-]|V-|IN[A-DLR1-4]?_?[+-]|[+-]IN[A-DLR1-4]?|[A-D1-4]?IN[+-]|IN[LR]\w?|(?:N?CS|SYNC|LDAC|SCLK|SCK|SDI|DIN))$", re.I)
+_DIGITAL_AUDIO = re.compile(r"^(?:[BLM]R?CLK|LRCK|BCK|WCLK|I2S\w*|SDATA\w*|FSYNC)$", re.I)
+_DCDC_WORDS = {"dcdc", "smps", "buck", "boost"}
+_FET_PIN = re.compile(r"^(?:(?:[GDS]|GATE|DRAIN|SOURCE)_?\d?(?:/|$))+$|^(?:EP|E?PAD|NC)$", re.I)
+_SAYS_SWITCH = re.compile(r"SW|LX|^PH|DC_?DC|DCC|BUCK|SMPS|REG_?\w*OUT|DRAIN|^D\d?$|OUT", re.I)
+_HIGH_RETURN = re.compile(r"^(?:VS|SH|HS)_?[A-CU-W]?\d?$", re.I)
+_LOADS = {"M", "MOT", "LS", "SPK", "SP", "K", "RLY", "BZ"}  # reference letters of motors, speakers, relays, buzzers
+_SLOW_LOADS = {"K", "RLY", "BZ"}  # relays and buzzers: too slow or too weak to matter
+MAYBE_STILL = "it is not certain that this net switches"
+NO_NAMES = "the file has no pin names, so the chip's pins were read from their nets"
 _CLAMP = re.compile(r"TVS|ESD|PESD|SMAJ|SMBJ|SMF\d|USBLC|PRTR|TPD\d|ESDA|SP0\d|D_TVS", re.I)
 
 
@@ -123,6 +143,15 @@ def parse_farads(value: str) -> float | None:
     return num * {"p": 1e-12, "n": 1e-9, "u": 1e-6, "µ": 1e-6, "μ": 1e-6, "m": 1e-3, "": 1.0}[unit.lower()]
 
 
+def parse_henries(value: str) -> float | None:
+    """'10uH', '3u3', '15 nH', '300nH' in henries; 0.0 for a ferrite bead ('120R', '600OHM@100MHz'); None if it cannot be read."""
+    v = value or ""
+    if re.search(r"\d\s*(?:R(?!\d)|ohm|Ω)(?![a-z])|@\s*\d+\s*MHz|(?<![a-z])(?:FB|BLM|MPZ|ferrite|bead)", v, re.I) and not re.search(r"\d\s*[nuµμ]H", v):
+        return 0.0
+    f = parse_farads(re.sub(r"(?<=[nuµμm\d])H\b", "", re.sub(r"(\d)R(\d)", r"\1.\2", v)))
+    return f
+
+
 _BULK = re.compile(r"(?:^|[:_])CP(?:_|\d|$)|C_?Pol|elec|elko|polari[sz]ed|tantal|alumin|radial|(?<![A-Za-z])D\d+(?:\.\d+)?mm", re.I)
 _SURE_BULK = re.compile(r"(?:^|[:_])CP(?:_|\d|$)|C_?Pol|elec|elko|polari[sz]ed|tantal|alumin", re.I)  # the others are guessed from a round leaded body
 _CERAMIC = re.compile(r"(?<!\d)(?:0201|0402|0603|0805|1206|1210|1812|2220|2225)(?!\d)|X[567][RST]|C0G|NP0|MLCC|ceramic", re.I)
@@ -145,16 +174,19 @@ def _value(fp: Footprint) -> str:
 # ---- geometry ------------------------------------------------------------------------------------------
 
 
+def crosses(pts) -> bool:
+    """Does the closed line cross or touch itself?"""
+    pts = list(dict.fromkeys(pts))
+    return len(pts) > 3 and not LinearRing(pts).is_simple
+
+
 def ring_area(pts) -> float:
-    """mm² enclosed by the closed line. Where it crosses itself, at least half its hull: the two halves of a
-    bow-tie do not cancel in practice (own choice)."""
+    """mm² enclosed by the closed line. Where it crosses itself, the area of its hull: the signed areas of a
+    bow-tie's halves cancel, and even their plain sum shrinks as the path gets longer (own choice, on the safe side)."""
     pts = list(dict.fromkeys(pts))
     if len(pts) < 3:
         return 0.0
-    poly = Polygon(pts)
-    if poly.is_valid:
-        return poly.area
-    return max(poly.buffer(0).area, 0.5 * poly.convex_hull.area)
+    return MultiPoint(pts).convex_hull.area if crosses(pts) else Polygon(pts).area
 
 
 def ring_length(pts) -> float:
@@ -260,6 +292,7 @@ class Loop:
     switch: str = ""  # the switch net
     tool_reads: list[str] = field(default_factory=list)  # a loop of yours that the tool would read differently
     m: dict = field(default_factory=dict)
+    nets: set[str] = field(default_factory=set)  # every net this stage switches, where there are more than ``switch``
 
     @property
     def yours(self) -> bool:
@@ -290,7 +323,7 @@ class Finder:
     def __init__(self, ctx: Context, at: dict[str, Footprint] | None = None):
         self.ctx = ctx
         self.fps = [at.get(f.ref, f) for f in ctx.board.footprints] if at else ctx.board.footprints
-        self.skipped: list[tuple[str, str]] = []
+        self.skipped: list[dict] = []  # {"ref", "why", "nets": the switch nets left without a loop, "pads"}
         cached = getattr(ctx, "_loop_index", None)
         if cached is None:
             by_net: dict[str, list[int]] = {}
@@ -304,11 +337,15 @@ class Finder:
                     kinds[i], ics[i] = "L", False
                 elif ics[i] and kinds[i] == "T":  # and a transformer that was called U1
                     ics[i] = False
+                elif ics[i] and len(f.pads) <= 16 and len(names := [_pin(p) for p in f.pads if _pin(p)]) >= 3 and all(_FET_PIN.match(n) for n in names):
+                    kinds[i], ics[i] = "Q", False  # transistors in a package called U3
             refs: dict[str, int] = {}
             for i, f in enumerate(ctx.board.footprints):
                 refs.setdefault(f.ref, i)
             cached = ctx._loop_index = (by_net, Counter(f.uuid for f in ctx.board.footprints), kinds, ics, refs)
         self.by_net, self.uid, self.kinds, self.ics, self.refs = cached
+        self._bridges: dict[str, tuple | None] = {}
+        self._stiff, self._switched = ctx.__dict__.setdefault("_loop_nets", ({}, {}))  # connections only: moving a part changes nothing
 
     # -- looking things up --
 
@@ -333,8 +370,98 @@ class Finder:
         return hashlib.sha1(f"loop:{who}:{what}".encode()).hexdigest()[:12]
 
     def grounds(self, fp: Footprint) -> set[str]:
-        """The nets that can be this part's return: grounds, and a chip's own ground net."""
-        return _local_returns(self.ctx, fp) if self.chip_part(fp) else set(self.ctx.ground_nets)
+        """The nets that can be this part's return: grounds, a chip's own ground net, and a power ground of its own that
+        a link or a small resistor ties to ground."""
+        if not self.chip_part(fp):
+            return set(self.ctx.ground_nets)
+        nets = _local_returns(self.ctx, fp)
+        real = {p.net for p in fp.pads if p.net in self.ctx.ground_nets}
+        for p in fp.pads:
+            f = _pin(p)
+            if p.net in nets and p.net not in self.ctx.ground_nets and re.match(r"^VSS", f, re.I) and p.net in self.ctx.power_nets and real:
+                nets = nets - {p.net}  # "VSS" is the logic supply of some old bridge drivers
+            elif p.net and p.net not in nets and _ANY_GND.match(f) and self.tie(p.net, self.ctx.ground_nets):
+                nets = nets | {p.net}
+        return nets
+
+    # -- what the connections say, whatever the pins and nets are called --
+
+    def tie(self, net: str, to: set[str]):
+        """Slots of a part that joins ``net`` to one of ``to`` with next to no resistance: a small resistor, 0R, a net tie."""
+        if r := self.low_ohm(net, to, zero=True):
+            return r
+        for b in self.ctx.bridges:
+            if net in b.nets and (far := sorted(set(b.nets) & to - {net})) and (fp := self.part(b.ref)):
+                a, z = [p for p in fp.pads if p.net == net], [p for p in fp.pads if p.net == far[0]]
+                if a and z:
+                    return [a, z]
+        return None
+
+    def stiff(self, net: str) -> bool:
+        """Does this net hold its voltage: a ground, or a net with a capacitor of MIN_CAP_F or more to a ground? A net
+        that switches cannot have one: it would carry the whole edge."""
+        if net not in self._stiff:
+            self._stiff[net] = net in self.ctx.ground_nets or self.stored(net)
+        return self._stiff[net]
+
+    def coil(self, fp: Footprint) -> bool:
+        """An inductor big enough for a converter, not a bead, a radio's matching part or a common-mode choke."""
+        if self.kind(fp) != "L" or len({p.net for p in fp.pads if p.net}) != 2:
+            return False
+        h = parse_henries(fp.value)
+        return (h is None or h >= MIN_COIL_H * 0.99) and not re.search(r"ferrite|bead", fp.lib_id, re.I)
+
+    def beyond(self, net: str, hops: int = 2) -> set[str]:
+        """The nets that hold their voltage behind the inductors on ``net``; small series parts are followed."""
+        out, seen, front = set(), {net}, {n for f in self.on(net, "L") if self.coil(f) for n in self._other(f, net)}
+        for _ in range(hops + 1):
+            out |= {n for n in front if self.stiff(n)}
+            seen |= front
+            front = {n for m in front - out for f in self.on(m, "L", "FB", "R") for n in self._other(f, m)
+                     if self.kind(f) != "R" or (o := parse_ohms(f.value)) is not None and o < SHUNT_OHM} - seen
+        return out
+
+    @staticmethod
+    def _other(fp: Footprint, net: str) -> set[str]:
+        nets = {p.net for p in fp.pads if p.net}
+        return nets - {net} if len(nets) == 2 else set()
+
+    def switched(self, net: str) -> bool:
+        """An inductor or a transformer winding leads from ``net`` to something that holds its voltage (or to another
+        such net), and ``net`` itself holds none: whatever drives it has to switch."""
+        if net not in self._switched:
+            ok = bool(net) and not net.startswith("unconnected-") and self.ctx.role(net) not in ("rf", "ground", "fast_digital", "clock") and not self.stiff(net) and not self.feeds_through(net) and not self._balanced(net)
+            if ok:
+                ok = bool(self.beyond(net)) or any(self.stiff(n) or self.feeds_through(n) for t in self.on(net, "T") for n in {p.net for p in t.pads if p.net} - {net})
+                if not ok:  # one inductor between two switches: neither end holds its voltage
+                    ok = any(self.coil(f) and all(self._driver(n) for n in (net, *self._other(f, net))) for f in self.on(net, "L"))
+            self._switched[net] = ok
+        return self._switched[net]
+
+    def _balanced(self, net: str) -> bool:
+        """Both ends of one winding on one chip, each fed through its own inductor: the balanced output of a radio or an
+        amplifier. A converter that switches both ends of a winding has no inductor there."""
+        for t in self.on(net, "T"):
+            for n in {p.net for p in t.pads if p.net} - {net} - self.ctx.return_nets:
+                if self.on(net, "L") and self.on(n, "L") and {o.ref for o in self.on(net) if self.chip_part(o)} & {o.ref for o in self.on(n) if self.chip_part(o)}:
+                    return True
+        return False
+
+    def _driver(self, net: str) -> bool:
+        if any(self.kind(f) == "Q" for f in self.on(net)):
+            return True
+        return any(self.chip_part(f) and any(p.net == net and _SW_PIN.match(_pin(p)) for p in f.pads) for f in self.on(net))
+
+    def is_switch(self, net: str) -> bool:
+        r = self.ctx.roles.get(net)
+        return bool(r and r.role == "switch_node" and not re.search(r"bootstrap (?:node|supply)", r.reason) and (r.confirmed or not self.stiff(net))) or self.switched(net)
+
+    def rail(self, net: str) -> bool:
+        return net in self.ctx.return_nets or self.stiff(net)
+
+    def feeds_through(self, net: str) -> bool:
+        """Is this net a supply behind a sense resistor?"""
+        return not self.stiff(net) and any(self.stiff(n) and n not in self.ctx.ground_nets for r in self.on(net, "R") if (o := parse_ohms(r.value)) is not None and o < SHUNT_OHM for n in self._other(r, net))
 
     # -- capacitors --
 
@@ -390,15 +517,37 @@ class Finder:
     # -- closing a loop --
 
     def close(self, *, owner: Footprint, kind: str, what: str, pins: list[Pad], path: list[list[Pad]], returns: set[str], reason: str, switch: str,
-              unsure=(), notes=(), need: str = "input", skip: tuple = (), share: bool = False) -> Loop:
+              unsure=(), notes=(), need: str = "input", skip: tuple = (), share: bool = False, hop: bool = True) -> Loop:
         """The shortest loop from a capacitor through ``path`` and back; ``pins`` (its first slot) are what the capacitor serves."""
-        caps = self.caps(owner.ref, pins, returns, skip)
+        ends: dict[str, list] = {}
+
+        def way(c):
+            """The slots from the path's end to the capacitor's other pad, on one net; a link between two grounds is part of it."""
+            back = c["minus"][0].net
+            if back not in ends:
+                last = [p for p in path[-1] if p.net == back]
+                link = None if last else next((t for n in sorted({p.net for p in path[-1]}) if (t := self.tie(n, {back}))), None)
+                ends[back] = [last] if last else [[p for p in path[-1] if p.net == link[0][0].net], *link] if link else []
+            return ends[back]
+
+        caps = [c for c in self.caps(owner.ref, pins, returns, skip) if way(c)]
         good = self.usable(caps, share)
         notes = list(notes)
 
         def best_of(cs):
-            rows = [(_long(r := shortest_ring([c["plus"], *path, c["minus"]])), i, c, r) for i, c in enumerate(cs)]
+            rows = [(_long(r := shortest_ring([c["plus"], *path[:-1], *way(c), c["minus"]])), i, c, r) for i, c in enumerate(cs)]
             return min(rows, key=lambda x: (round(x[0], 6), x[1]))[2:] if rows else (None, [])
+
+        if not good and hop and pins:  # the capacitor may sit behind a sense resistor
+            near = pins[0].net
+            for r in self.on(near, "R"):
+                ohm, far = parse_ohms(r.value), sorted(self._other(r, near) - returns)
+                if ohm is not None and ohm < SHUNT_OHM and far and far[0] not in {p.net for slot in path for p in slot} and self.stiff(far[0]):
+                    head = [[p for p in r.pads if p.net == far[0]], [p for p in r.pads if p.net == near]]
+                    l = self.close(owner=owner, kind=kind, what=what, pins=head[0], path=[*head, *path], returns=returns, reason=f"{reason}; the current comes through {r.ref} ({r.value})",
+                                   switch=switch, unsure=unsure, notes=notes, need=need, skip=skip, share=share, hop=False)
+                    if not l.missing:
+                        return l
 
         chosen, ring = best_of(good[:12])
         l = Loop(id=self.ident(owner, what), owner=owner.ref, kind=kind, ring=ring, pin=pins[0], reason=reason, unsure=list(unsure), notes=notes, switch=switch,
@@ -441,28 +590,49 @@ class Finder:
 
     # -- one chip --
 
-    def supply_pads(self, fp: Footprint, tag: str = "") -> list[Pad]:
-        """The pins that feed the power stage, those numbered like the switch pin first (VIN2 for LX2)."""
-        ctx, own = self.ctx, _own_ground(self.ctx, fp)
-        ok = [p for p in fp.pads if p.net and p.net not in ctx.ground_nets and p.net not in own and not p.net.startswith("unconnected-")]
-        named = [p for p in ok if _POWER_IN.match(_pin(p)) and not _CONTROL_PIN.match(_pin(p))]
-        best = [p for p in named if _PRIMARY_SUPPLY.match(_pin(p))] or named or _supply_pads(ctx, fp)
+    def supply_pads(self, fp: Footprint, tag: str = "", sw: list[Pad] = (), but: set[str] = frozenset()) -> list[Pad]:
+        """The pins that feed the power stage, those numbered like the switch pin first (VIN2 for LX2). Where the names do
+        not single one out, the supply next to the switch pin ``sw`` (derived: chips put a stage's supply, switch and
+        ground side by side). ``but``: nets the stage makes itself."""
+        ctx, own = self.ctx, _own_ground(self.ctx, fp) & self.grounds(fp)
+        ok = [p for p in fp.pads if p.net and p.net not in ctx.ground_nets and p.net not in own and not p.net.startswith("unconnected-") and p.net not in {q.net for q in sw}]
+        gates = any(_GATE_HIGH_PIN.match(_pin(p)) for p in fp.pads)
+
+        def control(p):
+            return _CONTROL_PIN.match(_pin(p)) and (gates or not re.match(r"^VS_?\d$", _pin(p), re.I))
+
+        named = [p for p in ok if _POWER_IN.match(_pin(p)) and not control(p)]
+        if named and not any(_PRIMARY_SUPPLY.match(_pin(p)) for p in named):
+            named = [p for p in named if self.rail(p.net)]  # "IN1" is also a logic input
+        best = [p for p in named if _PRIMARY_SUPPLY.match(_pin(p))] or named
+        if not best or sw and {p.net for p in best} <= set(but):
+            rest = _supply_pads(ctx, fp) + [p for p in ok if self.stiff(p.net) and p.pintype not in ("power_out", "output") and (_SUPPLY_PIN.match(_pin(p)) or not any(q.pinfunction for q in fp.pads)) and not control(p)]
+            rest = [p for p in {id(p): p for p in rest}.values() if p.net not in {q.net for q in sw}]
+            rest = [p for p in rest if p.net not in but] or ([] if best else rest)
+            if len({p.net for p in rest}) > 1 and sw:
+                rest = [p for p in rest if self.stiff(p.net)] or rest
+                near = min(rest, key=lambda p: _gap([p], list(sw)))
+                rest = [p for p in rest if p.net == near.net]
+            if len(clusters(rest)) > 1 and sw:  # a big chip has the same supply all round
+                rest = min(clusters(rest), key=lambda g: _gap(g, list(sw)))
+            best = rest or best
+        best = best or [p for p in ok if re.match(r"^(?:IN|VS|VM|VBB|VI)$", _pin(p), re.I)]  # by name alone, where no capacitor confirms it
         if tag:
             best = [p for p in best if _index(_pin(p)) == tag] or [p for p in best if not _index(_pin(p))] or best
         return best
 
     def ground_pads(self, fp: Footprint, tag: str = "") -> list[Pad]:
         ctx, returns = self.ctx, self.grounds(fp)
-        pads = [p for p in fp.pads if p.net in returns and _ANY_GND.match(_pin(p))] or [p for p in fp.pads if p.net in ctx.ground_nets]
+        pads = [p for p in fp.pads if p.net in returns and (_ANY_GND.match(_pin(p)) or not _pin(p))] or [p for p in fp.pads if p.net in ctx.ground_nets]
         pads = [p for p in pads if _POWER_GND.match(_pin(p))] or [p for p in pads if not _QUIET_GND.match(_pin(p))] or pads
         return tag and [p for p in pads if _index(_pin(p)) == tag] or pads
 
-    def low_ohm(self, net: str, to: set[str]):
+    def low_ohm(self, net: str, to: set[str], zero: bool = False):
         """[pads on ``net``], [pads on the other side]: a resistor below SHUNT_OHM from ``net`` to a net of ``to``."""
         for r in self.on(net, "R"):
             far = {p.net for p in r.pads if p.net and p.net != net} & to
             ohm = parse_ohms(r.value)
-            if far and ohm is not None and 0 < ohm < SHUNT_OHM:
+            if far and ohm is not None and (0 < ohm or zero) and ohm < SHUNT_OHM:
                 n = sorted(far)[0]
                 return [[p for p in r.pads if p.net == net], [p for p in r.pads if p.net == n]]
         return None
@@ -476,84 +646,199 @@ class Finder:
                 continue
             diode = self.kind(fp) == "D"
             gates = {p.net for p in fp.pads if re.match(r"^G(?:ATE)?\d?$", _pin(p), re.I)}
+            drains = {p.net for p in fp.pads if re.match(r"^D(?:RAIN)?\d?$", _pin(p), re.I)}
+            source = {p.net for p in fp.pads if re.match(r"^S(?:OURCE)?\d?$", _pin(p), re.I)}
             for other in sorted({p.net for p in fp.pads if p.net} - {net} - gates):
+                if len(gates) == 1 and len(drains) == 1 and (not drains & {net, other} or source and not source & {net, other}):
+                    continue  # two source pins, one of them for the gate driver's return: no current is switched between them
                 shunt = self.low_ohm(other, self.ctx.ground_nets) if other not in self.ctx.ground_nets and not diode else None
-                if diode or shunt or other in self.ctx.return_nets:
-                    out.append({"fp": fp, "diode": diode, "sw": [p for p in fp.pads if p.net == net], "far": [p for p in fp.pads if p.net == other], "net": other,
+                # without pin names a gate's net must not pass for a supply because it is in a "power" net class
+                far_ok = self.rail(other) if gates or diode else self.stiff(other) or other in self.ctx.return_nets and len(self.by_net.get(other, ())) > 3
+                if diode or shunt or far_ok or self.feeds_through(other):
+                    chan = {d for p in fp.pads if p.net == other for d in re.findall(r"\d", _pin(p))}  # two transistors in one package: the pads of this one
+                    sw = [p for p in fp.pads if p.net == net]
+                    sw = [p for p in sw if chan & set(re.findall(r"\d", _pin(p)))] or sw
+                    out.append({"fp": fp, "diode": diode, "sw": sw, "far": [p for p in fp.pads if p.net == other], "net": other,
                                 "shunt": shunt or []})
         return out
 
     def behind(self, net: str) -> set[str]:
-        return {p.net for f in self.on(net, "L") for p in f.pads if p.net and p.net != net}
+        return {p.net for f in self.on(net, "L") for p in f.pads if p.net and p.net != net} | self.beyond(net)
 
     def stored(self, net: str) -> bool:
         """Is there a capacitor of MIN_CAP_F or more from this net to ground?"""
         return any(self.enough({"farads": parse_farads(c.value)}) and any(p.net in self.ctx.ground_nets for p in c.pads) for c in self.on(net, "C"))
 
+    def _others_drive(self, fp: Footprint, net: str) -> bool:
+        """Does another part switch this net: a chip with a switch pin on it, or a transistor to a supply or ground?"""
+        for o in self.on(net):
+            if o.ref != fp.ref and self.chip_part(o) and any(p.net == net and (_SW_PIN.match(_pin(p)) or _PH_PIN.match(_pin(p)) or _DRAIN_PIN.match(_pin(p))) for p in o.pads):
+                return True
+        return any(not v["diode"] for v in self.valves(net))
+
     def switch_nets(self, fp: Footprint) -> list[tuple[str, str, list[str]]]:
-        """[(net, pin name, doubts)] for the switching outputs of a chip."""
+        """[(net, pin name, doubts)] for the switching outputs of a chip: by pin name, or because the pin drives an
+        inductor or a winding and its net holds no voltage."""
         ctx, out = self.ctx, {}
-        named = any(p.pinfunction for p in fp.pads)
-        for p in sorted(fp.pads, key=_order):
+        fets = any(_GATE_HIGH_PIN.match(_pin(p)) or _GATE_LOW_PIN.match(_pin(p)) or re.match(r"^(?:EXT|N?GATE|N?DRV|GDRV|DRIVE)\d?$", _pin(p), re.I) for p in fp.pads)
+        def says(p):
+            return bool(_SW_PIN.match(_pin(p)) or _PH_PIN.match(_pin(p)) or _DRAIN_PIN.match(_pin(p)) or _is_output_pin(_pin(p)))
+
+        for p in sorted(fp.pads, key=lambda p: (not says(p), _order(p))):
             r = ctx.roles.get(p.net)
             if r is None or p.net in out or p.net in ctx.ground_nets or p.net.startswith("unconnected-"):
                 continue
-            if r.role != "switch_node":
-                # no pin names in the file: an inductor from a small chip to a net with a capacitor is a converter's all the same
-                if (not named and len(fp.pads) <= 12 and r.role in ("other", "analog") and any(self.stored(n) for n in self.behind(p.net))
-                        and not any(self.chip_part(f) for f in self.on(p.net) if f.ref != fp.ref)):
-                    out[p.net] = (p.number, ["the file has no pin names, so the chip's pins were read from their nets"])
-                continue
             f = _pin(p)
-            if re.search(r"bootstrap (?:node|supply)", r.reason) or r.confidence < 0.7:
+            named = bool(_SW_PIN.match(f) or _PH_PIN.match(f) or _DRAIN_PIN.match(f) or _is_output_pin(f))
+            by_role = r.role == "switch_node" and not re.search(r"bootstrap (?:node|supply)", r.reason) and r.confidence >= 0.7
+            if fets and any(not v["diode"] for v in self.valves(p.net)):
+                continue  # a controller watches the node its transistors switch
+            if by_role and (not f or named) and not (r.confirmed and re.match(r"^(?:VS|SH|HS)", f, re.I)):
+                doubt = ["its output pins could also be a class-AB amplifier's, which does not switch"] if r.confidence < 0.8 else []
+                if not f:
+                    doubt.append(NO_NAMES)
+                out[p.net] = (f or p.number, doubt)
                 continue
-            if f and not (_SW_PIN.match(f) or _PH_PIN.match(f) or _DRAIN_PIN.match(f) or _is_output_pin(f)) and (not r.confirmed or re.match(r"^(?:VS|SH|HS)", f, re.I)):
-                continue  # it only touches the net: a gate driver's return, a sense input, a module's connector
-            doubt = ["its output pins could also be a class-AB amplifier's, which does not switch"] if r.confidence < 0.8 else []
-            if not f:
-                doubt.append("the file has no pin names, so the chip's pins were read from their nets")
-            out[p.net] = (f or p.number, doubt)
-        return [(n, *v) for n, v in out.items()]
+            if by_role and r.confirmed and not _TOUCHES.match(f):
+                out[p.net] = (f, [])
+                continue
+            if not self.switched(p.net) or self._others_drive(fp, p.net):
+                continue
+            if f and not named and (_TOUCHES.match(f) or _SUPPLY_PIN.match(f) or _POWER_IN.match(f) or _ANY_GND.match(f) or _FLYING.match(f)):
+                continue
+            if self.on(p.net, "T") and not self.behind(p.net) and not (named or not f and len(fp.pads) <= 12):
+                continue  # a signal through a transformer
+            out[p.net] = (f or p.number, [] if named or _SAYS_SWITCH.search(f) else [NO_NAMES] if not f else [f"its pin {f} was read as a switch pin because it drives an inductor into a filtered supply"])
+        return [(n, *v) for n, v in out.items()] or self.plain_outputs(fp)
 
-    def skip(self, fp: Footprint, why: str) -> list:
-        self.skipped.append((fp.ref, why))
+    def plain_outputs(self, fp: Footprint) -> list[tuple[str, str, list[str]]]:
+        """Paired outputs that leave the board by a connector or feed a coil, on a chip whose pins do not say what it
+        is: a small motor driver (logic inputs), or a power amplifier (outputs + and -)."""
+        names = {_pin(p) for p in fp.pads if _pin(p)}
+        if any(_GATE_HIGH_PIN.match(n) or _GATE_LOW_PIN.match(n) for n in names) or not 5 <= len(fp.pads) <= 80:
+            return []
+        outs: dict[str, str] = {}
+        for p in sorted(fp.pads, key=_order):
+            if p.net and _is_output_pin(_pin(p)) and p.net not in self.ctx.ground_nets and not self.stiff(p.net):
+                outs.setdefault(p.net, _pin(p))
+        mine = {p.net for p in fp.pads}
+        leaving = {}
+        for net, f in outs.items():
+            on = [o for i in self.by_net.get(net, ()) if (o := self.fps[i]).ref != fp.ref]  # a pad for a wire is often marked as not fitted
+            shunts = [r for r in on if self.kind(r) == "R" and (v := parse_ohms(r.value)) is not None and v < SHUNT_OHM]
+            on += [q for r in shunts for n in self._other(r, net) for i in self.by_net.get(n, ()) if (q := self.fps[i]) is not r]  # the current is measured on its way out
+            if any(self.kind(o) in ("Q", "LED") or self.chip_part(o) and not shunts and o.prefix not in _LOADS for o in on) or any(self.kind(o) == "R" and any(p.net == net for p in o.pads) and self._other(o, net) & mine for o in on):
+                continue  # a signal to another chip, or feedback round a linear amplifier
+            far = [*on, *(q for o in on if self.kind(o) in ("L", "FB") for n in self._other(o, net) for i in self.by_net.get(n, ()) if (q := self.fps[i]) is not o)]
+            if any(is_connector(o) or o.prefix in _LOADS or len(o.pads) <= 2 and o.prefix in ("TP", "H", "MH", "J", "P") for o in far):
+                leaving[net] = f
+        poles = {re.sub(r"[PNM+-]$", "", f) for f in leaving.values() if re.search(r"[PNM+-]$", f)}
+        halves = [f for f in leaving.values() if not re.search(r"[LR]$", f)]
+        if len(leaving) < 2 or len(leaving) > 8 or len(halves) < 2:
+            return []
+        logic = sum(bool(_LOGIC_IN.match(n)) for n in names)
+        audio = any(_DIGITAL_AUDIO.match(n) for n in names)
+        if logic >= 2 and not any(_ANALOG_IN.match(n) and not _LOGIC_IN.match(n) for n in names):
+            doubt = ["it was read as a motor or coil driver from its logic inputs and its paired outputs to a connector"]
+        elif len(poles) < len(halves) and poles:
+            doubt = [] if audio else ["its output pins could also be a class-AB amplifier's, which does not switch"]
+        else:
+            self.skip(fp, f"its outputs {' and '.join(sorted(halves)[:2])} go straight to a connector; if they switch, it draws pulses from its supply", nets=set(leaving))
+            return []
+        return [(n, f, doubt) for n, f in leaving.items()]
+
+    def skip(self, fp: Footprint, why: str, nets=(), pads=()) -> list:
+        self.skipped.append({"ref": fp.ref, "why": why, "nets": set(nets), "pads": list(pads)})
         return []
 
     def chip(self, fp: Footprint) -> list[Loop]:
-        nets = [] if not_fitted(fp) else self.switch_nets(fp)
-        nets = [n for n in nets if not self.bridge_parts(n[0])]  # there the loop is the transistors'; this part only drives them
+        found = [] if not_fitted(fp) else self.switch_nets(fp)
+        nets = [n for n in found if not self.bridge_parts(n[0])]  # there the loop is the transistors'; this part only drives them
         if not nets:
-            return []
-        stage = [n for n in nets if _is_output_pin(n[1]) and not self.behind(n[0]) & self.ctx.power_nets]
+            return [] if found or not_fitted(fp) else self.no_switch_pin(fp)
+        ctx = self.ctx
+
+        def regulated(net):  # "OUT" is also the switch pin of old converters
+            low = any(v["net"] in ctx.ground_nets for v in self.valves(net))
+            return bool(self.behind(net) & ctx.power_nets) or bool(self.beyond(net)) and len(nets) == 1 and (low or any(re.match(r"^V?(?:FB|SENSE|ADJ)", _pin(p), re.I) for p in fp.pads))
+
+        stage = [n for n in nets if _is_output_pin(n[1]) and not regulated(n[0])]
         out = self.output_stage(fp, stage) if stage else []
         pairs = {n[0]: m[0] for n in nets for m in nets if n[0] != m[0] and m[0] in self.behind(n[0])}
         for net, name, doubt in nets:
             if any(net == s[0] for s in stage):
                 continue
+            legs = [b for n in sorted(self.behind(net)) if (b := self.bridge_parts(n))]
             if self.on(net, "T"):
                 l = self.flyback_primary(fp, net, doubt)
                 out += [l] if l else []
             elif net in pairs:
-                out += self.buck_boost(fp, net, name, doubt) if net < pairs[net] else []
+                out += self.buck_boost(fp, net, name, doubt, pairs[net]) if net < pairs[net] else []
+            elif legs:  # the other end of the inductor is switched by transistors: this chip is the output side
+                out += self.second_leg(fp, net, name, doubt, legs[0][0][0]["net"])
             else:
-                out += self.converter(fp, net, name, doubt)
+                out += self.converter(fp, net, name, doubt, len(nets) == 1)
         kept: dict[tuple, Loop] = {}
         for l in out:  # two switch pins fed by one supply pin and one capacitor: one loop, said once
-            kept.setdefault(tuple(id(p) for p in l.ring) or (l.pin.net, l.missing), l)
-        have, out = {l.pin.net for l in kept.values() if not l.missing}, []
+            k = kept.setdefault(tuple(id(p) for p in l.ring) or (l.pin.net, l.missing), l)
+            k.nets |= l.nets | {l.switch}
+        have, out = {l.pin.net: l for l in kept.values() if not l.missing}, []
         for l in kept.values():  # a supply that lacks its capacitor is said once
             if l.missing:
                 if l.pin.net in have:
+                    have[l.pin.net].nets |= l.nets
                     continue
-                have.add(l.pin.net)
+                have[l.pin.net] = l
             out.append(l)
         return out
+
+    def no_switch_pin(self, fp: Footprint) -> list[Loop]:
+        """A chip with no recognised switch pin: a converter with its inductor inside, or something with a power stage
+        that has to be listed."""
+        names = {_pin(p) for p in fp.pads if _pin(p)}
+        if any(s["ref"] == fp.ref for s in self.skipped) or any(_GATE_HIGH_PIN.match(n) or _GATE_LOW_PIN.match(n) or _FLYING.match(n) for n in names):
+            return []
+        words = part_words(f"{fp.lib_id} {fp.value}")
+        says = bool(set(words) & _DCDC_WORDS) or any(a == "dc" == b for a, b in zip(words, words[1:])) or len(fp.pads) <= 8 and bool(set(words) & {"module", "modules"})
+        returns, power = self.grounds(fp), [p for p in fp.pads if p.net and _POWER_GND.match(_pin(p))]
+        idle = [p for p in fp.pads if p.net and _SW_PIN.match(_pin(p)) and not any(self.kind(o) in ("L", "Q", "D", "SW") or is_connector(o) or self.chip_part(o) for o in self.on(p.net) if o.ref != fp.ref)]
+        outs = [p for p in fp.pads if p.net and _OUT_PIN.match(_pin(p)) and p.net not in returns and self.rail(p.net)]
+        supply = [p for p in self.supply_pads(fp) if p.net not in {q.net for q in outs} and _POWER_IN.match(_pin(p))] if self.ground_pads(fp) else []
+        gnd = self.ground_pads(fp)
+        if supply and outs and gnd and (power or idle or says):
+            why = "has power ground pins" if power else "has a switch pin that leads nowhere" if idle else "is called a converter"
+            return [self.close(owner=fp, kind="buck", what=f"module:{supply[0].number}", pins=supply, path=[supply, gnd], returns=returns, switch="",
+                               reason=f"{fp.ref} {why}, a supply and an output, and no inductor outside: the inductor is taken to be inside",
+                               unsure=[f"if {fp.ref} steps the voltage up, the loop is the one at its output {_pin(outs[0])}"])]
+        rails = {p.net for p in fp.pads if p.net and p.net not in returns and self.rail(p.net)}
+        used = {p.net for p in fp.pads if p.net and not p.net.startswith("unconnected-")}
+        if says and rails and set(words) & _DCDC_WORDS:
+            return self.skip(fp, "it is called a converter, but which of its pins is the supply was not recognised")
+        if not names and len(rails) >= 2 and used <= rails | self.ctx.ground_nets and len(used & self.ctx.ground_nets) >= 2 and len(fp.pads) <= 12:
+            return self.skip(fp, "all its pins are supplies and two separate grounds: it may be an isolated converter")
+        # PVDD and PGND are also a PLL's or a headphone output's: a power stage has to lead somewhere
+        ways = [n for n in used - rails - self.ctx.ground_nets if self.ctx.role(n) not in ("fast_digital", "slow_digital", "clock", "analog", "rf")
+                and any(self.kind(o) in ("L", "FB", "T", "D", "Q") or is_connector(o) or o.prefix in _LOADS for o in self.on(n) if o.ref != fp.ref)]
+        if power and ways and any(p.net in self.ctx.ground_nets or self.tie(p.net, self.ctx.ground_nets) for p in power) and self.supply_pads(fp) and any(_POWER_IN.match(_pin(p)) for p in self.supply_pads(fp)):
+            return self.skip(fp, "it has power ground and power supply pins, which points to a switching stage, but no switch pin was recognised", pads=self.supply_pads(fp)[:1])
+        return []
 
     def common(self, fp, net, name):
         sw = [p for p in fp.pads if p.net == net]
         return sw, min(sw, key=_order).number, f"{fp.ref}.{name}"
 
-    def buck_boost(self, fp, net, name, doubt) -> list[Loop]:
+    def second_leg(self, fp, net, name, doubt, first: str) -> list[Loop]:
+        """The chip's own half of a buck-boost whose other half is transistors fed from ``first``."""
+        sw, number, on = self.common(fp, net, name)
+        gnd, returns = self.ground_pads(fp, _index(name)), self.grounds(fp)
+        outs = [p for p in fp.pads if p.net and p.net not in returns | {first, net} and self.stiff(p.net) and _OUT_PIN.match(_pin(p))]
+        outs = outs or [p for p in self.supply_pads(fp, "", sw, {first}) if p.net != first]
+        if not outs or not gnd:
+            return self.skip(fp, f"its pin {name} switches the far end of an inductor, but the output it feeds was not recognised", nets={net}, pads=sw[:1])
+        return [self.close(owner=fp, kind="buck-boost-out", what=f"out:{number}", pins=outs, path=[outs, gnd], returns=returns, switch=net, unsure=doubt, need="output",
+                           reason=f"transistors switch one end of the inductor and {on} the other")]
+
+    def buck_boost(self, fp, net, name, doubt, other: str) -> list[Loop]:
         """One inductor between two switch pins of the chip."""
         _, number, _ = self.common(fp, net, name)
         supply, gnd, returns = self.supply_pads(fp), self.ground_pads(fp), self.grounds(fp)
@@ -561,18 +846,25 @@ class Finder:
         args = dict(owner=fp, returns=returns, switch=net, unsure=doubt, reason=f"one inductor joins two switch pins of {fp.ref}")
         out = [self.close(kind="buck-boost-in", what=f"in:{number}", pins=supply, path=[supply, gnd], **args)] if supply and gnd else []
         out += [self.close(kind="buck-boost-out", what=f"out:{number}", pins=outs, path=[outs, gnd], need="output", **args)] if outs and gnd else []
-        return out or self.skip(fp, "no supply, output or ground pin found on it")
+        for l in out:
+            l.nets = {net, other}
+        return out or self.skip(fp, "no supply, output or ground pin found on it", nets={net, other})
 
-    def converter(self, fp: Footprint, net: str, name: str, doubt: list[str]) -> list[Loop]:
+    def converter(self, fp: Footprint, net: str, name: str, doubt: list[str], alone: bool = True) -> list[Loop]:
         ctx = self.ctx
         tag, returns = _index(name), self.grounds(fp)
         sw, number, on = self.common(fp, net, name)
         gnd = self.ground_pads(fp, tag)
         if not gnd:
-            return self.skip(fp, "no ground pin found on it")
-        supply = self.supply_pads(fp, tag)
-        feeds, behind = {p.net for p in supply}, self.behind(net)
-        rect = [p for p in fp.pads if p.net and _OUT_PIN.match(_pin(p)) and p.net not in returns | behind | {net}]
+            return self.skip(fp, "no ground pin found on it", nets={net}, pads=sw[:1])
+        behind = self.behind(net)
+        supply = self.supply_pads(fp, tag, sw, behind)
+        if len(clusters(supply)) > 1 and (not alone or len({_index(_pin(p)) for p in supply}) > 1 and all(_index(_pin(p)) for p in supply)):
+            supply = min(clusters(supply), key=lambda g: _gap(g, sw))  # supply pins of several stages: this one's are next to its switch pin
+        feeds = {p.net for p in supply}
+        outs = [p for p in fp.pads if p.net and _OUT_PIN.match(_pin(p)) and (not tag or _index(_pin(p)) in ("", tag))]
+        # an output pin behind the inductor measures or passes on what this stage makes: then it steps down
+        rect = [] if any(p.net in behind for p in outs) else [p for p in outs if p.net not in returns | behind | {net}]
         args = dict(owner=fp, returns=returns, switch=net)
         valves = sorted(self.valves(net), key=lambda v: _gap(v["sw"], sw))
         low = sorted((v for v in valves if v["net"] in returns or v["shunt"]), key=lambda v: not v["diode"])
@@ -589,6 +881,8 @@ class Finder:
             return [self.close(kind="boost", what=f"sw:{number}", pins=v["far"], path=[v["far"], v["sw"], sw, gnd], need="output", unsure=doubt,
                                notes=[] if behind else ["no inductor was recognised on the switch pin; the diode's nets show which way the current goes"],
                                reason=f"{v['fp'].ref} leads from {on} to {ctx.name(v['net'])}" + (", and the inductor comes from the supply" if behind else ""), **args)]
+        if not up and not low and (l := self.sepic(sw, [gnd], net, dict(owner=fp, returns=returns, switch=net, what=f"sw:{number}", unsure=doubt))):
+            return [l]
         if rect and behind and not to_ground and (behind <= feeds | {p.net for p in _supply_pads(ctx, fp)} or not supply and fed):
             return [self.close(kind="boost-sync", what=f"sw:{number}", pins=rect, path=[rect, gnd], need="output", unsure=doubt,
                                reason=f"the inductor on {on} comes from a supply, and {fp.ref} has a separate output pin", **args)]
@@ -597,14 +891,14 @@ class Finder:
             supply = mid  # a charger: its bridge runs from there
             feeds = {p.net for p in supply}
         if not supply:
-            return self.skip(fp, "no input supply pin found on it")
+            return self.skip(fp, "no input supply pin found on it", nets={net}, pads=sw[:1])
         if behind and not feeds - behind:
-            return self.skip(fp, f"the inductor on {on} leads back to its own supply, and no output pin was found")
-        negative = {p.net for p in gnd} - ctx.ground_nets
+            return self.skip(fp, f"the inductor on {on} leads back to its own supply, and no output pin was found", nets={net}, pads=[*supply[:1], *sw[:1]])
+        negative = {n for n in {p.net for p in gnd} - ctx.ground_nets if not self.tie(n, ctx.ground_nets)}
         if to_ground or negative:
             return self.inverting(fp, net, number, sw, supply, gnd, [v for v in high if v["diode"]] if to_ground else [], negative, doubt)
         if high and not low:
-            return self.skip(fp, f"{high[0]['fp'].ref} is on its switch net too, and the way to ground was not recognised")
+            return self.skip(fp, f"{high[0]['fp'].ref} is on its switch net too, and the way to ground was not recognised", nets={net}, pads=[*supply[:1], *sw[:1]])
         if not behind and not low:
             doubt = [*doubt, "no inductor was recognised on the switch pin"]
         # a sense resistor between the supply and a pin that is not a supply pin carries the switched current
@@ -629,8 +923,25 @@ class Finder:
                         l.unsure.append(f"if {fp.ref} has its own low-side switch, the loop closes in the chip and not through {v['fp'].ref}")
             else:
                 l = self.close(kind="buck", what=what, pins=pins, path=[*head, gnd], unsure=doubt, reason=f"{why}, and no separate diode or transistor leads to ground", **args)
+            if l.missing and not (_SW_PIN.match(name) or _PH_PIN.match(name) or name.isdigit()):
+                l.unsure.append(f"{fp.ref} may have this capacitor inside")
             loops.append(l)
         return loops
+
+    def sepic(self, sw: list[Pad], down: list[list[Pad]], net: str, args: dict) -> Loop | None:
+        """The switch pin hands its edge through a series capacitor to a second inductor and a diode (SEPIC). The loop runs
+        through that capacitor, the diode and the output capacitor (derived: only the inductors carry steady current)."""
+        for c in self.on(net, "C"):
+            for m in sorted(self._other(c, net)):
+                if self.stiff(m) or not self.enough({"farads": parse_farads(c.value)}) or not self.behind(m) & self.ctx.ground_nets:
+                    continue
+                for v in self.valves(m):
+                    if v["diode"] and v["net"] not in self.ctx.ground_nets and self.stiff(v["net"]):
+                        l = self.close(kind="boost", pins=v["far"], path=[v["far"], v["sw"], [p for p in c.pads if p.net == m], [p for p in c.pads if p.net == net], sw, *down], need="output",
+                                       skip=(c.ref,), reason=f"{c.ref} passes the switched voltage on to a second inductor, and {v['fp'].ref} leads to {self.ctx.name(v['net'])} (SEPIC)", **args)
+                        l.nets = {net, m}
+                        return l
+        return None
 
     def inverting(self, fp, net, number, sw, supply, gnd, diodes, negative, doubt) -> list[Loop]:
         """The rectifier returns to the negative output: through a diode, or the chip's own ground pin."""
@@ -641,23 +952,34 @@ class Finder:
             neg = sorted(negative)[0]
             mid = [[p for p in gnd if p.net == neg]]
         else:
-            return self.skip(fp, "its inductor leads to ground, but no diode to a negative output was found")
+            return self.skip(fp, "its inductor leads to ground, but no diode to a negative output was found", nets={net}, pads=[*supply[:1], *sw[:1]])
         args = dict(owner=fp, kind="inverting", what=f"sw:{number}", pins=supply, switch=net, unsure=doubt,
                     reason=f"the inductor leads to ground and the current returns to {ctx.name(neg)}")
+        return [self._inverted(supply, mid, neg, args)]
+
+    def _inverted(self, supply: list[Pad], mid: list[list[Pad]], neg: str, args: dict) -> Loop:
+        """The shorter of the two ways back: a capacitor from the input straight to the negative output, or the output
+        capacitor to ground and the input capacitor."""
+        ctx = self.ctx
+        args = {k: v for k, v in args.items() if k != "returns"}
         ways = [self.close(path=[supply, *mid], returns={neg}, **args)]
-        for c in self.usable(self.caps(fp.ref, mid[-1], ctx.ground_nets))[:6]:
+        for c in self.usable(self.caps(args["owner"].ref, mid[-1], ctx.ground_nets))[:6]:
             ways.append(self.close(path=[supply, *mid, c["plus"], c["minus"]], returns=set(ctx.ground_nets), skip=(c["cap"].ref,), **args))
         whole = [l for l in ways if not l.missing]
-        return [min(whole, key=lambda l: _long(l.ring)) if whole else self.close(path=[supply, *mid], returns=set(ctx.ground_nets) | {neg}, **args)]
+        return min(whole, key=lambda l: _long(l.ring)) if whole else self.close(path=[supply, *mid], returns=set(ctx.ground_nets) | {neg}, **args)
 
     def output_stage(self, fp: Footprint, nets) -> list[Loop]:
         """Class-D amplifiers and motor drivers. Each output pin takes the nearest group of supply pins and the
         nearest group of ground pins (or low-side sense pins); outputs that share both groups share the loop."""
         names = [_pin(p) for p in fp.pads]
-        motor = any(map(_MOTOR_PIN.match, names)) and not any(map(_AMP_SUPPLY_PIN.match, names))
-        supply, gnd = clusters(self.supply_pads(fp)), clusters(self.ground_pads(fp))
+        motor = (any(map(_MOTOR_PIN.match, names)) or any("motor or coil driver" in d for n in nets for d in n[2])) and not any(map(_AMP_SUPPLY_PIN.match, names))
+        mine = [p for p in fp.pads if p.net in {n[0] for n in nets}]
+        supply, gnd = clusters(self.supply_pads(fp, "", mine)), clusters(self.ground_pads(fp))
         if not supply:
-            return self.skip(fp, "no power supply pin found on it")
+            return self.skip(fp, "no power supply pin found on it", nets={n[0] for n in nets}, pads=mine[:1])
+        lows = [p for p in fp.pads if p.net in self.ctx.ground_nets and _LOW_SENSE.match(_pin(p))]
+        if motor and lows:  # the bridges' sources, wired straight to ground
+            gnd = clusters(lows)
         ends = [(g, []) for g in gnd]
         sense = {}
         for p in fp.pads:
@@ -666,7 +988,7 @@ class Finder:
         if sense:  # the low side returns through the sense resistor, not through the ground pins
             ends = list(sense.values())
         if not ends:
-            return self.skip(fp, "no ground pin found on it")
+            return self.skip(fp, "no ground pin found on it", nets={n[0] for n in nets}, pads=mine[:1])
         doubt = sorted({d for n in nets for d in n[2]})
         stages: dict[tuple, list[Pad]] = {}
         for g in clusters([p for p in fp.pads if p.net in {n[0] for n in nets}]):
@@ -681,21 +1003,43 @@ class Finder:
                                   returns=self.grounds(fp), switch=min(pads, key=_order).net, unsure=doubt,
                                   reason=f"{', '.join(outs[:4])} {'switches' if len(outs) == 1 else 'switch'}, fed from {_pin(pins[0]) or pins[0].number}"
                                   + (f"; the low side returns through the sense resistor {shunt[0][0].footprint}" if shunt else "")))
+            out[-1].nets = {p.net for p in pads}
         return out
 
     # -- separate transistors --
 
     def bridge_parts(self, net: str):
         """(high side, low side) where separate transistors join ``net`` to a supply and to ground."""
-        v = [x for x in self.valves(net) if not x["diode"]]
-        low = [x for x in v if x["net"] in self.ctx.ground_nets or x["shunt"]]
-        high = [x for x in v if not any(x is y for y in low) and x["net"] in self.ctx.power_nets]
-        return (high, low) if high and low else None
+        if net not in self._bridges:
+            v = [] if self.stiff(net) else [x for x in self.valves(net) if not x["diode"]]
+            low = [x for x in v if x["net"] in self.ctx.ground_nets or x["shunt"]]
+            high = [x for x in v if not any(x is y for y in low) and x["net"] not in self.ctx.ground_nets]
+            self._bridges[net] = (high, low) if high and low and not self._gate_only(net) else None
+        return self._bridges[net]
+
+    def _gate_only(self, net: str) -> bool:
+        """Two transistors between supply and ground that only push a gate or a logic input: no power stage."""
+        if self.is_switch(net):
+            return False
+        if self.on(net, "L", "T") or any(self._behind_cap(net)):
+            return False
+        reach = {net} | {n for r in self.on(net, "R") for n in self._other(r, net)}
+        others = [f for n in reach - self.ctx.return_nets for i in self.by_net.get(n, ()) if self.kind(f := self.fps[i]) not in ("R", "C", "D")]
+        gates = [f for f in others if self.kind(f) == "Q" and any(p.net in reach and re.match(r"^(?:G|GATE|B|BASE)\d?$", _pin(p), re.I) for p in f.pads)]
+        signal = [f for f in others if self.chip_part(f) and not any(p.net in reach and (_HIGH_RETURN.match(_pin(p)) or _PH_PIN.match(_pin(p)) or _SW_PIN.match(_pin(p))) for p in f.pads)]
+        out = [f for f in others if is_connector(f) or f.prefix in _LOADS]
+        return bool(gates or signal) and not out
+
+    def _behind_cap(self, net: str) -> list[Footprint]:
+        """Windings and inductors behind a series capacitor: a resonant or capacitor-coupled half-bridge."""
+        return [f for c in self.on(net, "C") for n in self._other(c, net) if not self.stiff(n) for f in self.on(n, "L", "T")]
 
     def bridge(self, net: str) -> list[Loop]:
         ctx = self.ctx
         high, low = self.bridge_parts(net)
-        doubt = [] if ctx.net_conf(net) >= 0.8 else ["it is not certain that this net switches"]
+        r = ctx.roles.get(net)
+        sure = r is not None and r.role == "switch_node" and r.confidence >= 0.8 or bool(self.on(net, "L", "T")) or bool(self._behind_cap(net))
+        doubt = [] if sure else [MAYBE_STILL]
         h, l = min(product(high, low), key=lambda x: _gap(x[0]["sw"], x[1]["sw"]))
         if not any(p.pinfunction for p in h["fp"].pads):
             doubt.append("the transistors have no pin names in the file")
@@ -703,7 +1047,8 @@ class Finder:
         why = f"{h['fp'].ref} joins {ctx.name(net)} to {ctx.name(h['net'])}, {l['fp'].ref} joins it to ground"
         args = dict(owner=h["fp"], kind="bridge", pins=h["far"], switch=net, unsure=doubt, notes=notes, share=True)
         number = min(h["sw"], key=_order).number
-        path = [h["far"], h["sw"], l["sw"], l["far"]]
+        both = [p for p in h["sw"] if any(p is q for q in l["sw"])]
+        path = [h["far"], *([both] if both else [h["sw"], l["sw"]]), l["far"]]
         out = [self.close(what=f"bridge:{number}", path=[*path, *l["shunt"]], returns=set(ctx.ground_nets), reason=why + (" through a current shunt" if l["shunt"] else ""), **args)]
         if l["shunt"]:
             straight = self.close(what=f"direct:{number}", path=path, returns={l["net"]}, reason=f"{why}; this capacitor goes straight to its source and leaves the shunt out", **args)
@@ -712,11 +1057,16 @@ class Finder:
 
     def bridges(self) -> list[Loop]:
         out = []
-        for net in sorted(n for n, r in self.ctx.roles.items() if r.role == "switch_node" and n in self.by_net):
-            out += self.bridge(net) if self.bridge_parts(net) else self.lone_transistor(net)
+        for net in sorted(n for n, idx in self.by_net.items() if n in self.ctx.roles and n not in self.ctx.ground_nets and any(self.kinds[i] == "Q" for i in idx)):
+            if self.bridge_parts(net):
+                out += self.bridge(net)
+                continue
+            if not self.is_switch(net):
+                continue
+            out += self.lone_transistor(net)
             left = [f for i in self.by_net[net] if (f := self.fps[i]) and self.kinds[i] == "Q" and not_fitted(f)]
             if left and not self.on(net, "Q") and self.on(net, "T", "L"):
-                self.skip(left[0], f"it would switch {self.ctx.name(net)}, but it is marked as not fitted")
+                self.skip(left[0], f"it would switch {self.ctx.name(net)}, but it is marked as not fitted", nets={net})
         return out
 
     def lone_transistor(self, net: str) -> list[Loop]:
@@ -729,6 +1079,7 @@ class Finder:
         if self.on(net, "T"):
             l = self.flyback_primary(None, net, [])
             return [l] if l else []
+        fets.sort(key=lambda x: not (x["net"] in ctx.ground_nets or x["shunt"]))
         f, behind = fets[0], self.behind(net)
         fet, diodes = f["fp"], [x for x in v if x["diode"]]
         args = dict(owner=fet, returns=set(ctx.ground_nets), switch=net, what="fet:" + min(f["sw"], key=_order).number,
@@ -738,16 +1089,40 @@ class Finder:
             if up and behind and not behind & ctx.ground_nets:
                 return [self.close(kind="boost", pins=up[0]["far"], path=[up[0]["far"], up[0]["sw"], f["sw"], f["far"], *f["shunt"]], need="output",
                                    reason=f"{fet.ref} pulls the inductor to ground and {up[0]['fp'].ref} leads on to {ctx.name(up[0]['net'])}", **args)]
+            if back := [x for x in diodes if x["net"] in behind]:  # an inductive load between supply and switch: its current circles through the diode
+                d = back[0]
+                return [self.close(kind="buck-diode", pins=d["far"], path=[d["far"], d["sw"], f["sw"], f["far"], *f["shunt"]],
+                                   reason=f"{fet.ref} pulls the inductor to ground and {d['fp'].ref} leads back to its supply", **args)]
+            if l := self.sepic(f["sw"], [f["far"], *f["shunt"]], net, args):
+                return [l]
         else:
             down = [x for x in diodes if x["net"] in ctx.ground_nets]
+            if behind & ctx.ground_nets and (neg := [x for x in diodes if x["net"] not in ctx.ground_nets]):
+                d = neg[0]
+                return [self._inverted(f["far"], [f["sw"], d["sw"], d["far"]], d["net"], dict(args, kind="inverting", pins=f["far"],
+                                       reason=f"{fet.ref} feeds an inductor to ground and {d['fp'].ref} leads to {ctx.name(d['net'])}"))]
             if down and behind:
                 return [self.close(kind="buck-diode", pins=f["far"], path=[f["far"], f["sw"], down[0]["sw"], down[0]["far"]],
                                    reason=f"{fet.ref} feeds the inductor and {down[0]['fp'].ref} leads to ground", **args)]
-        return self.skip(fet, f"it switches {ctx.name(net)}, but the other half of the switch was not recognised")
+        return self.skip(fet, f"it switches {ctx.name(net)}, but the other half of the switch was not recognised", nets={net}, pads=[f["far"][0], f["sw"][0]])
 
     # -- flyback --
 
+    def _switched_elsewhere(self, t: Footprint, net: str) -> bool:
+        """Is another winding of this transformer driven by a half-bridge or a chip's switch pin? Then what sits on
+        ``net`` rectifies. Followed through the series capacitor and inductor of a resonant converter."""
+        front, seen = {p.net for p in t.pads if p.net and p.net != net}, {net}
+        for _ in range(3):
+            for n in front - seen:
+                if self.bridge_parts(n) or any(self.chip_part(f) and any(p.net == n and (_SW_PIN.match(_pin(p)) or _DRAIN_PIN.match(_pin(p))) for p in f.pads) for f in self.on(n)):
+                    return True
+            seen |= front
+            front = {m for n in front if not self.stiff(n) for f in self.on(n, "C", "L") for m in self._other(f, n) if not self.stiff(m)} - seen
+        return False
+
     def flyback_primary(self, chip: Footprint | None, net: str, doubt) -> Loop | None:
+        """A winding switched to ground: the primary side, or a transistor that rectifies on the secondary side. The path
+        is the same: capacitor, winding, switch, ground."""
         ctx = self.ctx
         t = self.on(net, "T")[0]
         if chip is not None:
@@ -755,47 +1130,144 @@ class Finder:
         else:
             f = next((x for x in self.valves(net) if not x["diode"] and (x["net"] in ctx.ground_nets or x["shunt"])), None)
             if f is None:
-                self.skip(t, "a transformer is switched here, but the switch to ground was not recognised")
+                self.skip(t, f"a transformer is switched at {ctx.name(net)}, but the switch to ground was not recognised", nets={net})
                 return None
             owner, sw, back, shunt = f["fp"], f["sw"], f["far"], f["shunt"]
             returns = {(shunt[-1] if shunt else back)[0].net}
         feeds = []
-        for n in sorted({p.net for p in t.pads if p.net and p.net != net and p.net not in returns and ctx.role(p.net) != "switch_node"}):
+        for n in sorted({p.net for p in t.pads if p.net and p.net != net and p.net not in returns and not self.is_switch(p.net)}):
             pads = [p for p in t.pads if p.net == n]
-            if caps := self.caps(owner.ref, pads, returns):
-                feeds.append((ctx.role(n) != "power", caps[0]["d"], n, pads))
+            link = None if (caps := self.caps(owner.ref, pads, returns)) else next((r for r in self.on(n, "R") if (o := parse_ohms(r.value)) is not None and o < SHUNT_OHM), None)
+            if link and (far := sorted(self._other(link, n) - returns)):
+                caps = self.caps(owner.ref, [p for p in link.pads if p.net == far[0]], returns)
+            caps = [c for c in caps if self.enough(c)] or ([] if n in ctx.ground_nets else caps)  # a small capacitor between two grounds feeds nothing
+            if caps:
+                feeds.append((n in ctx.ground_nets, ctx.role(n) != "power" and not link, caps[0]["d"], n, pads))
         if not feeds or not back:
-            self.skip(owner, f"it switches {t.ref}, but the winding's supply and input capacitor were not recognised")
+            self.skip(owner, f"it switches {t.ref}, but the winding's supply and input capacitor were not recognised", nets={net}, pads=sw[:1])
             return None
-        feed = min(feeds, key=lambda x: x[:3])[3]
-        return self.close(owner=owner, kind="flyback-primary", what="flyback", pins=feed, path=[feed, [p for p in t.pads if p.net == net], sw, back, *shunt], returns=returns,
-                          switch=net, reason=f"{owner.ref} switches a winding of {t.ref}", unsure=[*doubt, "which pins belong to one winding was read from the nets"])
+        feed = min(feeds, key=lambda x: x[:4])[4]
+        rectifies = chip is None and self._switched_elsewhere(t, net)
+        return self.close(owner=owner, kind="flyback-secondary" if rectifies else "flyback-primary", what="flyback", pins=feed, need="output" if rectifies else "input",
+                          path=[feed, [p for p in t.pads if p.net == net], sw, back, *shunt], returns=returns, switch=net,
+                          reason=f"{owner.ref} rectifies a winding of {t.ref}, whose other side is switched elsewhere" if rectifies else f"{owner.ref} switches a winding of {t.ref}",
+                          unsure=[*doubt, "which pins belong to one winding was read from the nets"], share=rectifies)
 
-    def flyback_secondaries(self, primary: Loop) -> list[Loop]:
-        t = next((f for f in self.on(primary.switch, "T")), None)
-        out, used = [], {p.net for p in primary.ring}
-        for n in sorted({p.net for p in t.pads if p.net} - used - self.ctx.ground_nets) if t else ():
-            back = [p for p in t.pads if p.net in self.ctx.ground_nets - used] or [p for p in t.pads if p.net in self.ctx.ground_nets]
-            for d in self.on(n, "D"):
+    def rectifiers(self, t: Footprint, used: set[str], owner: str) -> list[Loop]:
+        """Diodes that rectify the windings of a transformer that something switches. The current returns to whichever
+        winding pin the output capacitor's other end leads to."""
+        out, nets = [], {p.net for p in t.pads if p.net}
+        for n in sorted(nets - used - self.ctx.ground_nets):
+            for i in self.by_net.get(n, ()):
+                d = self.fps[i]
                 far = [p for p in d.pads if p.net and p.net != n]
-                if len({p.net for p in far}) == 1 and back and far[0].net not in used | self.ctx.ground_nets and not _CLAMP.search(d.value):
-                    s = self.close(owner=d, kind="flyback-secondary", what="secondary", pins=far, path=[far, [p for p in d.pads if p.net == n], [p for p in t.pads if p.net == n], back],
-                                   returns={p.net for p in back}, switch=n, need="output", reason=f"{d.ref} rectifies a winding of {t.ref}",
-                                   unsure=["which pins belong to one winding was read from the nets"])
-                    out += [s] if s.nearest or s.ring else []
+                if self.kinds[i] != "D" or len({p.net for p in far}) != 1 or far[0].net in used | self.ctx.ground_nets | nets or _CLAMP.search(f"{d.value} {d.lib_id}"):
+                    continue
+                if not_fitted(d):
+                    if n not in self.ctx.power_nets:
+                        self.skip(d, f"it would rectify a winding of {t.ref}, but it is marked as not fitted", nets={n})
+                    continue
+                own = [p for p in t.pads if p.net in self.ctx.ground_nets - used] or [p for p in t.pads if p.net in self.ctx.ground_nets]
+                back = own or [p for p in t.pads if p.net in {m for c in self.on(far[0].net, "C") for m in self._other(c, far[0].net)} and p.net != n]
+                if not back:
+                    if self.stiff(far[0].net):
+                        self.skip(d, f"it rectifies a winding of {t.ref}, but the way back to the winding was not recognised", nets={n}, pads=[p for p in d.pads if p.net == n][:1])
+                    continue
+                s = self.close(owner=d, kind="flyback-secondary", what="secondary", pins=far, path=[far, [p for p in d.pads if p.net == n], [p for p in t.pads if p.net == n], back],
+                               returns={p.net for p in back}, switch=n, need="output", share=True, reason=f"{d.ref} rectifies a winding of {t.ref}",
+                               unsure=["which pins belong to one winding was read from the nets"])
+                out += [s] if s.nearest or s.ring else []
         return out
 
     def all(self) -> list[Loop]:
         out = [l for i, fp in enumerate(self.fps) if self.ics[i] for l in self.chip(fp)]
         out += self.bridges()
-        out += [s for l in out if l.kind == "flyback-primary" for s in self.flyback_secondaries(l)]
+        by_net = {l.switch: l for l in out if l.switch}
+        for i, t in enumerate(self.fps):
+            if self.kinds[i] == "T" and not not_fitted(t):
+                nets = {p.net for p in t.pads if p.net}
+                driven = [by_net[n] for n in sorted(nets) if n in by_net]
+                if driven or any(self.is_switch(n) for n in nets) or self._switched_elsewhere(t, ""):
+                    out += self.rectifiers(t, {p.net for l in driven if l.kind != "bridge" for p in l.ring} | {l.switch for l in driven}, "")
+        self.sweep(out)
         uniq: dict[str, Loop] = {}
         for l in out:
             uniq.setdefault(l.id, l)
         return list(uniq.values())
 
+    def sweep(self, loops: list[Loop]) -> None:
+        """No silent miss: whatever switches by its connections and has neither a loop nor a reason yet is listed."""
+        seen = {n for l in loops for n in (l.switch, *l.nets, *(p.net for p in l.ring))} | {n for s in self.skipped for n in s["nets"]}
+        for b in self.ctx.bridges:
+            if set(b.nets) & seen - self.ctx.return_nets:
+                seen |= set(b.nets)
+        for net in sorted(self.by_net.keys() - seen):
+            if not net or net not in self.ctx.roles or not self.is_switch(net) or self._gate_only_role(net):
+                continue
+            on = [(f, p) for f in self.on(net) for p in f.pads if p.net == net]
+            who = ([x for x in on if self.kind(x[0]) == "Q"] or [x for x in on if self.chip_part(x[0]) and (_SW_PIN.match(_pin(x[1])) or _PH_PIN.match(_pin(x[1])) or _DRAIN_PIN.match(_pin(x[1])) or _is_output_pin(_pin(x[1])))]
+                   or [x for x in on if self.chip_part(x[0]) and _HIGH_RETURN.match(_pin(x[1]))])
+            if who:
+                fp, pad = who[0]
+                seen.add(net)
+                self.skip(fp, f"its pin {_pin(pad) or pad.number} is on {self.ctx.name(net)}, which switches, but the way of the current was not recognised", nets={net}, pads=[pad])
+        self.stacked(seen)
+        self.loads(seen)
+
+    def loads(self, seen: set[str]) -> None:
+        """A coil that is not on the board: a transistor to ground, a diode from the same net to a supply, and a connector.
+        The diode is there because the load is inductive. Relays and buzzers are left out."""
+        for net in sorted(self.by_net.keys() - seen - self.ctx.ground_nets):
+            on = self.on(net) if net and not self.stiff(net) else []
+            if len(on) > 8 or not any(is_connector(o) or o.prefix in _LOADS - _SLOW_LOADS for o in on) or any(o.prefix in _SLOW_LOADS for o in on):
+                continue
+            v = self.valves(net)
+            low = [x for x in v if not x["diode"] and (x["net"] in self.ctx.ground_nets or x["shunt"])]
+            up = [x for x in v if x["diode"] and x["net"] not in self.ctx.ground_nets and self.rail(x["net"])]
+            if low and up:
+                q, d = low[0], up[0]
+                self.skip(q["fp"], f"it switches a coil outside the board: {d['fp'].ref} leads from {self.ctx.name(net)} to {self.ctx.name(d['net'])}. If it is switched fast (PWM), the loop runs through {d['fp'].ref} and a capacitor on {self.ctx.name(d['net'])}",
+                          nets={net}, pads=q["sw"][:1])
+
+    def stacked(self, seen: set[str]) -> None:
+        """Two transistors in series, source of one on drain of the other, each with a gate of its own from a chip: a half-bridge
+        even if neither end has a capacitor or a name on this board."""
+        def at(fp, net, x):
+            return any(p.net == net and re.match(rf"^{x}\d?$", _pin(p), re.I) for p in fp.pads)
+
+        for net in sorted(self.by_net.keys() - seen - self.ctx.ground_nets):
+            if not net or self.stiff(net):
+                continue
+            q = [f for f in self.on(net, "Q") if not not_fitted(f)]
+            for h, l in product(q, q):
+                if h is l or not (at(h, net, "S") and at(l, net, "D")):
+                    continue
+                gates = [{p.net for p in f.pads if re.match(r"^G\d?$", _pin(p), re.I)} for f in (h, l)]
+                chips = [{o.ref for g in gs for n in {g} | {m for r in self.on(g, "R") for m in self._other(r, g)} - self.ctx.ground_nets for o in self.on(n) if self.chip_part(o)} for gs in gates]
+                if gates[0] & gates[1] or not chips[0] & chips[1]:
+                    continue
+                self.skip(h, f"{h.ref} and {l.ref} are in series on {self.ctx.name(net)}, which looks like a half-bridge, but no capacitor across the two was found on this board", nets={net}, pads=[p for p in h.pads if at(h, net, "S") and p.net == net][:1])
+                seen.add(net)
+                break
+
+    def _gate_only_role(self, net: str) -> bool:
+        r = self.ctx.roles.get(net)
+        return not self.switched(net) and (r is None or r.confidence < 0.7)
+
+    def known(self, s: dict) -> list[Pad]:
+        """The part of a loop that is certain, in current order, for whoever draws the rest: capacitor, supply pin, switch pin."""
+        fp = self.part(s["ref"])
+        sw = [p for p in s["pads"] if p.net in s["nets"]][:1]
+        feed = [p for p in s["pads"] if p.net not in s["nets"]][:1]
+        if not feed and fp is not None and self.chip_part(fp):
+            feed = self.supply_pads(fp, "", sw)[:1]
+        if feed and feed[0].net not in self.ctx.ground_nets and (cs := self.usable(self.caps(fp.ref, feed, self.grounds(fp)), True)):
+            return [cs[0]["plus"][0], *feed, *sw]
+        return [*feed, *sw]
+
 
 def _is_output_pin(name: str) -> bool:
+    name = re.sub(r"(?<=[A-Z\d])_\d+$", "", name) if re.match(r"^OUT_?[A-D\d]", name, re.I) else name  # OUT_D_27: output D on pad 27
     return not (_SW_PIN.match(name) or _PH_PIN.match(name)) and bool(_BRIDGE_OUT_PIN.match(name) or _AMP_OUT_PIN.match(name) or _MOTOR_OUT_PIN.match(name))
 
 
@@ -919,7 +1391,7 @@ def measure(ctx: Context, loop: Loop) -> dict:
     filled = any(any(z.fills.values()) for z in ctx.board.zones if not z.keepout and z.net in ctx.return_nets)
     back = _return_vias(ctx, ring)
     hops = sum(1 for a, b in zip(sides, [*sides[1:], sides[0]]) if a and b and a != b)
-    m = {"area": round(area, 2), "length": round(length, 2), "outside": round(length - inside, 2), "cap_mm": None if cap_mm is None else round(cap_mm, 2),
+    m = {"area": round(area, 2), "area_of": "hull" if crosses(pts) else "path", "length": round(length, 2), "outside": round(length - inside, 2), "cap_mm": None if cap_mm is None else round(cap_mm, 2),
          "layer": layer, "sides": len(count), "plane": plane["layer"], "plane_net": plane["net"], "plane_share": round(plane["share"], 3), "plane_filled": filled,
          "height": round(plane["height"], 3) if known and plane["height"] else None, "return": back}
     if known and solid and plane["height"]:
@@ -989,7 +1461,7 @@ def judge(ctx: Context, loop: Loop) -> dict:
     if loop.ceramic_mm is not None and loop.scored and not loop.missing and out["severity"] < (slow := BULK_SEVERITY if _sure_bulk(loop.cap) else BULK_GUESS):
         out = {"severity": slow, "metric": f"pin to ceramic {need} capacitor", "value": min(99.0, loop.ceramic_mm), "unit": "mm", "limit": LOCAL_CAP_MM}
     held = out["severity"]
-    plain = loop.kind == "bridge" and out["metric"].startswith("pin to")
+    plain = loop.kind == "bridge" and out["metric"].startswith("pin to") and MAYBE_STILL not in loop.unsure
     if held > UNSURE_CAP and loop.kind == "motor" and not edge:
         held = UNSURE_CAP
         caps.append(f"severity is held at {UNSURE_CAP:g}, because motor drivers often switch slowly and the edge time is not known")
@@ -1037,7 +1509,7 @@ def _item(ctx: Context, loop: Loop, state: str, note: str = "") -> dict:
 
     return {"id": loop.id, "state": state, "kind": loop.kind, "owner": {"ref": loop.owner, "part": uid(loop.owner)}, "switch": loop.switch,
             "return_net": loop.return_net, "missing": loop.missing, "note": note[:500], "at": time.time(),
-            "steps": [{"ref": p.footprint, "pin": p.number, "net": p.net, "part": uid(p.footprint), "pad": p.uuid} for p in ([loop.pin] if loop.missing or not loop.ring else loop.ring)]}
+            "steps": [{"ref": p.footprint, "pin": p.number, "net": p.net, "part": uid(p.footprint), "pad": p.uuid, "fitted": not not_fitted(f.part(p.footprint))} for p in ([loop.pin] if loop.missing or not loop.ring else loop.ring)]}
 
 
 def resolve(ctx: Context, item: dict, finder: Finder | None = None) -> Loop:
@@ -1058,8 +1530,8 @@ def resolve(ctx: Context, item: dict, finder: Finder | None = None) -> Loop:
             look.append(f"{s['ref']} is no longer on the board")
         elif pad is None:
             look.append(f"{fp.ref} no longer has a pin {s['pin']}")
-        elif not_fitted(fp):
-            look.append(f"{fp.ref} is now marked as not fitted")
+        elif s.get("fitted") in (True, False) and s["fitted"] == not_fitted(fp):  # only a change since the answer; older answers do not say
+            look.append(f"{fp.ref} is now marked as {'not fitted' if s['fitted'] else 'fitted'}")
         found.append((s, pad))
     # a net only got another name if the old name is gone and all the loop's pads on it are together on one other net
     now: dict[str, set[str]] = {}
@@ -1150,8 +1622,18 @@ def find_loops(ctx: Context) -> LoopSet:
         if l.ring and not l.missing and (l.m["cap_mm"] or 0) > FAR_CAP_MM:
             l.notes.append(f"no capacitor within {FAR_CAP_MM:g} mm of {_label(l.pin)}: the nearest, {l.cap.ref if l.cap else '?'}, is {l.m['cap_mm']:.1f} mm away, {l.m['length']:.0f} mm round")
         out.setdefault(l.owner, []).append(_plain(l))
-    done = {l.owner for l in [*out.loops, *rejected]} | {p.footprint for l in out.loops for p in l.ring}
-    out.skipped = [{"ref": r, "reason": why} for r, why in dict.fromkeys(f.skipped) if r not in done]
+    yours = [l for l in [*out.loops, *rejected] if l.state != "proposed"]
+    settled = {l.owner for l in yours} | {p.footprint for l in yours for p in l.ring}
+    done = {l.owner for l in out.loops} | {p.footprint for l in out.loops for p in l.ring}
+    left: dict[str, dict] = {}
+    for s in f.skipped:  # one entry per part; a part with a loop is still listed for a switch net that has none
+        if s["ref"] in settled or s["ref"] in done and not s["nets"]:
+            continue
+        e = left.setdefault(s["ref"], {"ref": s["ref"], "reason": s["why"], "known": _refs(f.known(s)), "switch_nets": []})
+        if s["why"] not in e["reason"]:
+            e["reason"] += "; " + s["why"]
+        e["switch_nets"] = sorted({*e["switch_nets"], *s["nets"]})
+    out.skipped = list(left.values())
     ctx.not_checked += [{"check": "hot_loop", "ref": s["ref"], "reason": f"loop not known, pick it: {s['reason']}"} for s in out.skipped]
     ctx.hot_loops = out
     return out
@@ -1317,7 +1799,13 @@ def _cap_options(caps: list[dict], limit: int) -> list[dict]:
         warn += [] if Finder.enough(c) else ["too small to carry the edge"]
         return {"ref": c["cap"].ref, "value": c["cap"].value, "mm": round(c["d"], 1), "why": {"bulk": "electrolytic or tantalum", "ceramic": "ceramic"}.get(c["type"], "type unknown"), "warning": "; ".join(warn)}
 
-    return [row(c) for c in sorted(caps, key=lambda c: (c["serves"] is not None, c["type"] == "bulk", not Finder.enough(c), c["d"]))[:limit]]
+    ranked = sorted(caps, key=lambda c: (c["serves"] is not None, c["type"] == "bulk", not Finder.enough(c), c["d"]))
+    small = [c for c in ranked[limit:] if not Finder.enough(c) and not c["serves"] and c["d"] < min((x["d"] for x in ranked[:limit]), default=0.0)]
+    out = ranked[:limit - 1] + small[:1] if small and limit > 1 else ranked[:limit]
+    lent = [c for c in caps if c["serves"] and Finder.enough(c) and c["type"] != "bulk" and c not in out and c["d"] < 0.8 * min((x["d"] for x in out), default=0.0)]
+    if lent and limit > 1:  # clearly nearer than all of them, though another chip has it closer
+        out = [min(lent, key=lambda c: c["d"]), *out[:limit - 1]]
+    return [row(c) for c in out]
 
 
 def swapped(ctx: Context, loop: Loop | str, old: str, new: str) -> list[dict]:
@@ -1420,10 +1908,20 @@ def _placed(ctx: Context, loop: Loop, at: dict[str, Footprint]) -> tuple[Loop, F
     return new, f
 
 
+def _change(was: dict, now: dict) -> dict | None:
+    """{"length", "area" (now less before), "verdict": "better" | "worse" | "same" | "mixed"}."""
+    if "length" not in was or "length" not in now:
+        return None
+    d = {k: round(now[k] - was[k], 2) for k in ("length", "area")}
+    up, down = any(v > 0.05 for v in d.values()), any(v < -0.05 for v in d.values())
+    return {**d, "verdict": "mixed" if up and down else "worse" if up else "better" if down else "same"}
+
+
 def recompute(ctx: Context, loop: Loop | str, moves: list[dict]) -> dict:
     """The loop with parts moved: ``moves`` = [{"ref", "dx", "dy", "turn"}] (mm, y down; degrees counter-clockwise).
     Writes nothing and changes nothing in ``ctx``. A proposal is recognised anew, so another capacitor may take over; a
-    loop of yours keeps its parts. ``overlaps`` lists the parts whose boxes the moved ones touch."""
+    loop of yours keeps its parts. ``overlaps`` lists the parts whose boxes the moved ones touch, ``change`` compares
+    with the saved places: a longer path is never "better", whatever its area does."""
     loop = get_loop(ctx, loop)
     at: dict[str, Footprint] = {}
     base = Finder(ctx)
@@ -1433,7 +1931,7 @@ def recompute(ctx: Context, loop: Loop | str, moves: list[dict]) -> dict:
             raise ValueError(f"there is no part {mv['ref']} on this board")
         at[mv["ref"]] = moved(fp, float(mv.get("dx", 0)), float(mv.get("dy", 0)), float(mv.get("turn", 0)))
     new, f = _placed(ctx, loop, at)
-    return {**to_dict(ctx, new, f), "overlaps": sorted({o for r in at for o in _overlaps(f, at[r])})}
+    return {**to_dict(ctx, new, f), "change": _change(loop.m, new.m), "overlaps": sorted({o for r in at for o in _overlaps(f, at[r])})}
 
 
 # ---- where a part would do better ------------------------------------------------------------------------------
@@ -1571,6 +2069,9 @@ def _finding(ctx: Context, loop: Loop, mine: list[Loop], everything: list[Loop])
     # the main list's group: a capacitor missing or too far from a known pad; a loop you confirmed; the tool's own reading
     group = "capacitor" if distance and j["value"] > LOCAL_CAP_MM else "confirmed" if loop.yours else "estimate"
     extra = {"loop": group, "loop_id": loop.id, "loop_state": "needs_look" if loop.look else loop.state}
+    if loop.kind == "bridge":  # the phases of one bridge: one entry in the main list, see findings.fault_key
+        f = Finder(ctx)
+        extra["same_fault"] = "|".join(["bridge", pin.net, j["metric"], *sorted(f.behind(loop.switch))])
     base = dict(check="hot_loop", key=name, metric_name=j["metric"], metric_value=j["value"], metric_unit=j["unit"], threshold=j["limit"], severity=j["severity"], confidence=conf,
                 fix_kind="suggest", aggressor=1.0, extra=extra)
     unsure = "" if loop.certain else " (to be confirmed)"
@@ -1659,6 +2160,8 @@ def _finding(ctx: Context, loop: Loop, mine: list[Loop], everything: list[Loop])
     assumptions = [*loop.notes, *j["caps"], f"drawn through pad centres ({KINDS[loop.kind]}); trace routing is not followed"]
     assumptions.append(f"{LOOP_AREA_WARN_MM2:.0f} and {LOOP_AREA_ERR_MM2:.0f} mm² are project defaults, not physics" if j["unit"] == "mm²" else
                        f"{j['limit']:g} mm is a project default, not physics" if distance else "the limit is our own choice: it ranks loops and predicts nothing")
+    if m["area_of"] == "hull":
+        assumptions.append("the path crosses itself, so its area is that of its outer hull")
     if m["sides"] > 1:
         assumptions.append("its parts are on both sides of the board; the real loop also runs through vias and the board thickness")
     return Finding(

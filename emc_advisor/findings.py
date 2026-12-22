@@ -729,6 +729,8 @@ def fault_key(f: Finding) -> tuple[str, ...]:
     """What a finding is about, the same for: the halves of a pair, the phases of one bridge, copies of a
     block (sheets /ESC1/, /ESC2/ or /Bridge A/, /Bridge B/), a gap and a layer change of one net, and chips on one supply net
     without any capacitor. It does not depend on which of them are present."""
+    if f.extra.get("same_fault"):  # loops.py: the phases of one bridge on one supply, over the same limit
+        return f.check, f.extra["same_fault"]
     if f.key.startswith("decap:"):
         _, ref, net = f.key.split(":", 2)
         return ("decap", net) if f.metric_value >= 99.0 else ("decap", ref, net)

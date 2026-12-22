@@ -3,7 +3,8 @@
 kicad-cli says nothing about a rule it cannot use. Seen with KiCad 9.0.1:
 
 - a syntax error (unknown constraint, missing unit, unknown clause) drops the whole file;
-- an unknown function, or ``=`` for ``==``, drops that one rule and keeps the rest;
+- an unknown function, or ``=`` for ``==``, drops that one rule and keeps the rest (9.0.9 is reported to
+  read an unknown function as false instead, so function names are checked here, without asking KiCad);
 - an unknown property (``A.NetNam``) keeps the rule, which then never matches;
 - a layer this board does not have keeps the rule, which then never matches.
 
@@ -26,12 +27,20 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import sexpr
+from . import kicad_run, sexpr
 from .sexpr import child, children, value
 
 _STRINGS = re.compile(r"'[^']*'")
 _PROPERTY = re.compile(r"\b(?:A|B|AB)\.(\w+)\b(?!\s*\()", re.I)
 _LAYER_IN_CONDITION = re.compile(r"\bexistsOnLayer\(\s*'([^']*)'|\.Layer(?:_Top|_Bottom)?\s*==\s*'([^']*)'", re.I)
+_CALL = re.compile(r"(\b(?:A|B|AB|L)\.)?(\w+)\s*\(([^()]*)\)", re.I)
+# the functions KiCad 9.0.1 accepts, tried one by one, and how many values each takes; it does not mind the case
+_FUNCTIONS = {f.lower(): n for n, names in enumerate((
+    "isPlated isMicroVia isBlindBuriedVia isCoupledDiffPair",
+    "existsOnLayer insideCourtyard insideFrontCourtyard insideBackCourtyard insideArea intersectsCourtyard intersectsFrontCourtyard "
+    "intersectsBackCourtyard intersectsArea enclosedByArea memberOf memberOfGroup memberOfFootprint memberOfSheet inDiffPair getField "
+    "hasNetclass hasComponentClass",
+    "fromTo")) for f in names.split()}
 _UNITS = {"mm": 1.0, "mil": 0.0254, "mils": 0.0254, "in": 25.4, "um": 0.001}
 RULES_PER_RUN, PROPERTIES_PER_RUN = 60, 8  # KiCad stops at 199 violations of one kind
 
@@ -178,7 +187,8 @@ class _Bench:
             pcb.with_suffix(".kicad_dru").write_text(dru + "\n" + "\n".join(self.rules) + "\n")
             pcb.with_suffix(".kicad_pro").write_text(json.dumps({"board": {"design_settings": {"rules": {}, "rule_severities": {
                 t: "error" if t in ("track_width", "items_not_allowed") else "ignore" for t in _ALL_TYPES}}}, "meta": {"version": 3}}))
-            found = drc.run_drc(pcb).get("violations", [])
+            with kicad_run.label("whether KiCad uses the project's custom rules"):
+                found = drc.run_drc(pcb).get("violations", [])
         return {self.owner[i["uuid"]] for v in found if v.get("type") in ("track_width", "items_not_allowed") for i in v.get("items", []) if i.get("uuid") in self.owner}
 
 
@@ -216,7 +226,7 @@ def _ask_kicad(dru: str, rules: list[CustomRule]) -> str:
         return b.run(dru), b
 
     with ThreadPoolExecutor(3) as pool:
-        got = list(pool.map(one, range(runs)))
+        got = list(pool.map(kicad_run.carry(one), range(runs)))
     fired = set().union(*(f for f, _ in got))
     if any(("file",) not in f for f, _ in got):
         # a syntax error anywhere drops the whole file: find the rule by loading each on its own
@@ -228,7 +238,7 @@ def _ask_kicad(dru: str, rules: list[CustomRule]) -> str:
             return bool(b.run(head + r.text))
 
         with ThreadPoolExecutor(4) as pool:
-            for r, ok in zip(rules, pool.map(alone, rules)):
+            for r, ok in zip(rules, pool.map(kicad_run.carry(alone), rules)):
                 if not ok:
                     return f"KiCad cannot read {_where(r)}, and then drops every custom rule"
         return "KiCad cannot read the project's custom rules file, and then drops every rule in it"
@@ -241,6 +251,19 @@ def _ask_kicad(dru: str, rules: list[CustomRule]) -> str:
     return ""
 
 
+def _bad_call(condition: str) -> str:
+    """What is wrong with the functions a condition calls, or ""."""
+    for item, name, args in _CALL.findall(_STRINGS.sub("''", condition)):
+        need = _FUNCTIONS.get(name.lower())
+        if need is None:
+            return f'it uses a function that KiCad 9.0.1 does not know ("{name}")'
+        if not item:
+            return f'"{name}" is called without an item, such as A.{name}'
+        if (len(args.split(",")) if args.strip() else 0) != need:
+            return f'"{name}" takes {need or "no"} value{"" if need == 1 else "s"} in the brackets'
+    return ""
+
+
 def problem(dru: str, board_text: str) -> str:
     """Why the project's custom rules cannot all be relied on, naming the rule; "" if they can."""
     rules = parse_rules(dru)
@@ -250,6 +273,9 @@ def problem(dru: str, board_text: str) -> str:
         return ""
     have = board_layers(board_text)
     for r in rules:
+        for c in r.conditions:
+            if why := _bad_call(c):
+                return f"KiCad cannot read the condition of {_where(r)}: {why}, so the rule is dropped or never applies"
         for name in [*r.layers, *(a or b for c in r.conditions for a, b in _LAYER_IN_CONDITION.findall(c))]:
             if not _names_a_layer(name, have):
                 return f'{_where(r)} is for a layer this board does not have ("{name}"), so it never applies'

@@ -280,7 +280,32 @@ def _axes(p: PadShape) -> tuple[float, float]:
 
 
 # title when it cannot run, the limits it needs, the check
+def via_kind(v: list) -> str:
+    """"" for a through via, "blind" or "buried", or "?" where the marking and the layers do not say which."""
+    mark = next((str(x) for x in v[1:] if str(x) in ("blind", "buried", "micro")), "")
+    if not mark:
+        return ""
+    outer = {"F.Cu", "B.Cu"} & {str(x) for x in (child(v, "layers") or [])[1:]}
+    return "?" if len(outer) == 2 else "blind" if outer else "?" if mark == "micro" else "buried"
+
+
+def hdi_holes(c: Copper, value_of: dict[str, float]):
+    """Hole sizes of blind and buried vias, the only thing published about them."""
+    by_id = {str(_uuid(v)): v for v in children(c.root, "via")}
+    for h in c.vias:
+        kind = via_kind(by_id[h.uuid])
+        if kind not in ("blind", "buried"):
+            continue
+        lo, hi = value_of[f"{kind}_hole_min"], value_of[f"{kind}_hole_max"]
+        out = f"{kind}_hole_min" if h.width < lo - TOL else f"{kind}_hole_max" if hi and h.width > hi + TOL else None
+        if out:
+            made = "laser-drilled blind" if kind == "blind" else "buried"
+            at = h.line.centroid
+            yield out, [_item(h.uuid, h.name, (at.x, at.y))], h.width, f"This {kind} via has a {_mm(h.width)} hole", f"{_mm(lo)} to {_mm(hi)} for {made} vias"
+
+
 CHECKS = [
+    ("Holes of blind and buried vias", ("blind_hole_min", "blind_hole_max", "buried_hole_min", "buried_hole_max"), hdi_holes),
     ("Smallest SMD pad and BGA pad", ("smd_pad", "smd_pad_narrow", "bga_pad", "bga_pad_finish", "bga_pad_finish_unknown"), pad_sizes),
     ("Plated slot length", ("plated_slot_length",), slot_lengths),
     ("Spacing between slots and other holes", ("slot_to_hole", "slot_to_pad_hole", "slot_to_hole_unclear"), slot_spacing),

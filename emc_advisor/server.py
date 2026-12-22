@@ -26,13 +26,14 @@ from shapely.ops import unary_union
 
 import subprocess
 
-from . import kicad_bridge, loops
+from . import kicad_bridge, kicad_run, loops
 from .analysis import analyse, batch_summary, file_fingerprint, resolve_board_path
 from .board import UnsupportedBoardFormat
 from .board_view import board_geometry
 from .compare import Baseline, History, backups, commits
 from .drc import apply_moves_text, DrcUnavailable, fab_on_board, kicad_cli, rules_key, verify, verify_moves
 from .fab_rules import LAST_GATE, FabCheckUnavailable, board_summary, get_build, list_builds
+from .feed import Feed, add_routes
 from .fixes import NewTrack, NewVia, Placer, ZoneEdit, design_rules
 from .roles import FAST_ROLES
 from .moves import Move, Mover, compose, dependents, merged_zone_edits, touches
@@ -54,6 +55,8 @@ from .writer import (
 )
 
 WEB_DIST = Path(__file__).resolve().parent.parent / "web" / "dist"
+ROUNDS = 4  # how often what broke a rule is planned again
+Items = list  # of NewVia, NewTrack and ZoneEdit: what one check puts on the board
 SKIP_DIRS = {".git", "node_modules", ".claude", ".venv", "__pycache__", "out", ".next"}
 
 
@@ -76,6 +79,30 @@ def _zones_of(preview: dict, variant: int | None = None) -> list[ZoneEdit]:
         return []
     v = preview.get("chosen", 0) if variant is None else variant
     return [ZoneEdit(**{k: x for k, x in e.items() if k != "key"}) for e in vs[v]["edits"]]
+
+
+def _items(previews: list[dict], pick: dict[int, int] | None = None) -> Items:
+    """All these fixes put on the board, each thing once. ``pick``: another variant for some, by ``id(preview)``."""
+    out: dict = {}
+    for p in previews:
+        for x in [*_vias_of(p), *_tracks_of(p), *_zones_of(p, (pick or {}).get(id(p)))]:
+            out.setdefault(_sign(x), x)
+    return list(out.values())
+
+
+def _by_kind(items: Items) -> tuple[list[NewVia], list[NewTrack], list[ZoneEdit]]:
+    return tuple([x for x in items if isinstance(x, t)] for t in (NewVia, NewTrack, ZoneEdit))
+
+
+def _sign(x: NewVia | NewTrack | ZoneEdit) -> tuple:
+    """Exactly this copper. A ``key`` says less: not the drill of a via, nor the shape of a trimmed zone."""
+    if isinstance(x, NewVia):
+        return x.key, x.drill, tuple(x.layers)
+    return (x.key, repr((x.outline, x.fill, x.more_fills))) if isinstance(x, ZoneEdit) else (x.key,)
+
+
+def _signs(items: Items) -> frozenset:
+    return frozenset(_sign(x) for x in items)
 
 
 def _rules_text(build: str) -> str:
@@ -232,7 +259,9 @@ class State:
         self.geometry: dict | None = None
         self.refused: dict | None = None  # the board named at the start, if it could not be opened: {"path", "reason"}
         self.sha1: str | None = None
-        self.drc: dict[str, dict] = {}  # proposed via key -> verdict, for this board revision and ``gate``
+        self.drc: dict[str, dict] = {}  # proposed via key -> its last verdict, for this board revision and ``gate``
+        self.clean: list[frozenset] = []  # what was on the board together in each run in which nothing failed: only that is a pass
+        self.took: dict[tuple, float] = {}  # (board, build) -> how long the last check of it took
         self.unchecked: dict[str, dict] = {}  # key -> {"reason", "project"}: the check could not run on it
         self.rejected: dict[str, list[dict]] = {}  # finding id -> why earlier proposals for it were rejected
         # what the verdicts were made with: (fab build or "", the project's rules). Another one: none of them count
@@ -242,6 +271,8 @@ class State:
         self.version = 0  # bumps whenever ``result`` changes, so the web view knows to refetch
         self.check = {"state": "idle", "message": ""}
         self._thread: threading.Thread | None = None
+        self._run, self._moves_run, self._order_run = kicad_run.Run(), kicad_run.Run(), kicad_run.Run()  # to stop them, and for their progress
+        self._write_run: kicad_run.Run | None = None  # while the last check before a write runs
         self._job: tuple | None = None  # the board, version and gate the check thread works on
         self.moves: dict[str, Move] = {}  # proposed / approved moves for this board revision
         self._mover: tuple[str, Mover] | None = None
@@ -262,6 +293,7 @@ class State:
         self._rerank_again = False
         self.writing: dict | None = None  # a write to a board in progress: {"what", "step", "since"}
         self.history = History(self._compared)  # earlier versions of the open board, and what changed since
+        self.feed = Feed()  # what an agent is told about the changes, and what it points at
 
     @staticmethod
     def _build_mover(board, path: Path) -> Mover:
@@ -338,6 +370,7 @@ class State:
                     self.refused, self.unreadable = None, None
                     self.drc, self._mover, self.history = dict(drc), (sha1, mover), history
                     self.gate = gate
+                    self.clean = list(old.get("clean", [])) if valid else []
                     self.unchecked = {}
                     self.rejected = (self.rejected if same else old.get("rejected", {})) if valid else {}
                     if not valid or not gate[0]:
@@ -355,7 +388,7 @@ class State:
 
     def _park(self) -> dict:
         """What belongs to the open board and is only in memory."""
-        return {"sha1": self.sha1, "board": self.board if self.moves else None, "moves": self.moves, "skipped": self.skipped, "drc": self.drc, "gate": self.gate, "rejected": self.rejected, "history": self.history,
+        return {"sha1": self.sha1, "board": self.board if self.moves else None, "moves": self.moves, "skipped": self.skipped, "drc": self.drc, "clean": self.clean, "gate": self.gate, "rejected": self.rejected, "history": self.history,
                 "dropped": self.dropped, "mover": self._mover[1] if self.moves and self._mover and self._mover[0] == self.sha1 else None}
 
     def _publish(self, result: dict) -> None:
@@ -374,60 +407,66 @@ class State:
                 self.result["changes"] = history.view()
                 self.bump()
 
-    def pending(self, result: dict) -> tuple[list[NewVia], list[NewTrack], list[list[ZoneEdit]]]:
-        """Proposals KiCad has not checked yet: vias, tracks, and zone edits in rounds
-        (one edit per zone per round, since a zone's variants cannot be on the board together)."""
-        vias, tracks, rounds = {}, {}, []
-        for f in result["findings"]:
-            p = f.get("preview")
-            if not p or f.get("decision") == "waived":
-                continue
-            for v in _vias_of(p):
-                if v.key not in self.drc:
-                    vias[v.key] = v
-            for t in _tracks_of(p):
-                if t.key not in self.drc:
-                    tracks[t.key] = t
-            for k in range(len(p.get("variants") or [])):
-                edits = [e for e in _zones_of(p, k) if e.key not in self.drc]
-                while len(rounds) <= k:
-                    rounds.append([])
-                rounds[k] += edits
-        return list(vias.values()), list(tracks.values()), [r for r in rounds if r]
+    def offered(self, result: dict) -> list[dict]:
+        """The fixes that can be accepted, or could be once they are checked: every proposal but those
+        that were waived and those that could not be checked."""
+        return [p for f in result["findings"] if (p := f.get("preview")) and f.get("decision") != "waived" and (ks := _keys_of(p)) and not any(k in self.unchecked for k in ks)]
 
-    def n_pending(self, result: dict) -> int:
-        v, t, z = self.pending(result)
-        return len(v) + len(t) + sum(len(r) for r in z)
+    def is_clean(self, what: frozenset) -> bool:
+        """Whether all of this was on the board together in one run in which nothing failed. Less than what
+        was in that run is fine (you may accept any part of it); anything more or anything else is not."""
+        return any(what <= c for c in self.clean)
+
+    def to_check(self, result: dict) -> list[tuple[Items, set[str]]]:
+        """The runs still needed: first everything offered, as one board, unless just that was clean before.
+        Then the variants not chosen, each in place of the chosen one (one zone cannot have two shapes at
+        once): (what is on the board, the keys of the variants that are being tried)."""
+        ps = self.offered(result)
+        runs: list[tuple[Items, set[str]]] = []
+        if ps and not self.is_clean(_signs(_items(ps))):
+            runs.append((_items(ps), set()))
+        for k in range(1, max((len(p.get("variants") or []) for p in ps), default=0)):
+            pick = {id(p): (p.get("chosen", 0) + k) % len(p["variants"]) for p in ps if len(p.get("variants") or []) > k}
+            tried = {e.key for p in ps if id(p) in pick for e in _zones_of(p, pick[id(p)])} - {e.key for p in ps for e in _zones_of(p)}
+            if any(x not in self.drc and x not in self.unchecked for x in tried):
+                runs.append((_items(ps, pick), tried))
+        return runs
 
     def _at(self) -> tuple:
         """What a verdict made now is for."""
         return self.path, self.sha1, self.gate
 
     def start_check(self) -> None:
+        """Have KiCad check what is offered now, unless it is being checked or was already clean together."""
         self.start_order()
-        at = self._at()
-        if self._thread and self._thread.is_alive() and self._job == at:
-            return
-        if not self.result or not self.n_pending(self.result):
-            if self.check["state"] == "running" or self._job != at:  # what it says is about another board, version or build
-                self.check = {"state": "done", "message": ""}
-            return
-        if why := self.kicad_too_old():
-            self._job, self.check = at, {"state": "unavailable", "message": why}
-            self._could_not(at, self.pending_keys(self.result), why, {})
-            return
-        # one for another version, build or rules file may still be running: it finds out, and changes nothing
-        self._job = at
-        self._thread = threading.Thread(target=self._check_loop, args=(at,), daemon=True)
-        self._thread.start()
+        why = self.kicad_too_old()
+        with self.lock:
+            at = self._at()
+            if self._thread and self._thread.is_alive() and self._job == at and not self._run.stopped:
+                return  # it looks at what is offered before it ends
+            self._run.stop("a newer check took over")  # one for another version, build or rules file
+            if not self.result or not self.to_check(self.result):
+                if self.check["state"] == "running" or self._job != at:  # what it says is about another board, version or build
+                    self.check = {"state": "done", "message": ""}
+                return
+            self._job = at
+            if not why:
+                self._run = kicad_run.Run()
+                self.check = {"state": "running", "message": "Starting the check", "since": time.time()}
+                self._thread = threading.Thread(target=self._check_loop, args=(at, self._run), daemon=True)
+                self._thread.start()
+                return
+            self.check = {"state": "unavailable", "message": why}
+        self._could_not(at, self.pending_keys(self.result), why, {})
 
     def kicad_too_old(self) -> str:
         """Why KiCad here cannot check anything on this board ("" if it can)."""
         return next((w["message"] for w in (self.result or {}).get("warnings", []) if w["code"] == "kicad_too_old"), "")
 
     def pending_keys(self, result: dict) -> list[str]:
-        v, t, z = self.pending(result)
-        return [x.key for x in [*v, *t, *(e for r in z for e in r)]]
+        """What has no verdict that counts: everything offered, or only the variants not chosen."""
+        runs = self.to_check(result)
+        return [k for items, tried in runs[:1] if not tried for x in items for k in [x.key]] + [k for _, tried in runs for k in tried if k not in self.drc]
 
     def _could_not(self, at: tuple, keys: list[str], why: str, project: dict[str, dict]) -> None:
         """These proposals were not checked. That is no verdict: they are neither passed nor rejected."""
@@ -439,73 +478,97 @@ class State:
             self._decisions(self.result, load_setup(self.path))
             self.bump()
 
-    def _check_loop(self, at: tuple) -> None:
-        """Every proposal through the project's rules and the fab's; rejected ones are planned again (a few rounds at most)."""
+    def _check_loop(self, at: tuple, run: kicad_run.Run) -> None:
+        """Everything offered through the project's rules and the fab's, on one board. What breaks a rule is
+        planned again, and then **all** of it is checked again: a replacement can break a rule only next to
+        a fix that had passed, and an error can be held against the wrong fix. This ends when a run with
+        exactly what is offered finds nothing, or when what keeps failing is set aside as not checked."""
         path, sha1, (build, _) = at
-        rejected = 0
         # the same board, version, build and rules as when this started, and no newer check has taken over
-        current = lambda: self._at() == at and self._job == at and self._thread is threading.current_thread()  # noqa: E731
+        current = lambda: self._at() == at and self._thread is threading.current_thread()  # noqa: E731
         rules = _rules_text(build)
-        keys: list[str] = []
-        checked = 0
+        seen: set[str] = set()
+        broke: set[str] = set()
+        rounds = 0  # runs in which something failed
+        gave_up = False
 
-        def say(state: str, message: str) -> None:
+        def say(state: str, message: str, **extra) -> None:
             with self.lock:
                 if current():
-                    self.check = {"state": state, "message": message, "since": started}
+                    self.check = {"state": state, "message": message, "since": started, **extra}
 
         started = time.time()
         try:
-            for round_ in range(4):
-                result = self.result
-                vias, tracks, zone_rounds = self.pending(result)
-                n = len(vias) + len(tracks) + sum(len(r) for r in zone_rounds)
-                if not n or not current():
-                    break
-                jobs = [(vias, tracks, zone_rounds[0] if zone_rounds else []), *(([], [], zr) for zr in zone_rounds[1:])]
-                verdicts: dict[str, dict] = {}
-                for k, (v, t, z) in enumerate(jobs):
-                    keys = [x.key for x in [*v, *t, *z]]
-                    say("running", f"Checking {n} proposed change{'s' if n != 1 else ''} against {rules}"
-                        + (f", part {k + 1} of {len(jobs)}" if len(jobs) > 1 else "") + (f", round {round_ + 1}" if round_ else ""))
-                    verdicts.update(verify(path, v, t, z, build=build))
+            with run:
+                while True:
+                    run.check()
+                    with self.lock:  # nothing new can be offered between this look and the end
+                        if not current():
+                            return
+                        result = self.result
+                        runs = self.to_check(result)
+                        if not runs:
+                            n, left = len(seen), [p for f in result["findings"] if (p := f.get("preview")) and p["drc"] == "unavailable"]
+                            msg = f"{n} proposed change{'s' if n != 1 else ''} checked against {rules}" + (f"; moved or dropped {len(broke)} that broke one" if broke else "")
+                            self.check = {"state": "error" if gave_up else "done", "since": started,
+                                          "message": f"{len(left)} proposed fix{'es' if len(left) != 1 else ''} not passed: every version tried so far broke a rule" if gave_up else msg}
+                            self._thread = None
+                            return
+                        items, tried = runs[0]
+                    n = len(items)
+                    started = time.time()
+                    text = path.read_text()
+                    run.stage(self.took.get((path, build)) or kicad_run.seconds(text) * (1.5 if build else 1))
+                    say("running", f"Checking {n} proposed change{'s' if n != 1 else ''} together against {rules}"
+                        + (", another variant" if tried else "") + (f", round {rounds + 1}" if rounds else ""))
+                    verdicts = verify(path, *_by_kind(items), build=build)
                     if not current() or file_fingerprint(path)["sha1"] != sha1 or rules_key(path) != at[2][1]:
                         return  # the board, the build or the rules changed under us: these verdicts are for neither version
-                bad = {k for k, r in verdicts.items() if not r["ok"]}
-                with self.lock:
-                    if not current():
-                        return
-                    self.drc.update(verdicts)
-                    for f in result["findings"]:
-                        p = f.get("preview")
-                        if p and (mine := bad & set(_keys_of(p))):
-                            notes = [x for k in mine for x in verdicts[k]["notes"] if x["kind"] in ("fab_error", "project_error")]
-                            seen = self.rejected.setdefault(f["id"], [])
-                            seen += [x for x in {x["text"]: x for x in notes}.values() if x not in seen][:6]
-                    drc = dict(self.drc)
-                rejected += len(bad)
-                checked += len(verdicts)
-                _, new = analyse(path, drc=drc, skipped=self.skipped)
-                if new["board"]["fingerprint"]["sha1"] != sha1:
-                    return  # saved meanwhile: this result belongs to copper that is not loaded yet
-                with self.lock:
-                    if current():
-                        self._publish(new)
-            if not current():
-                return
-            left = self.pending_keys(self.result)
-            msg = f"{checked} proposed change{'s' if checked != 1 else ''} checked against {rules}" + (f"; moved or dropped {rejected} that broke one" if rejected else "")
-            say("done" if not left else "error", msg if not left else f"{len(left)} proposed change(s) still unchecked: every spot tried so far broke a rule")
-            if left:
-                self._could_not(at, left, "every spot tried so far broke a rule, and the check stops after four rounds", {})
+                    bad = {k for k, r in verdicts.items() if not r["ok"]}
+                    if tried and bad:  # held against the variants, not against what passed without them
+                        hit = bad & tried or tried
+                        why = next(r for k, r in verdicts.items() if k in bad)
+                        verdicts = {k: verdicts[k] if k in bad else {**why, "ok": False} if k in hit else r for k, r in verdicts.items() if k in tried}
+                        bad = hit
+                    with self.lock:
+                        if not current():
+                            return
+                        self.took[(path, build)] = time.time() - started
+                        self.drc.update(verdicts)
+                        if not bad:
+                            self.clean = [*self.clean[-30:], _signs(items)]
+                        for f in result["findings"]:
+                            p = f.get("preview")
+                            if p and (mine := bad & {*_keys_of(p), *(e.key for k in range(len(p.get("variants") or [])) for e in _zones_of(p, k))}):
+                                notes = [x for k in mine for x in verdicts[k]["notes"] if x["kind"] in ("fab_error", "project_error")]
+                                old = self.rejected.setdefault(f["id"], [])
+                                old += [x for x in {x["text"]: x for x in notes}.values() if x not in old][:6]
+                        drc = dict(self.drc)
+                    seen |= set(verdicts)
+                    broke |= bad
+                    rounds += bool(bad)
+                    if rounds <= ROUNDS:
+                        _, new = analyse(path, drc=drc, skipped=self.skipped)
+                        if new["board"]["fingerprint"]["sha1"] != sha1:
+                            return  # saved meanwhile: this result belongs to copper that is not loaded yet
+                        with self.lock:
+                            if current():
+                                self._publish(new)
+                    else:
+                        self.patch_decisions(load_setup(path))
+                    if bad and rounds >= ROUNDS:
+                        # no more spots: set aside what fails or has only just been planned, and check the rest without it
+                        gave_up = True
+                        with self.lock:
+                            ks = [k for p in self.offered(self.result) if not all((self.drc.get(k) or {}).get("ok") for k in _keys_of(p)) or rounds >= 2 * ROUNDS for k in _keys_of(p)]
+                        self._could_not(at, ks, f"every version tried so far broke a rule, and the check stops after {ROUNDS} rounds", {})
         except Exception as e:  # never take the server down
-            if _sha1_or_none(path) == sha1:  # else a half-written file: checked again with the next version
-                known = isinstance(e, DrcUnavailable)
-                why = str(e) if known else f"{type(e).__name__}: {e}"
-                say("unavailable" if known else "error", why)
+            if run.stopped or _sha1_or_none(path) == sha1:  # else a half-written file: checked again with the next version
+                known = isinstance(e, (DrcUnavailable, kicad_run.Stopped))
+                why = run.stopped or (str(e) if known else f"{type(e).__name__}: {e}")
                 if current():
-                    left = self.pending_keys(self.result)
-                    self._could_not(at, left, why, getattr(e, "project_verdicts", {}))
+                    self._could_not(at, self.pending_keys(self.result), why, getattr(e, "project_verdicts", {}))
+                say("unavailable" if known else "error", why, stopped=bool(run.stopped))
         finally:
             if self._thread is threading.current_thread() and self._at() != at:
                 # another board was loaded while this ran, and found nothing to do yet
@@ -519,6 +582,8 @@ class State:
         with self.lock:
             if not build or not self.result or (self.order and self.order["at"] == at):
                 return
+            self._order_run.stop("a newer check took over")
+            job = self._order_run = kicad_run.Run()
             order = self.order = {"at": at, "state": "running", "since": time.time(), "summary": None}
             self.result["fab"] = self.fab_view(self.result)
 
@@ -526,9 +591,12 @@ class State:
             try:
                 if why := self.kicad_too_old():
                     raise FabCheckUnavailable(why)
-                summary = board_summary(at[0], build, result=fab_on_board(at[0], build))
+                with job:
+                    job.stage(kicad_run.seconds(at[0].read_text()) * 1.5)
+                    summary = board_summary(at[0], build, result=fab_on_board(at[0], build))
             except FabCheckUnavailable as e:
-                summary = {"build": build, "ran": False, "meets": None, "categories": [], "last_gate": LAST_GATE, "message": str(e)}
+                summary = {"build": build, "ran": False, "meets": None, "categories": [], "last_gate": LAST_GATE,
+                           "message": f"The fab check did not finish: {job.stopped}." if job.stopped else str(e)}
             except Exception as e:  # nothing is known then, and the page must say so
                 summary = {"build": build, "ran": False, "meets": None, "categories": [], "last_gate": LAST_GATE,
                            "message": f"The fab check could not run ({type(e).__name__}: {e})."}
@@ -555,8 +623,9 @@ class State:
                 out["order"] = {k: self.order[k] for k in ("state", "since", "summary")}
         return out
 
-    def _rules_passed(self, f: dict) -> None:
-        """Which rules this fix has passed, from the verdicts as they are now: ``preview["rules"]``."""
+    def _rules_passed(self, f: dict, offered: frozenset) -> None:
+        """Which rules this fix has passed: ``preview["rules"]``. It counts as passed only together with
+        everything else that is ``offered``."""
         p = f.get("preview")
         if not p:
             return
@@ -566,28 +635,29 @@ class State:
         notes: dict[str, dict] = {}
         project = fab = "pending"
         reason = ""
-        if keys and all(v and v["ok"] for v in got):
-            p["drc"] = project = fab = "passed"
-            notes = {n["text"]: n for v in got for n in v.get("notes", [])}
-        elif lost:
+        if lost:
             p["drc"], reason = "unavailable", lost[0]["reason"]
             halves = [x["project"] for x in lost]
             fab, project = "not_run", "not_run"
             if self.gate[0] and all(halves):  # only the fab's half is missing
                 project = "failed" if any(h["project"] == "failed" for h in halves) else "passed"
                 notes = {n["text"]: n for h in halves for n in h["notes"]}
+        elif keys and self.is_clean(offered | _signs(_items([p]))):
+            p["drc"] = project = fab = "passed"
+            notes = {n["text"]: n for v in got if v for n in v.get("notes", []) if not n["kind"].endswith("_error")}
         else:
             p["drc"] = "pending"
+        mine = _signs(_zones_of(p))
         for k, var in enumerate(p.get("variants") or []):
-            vs = [self.drc.get(x.key) for x in [*_vias_of(p), *_tracks_of(p), *_zones_of(p, k)]]
-            var["drc"] = "passed" if vs and all(v and v["ok"] for v in vs) else "pending"
+            zs = _zones_of(p, k)
+            var["drc"] = ("unavailable" if lost or any(z.key in self.unchecked for z in zs)
+                          else "passed" if self.is_clean((offered - mine) | _signs([*_vias_of(p), *_tracks_of(p), *zs])) else "pending")
         p["rules"] = {"project": project, "fab": fab if self.gate[0] else "none", "reason": reason, "notes": list(notes.values()),
                       "rejected": self.rejected.get(f["id"], [])}
 
     def _decisions(self, result: dict, setup) -> None:
         result["fab"] = self.fab_view(result)
         for f in result["findings"]:
-            self._rules_passed(f)
             fid = f["id"]
             f.pop("waiver", None)
             if fid in setup.waivers:
@@ -598,6 +668,9 @@ class State:
                 f["decision"] = "skipped"
             else:
                 f["decision"] = None
+        offered = _signs(_items(self.offered(result)))  # after every decision: a waived fix is not offered
+        for f in result["findings"]:
+            self._rules_passed(f, offered)
         result["batch"] = batch_summary(setup, result["findings"])
 
     def patch_decisions(self, setup) -> None:
@@ -615,7 +688,8 @@ class State:
 state = State()
 
 # reads, and calls that only act on KiCad: fine while a batch is being written
-DURING_WRITE = ("/api/loops/detail", "/api/loops/validate", "/api/loops/try", "/api/moves/pick", "/api/moves/preview", "/api/moves/dropped/seen", "/api/fix/via/try", "/api/kicad/select", "/api/kicad/view/restore")
+DURING_WRITE = ("/api/loops/detail", "/api/loops/validate", "/api/loops/try", "/api/moves/pick", "/api/moves/preview", "/api/moves/dropped/seen", "/api/fix/via/try", "/api/kicad/select", "/api/kicad/view/restore",
+                "/api/feed/local", "/api/pointer", "/api/check/cancel")
 ANY_BOARD = ("/api/open", "/api/status", "/api/projects")
 
 
@@ -639,6 +713,44 @@ async def _guard(request: Request) -> None:
 
 
 app = FastAPI(title="EMC routing advisor", docs_url="/api/docs", openapi_url="/api/openapi.json", dependencies=[Depends(_guard)])
+
+
+LOCAL_NAMES = ("127.0.0.1", "localhost", "[::1]")
+DEV_PORT = 5173  # `npm run dev`: its proxy puts our own address in Host and leaves the page's Origin
+
+
+class LocalOnly:
+    """Around every route and file: only this server's own page, the dev page and local programs get in.
+
+    Binding to localhost does not keep other web pages out: the user's browser can post here for them, or
+    be led here under a foreign name that points at 127.0.0.1 (DNS rebinding)."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        why = self.refusal(scope) if scope["type"] == "http" else ""
+        await (JSONResponse({"detail": why}, 403) if why else self.app)(scope, receive, send)
+
+    @staticmethod
+    def refusal(scope) -> str:
+        def values(name: bytes) -> list[str]:
+            return [v.decode("latin-1").strip().lower() for k, v in scope["headers"] if k.lower() == name]
+
+        port = scope["server"][1]  # the port the connection came in on
+        own = {f"{n}:{port}" for n in LOCAL_NAMES} | (set(LOCAL_NAMES) if port == 80 else set())
+        hosts = values(b"host")
+        if len(hosts) != 1 or hosts[0] not in own:
+            return f"This server only answers as localhost:{port}"
+        if scope["method"] in ("GET", "HEAD", "OPTIONS"):
+            return ""
+        pages = {f"http://{h}" for h in own} | {f"http://{n}:{DEV_PORT}" for n in LOCAL_NAMES}
+        if any(o not in pages for o in values(b"origin")) or "cross-site" in values(b"sec-fetch-site"):
+            return "Another web page may not change anything here"
+        return ""
+
+
+app.add_middleware(LocalOnly)
 
 
 @contextmanager
@@ -806,6 +918,24 @@ def check_retry():
     return _reply()
 
 
+STOPPED = "you stopped the check before it finished"
+
+
+@app.post("/api/check/cancel")
+def check_cancel():
+    """Stop KiCad. What was being checked then counts as not checked, never as passed. During a write only
+    the check of the batch can be stopped, and then nothing is written."""
+    _require()
+    if state.writing:
+        if (run := state._write_run) is None:
+            raise HTTPException(409, "the batch has been checked and is being written; it cannot be stopped any more")
+        run.stop(STOPPED)
+    else:
+        for run in (state._run, state._moves_run, state._order_run):
+            run.stop(STOPPED)
+    return {"stopped": True}
+
+
 class CompareReq(BaseModel):
     kind: str  # last | opened | pinned | pin (keep the version open now) | backup | file | commit
     value: str = ""  # the backup's name, the file's path or the commit
@@ -902,9 +1032,9 @@ def decide_on(req: DecideReq):
                 p["chosen"] = req.variant
                 var = variants[req.variant]
                 p["after"] = var["after"]
-                p["drc"] = var.get("drc", "pending")
     save_setup(path, setup)
     state.patch_decisions(setup)
+    state.start_check()  # a waiver taken back or another variant may be offered together for the first time
     return _reply()
 
 
@@ -1128,6 +1258,8 @@ def loop_note(req: LoopNoteReq):
             text = "; ".join(f"{m['ref']}: {_move_text(m)}" for m in req.moves)
             if a.get("length") is not None and b.get("length") is not None:
                 text += f", loop {a['length']:.1f} → {b['length']:.1f} mm, area {a['area']:.1f} → {b['area']:.1f} mm²"
+            if then.get("change"):
+                text += {"better": ": smaller loop", "worse": ": larger loop", "mixed": ": mixed, one up and one down", "same": ": same size"}[then["change"]["verdict"]]
             if then.get("cap") != now.get("cap"):
                 text += f", then through {then['cap'] or 'no capacitor'}"
             if then.get("overlaps"):
@@ -1303,12 +1435,13 @@ def _apply_batch(req: ApplyReq, step):
         raise HTTPException(409, f"some of these fixes could not be checked: {lost['preview']['rules']['reason']} Nothing was written.")
     if any(f["preview"]["drc"] != "passed" for f in chosen):
         raise HTTPException(409, "KiCad DRC is still checking some of these fixes; try again in a few seconds")
-    # the whole batch, together, through KiCad's DRC once more: two fixes may clash
+    # the whole batch, together, through KiCad's DRC once more: two fixes may clash. What is written is
+    # exactly what this checked: the same items, on the same file
+    base_sha = res["board"]["fingerprint"]["sha1"]
     step(f"Checking the whole batch against {_rules_text(build)}")
     held: list[dict] = []
     for _ in range(2):
-        owner: dict[str, str] = {}
-        vias, tracks, zones = [], [], []
+        owner: dict[str, set[str]] = {}
         for f in list(chosen):
             p = f["preview"]
             if any(z.zone_uuid in move_zones for z in _zones_of(p)):
@@ -1316,42 +1449,45 @@ def _apply_batch(req: ApplyReq, step):
                 held.append({"finding_id": f["id"], "title": f["title"], "reason": "reshapes a pour that an approved move also changes"})
                 chosen.remove(f)
                 continue
-            for x in _vias_of(p):
-                owner[x.key] = f["id"]; vias.append(x)
-            for x in _tracks_of(p):
-                owner[x.key] = f["id"]; tracks.append(x)
-            for x in _zones_of(p):
-                owner[x.key] = f["id"]; zones.append(x)
+            for x in _items([p]):
+                owner.setdefault(x.key, set()).add(f["id"])
+        vias, tracks, zones = _by_kind(_items([f["preview"] for f in chosen]))
+        run = state._write_run = kicad_run.Run()
         try:
-            verdicts = verify(path, vias, tracks, zones, moves, build=build)
-        except DrcUnavailable as e:
-            raise HTTPException(503, f"The batch could not be checked, so nothing was written: {e}")
+            with run:
+                run.stage(state.took.get((path, build)) or kicad_run.seconds(path.read_text()) * (1.5 if build else 1))
+                verdicts = verify(path, vias, tracks, zones, moves, build=build)
+                run.check()
+        except (DrcUnavailable, kicad_run.Stopped) as e:
+            raise HTTPException(503, f"The batch could not be checked, so nothing was written: {run.stopped or e}")
         except WriteRefused as e:
             raise HTTPException(409, str(e))
+        finally:
+            state._write_run = None
         bad_moves = [m.id for m in moves if not verdicts[m.id]["ok"]]
         if bad_moves:
             raise HTTPException(409, f"{len(bad_moves)} approved move(s) break a rule together with the rest of the batch; "
                                      "undo them in the Moves panel and write again. Nothing was written.")
-        bad = {owner[k] for k, r in verdicts.items() if k in owner and not r["ok"]}
+        bad = {fid for k, r in verdicts.items() if not r["ok"] for fid in owner.get(k, ())}
         if not bad:
             break
         held += [{"finding_id": fid, "title": by_id[fid]["title"], "reason": "breaks a rule together with the rest of the batch: "
-                  + next((n["text"] for k, r in verdicts.items() if owner.get(k) == fid for n in r["notes"] if n["kind"].endswith("_error")), "")} for fid in bad]
+                  + next((n["text"] for k, r in verdicts.items() if fid in owner.get(k, ()) for n in r["notes"] if n["kind"].endswith("_error")), "")} for fid in bad]
         chosen = [f for f in chosen if f["id"] not in bad]
         if not chosen and not moves:
             raise HTTPException(409, "every fix in the batch breaks a rule when combined; nothing was written")
     else:
         raise HTTPException(409, "the batch still breaks a rule; nothing was written")
-    vias_list = [v for f in chosen for v in _vias_of(f["preview"])]
-    tracks_list = [t for f in chosen for t in _tracks_of(f["preview"])]
-    zone_list = [z for f in chosen for z in _zones_of(f["preview"])]
     stamp = time.strftime("%Y-%m-%d %H:%M")
-    base_sha = res["board"]["fingerprint"]["sha1"]  # what was analysed and DRC-checked
     src = path.read_text()
+    if file_fingerprint(path)["sha1"] != base_sha:
+        raise HTTPException(409, f"{path.name} changed while the batch was being checked (edits saved in KiCad?). Nothing was written; check the batch and write again.")
+    if list(state.moves.values()) != moves:
+        raise HTTPException(409, "the moves changed while the batch was being checked. Nothing was written; write again.")
     try:
         text, track_recs, move_zone_rec, _ = apply_moves_text(src, state.mover().ctx.board, moves, f"{stamp} move")
-        text, gid = insert_vias(text, vias_list, stamp, tracks_list)
-        text, zone_rec = apply_zone_edits(text, zone_list) if zone_list else (text, {})
+        text, gid = insert_vias(text, vias, stamp, tracks)
+        text, zone_rec = apply_zone_edits(text, zones) if zones else (text, {})
     except WriteRefused as e:
         raise HTTPException(409, str(e))
     zone_rec = {**move_zone_rec, **zone_rec}
@@ -1360,10 +1496,10 @@ def _apply_batch(req: ApplyReq, step):
         "at": time.time(),
         "target": req.target,
         "group": gid,
-        "vias": [v.uuid for v in vias_list] + [t.uuid for t in tracks_list],
+        "vias": [v.uuid for v in vias] + [t.uuid for t in tracks],
         "zones": zone_rec,
         "track_edits": track_recs,
-        "counts": {"vias": len(vias_list), "tracks": len(tracks_list) + sum(len(r["segments"]) + len(r["added"]) for r in track_recs),
+        "counts": {"vias": len(vias), "tracks": len(tracks) + sum(len(r["segments"]) + len(r["added"]) for r in track_recs),
                    "zones": len(zone_rec), "moves": len(moves)},
         "findings": [{"id": f["id"], "title": f["title"], "metric": f["preview"]["metric_name"], "before": f["preview"]["before"],
                       "after": f["preview"]["after"], "unit": f["preview"]["unit"]} for f in chosen]
@@ -1546,44 +1682,48 @@ def _plan(req: "PlanReq", mid: str):
 
 def _check_moves() -> None:
     """KiCad DRC on every queued move together, in the background. A newer change wins."""
-    path, sha1, gate = state.path, state.sha1, state.gate
-    state._moves_gen += 1
-    state.moves_version += 1
-    gen, state.recheck_moves = state._moves_gen, False
-    ms = list(state.moves.values())
-    for m in ms:
-        m.drc, m.drc_notes = "pending", []
-    state.move_rules = {}
-    if not ms or path is None:
-        return
-    if why := state.kicad_too_old():
+    why = state.kicad_too_old()
+    with state.lock:
+        path, sha1, gate = state.path, state.sha1, state.gate
+        state._moves_gen += 1
+        state.moves_version += 1
+        gen, state.recheck_moves = state._moves_gen, False
+        state._moves_run.stop("the moves changed")
+        ms = list(state.moves.values())
         for m in ms:
-            m.drc, m.drc_notes = "unchecked", [why]
-        return
+            m.drc, m.drc_notes = "unchecked" if why else "pending", [why] if why else []
+        state.move_rules = {}
+        if not ms or path is None or why:
+            return
+        job = state._moves_run = kicad_run.Run()
 
     def run():
+        half: dict = {}
         try:
-            verdicts = verify_moves(path, ms, build=gate[0])
-        except (DrcUnavailable, WriteRefused) as e:
-            half = getattr(e, "project_verdicts", {})
-            verdicts = {m.id: {"ok": None, "errors": [str(e)], "warnings": [], "project": half.get(m.id, {}).get("project", "not_run"), "fab": "not_run",
-                               "notes": half.get(m.id, {}).get("notes", [])} for m in ms}
+            with job:
+                job.stage(kicad_run.seconds(path.read_text()) * (1.5 if gate[0] else 1))
+                verdicts = verify_moves(path, ms, build=gate[0])
         except Exception as e:  # keep the server alive; show why
-            verdicts = {m.id: {"ok": None, "errors": [f"the check stopped with an error: {type(e).__name__}: {e}"], "warnings": []} for m in ms}
-        if gen != state._moves_gen or state.gate != gate:
-            return  # the queue or the rules changed while this ran; a newer check is on its way
-        if _sha1_or_none(path) != sha1:
-            # KiCad saved during the check: the verdicts are not for the board shown. They stay
-            # pending, and are checked again once the new file is read (or the old one is back)
-            state.recheck_moves = True
-            return
-        for m in ms:
-            v = verdicts.get(m.id, {"ok": None, "errors": ["it was not checked"], "warnings": []})
-            m.drc = "unchecked" if v["ok"] is None else "passed" if v["ok"] else "failed"
-            m.drc_notes = v["errors"] + v["warnings"]
-            state.move_rules[m.id] = {"project": v.get("project", "not_run"), "fab": v.get("fab") or ("not_run" if gate[0] else "none"),
-                                      "reason": v["errors"][0] if v["ok"] is None and v["errors"] else "", "notes": v.get("notes", []), "rejected": []}
-        state.moves_version += 1
+            half = getattr(e, "project_verdicts", {})
+            why = job.stopped or (str(e) if isinstance(e, (DrcUnavailable, WriteRefused)) else f"the check stopped with an error: {type(e).__name__}: {e}")
+            verdicts = {m.id: {"ok": None, "errors": [why], "warnings": [], "project": half.get(m.id, {}).get("project", "not_run"), "fab": "not_run",
+                               "notes": half.get(m.id, {}).get("notes", [])} for m in ms}
+        same_file = _sha1_or_none(path) == sha1 and rules_key(path) == gate[1]
+        with state.lock:
+            if gen != state._moves_gen or state.gate != gate:
+                return  # the queue or the rules changed while this ran; a newer check is on its way
+            if not same_file:
+                # KiCad saved during the check: the verdicts are not for the board shown. They stay
+                # pending, and are checked again once the new file is read (or the old one is back)
+                state.recheck_moves = True
+                return
+            for m in ms:
+                v = verdicts.get(m.id, {"ok": None, "errors": ["it was not checked"], "warnings": []})
+                m.drc = "unchecked" if v["ok"] is None else "passed" if v["ok"] else "failed"
+                m.drc_notes = v["errors"] + v["warnings"]
+                state.move_rules[m.id] = {"project": v.get("project", "not_run"), "fab": v.get("fab") or ("not_run" if gate[0] else "none"),
+                                          "reason": v["errors"][0] if v["ok"] is None and v["errors"] else "", "notes": v.get("notes", []), "rejected": []}
+            state.moves_version += 1
 
     threading.Thread(target=run, daemon=True).start()
 
@@ -1815,6 +1955,18 @@ def plane_pieces():
     return JSONResponse(state.pieces())
 
 
+def _check_view() -> dict:
+    """The check line of the page. ``progress``: the KiCad run that is going on, whoever asked for it."""
+    out = dict(state.check)
+    busy = {"write": state._write_run if state.writing else None, "fixes": state._run if out["state"] == "running" else None,
+            "moves": state._moves_run if any(m.drc == "pending" for m in list(state.moves.values())) else None,
+            "order": state._order_run if state.order and state.order["state"] == "running" else None}
+    for what, run in busy.items():
+        if run is not None and not run.stopped:
+            return {**out, "progress": {"what": what, **run.view()}}
+    return out
+
+
 @app.get("/api/status")
 def status():
     """Does the analysis still match the file on disk?"""
@@ -1830,9 +1982,10 @@ def status():
         "sha1": fp["sha1"],
         "version": version,
         "moves_version": moves_version,
-        "check": state.check,
+        "check": _check_view(),
         "writing": state.writing,
         "reranking": state.reranking,
+        "pointer": state.feed.pointer,
         "copy_exists": copy_target(path).exists(),
         "analysed_at": res["analysed_at"],
     }
@@ -2022,6 +2175,8 @@ def kicad_guides_clear(req: GuidesReq | None = None):
     state.guides = []
     return {"removed": n, "saved": saved}
 
+
+add_routes(app, lambda: state, _require, _loop_ctx, _loop_list)
 
 if WEB_DIST.exists():
     app.mount("/assets", StaticFiles(directory=WEB_DIST / "assets"), name="assets")

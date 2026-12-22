@@ -52,6 +52,31 @@ def test_one_bad_rule_means_not_run_and_is_named(write, dru, says):
     assert says in str(e.value) and '"keep SIG clear"' in str(e.value) and "Nothing is marked as passed" in str(e.value)
 
 
+@pytest.mark.parametrize("condition, says", [
+    ("A.isOnNet('SIG')", '"isOnNet"'), ("A.NetName == 'SIG' && !B.isPlatted()", '"isPlatted"'), ("(A.Type == 'Via') || hasNetclass('x')", "without an item"),
+    ("A.hasNetclass()", "takes 1 value in"), ("A.isPlated('x')", "takes no values"), ("A.fromTo('U1-1')", "takes 2 values")])
+def test_functions_are_checked_without_asking_kicad(monkeypatch, condition, says):
+    """KiCad 9.0.9 is reported to read an unknown function as false and keep the rule, which then never applies."""
+    monkeypatch.setattr(pr, "_ask_kicad", lambda *_: "")  # a KiCad that has nothing to say
+    why = pr.problem(one_mm(condition), board())
+    assert says in why and "cannot read the condition" in why and '"keep SIG clear"' in why
+
+
+def test_every_known_function_is_let_through(monkeypatch):
+    monkeypatch.setattr(pr, "_ask_kicad", lambda *_: "")
+    for name, n in pr._FUNCTIONS.items():
+        args = ", ".join(["'F.Cu'", "'x (y), z'"][:n])
+        assert pr.problem(one_mm(f"(A.{name}({args}) && ((A.Type == 'Via')))"), board()) == ""
+
+
+@cli
+def test_kicad_here_accepts_every_function_on_the_list():
+    b = pr._Bench()
+    for name, n in pr._FUNCTIONS.items():
+        b.condition((name,), f"A.{name}({', '.join(["'F.Cu'", "'x'"][:n])})" + (" == 'x'" if name == "getfield" else ""))
+    assert b.run("(version 1)\n") == {(name,) for name in pr._FUNCTIONS}
+
+
 @cli
 def test_good_rules_of_every_shape_are_accepted(write):
     dru = ("(version 1)\n# a comment (with a bracket\n" + rule('(constraint silk_clearance (min 0.15mm)) (condition "A.Type == \'Pad\'")', "a")
@@ -63,6 +88,7 @@ def test_good_rules_of_every_shape_are_accepted(write):
     assert pr.problem(dru, board()) == ""
 
 
+@cli
 def test_a_file_that_is_no_rules_file(write):
     for dru in ("\t(condition \"A.isPlated()\"))\n", '(version 1)\n(rule "x" (constraint clearance (min 1mm))', '(rule "x" (constraint clearance (min 1mm)))'):
         assert "drops every rule in it" in pr.problem(dru, board())

@@ -157,8 +157,9 @@ def part_kind(fp: Footprint) -> str:
     """'R', 'C', 'L', 'FB', 'D', 'Q', 'T' (transformer), 'U' or the plain prefix. The library name decides
     for parts with an unusual prefix (CL32 from Capacitor_SMD, NB1 from Resistor_SMD)."""
     p = "U" if fp.prefix == "IC" else fp.prefix
-    if p in ("T", "TR", "XFMR"):
-        return "Q" if any(_TRANSISTOR_PIN.match(f) for f in _pin_names(fp)) else "T"
+    if p in ("T", "TR", "XFMR"):  # T1 is a transistor only with all three of its pins: windings are called S1, B or C too
+        ends = {f[:1].upper() for f in _pin_names(fp) if _TRANSISTOR_PIN.match(f)}
+        return "Q" if (ends >= set("GDS") or ends >= set("BCE")) and not _part_text_words(fp) & _TRANSFORMER_WORDS else "T"
     if p in ("L", "U") and _part_text_words(fp) & _TRANSFORMER_WORDS:
         return "T"
     if p in ("R", "C", "L", "FB", "D", "Q", "U", "Y"):

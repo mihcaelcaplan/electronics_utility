@@ -276,6 +276,7 @@ export interface SentStep { ref: string; pin: string; pad?: string }
 
 export interface LoopMeasure {
   area?: number;
+  area_of?: "path" | "hull"; // hull: the path crosses itself, so the area is that of its outer outline
   length?: number;
   cap_mm?: number | null; // supply pin to capacitor pad, edge to edge
   layer?: string;
@@ -318,6 +319,7 @@ export interface Loop {
   reported: { metric: string; value: number; unit: string; limit: number; over_limit: boolean } | null;
   may_move: boolean;
   overlaps?: string[];
+  change?: { length: number; area: number; verdict: "better" | "worse" | "mixed" | "same" } | null; // of a tried move, against the board
 }
 export interface LoopMove { ref: string; dx: number; dy: number; turn: number }
 export interface LoopNote { id: string; loop: string; title: string; text: string; moves: LoopMove[]; at: number }
@@ -442,7 +444,20 @@ export interface BoardGeom {
   bounds: [number, number, number, number] | null;
 }
 
+/** Something an agent working beside you points at. Its words are the agent's or the board file's: text, never HTML. */
+export interface Pointer {
+  n: number;
+  id: string; // f:<finding>, l:<loop> or b:<block of changes>
+  label: string;
+  note: string;
+  bbox: [number, number, number, number] | null;
+}
+
+/** A KiCad check that is running. ``expected``: seconds it takes for a board this size, or took last time. */
+export interface CheckProgress { what: "fixes" | "moves" | "order" | "write"; since: number; elapsed: number; expected: number | null; now: string[] }
+
 export interface Status {
+  pointer?: Pointer | null;
   open: boolean;
   session: string;
   sha1?: string;
@@ -451,7 +466,7 @@ export interface Status {
   unreadable?: string; // the file on disk could not be read, and why
   path?: string;
   version?: number;
-  check?: { state: "idle" | "running" | "done" | "unavailable" | "error"; message: string; since?: number };
+  check?: { state: "idle" | "running" | "done" | "unavailable" | "error"; message: string; since?: number; stopped?: boolean; progress?: CheckProgress };
   kicad_has_it_open?: boolean;
   kicad_can_reload?: boolean;
   copy_exists?: boolean;

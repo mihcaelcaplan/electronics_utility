@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 from pathlib import Path
 
@@ -18,6 +19,7 @@ from emc_advisor.project import Setup
 from emc_advisor.writer import edit_segments, undo_segments
 
 from .test_core import BOARD
+from .test_fab_rules import cli
 
 # a free-ended 3v3 trace: horizontal, 45°, horizontal
 WIGGLE = """  (segment (start 8 5) (end 15 5) (width 0.25) (layer "F.Cu") (net 3) (uuid "w-1"))
@@ -414,3 +416,96 @@ def test_via_move_writes_and_undoes(tmp_path: Path):
     assert len(b2.vias) == len(load_board(tmp_path / "t.kicad_pcb").vias) + len(mv.new_vias)
     back, skipped = undo_segments(out, rec)
     assert not skipped and back == text
+
+
+# ---- the rules KiCad holds a dragged trace to: each case against its own verdict too --------------------------
+
+
+@pytest.fixture()
+def rules_board(tmp_path):
+    """A mover on a small board with a GND trace at y = 11 to drag, and what KiCad says of its moves."""
+    from emc_advisor import drc
+
+    from .test_fab_rules import RULES0, board, seg, u
+    from .test_fix_rules import CLASSES
+
+    def make(extra: str = "", classes: bool = False, y: float = 11, trace: str | None = None):
+        p = tmp_path / "t.kicad_pcb"
+        p.write_text(board((trace if trace is not None else seg(90, 17, y, 23, y, net=1)) + extra))
+        pro = {"board": {"design_settings": {"rules": {**RULES0, "min_hole_clearance": 0.25}}}}
+        p.with_suffix(".kicad_pro").write_text(json.dumps({**pro, "net_settings": CLASSES} if classes else pro))
+        b = load_board(p)
+        ctx = build_context(b, Setup())[0]
+        m = Mover(ctx, Placer(ctx, design_rules(b)))
+
+        def drag(dy: float, push: bool = False, kind=m.plan_track, uid=90, taken=(), **kw):
+            return kind(u(uid), (20, y), (20, y + dy), list(taken), "m1", **({"push": push} if kind == m.plan_track else kw))
+
+        def kicad(mv) -> list[str]:
+            return [e.split(":")[0] for e in drc.verify_moves(p, [mv])[mv.id]["errors"] if not e.startswith("unconnected")]
+
+        return m, drag, kicad
+
+    return make
+
+
+def _copper(mv):
+    return unary_union([LineString(l).buffer(mv.width / 2) for l in mv.after])
+
+
+@cli
+def test_a_dragged_trace_stays_out_of_an_area_without_traces(rules_board):
+    from .test_fix_rules import keepout
+
+    m, drag, kicad = rules_board(keepout())  # no traces and vias in y 5 to 9
+    mv = drag(-3)
+    assert _copper(mv).bounds[1] >= 9 - 1e-3 and mv.offset < -1.5 and kicad(mv) == []
+    m, drag, kicad = rules_board(keepout(tracks="allowed"))
+    assert drag(-3).offset == pytest.approx(-3)
+    with pytest.raises(ValueError, match="allows no traces"):  # nothing legal within reach of the drop
+        rules_board(keepout(), y=9.13)[1](-2)
+
+
+@cli
+def test_a_via_may_enter_an_area_that_only_bans_traces(rules_board):
+    from .test_fab_rules import via
+    from .test_fix_rules import keepout
+
+    m, drag, kicad = rules_board(keepout(vias="allowed"), trace=via(91, 20, 11))
+    mv = drag(-3, kind=m.plan_via, uid=91, ground=False)
+    assert mv.via_to == pytest.approx((20, 8)) and kicad(mv) == []
+
+
+@cli
+def test_a_dragged_trace_keeps_off_a_bare_hole(rules_board):
+    from .test_fix_rules import npth
+
+    m, drag, kicad = rules_board(npth(20, 8))
+    mv = drag(-3)
+    assert _copper(mv).distance(Point(20, 8)) >= 0.5 + 0.25 - 1e-3 and kicad(mv) == []
+
+
+@cli
+@pytest.mark.parametrize("push", [False, True])
+def test_a_dragged_trace_keeps_the_net_class_clearance(rules_board, push):
+    m, drag, kicad = rules_board(classes=True)  # SIG, at y = 15, asks for 0.6 mm
+    mv = drag(3.45, push=push)
+    now = {e.uuid: LineString([e.start, e.end]) for e in mv.seg_edits}
+    sig = [now.get(t.uuid, t.line).buffer(t.width / 2) for t in m.board.tracks if t.net == "SIG" and t.layer == mv.layer]
+    dragged = LineString(mv.after[0]).buffer(mv.width / 2)
+    assert min(dragged.distance(g) for g in sig) >= 0.6 - 1e-3 and kicad(mv) == []
+
+
+@cli
+def test_a_trace_already_too_close_may_move_away_but_not_closer(rules_board):
+    y = 14.45  # 0.35 mm from SIG, which asks for 0.6
+    m, drag, kicad = rules_board(classes=True, y=y)
+    away = drag(-0.1)
+    assert away.after[0][0][1] == pytest.approx(y - 0.1) and kicad(away) == []
+    with pytest.raises(ValueError, match="0.60 mm its net class asks for"):  # nor is it moved the other way instead
+        drag(0.1)
+    # moved away and dragged back: where it was saved is allowed again, nearer is not
+    m2 = m.overlay([away])
+    from .test_fab_rules import u
+    back = m2.plan_track(u(90), (20, y - 0.1), (20, y), [], "m2", push=False)
+    assert back.after[0][0][1] == pytest.approx(y)

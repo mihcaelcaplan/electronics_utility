@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import glob
 import json
+import math
 import re
 import os
 import shutil
@@ -35,6 +36,7 @@ from pathlib import Path
 
 import hashlib
 
+from . import kicad_run
 from .fixes import NewTrack, NewVia, ZoneEdit
 from .writer import apply_zone_edits, edit_segments, insert_vias
 
@@ -90,20 +92,20 @@ class DrcUnavailable(RuntimeError):
     pass
 
 
-def run_drc(pcb: Path, timeout: float = 120) -> dict:
+def run_drc(pcb: Path, timeout: float | None = None) -> dict:
+    """KiCad's report on this file. ``timeout``: by default it follows the size of the board."""
     cli = kicad_cli()
     if not cli:
         raise DrcUnavailable("kicad-cli was not found; set KICAD_CLI to its path")
     out = pcb.with_suffix(".drc.json")
     try:
-        proc = subprocess.run(
-            [cli, "pcb", "drc", "--format", "json", "--units", "mm", "--severity-all", "--all-track-errors", "-o", str(out), str(pcb)],
-            capture_output=True, text=True, timeout=timeout,
-        )
-    except subprocess.TimeoutExpired:
-        raise DrcUnavailable(f"kicad-cli DRC did not finish within {timeout:.0f} s")
-    if not out.exists():
-        raise DrcUnavailable(f"kicad-cli DRC failed: {(proc.stderr or proc.stdout).strip()[:300]}")
+        proc = kicad_run.run([cli, "pcb", "drc", "--format", "json", "--units", "mm", "--severity-all", "--all-track-errors", "-o", str(out), str(pcb)],
+                             timeout or kicad_run.limit(pcb.read_text()))
+    except (kicad_run.Stopped, kicad_run.TooLong) as e:
+        raise DrcUnavailable(str(e)) from e
+    if proc.returncode or not out.exists():  # a crash may leave a report behind: it does not count
+        said = (proc.stderr or proc.stdout).strip()[:300] or f"it ended with code {proc.returncode}"
+        raise DrcUnavailable(f"kicad-cli DRC failed: {said}")
     try:
         return json.loads(out.read_text())
     except ValueError as e:
@@ -204,7 +206,7 @@ def _copy_and_run(board_path: Path, text: str, build=None, allow_cut: bool = Fal
     from . import fab_rules
 
     with ThreadPoolExecutor(1) as pool:
-        half = pool.submit(fab_rules.check, text, build, allow_cut=allow_cut)
+        half = pool.submit(kicad_run.carry(fab_rules.check), text, build, allow_cut=allow_cut)
         report = _run_project(board_path, text, allow_cut)
         try:
             found = dict(half.result())
@@ -242,7 +244,7 @@ def fab_on_board(board_path: Path, build: str, text: str | None = None) -> dict:
     from . import fab_rules
 
     text = board_path.read_text() if text is None else text
-    return _once(("fab", hashlib.sha1(text.encode()).hexdigest(), build), lambda: fab_rules.check(text, build, timeout=300, allow_cut=True))
+    return _once(("fab", hashlib.sha1(text.encode()).hexdigest(), build), lambda: fab_rules.check(text, build, allow_cut=True))
 
 
 def baseline(board_path: Path, build: str | None = None) -> list[dict]:
@@ -283,7 +285,7 @@ def verify(board_path: Path, vias: list[NewVia], tracks: list[NewTrack] | None =
     """DRC the board with these additions and reshapes, under the project's rules and, with a
     ``build``, the fab's. Returns key -> {"ok", "errors", "warnings", "notes", "project", "fab"}.
 
-    Added items are blamed by uuid. A reshaped zone or a move is blamed for any violation that is new
+    Added items are blamed by uuid, and the nearest one for a new error that names none of them. A reshaped zone or a move is blamed for any violation that is new
     or worse than on the board as it is, and that names it or sits on the copper it removed.
 
     Raises ``DrcUnavailable`` when the check did not run. When only the fab's half did not, that is a
@@ -314,7 +316,7 @@ def verify(board_path: Path, vias: list[NewVia], tracks: list[NewTrack] | None =
 def _judge(report: dict, board_path: Path, vias, tracks, zones, moves, owner: dict[str, set], build) -> dict[str, dict]:
     from shapely.geometry import Point, Polygon
 
-    from .fab_rules import new_items
+    from .fab_rules import DRC_TOL, _margin, new_items
 
     result = {x.key: _verdict(build) for x in [*vias, *tracks, *zones]}
     result.update({m.id: _verdict(build) for m in moves})
@@ -324,7 +326,20 @@ def _judge(report: dict, board_path: Path, vias, tracks, zones, moves, owner: di
         by_zone.setdefault(z.zone_uuid, []).append(z)
     removed = {z.key: [Polygon(r).buffer(0.5) for r in z.removed if len(r) >= 3] for z in zones}
     items = [i for i in report.get("violations", []) + report.get("unconnected_items", []) if not i.get("excluded")]
-    new = {id(i) for i in new_items(items, baseline(board_path, build))} if zones or moves else set()
+    new, unnamed = set(), set()
+    if zones or moves or any(i.get("severity") == "error" and not any(x.get("uuid") in by_uuid for x in i.get("items", [])) for i in items):
+        before = baseline(board_path, build)
+        new = {id(i) for i in new_items(items, before)}
+        # KiCad names other pairs of an open net from run to run: there only a higher count is new
+        opens = Counter(_nets(i) for i in items if i.get("type") == "unconnected_items")
+        opens.subtract(Counter(_nets(i) for i in before if i.get("type") == "unconnected_items"))
+        # KiCad makes up ids, anew each run, for items whose own are missing, repeated or no uuid: compare by what and where too
+        had: dict[tuple, float] = {}
+        for i in before:
+            had[_what(i)] = min(had.get(_what(i), math.inf), _margin(i))
+        fresh = lambda i: _margin(i) < had.get(_what(i), math.inf) - DRC_TOL  # noqa: E731
+        unnamed = {id(i) for i in items if id(i) in new and fresh(i) and i.get("severity") == "error" and i.get("type") not in NOT_OURS
+                   and (i.get("type") != "unconnected_items" or opens[_nets(i)] > 0)}
     for item in items:
         uu = [i.get("uuid") for i in item.get("items", [])]
         hit = [by_uuid[u] for u in uu if u in by_uuid]
@@ -339,6 +354,8 @@ def _judge(report: dict, board_path: Path, vias, tracks, zones, moves, owner: di
             for z in zones:
                 if z not in hit and any(g.contains(Point(p["x"], p["y"])) for p in pos for g in removed[z.key]):
                     hit.append(z)
+        if not hit and not mids and id(item) in unnamed:
+            hit, mids = _nearest(item, vias, tracks, zones, moves)
         for key in [*(x.key for x in hit), *mids]:
             _add(result[key], item)
     for r in result.values():
@@ -348,6 +365,34 @@ def _judge(report: dict, board_path: Path, vias, tracks, zones, moves, owner: di
         if build and not (report.get("fab") or {}).get("notes_ran", True):
             r["notes"].append({"kind": "notes_missing", "text": "Cost notes, recommendations and unclear rules could not be checked; the fab's hard limits were."})
     return result
+
+
+def _nets(item: dict) -> tuple:
+    return tuple(sorted({n for i in item.get("items", []) for n in re.findall(r"\[([^\]]*)\]", i.get("description", ""))}))
+
+
+def _what(item: dict) -> tuple:
+    """A violation by its kind and by what lies where, without ids."""
+    return item.get("type"), tuple(sorted((i.get("description", ""), *(round(i.get("pos", {}).get(k, 0.0), 3) for k in "xy")) for i in item.get("items", [])))
+
+
+def _nearest(item: dict, vias, tracks, zones, moves) -> tuple[list, set]:
+    """Whom to hold a new error against when it names nothing that was added, such as a pad left with too few
+    spokes because a via joined up the pour: the nearest addition, of the same net if there is one."""
+    from shapely.geometry import LineString, MultiPoint, Point
+
+    named = item.get("items", [])
+    # a zone's position is just a corner of its outline
+    at = [i["pos"] for i in named if i.get("pos") and not i.get("description", "").startswith("Zone")] or [i["pos"] for i in named if i.get("pos")]
+    every = [(x, x.net, Point(x.at)) for x in vias] + [(x, x.net, LineString([x.start, x.end])) for x in tracks]
+    every += [(z, z.net, MultiPoint([p for r in z.removed for p in r])) for z in zones]
+    every += [(m, m.net, MultiPoint([p for l in m.after for p in l])) for m in moves]
+    every = [e for e in every if e[1] in _nets(item)] or every
+    if at:
+        here = MultiPoint([(p["x"], p["y"]) for p in at])
+        every = [min(every, key=lambda e: math.inf if e[2].is_empty else e[2].distance(here))]
+    ids = {id(m) for m in moves}
+    return [x for x, _, _ in every if id(x) not in ids], {x.id for x, _, _ in every if id(x) in ids}
 
 
 def verify_vias(board_path: Path, vias: list[NewVia], build: str | None = None) -> dict[str, dict]:

@@ -199,22 +199,23 @@ def test_drc_without_the_sentinel_firing_does_not_pass(tmp_path: Path, monkeypat
 def test_drc_timeout_and_unreadable_report_are_could_not_run(tmp_path: Path, monkeypatch):
     import subprocess
 
-    from emc_advisor import drc
+    from emc_advisor import drc, kicad_run
 
     monkeypatch.setattr(drc, "kicad_cli", lambda: "/bin/true")
+    (tmp_path / "a.kicad_pcb").write_text("(kicad_pcb)")
 
     def slow(*a, **k):
-        raise subprocess.TimeoutExpired("kicad-cli", 1)
+        raise kicad_run.TooLong("KiCad did not finish within 1 s")
 
-    monkeypatch.setattr(subprocess, "run", slow)
+    monkeypatch.setattr(kicad_run, "run", slow)
     with pytest.raises(drc.DrcUnavailable):
         drc.run_drc(tmp_path / "a.kicad_pcb", timeout=1)
 
-    def garbage(cmd, **k):
+    def garbage(cmd, *a, **k):
         Path(cmd[cmd.index("-o") + 1]).write_text("{not json")
         return subprocess.CompletedProcess(cmd, 0, "", "")
 
-    monkeypatch.setattr(subprocess, "run", garbage)
+    monkeypatch.setattr(kicad_run, "run", garbage)
     with pytest.raises(drc.DrcUnavailable):
         drc.run_drc(tmp_path / "a.kicad_pcb")
 

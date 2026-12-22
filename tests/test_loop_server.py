@@ -127,6 +127,7 @@ def test_a_tried_move_is_kept_as_words_only(client):
     t = client.post("/api/loops/try", json={"id": l["id"], "moves": mv}).json()
     n, = client.post("/api/loops/note", json={"id": l["id"], "moves": mv}).json()["notes"]
     assert n["text"].startswith(f"{l['cap']}: 3.1 mm left, turned 90°, loop {l['measured']['length']:.1f} → {t['measured']['length']:.1f} mm")
+    assert any(w in n["text"] for w in ("smaller loop", "larger loop", "mixed", "same size"))
     assert n["moves"] == mv and load_setup(client.path).loop_notes == [n]
     assert first(client)["measured"] == l["measured"]
     assert client.post("/api/loops/note", json={"remove": n["id"]}).json()["notes"] == []

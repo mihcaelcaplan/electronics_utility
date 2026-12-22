@@ -187,6 +187,20 @@ def test_three_phases_without_a_capacitor_are_one_finding(tmp_path):
     assert {"Q1", "Q3", "Q5"} <= set(f.refs) and f.title.startswith("Q1, Q3, Q5 switch with no input capacitor")
 
 
+def test_long_loops_of_three_phases_take_one_place_and_stay_separate_loops(tmp_path):
+    items = [x for i in range(3) for x in bridge(2 * i + 1, (15 + 12 * i, 15), f"PH{i + 1 if i else ''}_SW")]
+    items += [cap(f"C{i + 1}", (15 + 12 * i, 8 - i), "VM", "GND", "1uF") for i in range(3)] + [part("J1", (55, 30), *((0, i, f"PH{i + 1 if i else ''}_SW") for i in range(3)))]
+    ctx, r = analyse(board(tmp_path, items, gaps=[1.4, 0.05, 0.05]), ROLES)
+    fs = [f for f in r["findings"] if f["check"] == "hot_loop"]
+    row, = [f for f in fs if not f["merged_into"]]
+    assert len(fs) == 3 and row["metric_name"] == "hot-loop length" and row["metric_value"] == max(f["metric_value"] for f in fs)
+    assert all(q in row["group"]["title"] for q in ("Q1", "Q3", "Q5")) and len({f["extra"]["loop_id"] for f in fs}) == 3
+    # a buck of separate transistors on the same supply is another circuit
+    more = [*bridge(7, (50, 12), "BUCK_SW"), coil("L1", (50, 25), "BUCK_SW", "+3V3"), cap("C9", (50, 5), "VM", "GND", "1uF"), cap("C10", (54, 25), "+3V3", "GND")]
+    _, r = analyse(board(tmp_path, [*items, *more], "more", gaps=[1.4, 0.05, 0.05]), ROLES)
+    assert len([f for f in r["findings"] if f["check"] == "hot_loop" and not f["merged_into"]]) == 2
+
+
 # ---- measuring and judging -----------------------------------------------------------------------------------
 
 
@@ -342,6 +356,43 @@ def test_a_confirmed_missing_capacitor_that_was_added_needs_another_look(tmp_pat
     assert l.look == ["C1 now closes this loop"] and not l.missing
 
 
+def unfit(text, ref="C1"):
+    i = text.index(f'(property "Reference" "{ref}"')
+    return text[:i] + "(attr smd dnp)\n    " + text[i:]
+
+
+def test_a_part_that_was_not_fitted_when_you_answered_is_no_change(tmp_path):
+    p = board(tmp_path, TWO)
+    q = edited(p, unfit)
+    ctx = context(q)
+    assert only(ctx).cap.ref == "C2"  # the tool does not count on it
+    good = [{"ref": "C1", "pin": "1"}, {"ref": "U1", "pin": "1"}, {"ref": "U1", "pin": "2"}, {"ref": "C1", "pin": "2"}]
+    items, lid = L.draw(ctx, [], good)
+    l = next(l for l in L.find_loops(again(q, items)).loops if l.id == lid)
+    assert (l.state, l.look, l.certain) == ("drawn", [], True)
+    back = next(l for l in L.find_loops(again(p, items)).loops if l.id == lid)
+    assert back.look == ["C1 is now marked as fitted"]
+
+
+def test_a_part_taken_off_since_is_a_change_until_you_confirm(tmp_path):
+    p, items = confirmed(tmp_path)
+    q = edited(p, unfit)
+    ctx = again(q, items)
+    l, = [l for l in L.find_loops(ctx).loops if l.state == "confirmed"]
+    assert l.look == ["C1 is now marked as not fitted"] and not l.certain
+    items = L.confirm(ctx, ctx.user_loops, l.id)
+    l, = [l for l in L.find_loops(again(q, items)).loops if l.state == "confirmed"]
+    assert l.look == [] and l.certain
+
+
+def test_an_answer_from_before_the_fitted_state_was_stored_still_loads(tmp_path):
+    p, items = confirmed(tmp_path)
+    old = [{**i, "steps": [{k: v for k, v in s.items() if k != "fitted"} for s in i["steps"]]} for i in items]
+    for path in (p, edited(p, unfit)):
+        l, = [l for l in L.find_loops(again(path, old)).loops if l.state == "confirmed"]
+        assert l.look == []
+
+
 def test_answers_in_the_setup_reach_the_check(tmp_path):
     p = board(tmp_path, BUCK)
     ctx = context(p)
@@ -393,6 +444,37 @@ def test_a_recomputed_move_equals_the_saved_board(tmp_path, turn):
     assert r["cap"] == real["cap"] and r["measured"]["length"] == pytest.approx(real["measured"]["length"], abs=0.02) and r["measured"]["area"] == pytest.approx(real["measured"]["area"], abs=0.02)
     assert [s["at"] for s in r["steps"]] == [pytest.approx(s["at"], abs=0.01) for s in real["steps"]]
     assert L.to_dict(ctx, l) == shown and hashlib.sha1(p.read_bytes()).hexdigest() == before
+
+
+def test_a_path_that_crosses_itself_takes_the_area_of_its_hull():
+    square, bow_tie = [(0, 0), (4, 0), (4, 4), (0, 4)], [(0, 0), (4, 4), (4, 0), (0, 4)]
+    assert L.ring_area(square) == L.ring_area(bow_tie) == 16 and L.crosses(bow_tie) and not L.crosses(square)
+    assert L.ring_area([(0, 0), (4, 0), (2, 0)]) == 0
+
+
+@pytest.mark.parametrize("gaps", [None, [1.4, 0.05, 0.05]])
+@pytest.mark.parametrize("slot", [False, True])
+def test_a_longer_crossing_path_is_never_an_improvement(tmp_path, gaps, slot):
+    planes = {"In1.Cu": [("GND", [(1, 1, 12, 39), (40, 1, 59, 39)])]} if slot else SOLID  # judged by area, or by height
+    p = board(tmp_path, [*BUCK, cap("C1", (18, 20.5), "GND", "+12V")], gaps=gaps, planes=planes)
+    ctx = context(p)
+    l = only(ctx)
+    L.refresh(ctx, L.confirm(ctx, [], l.id))
+    l, seen, grid = only(ctx), 0, [i / 2 for i in range(-12, 13)]
+    for turn in (0, 90, 180, 270):
+        for dx in grid:
+            for dy in grid:
+                r = L.recompute(ctx, l.id, [{"ref": "C1", "dx": dx, "dy": dy, "turn": turn}])
+                if r["measured"]["area_of"] == "hull" and r["measured"]["length"] > l.m["length"] + 0.05:
+                    seen += 1
+                    assert r["change"]["verdict"] in ("worse", "mixed")
+    assert seen > 50
+    a, b = (L.recompute(ctx, l.id, [{"ref": "C1", "turn": t}])["measured"] for t in (90, 270))  # one spot, both ways round
+    (plain, _), (crossed, turn) = sorted(((a, 90), (b, 270)), key=lambda m: m[0]["area_of"] == "hull")
+    assert (plain["area_of"], crossed["area_of"]) == ("path", "hull")
+    assert crossed["length"] > plain["length"] and crossed["area"] >= plain["area"]
+    saved = only(context(moved_file(p, l.cap.uuid, 0, 0, turn)))
+    assert (saved.m["area"], saved.m["area_of"]) == (crossed["area"], "hull")  # one definition for both
 
 
 def test_overlaps_are_named_and_unknown_parts_refused(tmp_path):

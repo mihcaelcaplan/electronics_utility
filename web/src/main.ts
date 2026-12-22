@@ -9,7 +9,7 @@ import { LoopScreen } from "./loops";
 import { Moves, planeHtml } from "./moves";
 import { Pieces } from "./pieces";
 import { ROLE_LABEL, SetupFlow, type Step } from "./setup";
-import type { Analysis, BoardGeom, Finding, SetupPatch, Status } from "./types";
+import type { Analysis, BoardGeom, CheckProgress, Finding, Pointer, SetupPatch, Status } from "./types";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -166,6 +166,16 @@ async function retryCheck() {
   renderAll();
 }
 document.addEventListener("click", (e) => (e.target as HTMLElement).closest("[data-retry-check]") && void retryCheck());
+
+async function stopCheck() {
+  try {
+    await api.stopCheck();
+  } catch (e) {
+    toast(`Could not stop the check: ${(e as Error).message}`, "error");
+  }
+  pollSoon();
+}
+document.addEventListener("click", (e) => (e.target as HTMLElement).closest("[data-stop-check]") && void stopCheck());
 
 let analysis: Analysis | null = null;
 let selected: string | null = null;
@@ -1239,14 +1249,25 @@ function renderFoot() {
 
 // ---- batch -------------------------------------------------------------------------------
 
+/** "14 s of about 40 s". The estimate is rough: some boards take KiCad many times longer than others of their size. */
+function howLong(p: CheckProgress): string {
+  const t = (s: number) => (s < 100 ? `${Math.max(1, Math.round(s))} s` : `${Math.floor(s / 60)} min ${String(Math.round(s % 60)).padStart(2, "0")} s`);
+  if (!p.expected) return t(p.elapsed);
+  return p.elapsed <= p.expected * 1.2 ? `${t(p.elapsed)} of about ${t(p.expected)}` : `${t(p.elapsed)}, longer than the usual ${t(p.expected)}; it may take several minutes`;
+}
+
 function checkLine(): string {
   const c = lastStatus.check;
   if (!c || c.state === "idle") return "";
   if (tooOld()) return `<span class="dot off"></span><span class="small muted">Fixes cannot be checked on this board</span>`;
+  const p = c.progress;
+  if (p && p.what !== "write") {
+    const what = { fixes: c.message, moves: "Checking the queued moves together", order: `Checking the board as saved against ${analysis?.fab.fab ?? "the fab"}'s published rules` }[p.what];
+    return `<span class="dot warn"></span><span class="small muted" title="${esc(p.now.length ? `KiCad is checking: ${p.now.join("; ")}` : "")}">${esc(what)} · ${howLong(p)}</span> <button class="linkbtn small" data-stop-check title="What is being checked then counts as not checked, never as passed">Stop</button>`;
+  }
   const cls = { done: "good", running: "warn", unavailable: "off", error: "bad" }[c.state];
-  const msg = c.state === "unavailable" ? "Fixes could not be checked; open one to see why" : c.message || c.state;
-  const since = c.state === "running" && c.since ? ` · ${Math.max(0, Math.round(Date.now() / 1000 - c.since))} s` : "";
-  return `<span class="dot ${cls}"></span><span class="small muted">${esc(msg)}${since}</span>${c.state === "unavailable" ? ` <button class="linkbtn small" data-retry-check>Check again</button>` : ""}`;
+  const msg = c.stopped ? "You stopped the check, so the fixes are not checked" : c.state === "unavailable" ? "Fixes could not be checked; open one to see why" : c.message || c.state;
+  return `<span class="dot ${cls}"></span><span class="small muted">${esc(msg)}</span>${c.state === "unavailable" || c.state === "error" ? ` <button class="linkbtn small" data-retry-check>Check again</button>` : ""}`;
 }
 
 function counts(c: { vias: number; tracks?: number; zones?: number }): string {
@@ -1363,7 +1384,7 @@ function renderBatch() {
   const html = `
     <div class="setup-top"><button class="linkbtn" id="batchBack">‹ Findings</button><span class="muted small">${checkLine()}</span></div>
     <h3>Batch</h3>
-    ${job ? `<div class="banner warn wprogress" role="status"><span class="spinner tiny"></span> <b>${esc(job.what)}</b> <span id="wStep"></span></div>` : ""}
+    ${job ? `<div class="banner warn wprogress" role="status"><span class="spinner tiny"></span> <b>${esc(job.what)}</b> <span id="wStep"></span>${lastStatus.check?.progress?.what === "write" ? ` <button class="linkbtn" data-stop-check title="Nothing is written then">Stop</button>` : ""}</div>` : ""}
     ${batchResult ? `<div class="banner ${batchResult.ok ? "ok" : "bad"}" role="status">${esc(batchResult.text)}</div>` : ""}
     <p class="muted small">${mv.length && !b.items.length ? "Your moves" : mv.length ? "Accepted fixes and your moves" : "Accepted fixes"}, applied together in one write. The whole batch is checked once more first, against this project's rules${analysis.fab.build ? ` and ${esc(analysis.fab.fab!)}'s published rules` : " (no fab is picked)"}; a fix that clashes is held back, and a move that does stops the write.</p>
     ${b.items.length ? `<h4>Fixes</h4><ol class="blist">${items}</ol>` : mv.length ? "" : `<p class="muted">Nothing accepted yet. Open a finding marked <span class="tag fixtag">fix ready</span> and press Accept, or drag a trace with Move (<kbd>m</kbd>).</p>`}
@@ -1467,7 +1488,8 @@ function writing(): { what: string; since: number } | null {
 function showProgress() {
   const job = writing();
   const el = $("wStep");
-  if (job && el) el.textContent = `${lastStatus.writing?.step ? `· ${lastStatus.writing.step} ` : ""}· ${Math.max(0, Math.round(Date.now() / 1000 - job.since))} s`;
+  const p = lastStatus.check?.progress;
+  if (job && el) el.textContent = `${lastStatus.writing?.step ? `· ${lastStatus.writing.step} ` : ""}· ${p?.what === "write" ? howLong(p) : `${Math.max(0, Math.round(Date.now() / 1000 - job.since))} s`}`;
 }
 
 /** Run a write: progress and locked controls until the server is done and the page shows the result. */
@@ -1601,6 +1623,44 @@ async function reanalyse() {
 }
 
 /** Ask the server where things stand, and catch up. */
+let pointer: Pointer | null = null;
+const pointersClosed = new Set<string>(); // session and number of those you dismissed
+
+/** One line over the board. It moves nothing by itself: only Show does. */
+function renderPointer(s: Status) {
+  const p = s.pointer ?? null, el = $("agentLine");
+  pointer = p && !pointersClosed.has(`${s.session} ${p.n}`) ? p : null;
+  if (pointer) {
+    const [label, note] = [el.querySelector("b")!, el.querySelector(".say > span")!];
+    const a = `Agent points at ${pointer.label}`, b = pointer.note ? `: ${pointer.note}` : "";
+    if (label.textContent !== a) label.textContent = a;
+    if (note.textContent !== b) note.textContent = b;
+  }
+  el.hidden = !pointer;
+}
+
+$("agentLine").addEventListener("click", (e) => {
+  const act = (e.target as HTMLElement).closest<HTMLElement>("[data-a]")?.dataset.a, p = pointer;
+  if (!act || !p) return;
+  if (act === "close") {
+    pointersClosed.add(`${lastStatus.session} ${p.n}`);
+    return renderPointer(lastStatus);
+  }
+  const id = p.id.slice(2), gone = () => toast(`${p.label} is not on the board as it is now`);
+  if (setupFlow.active) setupFlow.close();
+  if (!$("batchView").hidden) showBatch(false);
+  if (p.id.startsWith("l:")) {
+    if (!loopScreen.has(id)) return gone();
+    if (loopScreen.active) loopScreen.open(id);
+    else showLoops(true, id);
+    return;
+  }
+  if (loopScreen.active) showLoops(false);
+  if (p.id.startsWith("f:")) return analysis?.findings.some((f) => f.id === id) ? select(id, true) : gone();
+  if (p.bbox?.length === 4 && p.bbox.every(Number.isFinite)) view.zoomTo(p.bbox);
+  else gone();
+});
+
 async function pollOnce() {
   const s = await api.status().catch((e) => {
     setSync("offline"); // also an answer that makes no sense, or none in time
@@ -1620,6 +1680,7 @@ async function pollOnce() {
     return showSwitched(s);
   }
   if (!$("switched").hidden) showSwitched(null);
+  renderPointer(s);
   if (s.session !== analysis.session && moves.approved.length) {
     // the server was restarted: it knows nothing of the moves shown here
     const lost = moves.approved.map((m) => ({ id: m.id, kind: m.kind, layer: m.layer, name: m.name ?? m.net, note: m.note, reason: "the advisor server was restarted" }));

@@ -361,7 +361,8 @@ def test_rare_lines_keep_a_real_edge_and_slow_clocks_are_not_fast(tmp_path):
 # ---- bridges between nets and isolation ------------------------------------------------------------
 
 
-@pytest.mark.parametrize("text,ohm", [("0", 0), ("0R", 0), ("0R_star", 0), ("0R01", 0.01), ("R010", 0.01), ("5m", 0.005), ("4k7", 4700), ("100k", 1e5), ("1M", 1e6), ("2.2R", 2.2), ("DNP", None), ("~", None)])
+@pytest.mark.parametrize("text,ohm", [("0", 0), ("0R", 0), ("0R_star", 0), ("0R01", 0.01), ("R010", 0.01), ("5m", 0.005), ("4k7", 4700), ("100k", 1e5), ("1M", 1e6), ("2.2R", 2.2), ("DNP", None), ("~", None),
+                                      ("R-0R001-1206", 0.001), ("R_4k7_0402", 4700), ("R_0402", None), ("R-0603", None)])
 def test_parse_ohms(text, ohm):
     assert parse_ohms(text) == (None if ohm is None else pytest.approx(ohm))
 

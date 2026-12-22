@@ -9,8 +9,10 @@ What a move may do, and what it never does:
 - **Trace move**: a straight segment shifts sideways. An end shared with exactly one other segment
   drags that segment along (it stretches). An end on a pad, a via or a junction stays put and the
   trace leaves it with a 45° jog. Every end stays attached to exactly what it was attached to, the
-  new copper keeps clearance from every other net, and it touches no same-net item it did not
-  touch before: the connections (the topology) never change. Another net's pour gives way, as
+  new copper keeps from every other net what the board, both net classes and the zone ask for (a
+  trace that is already closer may stay or move away, not come closer), stays off bare holes and
+  out of areas that allow no traces, and touches no same-net item it did not touch before: the
+  connections (the topology) never change. Another net's pour gives way, as
   KiCad's refill would: its fill is cut back by the pour's clearance around the moved copper, but
   never so that two pads or vias the fill joined come apart or one loses its copper.
 - **Plane edge**: one edge of a zone outline is pulled back, inward only. Every pad and via of the
@@ -143,6 +145,8 @@ class Mover:
         self.all_zones = list(self.board.zones)
         self.by_net = dict(ctx.tracks_by_net)
         self.vias = {v.uuid: v for v in self.board.vias}
+        self._saved: dict | None = None  # uuid -> track as saved
+        self._bare: list | None = None  # non-plated holes: (centre, how far copper must stay from it)
         self._fills: dict = {}  # (zone, layer) -> (fill, terminals); shared with overlays
         self._tiles: dict = {}  # (zone, layer, i, j) -> the fill clipped to one tile of the board
 
@@ -282,19 +286,60 @@ class Mover:
         poly = [(round(float(x), 6), round(float(y), 6)) for x, y in poly]
         return poly, edits
 
-    def _legal_copper(self, layer, net, lines, width, own: set[str], old_copper, ignore: set[str] = frozenset()) -> str:
-        """'' if these new lines are legal copper, else why not."""
-        g = unary_union([LineString(l).buffer(width / 2, quad_segs=6) for l in lines])
+    def _gap(self, a: str, b: str) -> float:
+        """What copper of these two nets must keep: the strictest of the board and both net classes."""
+        pl = self.placer
+        return max(pl.rules.clearance, pl.class_clearance(a), pl.class_clearance(b))
+
+    def _was(self, uuids) -> list:
+        """The copper of these segments as saved and as it is now, one shape per segment."""
+        if self._saved is None:
+            self._saved = {t.uuid: t for t in self.board.tracks}
+        return [unary_union([t.line.buffer(t.width / 2, quad_segs=6) for t in {id(t): t for t in (self.tracks[u], self._saved.get(u, self.tracks[u]))}.values()])
+                for u in uuids]
+
+    @staticmethod
+    def _pieces(lines, width, was) -> list[tuple]:
+        """(copper, what it was before) per segment. Only the first segment of a line is one that exists
+        already; a jog is new copper, for KiCad too, and has no earlier distance to fall back on."""
+        out = []
+        for k, l in enumerate(lines):
+            for j in range(len(l) - 1):
+                out.append((LineString(l[j:j + 2]).buffer(width / 2, quad_segs=6), was[k] if was and j == 0 else None))
+        return out
+
+    @staticmethod
+    def _too_close(pieces, other, need: float) -> bool:
+        """Is any piece nearer to ``other`` than ``need``? One that already was may stay or move away, on its side."""
+        for g, old in pieces:
+            d = g.distance(other)
+            if d >= need - 1e-4:
+                continue
+            if old is None or d <= 0 or d < old.distance(other) - 1e-4 or unary_union([g, old]).convex_hull.intersects(other):
+                return True
+        return False
+
+    def _legal_copper(self, layer, net, lines, width, own: set[str], old_copper, ignore: set[str] = frozenset(), was=None, via: bool = False) -> str:
+        """'' if these new lines are legal copper, else why not. ``was``: the copper each line replaces."""
+        pieces = self._pieces(lines, width, was)
+        g = unary_union([q for q, _ in pieces])
         pl = self.placer
         base = pl.rules.clearance
-        for i in pl.trees[layer].query(g, predicate="dwithin", distance=base):
+        for i in pl.trees[layer].query(g, predicate="dwithin", distance=pl.most(layer, net)):
             i = int(i)
             if pl.nets[layer][i] == net or pl.isfill[layer][i]:
                 continue  # other nets' pour fills give way: see _fill_cuts
             if ignore and pl.uids[layer][i] in ignore:
                 continue  # a trace that moves too (pushed): checked where it goes
-            if g.distance(pl.geoms[layer][i]) < base - 1e-4:
-                return "too close to another net"
+            need = float(pl.gaps(layer, i, net))
+            if g.distance(pl.geoms[layer][i]) < need - 1e-4 and self._too_close(pieces, pl.geoms[layer][i], need):
+                return "too close to another net" if need <= base else f"closer to another net than the {need:.2f} mm its net class asks for"
+        if self._bare is None:
+            self._bare = [(Point(c), rad + pl.rules.hole_clearance) for c, rad in pl.bare_holes]
+        if any(g.distance(c) < need - 1e-4 and self._too_close(pieces, c, need) for c, need in self._bare):
+            return "too close to a hole"
+        if not via and pl.no_tracks[layer].intersects(g) and pl.no_tracks[layer].intersects(g.difference(old_copper.buffer(1e-3))):
+            return "it would enter an area where the board allows no traces"
         if pl.outline is not None and pl.outline.boundary.distance(g) < pl.rules.edge:  # g is bare copper
             return "too close to the board edge"
         wall = self.ctx.barrier(net)
@@ -339,8 +384,8 @@ class Mover:
         cands = sorted({round(req + k * SNAP_STEP, 4) for k in range(-int(SNAP_RANGE / SNAP_STEP), int(SNAP_RANGE / SNAP_STEP) + 1)}
                        | {round(req * f, 4) for f in np.linspace(0, 1, 41)}, key=lambda s: (abs(s - req), abs(s)))
         for s in cands:
-            if abs(s) < 0.02:
-                continue
+            if abs(s) < 0.02 or (abs(req) >= 0.02 and s * req < 0):
+                continue  # never the other way from where it was dragged
             r = self._try_track(t, s, req, taken, mid, push=False)
             if isinstance(r, Move):
                 return r
@@ -373,12 +418,13 @@ class Mover:
         for g_t, g_poly, g_edits in groups:
             g_lines = [g_poly] + [[e.start, e.end] for e in g_edits]
             g_own = {g_t.uuid} | {e.uuid for e in g_edits}
+            was = self._was([g_t.uuid] + [e.uuid for e in g_edits])
             old_cu = unary_union([self.tracks[x].line.buffer(self.tracks[x].width / 2) for x in g_own])
             reason = self._keeps_contacts(g_t, g_lines, g_own | involved, old_cu)
             if not reason:
-                reason = self._legal_copper(t.layer, g_t.net, g_lines, g_t.width, g_own, old_cu, ignore=involved)
+                reason = self._legal_copper(t.layer, g_t.net, g_lines, g_t.width, g_own, old_cu, ignore=involved, was=was)
             if not reason:
-                reason = self._clear_of_moves(t.layer, g_t.net, g_lines, g_t.width, taken)
+                reason = self._clear_of_moves(t.layer, g_t.net, g_lines, g_t.width, taken, was)
             if not reason:
                 c, reason = self._fill_cuts(t.layer, g_t.net, g_lines, g_t.width, taken, cuts)
                 cuts += c
@@ -517,7 +563,7 @@ class Mover:
         """Other nets' traces in front of the drag, each pushed by the larger of a falloff field
         (|s|·(1 − d/R)³, R = PUSH_REACH_WIDTHS widths) and what it needs to clear the copper moved
         so far. Returns ([(track, offset, poly, neighbour edits)], reason)."""
-        layer, clear = t.layer, self.placer.rules.clearance
+        layer = t.layer
         R = PUSH_REACH_WIDTHS * t.width
         a, b = np.array(t.pts[0]), np.array(t.pts[1])
         u = (b - a) / max(np.linalg.norm(b - a), 1e-9)
@@ -548,10 +594,10 @@ class Mover:
             p0, p1 = np.array(o.pts[0]), np.array(o.pts[1])
             ou = (p1 - p0) / np.linalg.norm(p1 - p0)
             sgn = 1.0 if float(np.dot(np.array([-ou[1], ou[0]]), dirv)) > 0 else -1.0
-            others = unary_union([g for nt, g in placed if nt != o.net])
+            others = [(g, self._gap(nt, o.net)) for nt, g in placed if nt != o.net]
             field_k = abs(s) * max(0.0, 1.0 - d0 / R) ** 3
-            gap = others.distance(o.line) - o.width / 2
-            k = max(field_k, (clear - gap + 0.01) if gap < clear else 0.0)
+            short = max(need - (g.distance(o.line) - o.width / 2) for g, need in others)
+            k = max(field_k, short + 0.01 if short > 0 else 0.0)
             if k < 0.01:
                 continue
             for _ in range(5):
@@ -562,10 +608,10 @@ class Mover:
                 if any(e.uuid in used for e in ped) or o.uuid in used:
                     return [], "traces in the way share a joint; push them one at a time"
                 g = unary_union([LineString(l).buffer(o.width / 2, quad_segs=6) for l in [ppoly] + [[e.start, e.end] for e in ped]])
-                gap2 = others.distance(g)
-                if gap2 >= clear - 1e-4:
+                short = max(need - og.distance(g) for og, need in others)
+                if short <= 1e-4:
                     break
-                k += clear - gap2 + 0.01
+                k += short + 0.01
             else:
                 return [], "could not push a trace in the way clear"
             used |= {o.uuid} | {e.uuid for e in ped}
@@ -611,12 +657,11 @@ class Mover:
         Refused if a cut would separate pads or vias that the fill joined, or leave one of them
         without fill copper: that would change the pour net's connections."""
         g = unary_union([LineString(l).buffer(width / 2, quad_segs=6) for l in lines])
-        base = self.placer.rules.clearance
         cuts = []
         for z in self.all_zones:
             if z.keepout or z.net == net or layer not in z.fills or not z.net:
                 continue
-            gap = max(base, z.clearance)
+            gap = max(self._gap(net, z.net), z.clearance)
             fill, terms = self._zone_fill(z, layer)
             if fill.is_empty or not fill.dwithin(g, gap - 1e-4):
                 continue
@@ -693,18 +738,17 @@ class Mover:
             cuts.append(FillCut(z.uuid, layer, z.net, rings, round(removed.area, 3), gone))
         return cuts, ""
 
-    def _clear_of_moves(self, layer, net, lines, width, taken) -> str:
-        g = unary_union([LineString(l).buffer(width / 2 + self.placer.rules.clearance, quad_segs=4) for l in lines])
+    def _clear_of_moves(self, layer, net, lines, width, taken, was=None) -> str:
+        pieces = self._pieces(lines, width, was)
         for m in taken:
-            if m.kind == "via" and m.net != net:
-                cu = [Point(m.via_to).buffer(m.via_size / 2)] + [Point(v.at).buffer(v.size / 2) for v in m.new_vias]
-                cu += [LineString(l).buffer(m.width / 2) for l in m.after if len(l) > 1]
-                if any(c.intersects(g) for c in cu):
-                    return "too close to another approved move"
-            if m.kind == "track" and m.layer == layer and m.net != net:
-                mg = unary_union([LineString(l).buffer(m.width / 2, quad_segs=4) for l in m.after])
-                if mg.intersects(g):
-                    return "too close to another approved move"
+            cu = []
+            if m.kind == "via":
+                cu = [(m.net, Point(m.via_to).buffer(m.via_size / 2))] + [(v.net, Point(v.at).buffer(v.size / 2)) for v in m.new_vias]
+                cu += [(m.net, LineString(l).buffer(m.width / 2)) for l in m.after if len(l) > 1]
+            elif m.kind == "track" and m.layer == layer:
+                cu = [(m.net, LineString(l).buffer(w / 2, quad_segs=4)) for l, w in zip(m.after, m.after_w or [m.width] * len(m.after))]
+            if any(n != net and self._too_close(pieces, c, self._gap(net, n)) for n, c in cu):
+                return "too close to another approved move"
         return ""
 
     # ---- via moves --------------------------------------------------------------------------------
@@ -736,13 +780,13 @@ class Mover:
         cuts: list[FillCut] = []
         for layer in via_layers(self.board, v):
             # the via's copper on this layer, then the stretched segments: legal, pours cut back around them
-            reason = self._legal_copper(layer, v.net, [[c, eps]], v.size, own, old_cu, ignore={v.uuid})
+            reason = self._legal_copper(layer, v.net, [[c, eps]], v.size, own, old_cu, ignore={v.uuid}, via=True)
             for t, pts in lines_by_layer.get(layer, []):
                 if reason:
                     break
-                reason = self._legal_copper(layer, v.net, [pts], t.width, own, old_cu, ignore={v.uuid})
+                reason = self._legal_copper(layer, v.net, [pts], t.width, own, old_cu, ignore={v.uuid}, was=self._was([t.uuid]))
                 if not reason:
-                    reason = self._clear_of_moves(layer, v.net, [pts], t.width, taken)
+                    reason = self._clear_of_moves(layer, v.net, [pts], t.width, taken, self._was([t.uuid]))
             if not reason:
                 reason = self._clear_of_moves(layer, v.net, [[c, eps]], v.size, taken)
             if not reason:
@@ -794,7 +838,7 @@ class Mover:
         for reach in (RETURN_VIA_MM, REACH_MAX_MM):
             for size, drill in sizes:
                 R = size / 2
-                r0 = v.size / 2 + R + rules.clearance + 0.002  # spot coords are rounded to 1 µm
+                r0 = v.size / 2 + R + self._gap(v.net, net) + 0.002  # spot coords are rounded to 1 µm
                 reg = pl.region(c, reach, net, size, drill, others, fills_give_way=True, ignore=frozenset({v.uuid}) | {t.uuid for t, _ in attached})
                 if reg.is_empty:
                     continue
@@ -806,7 +850,7 @@ class Mover:
                         land |= shapely.contains_xy(pl.ground_fill(l, net), xs, ys)
                     ok &= land
                 if sig_cu is not None:
-                    ok &= ~shapely.contains_xy(sig_cu.buffer(R + rules.clearance + 0.002), xs, ys)
+                    ok &= ~shapely.contains_xy(sig_cu.buffer(R + self._gap(v.net, net) + 0.002), xs, ys)
                 for i in np.flatnonzero(ok)[np.argsort(rs[ok], kind="stable")][:60]:
                     q = (float(xs[i]), float(ys[i]))
                     gcuts, why = [], ""

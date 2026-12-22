@@ -43,6 +43,10 @@ RETURN_VIA_MM = 1.5  # same limit as check 3 (Altium, kistitch)
 REACH_MAX_MM = 2.5  # beyond 1.5 mm a via still helps, but the fix says it falls short
 CLEARANCE_FLOOR = 0.2  # mm, never place closer than this even if the board allows less
 HOLE_TO_HOLE_FLOOR = 0.25
+# what KiCad 9 applies when the project does not say (seen in its DRC, with no project file and with an empty one)
+KICAD_DEFAULTS = {"min_copper_edge_clearance": 0.5, "min_hole_clearance": 0.25, "min_hole_to_hole": 0.25, "min_through_hole_diameter": 0.3,
+                  "min_via_diameter": 0.5, "min_via_annular_width": 0.1}
+KICAD_CLASS_CLEARANCE = 0.2  # mm: its Default net class, likewise
 EDGE_MARGIN = 0.05
 
 
@@ -80,26 +84,26 @@ def design_rules(board: Board, use_pick: bool = True) -> Rules:
     except Exception:
         pass
     own, fab = bool(r), ""
+    r = {**KICAD_DEFAULTS, **r}
     from .project import load_setup
 
     if build := load_setup(board.path).fab_build:
         from .fab_rules import get_build, placement_rules
 
-        # what is assumed for a project that sets nothing stays the floor: the fab only ever raises a limit
-        r = placement_rules({"min_through_hole_diameter": 0.2, "min_via_diameter": 0.25, "min_via_annular_width": 0.13, **r}, build)
+        r = placement_rules(r, build)  # the fab only ever raises a limit
         fab = f" · {get_build(build).name} limits"
     sizes = Counter((round(v.size, 3), round(v.drill, 3)) for v in board.vias if v.net and _looks_ground(v.net))
     size, drill = sizes.most_common(1)[0][0] if sizes else (0.6, 0.3)
 
     def legal(sz: float, dr: float) -> bool:
         return (
-            dr >= float(r.get("min_through_hole_diameter", 0.2)) - 1e-6
-            and sz >= float(r.get("min_via_diameter", 0.25)) - 1e-6
-            and sz - dr >= 2 * float(r.get("min_via_annular_width", 0.13)) - 1e-6
+            dr >= float(r["min_through_hole_diameter"]) - 1e-6
+            and sz >= float(r["min_via_diameter"]) - 1e-6
+            and sz - dr >= 2 * float(r["min_via_annular_width"]) - 1e-6
         )
 
-    drill = max(drill, float(r.get("min_through_hole_diameter", 0.2)))
-    size = max(size, float(r.get("min_via_diameter", 0.25)), drill + 2 * float(r.get("min_via_annular_width", 0.13)))
+    drill = max(drill, float(r["min_through_hole_diameter"]))
+    size = max(size, float(r["min_via_diameter"]), drill + 2 * float(r["min_via_annular_width"]))
     used = set(sizes)
     try:
         dims = json.loads(pro.read_text())["board"]["design_settings"].get("via_dimensions", [])
@@ -118,14 +122,30 @@ def design_rules(board: Board, use_pick: bool = True) -> Rules:
     alternates = sorted({(a, b) for a, b in used if a < size and legal(a, b)}, reverse=True)
     return Rules(
         clearance=max(CLEARANCE_FLOOR, float(r.get("min_clearance", 0.0))),
-        hole_to_hole=max(HOLE_TO_HOLE_FLOOR, float(r.get("min_hole_to_hole", 0.0))),
-        edge=max(0.3, float(r.get("min_copper_edge_clearance", 0.0))) + EDGE_MARGIN,
+        hole_to_hole=max(HOLE_TO_HOLE_FLOOR, float(r["min_hole_to_hole"])),
+        edge=max(0.3, float(r["min_copper_edge_clearance"])) + EDGE_MARGIN,
         via_size=round(size, 3),
         via_drill=round(drill, 3),
         source=(f"{pro.name} design rules" if own else "defaults (no design rules found)") + fab + picked,
         alternates=[list(x) for x in alternates],
-        hole_clearance=max(HOLE_TO_HOLE_FLOOR, float(r.get("min_hole_clearance", 0.0))),
+        hole_clearance=max(HOLE_TO_HOLE_FLOOR, float(r["min_hole_clearance"])),
     )
+
+
+# shapely draws round corners as polygons inside the true arc: grown by this, one drawn with 8 steps a
+# quarter never cuts into it. KiCad measures to the true arc and forgives 0.5 µm
+ARC = 1 / math.cos(math.pi / 32)
+
+
+def class_clearances(board: Board) -> dict[str, float]:
+    """Net -> the clearance its net class asks for. "" holds the Default class's, for every net not named."""
+    try:
+        classes = json.loads(board.path.with_suffix(".kicad_pro").read_text())["net_settings"]["classes"]
+        by_name = {c["name"]: float(c["clearance"]) for c in classes if c.get("clearance") is not None}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        by_name = {}
+    default = by_name.get("Default", KICAD_CLASS_CLEARANCE)
+    return {"": default, **{n: by_name.get(c, default) for n, c in board.netclasses.items()}}
 
 
 def _looks_ground(net: str) -> bool:
@@ -337,9 +357,8 @@ class Placer:
             g = Point(v.at).buffer(v.size / 2, quad_segs=6)
             for l in via_layers(b, v):
                 add(l, g, v.net, uid=v.uuid)
-        clear: dict[str, list] = {l: [] for l in self.cu}
-        for l in self.cu:
-            clear[l] = [0.0] * len(geoms[l])
+        self.classes = class_clearances(b)
+        clear: dict[str, list] = {l: [self.class_clearance(n) for n in nets[l]] for l in self.cu}
         n_items = {l: len(geoms[l]) for l in self.cu}  # everything after these is pour fill
         for z in b.zones:
             if z.keepout:
@@ -348,16 +367,17 @@ class Placer:
                 for poly in polys:
                     if l in geoms and poly is not None and not poly.is_empty:
                         add(l, poly, z.net)
-                        clear[l].append(z.clearance)
+                        clear[l].append(max(z.clearance, self.class_clearance(z.net)))
         self.trees = {l: shapely.STRtree(geoms[l]) for l in self.cu}
         self.geoms = {l: np.array(geoms[l], dtype=object) for l in self.cu}
         self.nets = {l: np.array(nets[l], dtype=object) for l in self.cu}
         self.ispad = {l: np.array(ispad[l], dtype=bool) for l in self.cu}
         self.uids = {l: np.array(uids[l], dtype=object) for l in self.cu}  # track or via uuid of each item ("" for others)
-        self.clear = {l: np.array(clear[l], dtype=float) for l in self.cu}  # per item: its own clearance (zones)
+        self.clear = {l: np.array(clear[l], dtype=float) for l in self.cu}  # per item: what its net class or its zone asks for
         self.isfill = {l: np.arange(len(geoms[l])) >= n_items[l] for l in self.cu}
         # small items (tracks, pads, vias) in their own index; big pours are tested as shapes
-        self.small = {l: np.flatnonzero(shapely.area(self.geoms[l]) < 20) if len(self.geoms[l]) else np.zeros(0, int) for l in self.cu}
+        # (a big pad is no pour: it never gives way)
+        self.small = {l: np.flatnonzero((shapely.area(self.geoms[l]) < 20) | ~self.isfill[l]) if len(self.geoms[l]) else np.zeros(0, int) for l in self.cu}
         self.small_trees = {l: shapely.STRtree(self.geoms[l][self.small[l]]) for l in self.cu}
 
         holes = [(v.at, v.drill / 2) for v in b.vias]
@@ -375,12 +395,25 @@ class Placer:
         self.hole_owner += [""] * (len(holes) - len(self.hole_owner))
         self.holes = holes
         self.hole_tree = shapely.STRtree([Point(h[0]) for h in holes]) if holes else None
-        self.keepouts = unary_union([z.outline for z in b.zones if z.keepout and z.outline is not None])
+        areas = [(z.outline, z.layers, z.bans) for z in b.zones if z.keepout and z.outline is not None] + b.part_keepouts
+        self.keepouts = unary_union([g for g, _, no in areas if "vias" in no])
+        self.no_tracks = {l: unary_union([g for g, on, no in areas if l in on and "tracks" in no]) for l in self.cu}
+        self.bare_holes = [h for fp in b.footprints for h in fp.holes]  # non-plated: no copper around them to keep a track away
         self.outline = b.outline
         self._inner: dict[float, object] = {}
         yards = [shapely.box(*fp.bbox) for fp in b.footprints if fp.bbox]
         self.courtyards = unary_union(yards) if yards else None
         self._ground: dict[tuple[str, str], object] = {}
+
+    def class_clearance(self, net: str) -> float:
+        return self.classes.get(net, self.classes[""])
+
+    def gaps(self, layer: str, idx, net: str):
+        """How far ``net`` copper must stay from each of these items: the strictest of the board, both net classes and the zone."""
+        return np.maximum(self.clear[layer][idx], max(self.rules.clearance, self.class_clearance(net)))
+
+    def most(self, layer: str, net: str) -> float:
+        return max(self.rules.clearance, self.class_clearance(net), float(self.clear[layer].max(initial=0.0)))
 
     def ground_fill(self, layer: str, net: str):
         k = (layer, net)
@@ -409,9 +442,9 @@ class Placer:
         inner = self.inner(R)
         if inner is not None:
             allowed = allowed.intersection(inner)
-        grow = R + self.rules.clearance
-        probe = win.buffer(grow)
-        blocks = []
+        far = R + max(self.most(l, net) for l in self.cu)
+        probe = win.buffer(far)
+        blocks, grow = [], []
         for l in self.cu:
             idx = self.trees[l].query(probe)
             if len(idx):
@@ -421,19 +454,20 @@ class Placer:
                 if ignore:
                     keep &= ~np.isin(self.uids[l][idx], list(ignore))
                 blocks.extend(self.geoms[l][idx][keep])
+                # a pad keeps the board's clearance from a via of its own net too: no via in pad
+                grow.extend(R + np.where(self.nets[l][idx] != net, self.gaps(l, idx, net), self.rules.clearance)[keep])
         # clip big pours to the window first: buffering a whole plane is what costs time
         clip = probe.buffer(0.1)
         blocks = [b if b.area < 20 else b.intersection(clip) for b in blocks]
-        blocks = [b for b in blocks if not b.is_empty]
-        forbidden = [shapely.union_all(shapely.buffer(np.array(blocks, dtype=object), grow, quad_segs=4))] if blocks else []
+        forbidden = [shapely.union_all(shapely.buffer(np.array(blocks, dtype=object), np.array(grow) * ARC, quad_segs=8))] if blocks else []
         if self.hole_tree is not None:
             for i in self.hole_tree.query(win.buffer(2.0)):
                 if ignore and self.hole_owner[int(i)] in ignore:
                     continue
                 c, r = self.holes[int(i)]
-                forbidden.append(Point(c).buffer(self.rules.hole_gap(2 * R, 2 * hd, r), quad_segs=8))
+                forbidden.append(Point(c).buffer(self.rules.hole_gap(2 * R, 2 * hd, r) * ARC, quad_segs=8))
         for v in extra:
-            forbidden.append(Point(v.at).buffer(v.drill / 2 + hd + self.rules.hole_to_hole, quad_segs=8))
+            forbidden.append(Point(v.at).buffer((v.drill / 2 + hd + self.rules.hole_to_hole) * ARC, quad_segs=8))
             # never overlap another new via; another net's keeps the copper clearance too
             forbidden.append(Point(v.at).buffer(v.size / 2 + R + (self.rules.clearance if v.net != net else 0.0), quad_segs=8))
         if not self.keepouts.is_empty:
@@ -445,13 +479,18 @@ class Placer:
             allowed = allowed.difference(unary_union(forbidden))
         return allowed
 
-    def _pours(self, layer: str, net: str, grow: float):
-        key = (layer, net, round(grow, 4))
+    def _pours(self, layer: str, net: str, R: float):
+        """The big pours of other nets, each grown by what a via of radius ``R`` must keep from it."""
+        key = (layer, net, round(R, 4))
         cache = self.__dict__.setdefault("_pour_cache", {})
         if key not in cache:
             areas = shapely.area(self.geoms[layer]) if len(self.geoms[layer]) else np.zeros(0)
-            g = [self.geoms[layer][i] for i in np.flatnonzero(areas >= 20) if self.nets[layer][i] != net]
-            u = shapely.union_all(g).buffer(grow, quad_segs=4) if g else None
+            by_gap: dict[float, list] = {}
+            idx = np.flatnonzero((areas >= 20) & self.isfill[layer])
+            for i, gap in zip(idx, self.gaps(layer, idx, net)):
+                if self.nets[layer][i] != net:
+                    by_gap.setdefault(round(float(gap), 6), []).append(self.geoms[layer][i])
+            u = shapely.union_all([shapely.union_all(g).buffer((R + gap) * ARC, quad_segs=8) for gap, g in by_gap.items()]) if by_gap else None
             if u is not None:
                 shapely.prepare(u)
             cache[key] = u
@@ -472,20 +511,22 @@ class Placer:
         for v in extra:
             keep = max(v.drill / 2 + hd + self.rules.hole_to_hole, v.size / 2 + R + (self.rules.clearance if v.net != net else 0.0))
             ok &= np.hypot(xs - v.at[0], ys - v.at[1]) >= keep
-        grow = R + self.rules.clearance - 1e-4
         for l in self.cu:  # each layer only looks at what the ones before it left
             idx = np.flatnonzero(ok)
             if not len(idx):
                 return ok
             # big pours of other nets: one buffered, prepared shape per layer is far faster
-            pours = None if fills_give_way else self._pours(l, net, grow)
+            pours = None if fills_give_way else self._pours(l, net, R)
             if pours is not None:
                 ok[idx] &= ~shapely.contains_xy(pours, xs[idx], ys[idx])
                 idx = np.flatnonzero(ok)
-            pi, si = self.small_trees[l].query(shapely.points(np.c_[xs[idx], ys[idx]]), predicate="dwithin", distance=grow)
+            pts = shapely.points(np.c_[xs[idx], ys[idx]])
+            pi, si = self.small_trees[l].query(pts, predicate="dwithin", distance=R + self.most(l, net) - 1e-4)
             if len(pi):
                 gi = self.small[l][si]
-                bad = (self.nets[l][gi] != net) | self.ispad[l][gi]
+                other = self.nets[l][gi] != net
+                need = R + np.where(other, self.gaps(l, gi, net), self.rules.clearance) - 1e-4
+                bad = (other | self.ispad[l][gi]) & (shapely.distance(pts[pi], self.geoms[l][gi]) <= need)
                 if fills_give_way:
                     bad &= ~self.isfill[l][gi]
                 ok[idx[pi[bad]]] = False
@@ -502,12 +543,18 @@ class Placer:
 
     def track_ok(self, a, b, width: float, layer: str, net: str) -> bool:
         """A ground track from a to b on ``layer`` keeps clearance from other nets' copper."""
-        g = shapely.LineString([a, b]).buffer(width / 2 + self.rules.clearance - 1e-4, quad_segs=4)
-        for i in self.trees[layer].query(g, predicate="intersects"):
-            if self.nets[layer][int(i)] != net:
-                return False
-        if self.ctx.barrier(net).distance(shapely.LineString([a, b])) < width / 2:
+        line = shapely.LineString([a, b])
+        idx = self.trees[layer].query(line, predicate="dwithin", distance=width / 2 + self.most(layer, net))
+        idx = idx[self.nets[layer][idx] != net]
+        if np.any(shapely.distance(line, self.geoms[layer][idx]) < width / 2 + self.gaps(layer, idx, net) - 1e-4):
             return False
+        if any(line.distance(Point(c)) < width / 2 + r + self.rules.hole_clearance for c, r in self.bare_holes):
+            return False
+        if not self.no_tracks[layer].is_empty and self.no_tracks[layer].distance(line) < width / 2:
+            return False
+        if self.ctx.barrier(net).distance(line) < width / 2:
+            return False
+        g = line.buffer(width / 2 + self.rules.clearance - 1e-4, quad_segs=4)
         if self.outline is not None and self.outline.boundary.distance(g) < self.rules.edge - self.rules.clearance:
             return False
         return True

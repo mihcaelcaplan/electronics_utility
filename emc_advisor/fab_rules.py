@@ -27,7 +27,6 @@ from __future__ import annotations
 
 import json
 import re
-import subprocess
 import tempfile
 import uuid
 from collections import Counter
@@ -40,7 +39,7 @@ from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import nearest_points
 
-from . import fab_geometry, sexpr
+from . import fab_geometry, kicad_run, sexpr
 from .board import FORMAT_V9, _pts, _rot, _uuid, _valid_polys, arc_points
 from .drc import REPORT_CAP, REPORT_CAPS, DrcUnavailable, kicad_cli
 from .sexpr import child, children, value, xy
@@ -65,6 +64,7 @@ CONSTRAINTS = {
     "mask_web": (None, ("solder_mask_bridge",), None),  # a board setting, not a rule
     # no KiCad check: measured in fab_geometry.py
     "pad_size": (None, (), None), "slot_length": (None, (), None), "slot_spacing": (None, (), None), "npth_ring": (None, (), None),
+    "hdi_hole": (None, (), None),
 }
 # severity names that share one check: KiCad 9 reports close holes as hole_to_hole but reads this one's severity
 SEVERITY_ALIASES = {"hole_to_hole": "hole_near_hole"}
@@ -140,7 +140,8 @@ class Build:
 
 def parse_builds(data: dict) -> list[Build]:
     """Builds from one fab file. ``extends`` starts from another build of the same file and
-    replaces the limits, by id, that the new one lists (a limit with ``"value": null`` is dropped)."""
+    replaces the limits, by id, that the new one lists (a limit with ``"value": null`` is dropped). The
+    unchecked and unknown points go the same way, by title (``"why": null`` drops one)."""
     raw = {b["id"]: b for b in data["builds"]}
     out = []
     for b in data["builds"]:
@@ -152,8 +153,11 @@ def parse_builds(data: dict) -> list[Build]:
             chain.insert(0, at)
         merged: dict = {}
         limits: dict[str, dict] = {}
+        told: dict[str, dict[str, dict]] = {"not_checked": {}, "unknown": {}}
         for part in chain:
             merged.update({k: v for k, v in part.items() if k != "limits"})
+            for k, by_title in told.items():
+                by_title.update({x["title"]: x for x in part.get(k, [])})
             for x in part.get("limits", []):
                 limits[x["id"]] = {**limits.get(x["id"], {}), **x}
         made = []
@@ -171,7 +175,7 @@ def parse_builds(data: dict) -> list[Build]:
         out.append(Build(
             id=b["id"], fab=data["fab"], name=merged["name"], layers=int(merged["layers"]), copper_oz=float(merged["copper_oz"]),
             source=merged.get("source") or data["source"], read_on=merged.get("read_on") or data["read_on"], limits=tuple(made),
-            not_checked=tuple(merged.get("not_checked", [])), unknown=tuple(merged.get("unknown", []))))
+            **{k: tuple(x for x in by_title.values() if x["why"] is not None) for k, by_title in told.items()}))
     return out
 
 
@@ -355,6 +359,8 @@ class _Coupon:
 _PROBES = {
     "track": lambda c, v: c.track(0, 0, v * 0.6),
     "track_track": lambda c, v: (c.track(0, 0), c.track(0.3 + v * 0.6, 0, k=1)),
+    "track_inner": lambda c, v: c.track(0, 0, v * 0.8, layer=c.inner),
+    "track_track_inner": lambda c, v: (c.track(0, 0, layer=c.inner), c.track(0.3 + v * 0.8, 0, k=1, layer=c.inner)),
     "pad_track": lambda c, v: (c.pad(0, "smd", (1, 1)), c.track(0.65 + v * 0.95, 0, k=1)),
     "smd_smd": lambda c, v: (c.pad(0, "smd", (1, 1)), c.pad(1 + v * 0.95, "smd", (1, 1), k=1)),
     "via_small": lambda c, v: c.via(0, v * 0.8, min(v * 0.8, 0.25) * 0.5),
@@ -377,6 +383,9 @@ _PROBES = {
 }
 
 _OWN = {i for _, ids, _ in fab_geometry.CHECKS for i in ids}  # the limits fab_geometry.py measures
+
+VIA_OWN = {"via_diameter", "hole_size", "annular_width"}  # limits on a via by itself
+_HDI = re.compile(r"\(via\s+(blind|buried|micro)\b")
 
 _LAYER = re.compile(r'\(\d+\s+"?((?:F|B|In\d+)\.Cu)"?\s+(?:signal|power|mixed|jumper|user)\b')
 _COORD = re.compile(r"\((?:at|start|mid|end|center|xy)\s+(-?[\d.]+)\s+(-?[\d.]+)")
@@ -432,19 +441,20 @@ def write_fab_project(folder: str | Path, name: str, text: str, limits: list[Lim
 # ---- running it ------------------------------------------------------------------------------
 
 
-def _run_cli(pcb: Path, timeout: float) -> list[dict]:
+def _run_cli(pcb: Path, timeout: float | None = None) -> list[dict]:
     cli = kicad_cli()
     if not cli:
         raise FabCheckUnavailable("The fab check could not run: kicad-cli was not found; set KICAD_CLI to its path.")
     out = pcb.with_suffix(".fab.json")
     try:
-        proc = subprocess.run([cli, "pcb", "drc", "--format", "json", "--units", "mm", "--severity-all", "--all-track-errors", "-o", str(out), str(pcb)],
-                              capture_output=True, text=True, timeout=timeout)
+        proc = kicad_run.run([cli, "pcb", "drc", "--format", "json", "--units", "mm", "--severity-all", "--all-track-errors", "-o", str(out), str(pcb)],
+                             timeout or kicad_run.limit(pcb.read_text()))
+        if proc.returncode or not out.exists():  # a crash may leave a report behind: it does not count
+            said = (proc.stderr or proc.stdout).strip()[:200] or f"it ended with code {proc.returncode}"
+            raise FabCheckUnavailable(f"The fab check could not run: KiCad failed ({said}).")
         return json.loads(out.read_text())["violations"]
-    except subprocess.TimeoutExpired:
-        raise FabCheckUnavailable(f"The fab check could not run: KiCad did not finish within {timeout:.0f} s.")
-    except FileNotFoundError:
-        raise FabCheckUnavailable(f"The fab check could not run: KiCad failed ({(proc.stderr or proc.stdout).strip()[:200]}).")
+    except (kicad_run.Stopped, kicad_run.TooLong) as e:
+        raise FabCheckUnavailable(f"The fab check could not run: {e}.") from e
     except (OSError, ValueError, KeyError, TypeError) as e:
         raise FabCheckUnavailable(f"The fab check could not run: KiCad's report could not be read ({type(e).__name__}).")
 
@@ -466,7 +476,10 @@ def _match(v: dict, limits: list[Limit]) -> Limit | None:
     mine = [x for x in limits if v.get("type") in CONSTRAINTS[x.constraint][1]]
     asked = _ASKED.search(text)
     if asked:
-        return next((x for x in mine if abs(x.value - float(asked.group(1))) < DRC_TOL), None)
+        mine = [x for x in mine if abs(x.value - float(asked.group(1))) < DRC_TOL]
+        # a slot and a non-plated hole can have the same limit: the pad's own kind tells them apart
+        bare = any(i.get("description", "").startswith("NPTH") for i in v.get("items", []))
+        return next((x for x in mine if ("NPTH" in (x.when or "")) == bare), mine[0] if mine else None)
     # nothing asked (a short, co-located holes, the mask): the constraint's general limit
     return min(mine, key=lambda x: (bool(x.when), x.value), default=None)
 
@@ -529,19 +542,23 @@ def _via_near_pad(x: Limit, uu: list[str], actual: float | None, limits: list[Li
     return (y if actual < y.value - DRC_TOL else None), actual
 
 
-def _pass(text: str, b: Build, limits: list[Limit], holes: tuple[dict, dict], timeout: float) -> tuple[list[dict], set[str]]:
+def _pass(text: str, b: Build, limits: list[Limit], holes: tuple[dict, dict], timeout: float | None = None) -> tuple[list[dict], set[str]]:
     """One DRC with these limits. Returns (violations, constraints whose report KiCad cut short)."""
     limits = [x for x in limits if x.by_kicad]
     if not limits:
         return [], set()
     with tempfile.TemporaryDirectory(prefix="emc-fab-") as d:
         pcb, coupon = write_fab_project(d, "board", text, limits)
-        raw = _run_cli(pcb, timeout)
+        with kicad_run.label(f"{b.fab}'s " + ("limits" if any(x.kind == "hard" for x in limits) else "cost notes and recommendations")):
+            raw = _run_cli(pcb, timeout)
     fired: set[str] = set()
     out = []
+    hdi = {str(_uuid(v)) for v in children(sexpr.parse(text), "via") if fab_geometry.via_kind(v)} if _HDI.search(text) else set()
     for v in raw:
         uu = [i.get("uuid", "") for i in v.get("items", [])]
         x = _match(v, limits)
+        if x and x.constraint in VIA_OWN and any(u in hdi for u in uu):
+            continue  # the page's via sizes are for through vias: see fab_geometry.hdi_holes
         if any(u in coupon.ids for u in uu):
             if x:
                 fired.add(x.id)
@@ -679,7 +696,8 @@ def _pour_items(b: Build, holes: tuple[dict, dict], poured: tuple[dict[str, list
     """(violations of poured copper against the edge, holes and other pours, things that could not be checked).
     ``poured`` and ``edges``: what ``_fills`` and ``_edge_shapes`` read."""
     hard = {x.constraint: x for x in sorted(b.of("hard"), key=lambda x: (bool(x.when), x.value), reverse=True)}
-    edge_x, gap_x = hard.get("edge_clearance"), hard.get("clearance")
+    edge_x = hard.get("edge_clearance")
+    gaps = [x for x in b.of("hard") if x.constraint == "clearance" and not x.when]
     fills, unfilled = poured
     out, skipped = [], []
     if unfilled:
@@ -713,6 +731,7 @@ def _pour_items(b: Build, holes: tuple[dict, dict], poured: tuple[dict[str, list
                 for i in tr.query(p, predicate="dwithin", distance=x.value):
                     if hs[i][0] != n:
                         found(x, u, p, hs[i][2], hs[i][4], hs[i][1], layer, hs[i][3])
+        gap_x = max((x for x in gaps if x.layer is None or (x.layer == "inner") == layer.startswith("In")), key=lambda x: x.value, default=None)
         if gap_x and len({n for n, _, _ in polys}) > 1:
             t = STRtree([p for _, _, p in polys])
             for i, (n, u, p) in enumerate(polys):
@@ -769,7 +788,7 @@ def unchecked_line(count: int, matter: list[str] | None) -> str:
 # ---- the check --------------------------------------------------------------------------------
 
 
-def check(text: str, build: str | Build, notes: bool = True, timeout: float = 120, allow_cut: bool = False) -> dict:
+def check(text: str, build: str | Build, notes: bool = True, timeout: float | None = None, allow_cut: bool = False) -> dict:
     """Check a board's text against a build. The caller's files are never touched.
 
     Returns ``{"build", "violations", "not_checked", "incomplete", "notes_ran", "cut"}``. ``incomplete``
@@ -795,15 +814,17 @@ def check(text: str, build: str | Build, notes: bool = True, timeout: float = 12
         raise
     except Exception as e:
         raise FabCheckUnavailable(f"The fab check could not run: the board could not be read ({type(e).__name__}: {e}).")
-    if re.search(r"\(via\s+(blind|buried|micro)\b", text):
-        skipped.append({"title": "Blind, buried and laser vias", "value": "", "why": f"The board has some; {b.name} covers through vias only."})
+    if _HDI.search(text):
+        skipped.append({"title": "Blind, buried and laser vias", "value": "", "why": "The board has some. " + (
+            f"Only their hole size could be checked: {b.fab} publishes no copper ring, spacing or stacking limits for them, and makes them as HDI, a separate service."
+            if any(x.constraint == "hdi_hole" for x in b.limits) else f"{b.name} covers through vias only.")})
     if any(x["hard"] for x in failed) and not allow_cut:
         raise FabCheckUnavailable(f"The fab check could not run: {next(x for x in failed if x['hard'])['title'].lower()} could not be checked, so nothing is marked as passing.")
     skipped += [{k: v for k, v in x.items() if k != "hard"} for x in failed]
     matter = _could_matter(copper, b, poured[0], edges) if allow_cut else None  # for the board's summary only
     pours += [v for v in own if v["severity"] == "error"]
     with ThreadPoolExecutor(2) as pool:
-        soft = pool.submit(_pass, text, b, b.of(*NOTE_KINDS), holes, timeout) if notes else None
+        soft = pool.submit(kicad_run.carry(_pass), text, b, b.of(*NOTE_KINDS), holes, timeout) if notes else None
         hard, cut = _pass(text, b, b.of("hard"), holes, timeout)
         extra, notes_ran = [], False
         if soft:
@@ -860,7 +881,7 @@ def _margin(v: dict) -> float:
 # ---- the board as a whole -----------------------------------------------------------------------
 
 
-def board_summary(board_path: str | Path, build: str | Build, examples: int = 5, timeout: float = 300, result: dict | None = None) -> dict:
+def board_summary(board_path: str | Path, build: str | Build, examples: int = 5, timeout: float | None = None, result: dict | None = None) -> dict:
     """Does the board as saved meet the fab's published limits? Counts per limit, worst kind first.
 
     ``meets`` is True, False, or None when the check, or part of it (``incomplete``), could not run. ``at_least`` marks a count KiCad

@@ -336,23 +336,25 @@ def test_the_preview_check_starts_over_when_the_board_changes_under_it(tmp_path,
 def test_a_check_that_failed_on_a_half_written_file_is_run_again(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
 
+    from .test_fixes import TIED  # on the untied board the via lands on an island and adds an open net
+
     monkeypatch.setattr(server, "state", server.State())
     p = tmp_path / "t.kicad_pcb"
-    p.write_text(BOARD)
+    p.write_text(TIED)
     c = TestClient(server.app)
     calls, real = [], server.verify
 
     def torn(*a, **k):
         calls.append(1)
         if len(calls) == 1:
-            p.write_text(BOARD[:200])
+            p.write_text(TIED[:200])
             raise server.DrcUnavailable("no routed net")
         return real(*a, **k)
 
     monkeypatch.setattr(server, "verify", torn)
     c.post("/api/open", json={"path": str(p)}).raise_for_status()
     server.state._thread.join(60)
-    p.write_text(BOARD)
+    p.write_text(TIED)
     for _ in range(240):
         if c.get("/api/status").json()["check"]["state"] != "running":
             break

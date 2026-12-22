@@ -117,6 +117,7 @@ class Zone:
     fills: dict[str, list[Polygon]] = field(default_factory=dict)  # layer -> polygons
     clearance: float = 0.0  # the zone's own clearance to other nets (0: board rules only)
     min_thickness: float = 0.0  # the fill drops copper narrower than this
+    bans: frozenset = frozenset()  # what a rule area does not allow: "tracks", "vias", "pads", "copperpour", "footprints"
 
 
 @dataclass
@@ -143,6 +144,8 @@ class Board:
     thickness: float
     stackup: list[StackupLayer] | None
     netclasses: dict[str, str]  # net name -> netclass (from .kicad_pro), "Default" omitted
+    # rule areas inside footprints: [(outline, copper layers, what is not allowed: {"tracks", "vias", "pads", ...})]
+    part_keepouts: list = field(default_factory=list)
 
     # --- convenience --------------------------------------------------------
 
@@ -615,6 +618,10 @@ def _stackup(root: list) -> list[StackupLayer] | None:
     return out
 
 
+def _bans(zone: list) -> frozenset:
+    return frozenset(str(k[0]) for k in child(zone, "keepout") or [] if isinstance(k, list) and len(k) > 1 and k[1] == "not_allowed")
+
+
 def _netclasses(pro_path: Path, nets: list[str]) -> dict[str, str]:
     if not pro_path.exists():
         return {}
@@ -733,6 +740,7 @@ def not_fitted(fp: Footprint) -> bool:
 
 def parse_ohms(value: str) -> float | None:
     """'0R' 0, '0R01' 0.01, 'R010' 0.01, '5m' and '5mR' 0.005, '4k7' 4700, '1M' 1e6, '0.5' 0.5; else None."""
+    value = re.sub(r"^\s*R(?:ES)?[-_ ](?=\d*[.,]?\d*\s*(?:[mkM]|[Rr]|Ω|[Oo]hm))", "", value or "")  # a library part name: R-4k7-0402; not R_0402
     m = re.match(r"^\s*(\d*)([.,]?)(\d*)\s*(m|k|K|M|R|r|E|Ω|Ohms?|ohms?|OHMS?)?(\d*)", value or "")
     if not m or not (m.group(1) or m.group(3) or (m.group(4) and m.group(5))):
         return None
@@ -908,6 +916,7 @@ def load_board(path: str | Path, data: bytes | None = None) -> Board:
             layers=layers,
             priority=int(value(z, "priority", "0")),
             keepout=child(z, "keepout") is not None,
+            bans=_bans(z),
             outline=Polygon(poly_pts) if len(poly_pts) >= 3 else None,
             clearance=fvalue(child(z, "connect_pads") or [], "clearance", 0.0),
             min_thickness=fvalue(z, "min_thickness", 0.0),
@@ -918,6 +927,15 @@ def load_board(path: str | Path, data: bytes | None = None) -> Board:
             if len(pts) >= 3:
                 zone.fills.setdefault(layer, []).extend(_valid_polys(Polygon(pts)))
         zones.append(zone)
+
+    part_keepouts = []  # KiCad stores them in board coordinates
+    for f in children(root, "footprint"):
+        for z in children(f, "zone"):
+            banned = _bans(z)
+            zl, pts = child(z, "layers"), _pts(child(child(z, "polygon") or [], "pts"))
+            on = _resolve_layers(zl[1:] if zl else [value(z, "layer", "")], copper)
+            if banned and on and len(pts) >= 3:
+                part_keepouts.append((Polygon(pts).buffer(0), on, banned))
 
     nets = sorted({n for n in net_names.values() if n} | {t.net for t in tracks if t.net} | {p.net for f in footprints for p in f.pads if p.net}
                   | {v.net for v in vias if v.net} | {z.net for z in zones if z.net})  # KiCad 10 files have no net table
@@ -935,6 +953,7 @@ def load_board(path: str | Path, data: bytes | None = None) -> Board:
         thickness=fvalue(child(root, "general") or [], "thickness", 1.6),
         stackup=_stackup(root),
         netclasses=_netclasses(path.with_suffix(".kicad_pro"), nets),
+        part_keepouts=part_keepouts,
     )
 
 

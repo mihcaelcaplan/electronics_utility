@@ -144,6 +144,7 @@ export class Ordering {
       body = `<p>Fixes pass this project's rules only, and nothing is known about what a fab would accept. <button class="linkbtn" data-pick>Pick a fab…</button></p>`;
     } else if (!s) {
       [dot, line] = ["warn", `checking the board against ${esc(fab)}'s published rules…`];
+      body = `<p>This can take a few minutes on a large board. <button class="linkbtn" data-stop-check>Stop</button></p>`;
     } else {
       const [hard, ...rest] = GROUP.map(([k]) => s.categories.filter((c) => c.kind === k));
       const more = rest.reduce((t, c) => t + c.length, 0);

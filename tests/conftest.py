@@ -8,3 +8,12 @@ def _no_kicad(monkeypatch):
     from emc_advisor import kicad_bridge
 
     monkeypatch.setattr(kicad_bridge, "reload_hook", lambda board_path: None)
+
+
+@pytest.fixture(autouse=True)
+def _as_localhost(monkeypatch):
+    """The server refuses the test client's own host name, "testserver", like any other foreign name."""
+    from fastapi.testclient import TestClient
+
+    init = TestClient.__init__
+    monkeypatch.setattr(TestClient, "__init__", lambda self, app, base_url="http://127.0.0.1", **kw: init(self, app, base_url=base_url, **kw))

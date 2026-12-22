@@ -129,6 +129,7 @@ export const api = {
     call<Analysis>("/api/decide", { method: "POST", body: JSON.stringify({ id, action, reason, variant, ids }) }),
   applyBatch: (target: "board" | "copy", overwrite = false) =>
     call<{ record: BatchRecord; analysis: Analysis }>("/api/batch/apply", { method: "POST", body: JSON.stringify({ target, overwrite }) }),
+  stopCheck: () => call<unknown>("/api/check/cancel", { method: "POST" }),
   retryCheck: () => call<Analysis>("/api/check/retry", { method: "POST" }),
   rollback: (batch_id: string) => call<Analysis>("/api/batch/rollback", { method: "POST", body: JSON.stringify({ batch_id }) }),
   openInKiCad: (path?: string) => call<{ opened: string }>("/api/kicad/open", { method: "POST", body: JSON.stringify({ path: path ?? null }) }),
