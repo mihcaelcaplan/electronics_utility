@@ -557,11 +557,124 @@ _AMP_SUPPLY_PIN = re.compile(r"^(?:PVDD|PVCC|SPKVDD|VDDP|VCCP)[_LR\d]*$", re.I)
 SHUNT_OHM = 10.0  # own choice: a resistor below this in a transistor's source is a current shunt
 
 
+_RETURN_PIN = re.compile(r"^(?:[-\u2212]_?V(?:IN|OUT|DC|S|CC|DD)?|V(?:IN|OUT|DC|S|CC|DD)?_?[-\u2212]|VSS[A-Z0-9]?|VEE\d?|VNEG\d?|VINN|VIN_N)(?:_?\d+)?$", re.I)
+_STATUS_PIN = re.compile(r"^N?(?:P(?:WR|OWER)?_?(?:G|GD|GOOD|OK)|SYNC(?:_?(?:IN|OUT|I|O))?|CLK_?(?:IN|OUT)|FAULT|FLT|ALERT|STAT(?:US)?|UVLO|OVLO)[BN]?\d?$", re.I)
+_PLAIN_SUPPLY_PIN = re.compile(r"^(?:[A-Z]{0,4}V(?:DD|CC|IN|BAT|BUS|SYS|S|M|IO|I|P)|IN|PV|V\+|\+V)(?:$|[_+A-Z0-9])", re.I)
+
+
+def pin_name(p: Pad) -> str:
+    """'~{PG}' -> 'PG', 'V_{IN}' -> 'VIN'."""
+    return re.sub(r"[~_^]?\{([^}]*)\}", r"\1", p.pinfunction or "")
+
+
+def is_return_pin(p: Pad) -> bool:
+    """The negative or ground side of a supply (-VIN, V-, VSSA, VIN-): where its current returns, never a supply of its own."""
+    return any(_RETURN_PIN.match(a) for a in pin_name(p).split("/"))
+
+
+def is_status_pin(p: Pad) -> bool:
+    """Power-good, fault and synchronisation pins, whatever their type says. 'VDD/SYNC' stays a supply."""
+    alts = pin_name(p).split("/")
+    return any(_STATUS_PIN.match(a) for a in alts) and not any(_PLAIN_SUPPLY_PIN.match(a) for a in alts)
+
+
+def _positive_supply(p: Pad) -> bool:
+    alts = pin_name(p).split("/")
+    return (p.pintype == "power_in" and bool(p.net) and any(_PLAIN_SUPPLY_PIN.match(a) for a in alts) and not any(_GROUND.match(a) for a in alts)
+            and not is_return_pin(p) and not is_status_pin(p))
+
+
+_REGULATOR_PIN = re.compile(r"^(?:VOUT|VO|V?FB|V?ADJ|V?SENSE|SW|LX)\d?$", re.I)
+
+
+def is_sense_input(fp: Footprint, p: Pad) -> bool:
+    """A pin typed as an input beside a real supply pin (power_in) of the same chip: it measures a voltage, it draws no
+    supply current (shunt monitors, isolated amplifiers). The type alone proves nothing: real supplies are typed input too."""
+    if re.match(r"^P?VIN\d?$", pin_name(p), re.I) and any(_REGULATOR_PIN.match(a) for q in fp.pads for a in pin_name(q).split("/")):
+        return False  # the input of a regulator
+    return p.pintype.startswith("input") and any(_positive_supply(q) for q in fp.pads if q is not p and q.net != p.net)
+
+
+def _strapped_switch(fp: Footprint, net: str) -> bool:
+    """Does a chip's switch pin sit on its own supply input? Then the pin is unused, or is an open collector fed from
+    that supply: the net is the supply, and nothing on it switches."""
+    return any(p.net == net and (_positive_supply(p) or re.match(r"^(?:P?VIN|VM|VCC|VDD|VBAT|VSUP)[_A-D\d]*$", pin_name(p), re.I)) for p in fp.pads)
+
+
+def _inverting_outputs(board: Board) -> dict[str, str]:
+    """{net: why}: negative outputs of inverting converters. Such a chip's GND pin sits on its output, and its inductor runs
+    from the switch pin to the real ground (derived: that is what makes the output negative)."""
+    coils = _two_pin_links(board, {"L"})
+    named = {n for n in board.nets if n and _GROUND.match(short_name(n) or "x") and not _AUTO_NET.match(n)}
+    out = {}
+    for fp in board.footprints:
+        if not is_ic(fp):
+            continue
+        sw = {p.net for p in fp.pads if p.net and _SW_PIN.match(pin_name(p))}
+        own = {p.net for p in fp.pads if p.net and _GROUND.match(pin_name(p) or "x")}
+        far = {b if a in sw else a for _, a, b in coils if (a in sw) != (b in sw)}
+        if len(own) == 1 and not own & named and far & named:
+            out[next(iter(own))] = f"negative output of the inverting converter {fp.ref}: its inductor returns to {short_name(sorted(far & named)[0])}"
+    return out
+
+
 def _likely_grounds(board: Board) -> set[str]:
     """Ground nets by name or by IC ground pins, for topology rules that run before the roles exist."""
     out = {n for n in board.nets if n and _GROUND.match(short_name(n) or "x")}
+    floating = _floating_nodes(board)
     return out | {p.net for fp in board.footprints if is_ic(fp) for p in fp.pads
-                  if p.net and _GROUND.match(_clean(p.pinfunction) or "x") and not _POWER.match(short_name(p.net) or "x")}
+                  if p.net and _GROUND.match(_clean(p.pinfunction) or "x") and not _POWER.match(short_name(p.net) or "x")
+                  and p.net not in floating}
+
+
+def _floating_nodes(board: Board) -> dict[str, str]:
+    """{net: why}: nodes between the two switches of a bridge that a driver uses as its reference. A driver's ground pin tells
+    what the chip refers to, not that the net is a ground: where one transistor's source meets another's drain, the net swings.
+    Only where every chip with a ground pin there is such a driver: isolated (a second ground on another net), or driving
+    the upper transistor. A chip whose only ground this is keeps it a ground: behind a protection transistor, say."""
+    fps = {fp.ref: fp for fp in board.footprints}
+    ends: list[tuple[str, str, str, set[str]]] = []  # (ref, drain, source, its other nets); GaN and SiC stages with a driver inside have no gate pin
+    for fp in board.footprints:
+        if part_kind(fp) != "Q" and not (is_ic(fp) and len(fp.pads) <= 12):
+            continue
+        ch: dict[str, dict[str, str]] = defaultdict(dict)
+        for p in fp.pads:
+            if p.net and (m := re.match(r"^(D|S)(?:RAIN|OURCE)?_?(\d?)$", _clean(p.pinfunction), re.I)):
+                ch[m.group(2)][m.group(1).upper()] = p.net
+        ends += [(fp.ref, c["D"], c["S"], {p.net for p in fp.pads if p.net} - {c["D"], c["S"]}) for c in ch.values() if len(c) == 2 and c["D"] != c["S"]]
+    nodes = {s for _, _, s, _ in ends} & {d for _, d, _, _ in ends}
+    nodes = {n for n in nodes if not _GROUND.match(short_name(n) or "x") and not _is_rail_name(n)}
+    if not nodes:
+        return {}
+    by_net: dict[str, list[Pad]] = defaultdict(list)
+    for p in board.pads:
+        by_net[p.net].append(p)
+    links: dict[str, set[str]] = defaultdict(set)
+    for _, a, b in _two_pin_links(board, {"R"}):
+        links[a].add(b)
+        links[b].add(a)
+    out = {}
+    for n in sorted(nodes):
+        high = [(r, near) for r, d, s, near in ends if s == n]
+        low = [r for r, d, s, _ in ends if d == n and r not in {h for h, _ in high}]
+        if not low:
+            continue
+        switches = {r for r, _ in high} | set(low)
+        inputs = set().union(*(near for _, near in high))
+        inputs |= {o for i in inputs for o in links.get(i, ())}
+        chips = {p.footprint for p in by_net[n] if p.footprint in fps and p.footprint not in switches and is_ic(fps[p.footprint]) and _GROUND.match(_clean(p.pinfunction) or "x")}
+
+        def drives(ref):
+            pads = fps[ref].pads
+            return (any(_GROUND.match(_clean(p.pinfunction) or "x") and p.net and p.net != n for p in pads)
+                    or any(p.net in inputs and (p.pintype.startswith("output") or _GATE_PIN.match(pin_name(p))) for p in pads))
+
+        if chips and all(map(drives, chips)):
+            out[n] = f"{high[0][0]}'s source meets {low[0]}'s drain, and {sorted(chips)[0]} drives the upper one from there"
+    return out
+
+
+_GATE_PIN = re.compile(r"^(?:V?OUT[A-D+\-HL]?|[HL]?O|GATE|DRV|G)\d?$", re.I)
 
 
 def _is_rail_name(net: str) -> bool:
@@ -612,6 +725,8 @@ def _bridge_nodes(board: Board) -> dict[str, tuple[str, float, str]]:
         if net and net not in grounds and not _is_rail_name(net) and (net not in out or conf > out[net][1]):
             out[net] = (kind, conf, why)
 
+    for n, why in _floating_nodes(board).items():
+        put(n, "sw", 0.85 if n in coil | winding else 0.75, f"half-bridge node: {why}")
     fets = _transistors(board)
     ends = {n for _, d, _, s in fets for n in (d, s)}
     returns = {}
@@ -674,6 +789,12 @@ def _mark_gate_drives(board: Board, roles: dict[str, NetRole]) -> None:
     """Gates of transistors on a switch node, and the driver pins that feed them: their own role."""
     gates = {g: f"gate of {r}, which switches {short_name(d if roles[d].role == 'switch_node' else s)}" for r, d, g, s in _transistors(board)
              if any(n in roles and roles[n].role == "switch_node" for n in (d, s)) and d in roles and s in roles}
+    fets = _transistors(board)
+    for r, d, g, src in fets:  # a half-bridge under a supply, also where its middle was not recognised as a switch node
+        for r2, d2, g2, s2 in fets:
+            if r != r2 and src == d2 and g != g2 and s2 != src and d in roles and roles[d].role == "power" and src in roles and roles[src].role not in ("ground", "power"):
+                gates.setdefault(g, f"gate of {r}, in series with {r2} under {short_name(d)}")
+                gates.setdefault(g2, f"gate of {r2}, in series with {r} under {short_name(d)}")
     for fp in board.footprints:
         if is_ic(fp) and any(_GATE_HIGH_PIN.match(f) for f in _pin_names(fp)):
             for p in fp.pads:
@@ -708,10 +829,13 @@ def _switching_pins(board: Board) -> dict[str, tuple[str, float, str]]:
         funcs = {f.upper() for _, f in pins}
         ports = sum(bool(_PORT_PIN.match(f)) for f in funcs) >= 3  # a microcontroller or FPGA with GPIO ports
         converter = not ports and any(_CONVERTER_PIN.match(f) for f in funcs)
-        sw = {}
+        sw, strapped = {}, False
         for net, f in pins:
-            if _SW_PIN.match(f) or (f.upper() == "SWD" and funcs & {"SWA", "SWB", "SWC"}):
-                sw[net] = (f, 0.9, "")
+            if _SW_PIN.match(f) or (f.upper() == "SWD" and funcs & {"SWA", "SWB", "SWC"}) or (f.upper() == "SWE" and "SWC" in funcs):
+                if _strapped_switch(fp, net):
+                    strapped = True
+                else:
+                    sw[net] = (f, 0.9, "")
         for net, f in pins:
             if net in sw or not _PH_PIN.match(f):
                 continue
@@ -738,11 +862,11 @@ def _switching_pins(board: Board) -> dict[str, tuple[str, float, str]]:
             put(net, "sw", conf, f"connects to switch pin {fp.ref}.{f}{why}")
         for net, f in bst.items():
             put(net, "bst", 0.7, f"bootstrap node {fp.ref}.{f} swings with the switch node")
-        if bst and not sw:  # with a separate switch pin, OUT is the regulated output, not a half-bridge
+        if bst and not sw and not strapped:  # with a separate switch pin, OUT is the regulated output, not a half-bridge
             for net, f in pins:
                 if (_BRIDGE_OUT_PIN.match(f) or _AMP_OUT_PIN.match(f)) and net not in bst:
                     put(net, "bridge", 0.85, f"half-bridge output {fp.ref}.{f} (part has bootstrap pins)")
-        if not sw:
+        if not sw and not strapped:
             for net, (f, conf, note) in _output_stage_pins(pins).items():
                 if net not in grounds:
                     put(net, "bridge", conf, note.format(f"{fp.ref}.{f}"))
@@ -812,6 +936,34 @@ def _usb_pin(pads: list[Pad], fp_by_ref: dict[str, Footprint]):
     return None
 
 
+_SENSE_OUT_PIN = re.compile(r"^(?:SO_?[A-CU-W1-3]?|CSO_?[A-CU-W1-3]?|I?SENSE?_?OUT\w?|CSA_?OUT\w?|IMON|ISMON)$", re.I)
+_SENSE_CHIP_PIN = re.compile(r"^(?:VM|VMOT|[IH]N[HL][A-CU-W1-3]|G[HL][A-CU-W1-3]|S[HL][A-CU-W1-3]|S[NP][A-CU-W1-3]|CS[AP]?_?GAIN|I?SENSE?[+\-PN]|IN[+\-]|CS[+\-PN])$", re.I)
+_SENSE_OUT_NAME = re.compile(r"^(?P<head>(?:.*_)?(?:DRV\d*|ADC\d*|AN|I?SENSE?|CSA))_SO_?[A-CU-W1-3]?$", re.I)
+_TIMING_NAME = re.compile(r"^(?:RT|R_?OSC|RT_?(?:CLK|SYNC|CT))$", re.I)
+_TIMING_PIN = re.compile(r"^RT(?:[_/](?:CLK|SYNC|CT|FS))*$", re.I)
+
+
+def _analog_line(net: str, pads: list[Pad], fp_by_ref: dict[str, Footprint], names: _NetNames, links: dict[str, set[str]], by_net: dict[str, list[Pad]]):
+    """Lines whose name looks fast but whose wiring says analog: the outputs of current-sense amplifiers (SO beside a gate
+    driver's pins, also behind a resistor), the timing resistor of a converter (RT/CLK), and a transformer's centre tap."""
+    for n in (net, *sorted(links.get(net, ()))):
+        for p in by_net.get(n, ()):
+            fp = fp_by_ref.get(p.footprint)
+            if fp and is_ic(fp) and _SENSE_OUT_PIN.match(pin_name(p)) and sum(bool(_SENSE_CHIP_PIN.match(f)) for f in _pin_names(fp)) >= 2:
+                return "analog", 0.75, "pin", f"output of a current-sense amplifier ({p.footprint}.{pin_name(p)})"
+    sheet, nm = names.key.get(net, ("", ""))
+    if (m := _SENSE_OUT_NAME.match(nm)) and not any((sheet, m.group("head") + "_" + w) in names.taken for w in ("SI", "SCK", "SCLK", "CLK", "CS", "NCS")):
+        return "analog", 0.6, "name", f"'{nm}' names a sense output (SO) beside a driver or an analog input"
+    ics = [p for p in pads if p.footprint in fp_by_ref and is_ic(fp_by_ref[p.footprint])]
+    rest = [fp_by_ref[p.footprint] for p in pads if p.footprint in fp_by_ref and not is_ic(fp_by_ref[p.footprint])]
+    if len({p.footprint for p in ics}) == 1 and rest and any(part_kind(f) == "R" for f in rest) and all(part_kind(f) in ("R", "C", "TP") for f in rest) \
+            and (_TIMING_NAME.match(nm) or any(_TIMING_PIN.match(pin_name(p)) for p in ics)):
+        return "analog", 0.7, "topology", f"timing resistor of {ics[0].footprint}: nothing drives a clock into this pin"
+    if re.search(r"(?:^|_)(?:[TR]XD?|TD|RD)\d?_?CT\d?$", nm):
+        return "analog", 0.6, "name", f"'{nm}' is a transformer's centre tap"
+    return None
+
+
 def _gpio_alternates(pinfunction: str) -> bool:
     """'GPIO47/SPICLK_P', 'PA5/SPI1_SCK': a port pin with a list of what it could do. It does not say what it does."""
     alts = pinfunction.split("/")
@@ -877,11 +1029,19 @@ def infer_roles(board: Board) -> dict[str, NetRole]:
         caps_on[b] += 1
 
     coils = {n for _, a, b in _two_pin_links(board, {"L"}) for n in (a, b)}
+    links: dict[str, set[str]] = defaultdict(set)  # nets one resistor away
+    for _, a, b in _two_pin_links(board, {"R"}):
+        links[a].add(b)
+        links[b].add(a)
+    grounds = _likely_grounds(board)
+    links = {n: {o for o in ns if o not in grounds and not _is_rail_name(o)} for n, ns in links.items()}
+    inverted = _inverting_outputs(board)
+    floating = _floating_nodes(board)
     roles: dict[str, NetRole] = {}
     for net in board.nets:
         if not net or net.startswith("unconnected-"):
             continue
-        name = short_name(net)
+        name = re.sub(r"_?\{([^}]*)\}", r"_\1", short_name(net))  # KiCad's subscripts: '+5V_{SENSE}' is '+5V_SENSE'
         pads = by_net.get(net, [])
         ic_pins = [p for p in pads if p.footprint in fp_by_ref and is_ic(fp_by_ref[p.footprint])]
         pinfuncs = [re.sub(r"~\{([^}]*)\}", r"\1", p.pinfunction or "") for p in ic_pins]
@@ -891,6 +1051,10 @@ def infer_roles(board: Board) -> dict[str, NetRole]:
         # 1. net class
         cls = board.netclasses.get(net)
         cls_role = _netclass_role(cls) if cls else None
+        # a class named after a ground often holds a whole circuit: its supplies and signals are no grounds
+        if cls_role == "ground" and not _GROUND.match(name) and (
+                _POWER.match(name) or _RAIL_NAME.match(name) or not any(_GROUND.match(f.split("/")[0]) for f in pinfuncs) and (pinfuncs or _AUTO_NET.match(net))):
+            cls_role = None
         # A "power" class usually means "wide traces" and often holds GND and switch nodes too, and a
         # bus class (USB, DDR) also holds the bus's supply and clock: what the net itself says wins there.
         if cls_role == "power" and (_GROUND.match(name) or net in switching):
@@ -906,6 +1070,10 @@ def infer_roles(board: Board) -> dict[str, NetRole]:
         elif cls_role:
             role = NetRole(net, cls_role, 0.95, "netclass", f"net class '{cls}'")
 
+        if net in floating and not (role and role.role != "ground"):  # the ground pins on it only say what their chips refer to
+            role = NetRole(net, "switch_node", 0.75, "topology", f"half-bridge node: {floating[net]}")
+        if role is None and net in inverted:
+            role = NetRole(net, "power", 0.8, "topology", inverted[net])
         # ground / power by name are strong and checked early
         if role is None and _GROUND.match(name):
             role = NetRole(net, "ground", 0.95, "name", f"name '{name}' matches a ground pattern")
@@ -939,20 +1107,24 @@ def infer_roles(board: Board) -> dict[str, NetRole]:
             ae = next(p.footprint for p in pads if p.footprint in fp_by_ref and is_antenna(fp_by_ref[p.footprint]))
             role = NetRole(net, "rf", 0.85, "topology", f"reaches antenna {ae}")
         if role is None and not _POWER.match(name or "x"):
-            hit = (names.debug(net, pinfuncs) or _slow_bus(net, pads, fp_by_ref, names) or _usb_pin(pads, fp_by_ref)
+            hit = (names.debug(net, pinfuncs) or _slow_bus(net, pads, fp_by_ref, names) or _analog_line(net, pads, fp_by_ref, names, links, by_net) or _usb_pin(pads, fp_by_ref)
                    or (None if pin_named else names.high_speed(net)) or names.memory_pin(ic_pins))
             if hit:
                 role = NetRole(net, *hit)
         if role is None:
-            pwr_pins = [p for p in ic_pins if p.pintype == "power_in" or _POWER.match((p.pinfunction or "").split("/")[0])]
+            pwr_pins = [p for p in ic_pins if (p.pintype == "power_in" or _POWER.match((p.pinfunction or "").split("/")[0]))
+                        and not is_status_pin(p)]
+            measured = [p for p in ic_pins if _POWER.match(pin_name(p).split("/")[0]) and is_sense_input(fp_by_ref[p.footprint], p)]
+            if measured and len(measured) == len(ic_pins) and _AUTO_NET.match(net):  # a named rail stays one when something measures it
+                role = NetRole(net, "analog", 0.7, "pin", f"measuring input {measured[0].footprint}.{pin_name(measured[0])} beside the chip's own supply pin")
             # one clock-type pin strapped to a supply does not make the supply a clock
             pinfuncs_c = [f for f in pinfuncs if not _CLOCK_CAPABLE.search(f)]
             clocky = [f for f in pinfuncs_c if f not in unsure and any(_is_clock(a) or _RF.search(a) for a in f.split("/"))]
-            strapped = bool(clocky) and bool(pwr_pins) and (bool(_RAIL_WORD.search(name or "")) or len(pwr_pins) >= max(3, 3 * len(clocky)))
+            strapped = role is None and bool(clocky) and bool(pwr_pins) and (bool(_RAIL_WORD.search(name or "")) or len(pwr_pins) >= max(3, 3 * len(clocky)))
             if strapped and not _POWER.match(name or "x"):
                 role = NetRole(net, "power", 0.75, "pin", f"feeds {len(pwr_pins)} supply pins ({pwr_pins[0].footprint}.{pwr_pins[0].pinfunction}); "
                                                           f"the {clocky[0]} pin on it is only strapped")
-            for f in [] if strapped else pinfuncs_c:
+            for f in [] if strapped or role else pinfuncs_c:
                 alts_f = f.split("/")
                 multi = len(alts_f) > 1
                 for alt in alts_f:

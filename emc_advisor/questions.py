@@ -11,6 +11,9 @@ This module picks the one guess worth asking about. It
    switched on). The score only orders the questions; it is never part of what the user sees,
 5. stops when no remaining answer would change the top five.
 
+``open_questions`` is what the page should use: at most MAX_OPEN questions, best first, each with what every answer
+would do to the main list. The question about the longest switching loop, and fixes that wait for an answer, are among them.
+
 Nothing here changes the caller's ``Setup``, ``Board`` or ``Context``. ``answer`` and ``undo`` return new setups.
 """
 
@@ -24,15 +27,19 @@ import time
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
 
-from . import analysis, checks
+from . import analysis, checks, loops
 from .board import Board, not_fitted
 from .findings import Context, Finding, rank
 from .presets import presets_for
-from .project import Setup, apply_patch
+from .project import Setup, apply_patch, isolation_answer  # noqa: F401  isolation_answer: for callers
+from .slots import refine
 from .stackup import reference_layers
-from .roles import _SLOW_DIGITAL, FAST_ROLES, Isolation, connector_candidates, is_antenna, is_connector, is_crystal, is_ic, part_kind, short_name
+from .roles import _SLOW_DIGITAL, FAST_ROLES, connector_candidates, is_antenna, is_connector, is_crystal, is_ic, part_kind, short_name
 
 TOP = 5  # "the top five": the main list, without waived findings
+MAX_OPEN = 3  # questions open at one time, the one about a loop included (own choice, agreed with the owner)
+WORTH = 0.25  # own choice: below one entry changed in four askings, a question is not worth your time
+DOUBT = 0.5  # own choice: untried, a question about a net is only shown if the guess is as likely wrong as right
 TOUCH_TOP = 10  # guesses behind this many findings are candidates
 SHORTLIST = 8  # tried first; the others only when none of these changes the top five
 TIME_LIMIT_S = 30.0
@@ -49,6 +56,7 @@ class Answer:
     label: str
     patch: dict  # {"roles": {...}} | {"connectors": {...}} | {"stackup": {...}} | {"enclosure": ...} | {"isolation": {...}}
     likelihood: float = 0.0  # private: never shown
+    changes: dict | None = None  # what it would do to the main list, see ``_changes``; None: not tried
 
     def to_dict(self) -> dict:
         return {"id": self.id, "label": self.label}
@@ -56,7 +64,7 @@ class Answer:
 
 @dataclass
 class Question:
-    kind: str  # "roles" | "ground" | "connector" | "stackup" | "enclosure" | "isolation"
+    kind: str  # "roles" | "ground" | "connector" | "stackup" | "enclosure" | "isolation" | "loop" | "grounds" | "load"
     subject: str  # what makes it one question: "outputs:U2", "connector:J2" ...
     text: str
     answers: list[Answer]
@@ -71,6 +79,7 @@ class Question:
     change: int = 0  # most findings entering or leaving the top five for any one answer
     switched_on: int = 0  # most checks switched on by any one answer
     tried: int = 0
+    waiting: list[str] = field(default_factory=list)  # ids of entries of the main list that wait for this answer
     doubt: float = 1.0  # how likely the present guess is wrong
 
     @property
@@ -170,6 +179,25 @@ class Run:
 _STATUS = ("ran", "partial", "withheld", "failed")
 
 
+def _changes(before: Run, after: Run) -> dict:
+    """What an answer does to the main list: {"enter": [titles], "leave": [titles], "become": [[title, new title]],
+    "fixes": how many fixes stop waiting, "text"}."""
+    a, b = ({f.group.get("id", f.id): f.group.get("title") or f.title for f in r.rows if not f.folded} for r in (before, after))
+    enter, leave = [t for i, t in b.items() if i not in a], [t for i, t in a.items() if i not in b]
+    become = [[t, b[i]] for i, t in a.items() if i in b and b[i] != t]
+    count = lambda n: f"{n} entr{'y' if n == 1 else 'ies'}"  # noqa: E731
+    bits = ([f"{count(len(enter))} would enter the main list"] if enter else []) + ([f"{count(len(leave))} would leave it" if enter else f"{count(len(leave))} would leave the main list"] if leave else [])
+    held = lambda r: {f.id for f in r.findings if f.list == "main" and f.extra.get("fix_waits_for")}  # noqa: E731
+    shown = {f.id for f in after.findings if f.list == "main"}
+    fixes = len({i for i in held(before) - held(after) if i in shown})
+    text = " and ".join(bits) + "." if bits else "" if become else "The main list would stay as it is."
+    if become:
+        text += f"{' ' if text else ''}An entry would then read: {become[0][1].rstrip('.?')}." + (f" {len(become) - 1} more would change too." if len(become) > 1 else "")
+    if fixes:
+        text += f" {fixes} fix{'es' if fixes > 1 else ''} would no longer wait."
+    return {"enter": enter, "leave": leave, "become": become, "fixes": fixes, "text": text}
+
+
 def _checks_on(before: Run, after: Run) -> int:
     return sum(_STATUS.index(after.coverage[k]) < _STATUS.index(s) for k, s in before.coverage.items() if k in after.coverage)
 
@@ -209,14 +237,12 @@ class Engine:
     def _world(ctx: Context) -> tuple:
         """What signal findings depend on beside the net's own role and the reference copper: (grounds and
         circuits, connectors, pours that may be reference copper)."""
-        return ((frozenset(ctx.ground_nets), ctx.isolation.status, tuple(frozenset(d) for d in ctx.isolation.domains),
+        return ((frozenset(ctx.joined_grounds), frozenset(ctx.apart_grounds), tuple(sorted(ctx.loads.items())), frozenset(ctx.ground_nets), ctx.isolation.status, tuple(frozenset(d) for d in ctx.isolation.domains),
                  tuple(sorted((n, len(t)) for n, t in ctx.antennas.items()))),
                 (frozenset(ctx.cable_refs), frozenset(ctx.confirmed_refs)), tuple(sorted(ctx.unknown_pours.items())))
 
     def context(self, setup: Setup, deadline: float | None = None, stop=None) -> Context:
         ctx = analysis.build_context(self.board, setup)[0]
-        if (asked := isolation_answer(setup)) and asked.get("joined"):
-            ctx.isolation = Isolation()
         ctx.__class__ = _WhatIf
         ctx._deadline, ctx._stop = deadline, stop
         ctx._store, ctx._fill_cache, ctx._closed_cache = self._store, self._fills, self._closed
@@ -249,6 +275,10 @@ class Engine:
         found = [replace(f) for f in found]  # ranking writes on them
         if missing and not no_planes:
             found = [f for f in found if not analysis._needs_missing_copper(ctx, f, missing)]
+        try:
+            found = refine(ctx, found)
+        except Exception:
+            failed.add("slots")
         cover, warnings = analysis.coverage(ctx, no_planes, missing, failed)
         rank([f for f in found if f.id not in setup.waivers], setup.enclosure)
         found.sort(key=lambda f: (f.id in setup.waivers, f.place))
@@ -271,7 +301,7 @@ class Engine:
         wiring = any(r.roles[n].role in ("power", "ground", "switch_node") for n in changed for r in (ctx, base.ctx) if n in r.roles)
         if name == "stitching":  # depends on the grounds alone
             return [replace(f, confidence=ctx.net_conf(f.key)) for f in old]
-        if name == "hot_loop" and not wiring:
+        if name == "hot_loop" and not wiring and getattr(ctx, "user_loops", None) == getattr(base.ctx, "user_loops", None):
             ctx.hot_loops = base.ctx.hot_loops
             ctx.not_checked += [e for e in base.ctx.not_checked if e["check"] == name]
             return list(old)
@@ -358,6 +388,7 @@ class Facts:
             if self.kind[fp.ref] == "C" and len(nets) == 2 and not not_fitted(fp):
                 self.caps[nets[0]].append((fp.ref, nets[1]))
                 self.caps[nets[1]].append((fp.ref, nets[0]))
+        self.pours = {z.net for z in ctx.board.zones if z.net and not z.keepout}  # copper laid out to carry current
         self._of: dict[str, dict] = {}
 
     def of(self, net: str) -> dict:
@@ -380,7 +411,7 @@ class Facts:
                 "to_ground": [c for c, o in self.caps.get(net, []) if self.ctx.role(o) == "ground"],
                 "ground_name": bool(_GROUND_NAME.search(name)), "rail_name": bool(_RAIL_NAME.search(name)),
                 "slow_name": bool(_SLOW_DIGITAL.search(name)), "clock_name": bool(_CLOCK_WORD.search(name)), "rf_name": bool(_RF_WORD.search(name)),
-                "rail": len(supply) + len(ground) >= 3 or len(pads) >= RAIL_PADS,
+                "poured": net in self.pours, "rail": len(supply) + len(ground) >= 3 or len(pads) >= RAIL_PADS,
             }
         return self._of[net]
 
@@ -392,8 +423,8 @@ class Facts:
         out: dict[str, float] = {}
         if n_gnd or f["ground_name"]:
             out["ground"] = 0.3 if n_sup > n_gnd else 4.0 * f["ground_name"] + min(n_gnd, 4)
-        if n_sup or f["rail_name"] or f["rail"] or n_cap >= 2:
-            out["power"] = 0.3 if n_gnd > n_sup else max(0.5, min(n_sup, 4) + 2.0 * f["rail_name"] + (n_cap >= 2))
+        if n_sup or f["rail_name"] or f["rail"] or f["poured"] or n_cap >= 2:
+            out["power"] = 0.3 if n_gnd > n_sup else max(0.5, min(n_sup, 4) + 2.0 * f["rail_name"] + f["poured"] + (n_cap >= 2))
         if f["stage"] or f["coils"] or len(f["valves"]) >= 2:
             fits = 2.0 * bool(f["stage"]) + bool(f["coils"]) + (len(f["valves"]) >= 2)
             out["switch_node"] = fits if n_cap < 2 else 0.3 * fits  # a switching net carries no large capacitors to ground
@@ -428,6 +459,12 @@ _NOW = {"clock": "a clock", "fast_digital": "fast data", "slow_digital": "slow o
         "gate_drive": "gate drive", "rf": "radio", "power": "a supply", "ground": "ground", "other": "unknown"}
 
 
+def joint_text(f: Finding) -> str:
+    """Where a net crosses two grounds and how far away these are joined."""
+    j = f.extra.get("joint")
+    return f"{f.subject} crosses from one to the other {j['mm']:.0f} mm from {j['ref']}." if j else ""
+
+
 def _some(items, n: int = 4) -> str:
     items = list(dict.fromkeys(items))
     if len(items) > n:
@@ -460,9 +497,9 @@ class _Collector:
         sig = signature(self.ctx, net=net)
         return not any(e.get("answer") == UNSURE and e.get("nets", {}).get(net) == sig for e in self.asked.values())
 
-    def open_ref(self, ref: str) -> bool:
+    def open_ref(self, ref: str, kind: str = "connector") -> bool:
         sig = signature(self.ctx, ref=ref)
-        return not any(e.get("answer") == UNSURE and e.get("refs", {}).get(ref) == sig for e in self.asked.values() if e.get("kind") == "connector")
+        return not any(e.get("answer") == UNSURE and e.get("refs", {}).get(ref) == sig for e in self.asked.values() if e.get("kind") == kind)
 
     def open_kind(self, kind: str) -> bool:
         return not any(e.get("kind") == kind for e in self.asked.values())
@@ -640,11 +677,12 @@ class _Collector:
                                 [Answer(k, label, {"enclosure": k}, 1 / 3) for k, label in (("none", "No box"), ("plastic", "A plastic box"), ("metal", "A metal box"))],
                                 ["The board file does not say."]))
         iso = ctx.isolation
-        if iso.status != "none" and self.open_kind("isolation"):
+        about = sorted(n for r in iso.returns for n in r)
+        if iso.status != "none" and not any(e.get("kind") == "isolation" and sorted(e.get("nets", {})) == about for e in self.asked.values()):
             ends = [" / ".join(ctx.name(n) for n in r) or "an unnamed circuit" for r in iso.returns]
             parts = [f"{s.ref} ({s.kind})" for s in iso.straddlers]
             out.append(Question(
-                "isolation", "isolation", f"Must {_some(ends, 3)} stay electrically isolated from each other, for safety or to keep noise apart?",
+                "isolation", "isolation:" + "|".join(sorted("+".join(sorted(r)) for r in iso.returns)), f"Must {_some(ends, 3)} stay electrically isolated from each other, for safety or to keep noise apart?",
                 [Answer("isolated", "Yes, they must stay isolated", {"isolation": {"joined": False, "returns": iso.returns}}, 0.8),
                  Answer("joined", "No, I have checked: they may be connected", {"isolation": {"joined": True, "returns": iso.returns}}, 0.2)],
                 [f"No conductive path was found between {_some(ends, 3)}.", f"Parts across the gap: {_some(parts)}." if parts else "No part was found across the gap.",
@@ -652,11 +690,92 @@ class _Collector:
                 nets=sorted(n for r in iso.returns for n in r), refs=[s.ref for s in iso.straddlers], safety=True))
         return out
 
+    def loop_questions(self) -> list[Question]:
+        """The loop that ``loops.py`` asks about: a finding of its own, so at most one."""
+        mine = [f for f in self.main() if f.check == "hot_loop" and f.extra.get("loop_id")]
+        longest = next((f for f in mine if f.extra.get("loop") == "question"), None)
+        # without one, the first loop whose fix waits until somebody says that it was read right
+        f = longest or next((f for f in mine if (f.extra.get("fix_waits_for") or {}).get("kind") == "loop"), None)
+        if f is None:
+            return []
+        loop_id = f.extra["loop_id"]
+        # "Not sure" holds until the loop has another length or other parts
+        said = f"{loop_id}:{round(f.metric_value)}:{'+'.join(sorted(f.refs))}"
+        if any(e.get("kind") == "loop" and e.get("answer") == UNSURE and e.get("subject") == f"loop:{said}" for e in self.asked.values()):
+            return []
+        items = loops.load_loops(self.setup.loops)
+        answers = []
+        for i, label, act, p in (("yes", "Yes, this is the path", loops.confirm, 0.6), ("fine", "Its length is fine, leave it", loops.fine, 0.2),
+                                 ("no", "No, this is not a switching loop", loops.reject, 0.2)):
+            if i == "fine" and longest is None:
+                continue  # the question is another one there
+            try:
+                act(self.ctx, items, loop_id)
+                answers.append(Answer(i, label, {"loop": {"id": loop_id, "say": act.__name__}}, p))
+            except ValueError:  # the loop cannot take this answer
+                continue
+        text = f.title if f.title.endswith("?") else f"{f.title.removesuffix(' (to be confirmed)')}. Is this a switching loop, read right?"
+        return [Question("loop", f"loop:{said}", text, answers, [f.explanation], nets=list(f.nets), refs=list(f.refs), doubt=0.4)] if answers else []
+
+    def main(self) -> list[Finding]:
+        """What the main list shows, the entries inside another one included."""
+        return [f for f in self.run.findings if f.list == "main" and f.id not in self.setup.waivers]
+
+    def fix_questions(self) -> list[Question]:
+        """What a fix in the main list waits for and no other question covers: whether two grounds are kept apart, and
+        what a connector feeds."""
+        ctx, out = self.ctx, {}
+        for f in self.main():
+            wait = f.extra.get("fix_waits_for") or {}
+            nets = sorted(wait.get("nets", []))
+            if wait.get("kind") == "grounds" and not ctx.isolation.crosses(nets):
+                q = out.get(("grounds", *nets))
+                if q is None and self.open_as("grounds", nets):
+                    names = _some([ctx.name(n) for n in nets])
+                    ties = [t.ref for t in ctx.bridges if len(set(t.nets) & set(nets)) > 1]
+                    q = out[("grounds", *nets)] = Question(
+                        "grounds", "grounds:" + "+".join(nets), f"Are {names} kept apart on purpose?",
+                        [Answer("apart", "Yes, keep them apart" + (f" except at {_some(ties, 2)}" if ties else ""), {"grounds": {"joined": False, "nets": nets}}, 0.5),
+                         Answer("joined", "No, they are one ground", {"grounds": {"joined": True, "nets": nets}}, 0.5)],
+                        [f"Joined at {_some(ties)}." if ties else "No 0R resistor, net tie or closed jumper joins them."], nets=nets, refs=ties, doubt=0.5)
+                if q is not None and joint_text(f) and joint_text(f) not in q.evidence:
+                    q.evidence.append(joint_text(f))
+            elif wait.get("kind") == "load" and ("load", wait["ref"]) not in out and self.open_ref(wait["ref"], "load"):
+                ref = wait["ref"]
+                fp = self.facts.fps[ref]
+                on = sorted({n for g in self.main() if (w := g.extra.get("fix_waits_for") or {}).get("kind") == "load" and w["ref"] == ref for n in w["nets"]})
+                labels = {"motor": "A motor", "speaker": "A loudspeaker", "supply": "A supply for something else"}
+                out[("load", ref)] = Question("load", f"load:{ref}", f"What does {f'{ref} ({fp.value})' if fp.value not in ('', '~') else ref} feed?",
+                                              [Answer(k, labels[k], {"loads": {ref: k}}, 1 / 3) for k in labels],
+                                              [f"It carries the switching output{'s' if len(on) > 1 else ''} {_some([ctx.name(n) for n in on])}."], nets=on, refs=[ref], doubt=0.6)
+        return list(out.values())
+
+    def open_as(self, kind: str, nets: list[str]) -> bool:
+        """Was this kind of question never answered for these nets, as they are wired now?"""
+        now = {n: signature(self.ctx, net=n) for n in nets}
+        return not any(e.get("kind") == kind and e.get("nets") == now for e in self.asked.values())
+
+    def waiting(self, q: Question) -> list[str]:
+        """The entries of the main list that wait for this question's answer: the loop asked about, and what is held back
+        until somebody says whether two grounds are isolated or what a net is."""
+        out, mine = [], set(q.nets)
+        for f in self.main():
+            wait = f.extra.get("fix_waits_for") or {}
+            kind, nets = wait.get("kind"), set(wait.get("nets", []))
+            if (q.kind == "loop" and (f.extra.get("loop") == "question" or kind == "loop") and f.extra.get("loop_id") in q.subject
+                    or q.kind == "isolation" and (f.extra.get("ask") == "isolation" or kind == "grounds" and self.ctx.isolation.crosses(nets))
+                    or q.kind == "grounds" and kind == "grounds" and nets <= mine
+                    or q.kind == "load" and kind == "load" and wait["ref"] in q.refs
+                    or q.kind in ("roles", "ground") and kind == "net" and nets & mine):
+                out.append(f.merged_into or f.id)
+        return list(dict.fromkeys(out))
+
     def questions(self) -> list[Question]:
         why = self.nets()
         out = [q for k, s, ns in self.group(why) if (q := self.role_question(k, s, ns))]
-        out += self.connector_questions() + self.board_questions()
+        out += self.connector_questions() + self.board_questions() + self.loop_questions() + self.fix_questions()
         for q in out:
+            q.waiting = self.waiting(q)
             q.cheap = self.cheap(q, why)
         return sorted(out, key=lambda q: -q.cheap)
 
@@ -682,20 +801,26 @@ class _Collector:
             on += 2
         if q.kind == "connector" and not ctx.cable_refs:
             on += 1
-        return (self.touched(q, TOP) + self.touched(q, TOUCH_TOP) + on) * (0.1 + q.doubt)  # a guess that is surely right is no use asking about
+        return 2 * len(q.waiting) + (self.touched(q, TOP) + self.touched(q, TOUCH_TOP) + on) * (0.1 + q.doubt)  # a guess that is surely right is no use asking about
 
 
 # ---- choosing -------------------------------------------------------------------------------------------
 
 
 def _why(q: Question, touched: int) -> str:
+    if q.kind == "loop":
+        if q.text.endswith("read right?"):  # asked because a fix waits, not for its length
+            return "The fix for this finding waits for this."
+        return "Every fix for this loop depends on the path being right."
+    if q.waiting and q.kind in ("grounds", "load"):
+        return f"The fix for {len(q.waiting)} of your top {TOP} findings waits for this."
     if q.safety:
         return "Nothing is suggested across this gap until you confirm it."
     if touched:
         return f"{touched} of your top {TOP} findings rest{'s' if touched == 1 else ''} on this."
     if q.switched_on:
         return f"{q.switched_on} check{'s have' if q.switched_on > 1 else ' has'} too little to look at while this is unknown."
-    if q.score is not None and q.change:
+    if q.change:
         return f"Up to {q.change} finding{'s' if q.change > 1 else ''} could enter or leave your top {TOP}, depending on this."
     return "There was no time to work out how much depends on this."
 
@@ -710,6 +835,7 @@ class Result:
     message: str
     unconfirmed: int
     ranked: list[Question] = field(default_factory=list)  # private, best first
+    candidates: list[Question] = field(default_factory=list)  # private, all that were not put off, tried or not
     base: Run | None = None
     untried: int = 0
     seconds: float = 0.0
@@ -748,10 +874,10 @@ def next_question(board: Board | Engine, setup: Setup, later: set[str] = frozens
             break
     untried = [q for q in todo if q.tried < len(q.answers)] if late else []
     # as long as some answer changes the top five, a question that only switches checks on may come first
-    ranked = sorted([q for q in tried if q.score], key=lambda q: (-q.score, -q.cheap)) if any(q.change for q in tried) else []
+    ranked = sorted([q for q in tried if q.score], key=lambda q: (-q.score, -q.cheap)) if any(q.change or q.waiting for q in tried) else []
     n = _unconfirmed(base, setup)
     nets = f"{n} net{'s are' if n != 1 else ' is'} still unconfirmed."
-    out = Result("question", None, "", n, ranked, base, len(untried), 0.0)
+    out = Result("question", None, "", n, ranked, todo, base, len(untried), 0.0)
     if not ranked and untried and untried[0].cheap >= 0.5:
         out.ranked = ranked = untried[:SHORTLIST]  # the cheap count has to do
     if ranked:
@@ -772,28 +898,91 @@ def _try(eng: Engine, base: Run, setup: Setup, q: Question, deadline: float, sto
     """Fill in the question's score. If the time runs out part-way, what was tried counts."""
     key = (json.dumps([setup.to_dict(), asked_of(setup)], sort_keys=True, default=str), q.id)
     if key in eng._scores:
-        q.score, q.change, q.switched_on, q.tried = eng._scores[key]
+        q.score, q.change, q.switched_on, q.tried, changes = eng._scores[key]
+        for a in q.answers:
+            a.changes = changes.get(a.id)
         return
-    score = 0.0
+    score = float(len(q.waiting))  # any answer settles these
     for a in sorted(q.answers, key=lambda a: -a.likelihood):
-        run = eng.run(patched(setup, a.patch), base, deadline, stop)
+        run = eng.run(patched(setup, a.patch, base.ctx), base, deadline, stop)
         change, on = _change(base, run), _checks_on(base, run)
         q.change, q.switched_on = max(q.change, change), max(q.switched_on, on)
         score += a.likelihood * (change + on)
+        a.changes = _changes(base, run)
         q.tried += 1
         q.score = score
-    eng._scores[key] = (q.score, q.change, q.switched_on, q.tried)
+    eng._scores[key] = (q.score, q.change, q.switched_on, q.tried, {a.id: a.changes for a in q.answers})
+
+
+# ---- the few open questions --------------------------------------------------------------------------------
+
+
+@dataclass
+class Open:
+    """At most MAX_OPEN questions, the one whose answers change the main list most first. ``state`` and ``message``
+    as in ``Result``; with questions to show the state is "question"."""
+
+    state: str
+    questions: list[Question]
+    message: str
+    setup: Setup
+    base: Run
+    seconds: float = 0.0
+
+    def to_dict(self) -> dict:
+        """Each answer also carries ``changes``: {"enter": [titles], "leave": [titles], "text"}, or None if there was no
+        time to try it. "Not sure" and "Later" change nothing."""
+        rows = []
+        for q in self.questions:
+            by_id = {a.id: a.changes for a in q.answers}
+            d = q.to_dict()
+            d["answers"] = [{**a, "changes": by_id.get(a["id"])} for a in d["answers"]]
+            rows.append({**d, "waiting": q.waiting})
+        return {"state": self.state, "questions": rows, "message": self.message}
+
+    def answer(self, question_id: str, answer_id: str, at: float | None = None) -> Setup:
+        """The setup with this answer in it: save it with ``project.save_setup`` and analyse again."""
+        q = next((q for q in self.questions if q.id == question_id), None)
+        if q is None:
+            raise ValueError("that question is not open")
+        return answer(self.base.ctx, self.setup, q, answer_id, at)
+
+
+def open_questions(board: Board | Engine, setup: Setup, later: set[str] = frozenset(), limit_s: float = TIME_LIMIT_S, stop=None, base: Run | None = None,
+                   budget: int = MAX_OPEN) -> Open:
+    """The questions to show now, ``budget`` at most. Arguments as for ``next_question``. With ``limit_s=0`` no answer is
+    tried and the order is a rough count, which takes no time. A question whose answers leave the main list as it is
+    is not shown, nor one there was no time to try, unless an entry of the main list rests on it."""
+    r = next_question(board, setup, later, limit_s, stop, base)
+    look = _Collector(r.base, setup)
+
+    def worth(q: Question) -> float:
+        return len(q.waiting) + sum(a.likelihood * (len(a.changes["enter"]) + len(a.changes["leave"])) for a in q.answers if a.changes)
+
+    rows = [q for q in r.candidates if worth(q) >= WORTH or q.tried < len(q.answers) and q.doubt >= DOUBT and look.touched(q, TOP)]
+    rows.sort(key=lambda q: (-worth(q), -(q.score or 0.0), -q.cheap))
+    # a question about a loop takes a place in the main list, so it is always one of the few
+    first = [q for q in rows if q.kind == "loop"][:1]
+    picked = []
+    for q in rows:
+        if len(picked) + len(first) >= budget:
+            break
+        if q.kind != "loop" and not (q.nets and any(set(q.nets) & set(p.nets) and q.kind == p.kind for p in picked)):
+            picked.append(q)
+    out = sorted(first + picked, key=rows.index)[:budget]
+    for q in out:
+        q.why = _why(q, look.touched(q, TOP))
+    state, message = "question" if out else r.state, "" if out else r.message
+    if not out and state == "question":  # what is left would only switch checks on
+        state, message = "done", f"Nothing else I could ask would change your top five findings. {r.unconfirmed} net{'s are' if r.unconfirmed != 1 else ' is'} still unconfirmed."
+    return Open(state, out, message, copy.deepcopy(setup), r.base, r.seconds)
 
 
 # ---- answers and undo --------------------------------------------------------------------------------------
 
 
 def asked_of(setup: Setup) -> dict[str, dict]:
-    return getattr(setup, "asked", None) or {}
-
-
-def isolation_answer(setup: Setup) -> dict | None:
-    return next((e["set"]["isolation"] for e in asked_of(setup).values() if e.get("kind") == "isolation" and "isolation" in (e.get("set") or {})), None)
+    return setup.asked or {}
 
 
 def signature(ctx: Context, net: str | None = None, ref: str | None = None) -> str:
@@ -805,20 +994,37 @@ def signature(ctx: Context, net: str | None = None, ref: str | None = None) -> s
     return hashlib.sha1("|".join(rows).encode()).hexdigest()[:12]
 
 
-def patched(setup: Setup, patch: dict) -> Setup:
-    """A copy of ``setup`` with an answer in it. ``setup`` itself is not touched."""
+def patched(setup: Setup, patch: dict, ctx: Context | None = None) -> Setup:
+    """A copy of ``setup`` with an answer in it. ``setup`` itself is not touched. An answer about a loop needs ``ctx``."""
     new = copy.deepcopy(setup)
-    if "isolation" in patch:
-        new.asked = {**asked_of(new), "#try": {"kind": "isolation", "set": {"isolation": patch["isolation"]}}}
-    return apply_patch(new, copy.deepcopy(patch))
+    if only := {k: patch[k] for k in ("isolation", "grounds", "loads") if k in patch}:  # kept nowhere but with the answers
+        new.asked = {**asked_of(new), "#try": {"kind": next(iter(only)), "answer": "", "set": copy.deepcopy(only)}}
+    return _apply(new, patch, ctx)
+
+
+_SAY = {"confirm": loops.confirm, "fine": loops.fine, "reject": loops.reject}
+
+
+def _apply(setup: Setup, patch: dict, ctx: Context | None) -> Setup:
+    """Only that one loop is touched: what was said about others meanwhile stays."""
+    patch = copy.deepcopy(patch)
+    if loop := patch.pop("loop", None):
+        setup.loops = loops.dump_loops(_SAY[loop["say"]](ctx, loops.load_loops(setup.loops), loop["id"]))
+    return apply_patch(setup, patch)
+
+
+def _loop_item(setup: Setup, loop_id: str) -> dict | None:
+    return copy.deepcopy(next((i for i in loops.load_loops(setup.loops) if i["id"] == loop_id), None))
 
 
 _FIELDS = ("roles", "connectors")
+_WHOLE = ("stackup", "enclosure")
 
 
 def answer(ctx: Context, setup: Setup, q: Question, answer_id: str, at: float | None = None) -> Setup:
     """A new setup with this answer recorded. Roles set here are the user's: they override every rule.
-    "Later" changes nothing: keep the question's id in memory and pass it to ``next_question``."""
+    "Later" changes nothing: keep the question's id in memory and pass it to ``next_question``. ``setup`` may be newer
+    than the one the question was made for."""
     if answer_id == LATER:
         return copy.deepcopy(setup)
     a = next((a for a in q.answers if a.id == answer_id), None)
@@ -826,9 +1032,12 @@ def answer(ctx: Context, setup: Setup, q: Question, answer_id: str, at: float | 
         raise ValueError(f"unknown answer {answer_id!r}")
     patch = a.patch if a else {}
     before: dict = {f: {k: getattr(setup, f).get(k) for k in patch[f]} for f in _FIELDS if f in patch}
-    before |= {f: copy.deepcopy(getattr(setup, f)) for f in ("stackup", "enclosure") if f in patch}
-    new = apply_patch(copy.deepcopy(setup), copy.deepcopy(patch))
-    entry = {"kind": q.kind, "subject": q.subject, "text": q.text, "answer": answer_id, "at": time.time() if at is None else at,
+    before |= {f: copy.deepcopy(getattr(setup, f)) for f in _WHOLE if f in patch}
+    new = _apply(copy.deepcopy(setup), patch, ctx)
+    if "loop" in patch:
+        before["loop"], after = _loop_item(setup, patch["loop"]["id"]), _loop_item(new, patch["loop"]["id"])
+        patch = {"loop": {**patch["loop"], "item": after}}
+    entry = {"kind": q.kind, "subject": q.subject, "text": q.text, "answer": answer_id, "label": a.label if a else "Not sure", "at": time.time() if at is None else at,
              "nets": {n: signature(ctx, net=n) for n in q.nets}, "refs": {r: signature(ctx, ref=r) for r in q.refs},
              "set": copy.deepcopy(patch), "before": before}
     new.asked = {**copy.deepcopy(asked_of(setup)), q.id: entry}
@@ -850,24 +1059,49 @@ def undo(setup: Setup, question_id: str) -> Setup:
                 now.pop(k)
             else:
                 now[k] = old
-    for f in ("stackup", "enclosure"):
+    for f in _WHOLE:
         if f in entry["before"] and getattr(new, f) == entry["set"][f]:
             setattr(new, f, entry["before"][f])
+    if loop := entry["set"].get("loop"):
+        if _loop_item(new, loop["id"]) == loop.get("item"):  # else you changed it yourself since
+            old = entry["before"].get("loop")
+            items = [i for i in loops.load_loops(new.loops) if i["id"] != loop["id"]] + ([old] if old else [])
+            new.loops = loops.dump_loops(items) if items else {}
     new.asked = {k: v for k, v in asked_of(new).items() if k != question_id}
-    if not new.asked and "asked" not in type(new).__dataclass_fields__:
-        del new.asked
     return new
 
 
 def effect(before: list, after: list, waived: set[str] = frozenset()) -> dict:
-    """What an answer did, once it is given: {"added", "removed", "first", "text"}. Takes findings as objects or dicts."""
-    get = lambda f, k: f[k] if isinstance(f, dict) else getattr(f, k)  # noqa: E731
-    a, b = {get(f, "id") for f in before} - set(waived), {get(f, "id") for f in after} - set(waived)
-    first = lambda fs: next((f for f in fs if get(f, "id") not in waived and not get(f, "folded")), None)  # noqa: E731
-    f0, f1 = first(before), first(after)
-    added, removed = len(b - a), len(a - b)
-    text = f"{added} finding{'s' if added != 1 else ''} added, {removed} removed." if added or removed else "No finding was added or removed."
-    new_first = f1 is not None and (f0 is None or get(f0, "id") != get(f1, "id"))
-    if new_first:
-        text += f" New first: {get(f1, 'title')}."
-    return {"added": added, "removed": removed, "first": get(f1, "id") if f1 is not None else None, "text": text}
+    """What an answer did to the main list, once it is given: {"added", "gone", "noted", "changed", "fixes", "first", "text"}.
+    Takes findings as objects or dicts. ``noted``: entries that are still true but are only notes now. ``fixes``: findings
+    of the main list that offer a fix (``preview``) and did not before; without previews, those whose fix waited."""
+    get = lambda f, k, d=None: f.get(k, d) if isinstance(f, dict) else getattr(f, k, d)  # noqa: E731
+
+    def main(fs) -> dict:
+        rows = [f for f in fs if get(f, "list") == "main" and not get(f, "merged_into") and get(f, "id") not in waived]
+        return {get(f, "group").get("id", get(f, "id")): f for f in rows}
+
+    title = lambda f: get(f, "group").get("title") or get(f, "title")  # noqa: E731
+    members = lambda f: {m["id"] for m in get(f, "group").get("members", [])} | {get(f, "id")}  # noqa: E731
+    a, b, still = main(before), main(after), {get(f, "id") for f in after}
+    added, left = [i for i in b if i not in a], [f for i, f in a.items() if i not in b]
+    noted = sum(bool(members(f) & still) for f in left)
+    gone, changed = len(left) - noted, sum(i in a and title(a[i]) != title(f) for i, f in b.items())
+
+    def ready(fs) -> set[str]:
+        shown = [f for f in fs if get(f, "list") == "main" and get(f, "id") not in waived]
+        if any(isinstance(f, dict) and "preview" in f for f in fs):
+            return {get(f, "id") for f in shown if get(f, "preview")}
+        return {get(f, "id") for f in shown if not get(f, "extra").get("fix_waits_for")}
+
+    known = {get(f, "id") for f in before}
+    fixes = len((ready(after) - ready(before)) & known)
+    count = lambda n, what: f"{n} {what}{'' if n == 1 else 's'}"  # noqa: E731
+    bits = [t for n, t in ((len(added), f"{count(len(added), 'finding')} added"), (gone, f"{count(gone, 'finding')} gone"), (noted, f"{noted} moved to the notes"),
+                           (changed, f"{count(changed, 'finding')} changed"), (fixes, f"{count(fixes, 'fix').replace('fixs', 'fixes')} now offered")) if n]
+    text = ", ".join(bits) + "." if bits else "Nothing changed in the main list."
+    first = next(iter(b.values()), None)
+    was = next(iter(a.values()), None)
+    if first is not None and (was is None or get(first, "id") != get(was, "id")):
+        text += f" New first: {title(first).rstrip('.')}{'' if title(first).endswith('?') else '.'}"
+    return {"added": len(added), "gone": gone, "noted": noted, "changed": changed, "fixes": fixes, "first": get(first, "id") if first is not None else None, "text": text}

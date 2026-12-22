@@ -67,7 +67,7 @@ class World:
                           "notes": [] if ok else [{"kind": "project_error", "text": "too close"}]}
         return out | {m.id: {"ok": True, "errors": [], "warnings": [], "notes": [], "project": "passed", "fab": None} for m in moves or []}
 
-    def analyse(self, path, setup=None, drc=None, skipped=frozenset()):
+    def analyse(self, path, setup=None, drc=None, skipped=frozenset(), step=None):
         from emc_advisor.project import load_setup
 
         sha1 = server.file_fingerprint(path)["sha1"]
@@ -547,3 +547,40 @@ def test_a_time_limit_and_a_crash_can_be_checked_again(tmp_path, monkeypatch, wo
         world.before = lambda have: None
         c.post("/api/check/retry").raise_for_status()
         assert passed(settled(c)) == {"a0", "b0", "c0"}
+
+
+def test_a_check_that_fails_twice_still_ends(tmp_path, monkeypatch, world):
+    """The check fails, and so does marking the fixes as not checked: the page must not say "checking" for ever."""
+    verify, could_not = server.verify, server.State._could_not
+
+    def broken(*a, **k):
+        raise RuntimeError("no")
+
+    monkeypatch.setattr(server, "verify", broken)
+    monkeypatch.setattr(server.State, "_could_not", broken)
+    c = start(tmp_path, monkeypatch)
+    for _ in range(300):
+        s = c.get("/api/status").json()["check"]
+        if s["state"] != "running":
+            break
+        time.sleep(0.01)
+    assert s["state"] == "error" and passed(c.get("/api/analysis").json()) == frozenset()
+    monkeypatch.setattr(server, "verify", verify)
+    monkeypatch.setattr(server.State, "_could_not", could_not)
+    c.post("/api/check/retry").raise_for_status()
+    assert passed(settled(c)) == {"a0", "b0", "c0"}
+
+
+def test_a_passed_fix_says_in_one_line_which_warnings_it_adds(tmp_path, monkeypatch, world):
+    real = world.verify
+
+    def verify(*a, **k):
+        r = real(*a, **k)
+        for key, v in r.items():
+            v["warned"] = {"silk_over_copper": 5} if server._vias_of({"vias": [via("a0")]})[0].key == key else {}
+        return r
+
+    monkeypatch.setattr(server, "verify", verify)
+    a = settled(start(tmp_path, monkeypatch))
+    assert {f["title"]: f["preview"]["rules"]["warned"] for f in a["findings"]} == {"a": "5 new silkscreen warnings", "b": "", "c": ""}
+    assert passed(a) == {"a0", "b0", "c0"}

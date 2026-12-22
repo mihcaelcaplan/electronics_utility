@@ -108,6 +108,8 @@ export interface LayerPieces { nets: PieceNet[]; pieces: Piece[] }
 export interface PiecesReply { sha1: string; min_area: number; weak_ties: number; layers: Record<string, LayerPieces> }
 
 export const api = {
+  answer: (id: string, answer: string) => call<Analysis>("/api/questions/answer", post({ id, answer })),
+  unanswer: (id: string) => call<Analysis>("/api/questions/undo", post({ id })),
   planePieces: () => call<PiecesReply>("/api/planes/pieces"),
   status: () => call<Status>("/api/status", { signal: AbortSignal.timeout(8000) }),
   analysis: () => call<Analysis>("/api/analysis"),

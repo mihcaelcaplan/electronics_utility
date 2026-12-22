@@ -8,6 +8,7 @@ import { inMain, mainList, memberName, membersOf, noteTypes, rowOf, together, ty
 import { LoopScreen } from "./loops";
 import { Moves, planeHtml } from "./moves";
 import { Pieces } from "./pieces";
+import { QuestionBlock } from "./questions";
 import { ROLE_LABEL, SetupFlow, type Step } from "./setup";
 import type { Analysis, BoardGeom, CheckProgress, Finding, Pointer, SetupPatch, Status } from "./types";
 
@@ -127,7 +128,7 @@ function showLoops(on: boolean, id?: string, move?: { ref: string; dx: number; d
     if (!selected) view.fit();
   }
 }
-const PANEL_PARTS = ["setup", "loopStrip", "changes", "ordering", "findings", "foot", "dismissed", "batchBar"];
+const PANEL_PARTS = ["setup", "loopStrip", "changes", "ordering", "questions", "findings", "foot", "dismissed", "batchBar"];
 
 function renderLoopStrip() {
   setHtml($("loopStrip"), analysis ? loopScreen.strip() : "");
@@ -469,16 +470,19 @@ let setupOpen = false;
 
 /** Guesses the main list rests on: only these are worth a line of their own while Setup is closed. */
 function guessesBehindMain(a: Analysis): { step: Step; text: string }[] {
+  const open = asking.above(); // asked right below: not worth a second line
+  const asked = new Set(open.filter((q) => q.kind === "roles" || q.kind === "ground").flatMap((q) => q.nets));
+  const askedRefs = new Set(open.filter((q) => q.kind === "connector").flatMap((q) => q.refs));
   const nets = new Map<string, number[]>(), conns = new Map<string, number[]>();
   const add = (m: Map<string, number[]>, k: string, n: number) => m.set(k, [...new Set([...(m.get(k) ?? []), n])]);
   mainList(a).forEach((row, i) => {
     for (const f of membersOf(a, row)) {
       for (const n of f.nets) {
         const x = a.roles[n];
-        if (x && !x.confirmed && x.confidence < 0.6 && x.role !== "ground" && x.role !== "power") add(nets, n, i + 1);
+        if (x && !asked.has(n) && !x.confirmed && x.confidence < 0.6 && x.role !== "ground" && x.role !== "power") add(nets, n, i + 1);
       }
       if (f.check === "connector" || f.check === "io_ground")
-        for (const c of a.setup.connectors) if (!c.confirmed && f.refs.includes(c.ref)) add(conns, c.ref, i + 1);
+        for (const c of a.setup.connectors) if (!c.confirmed && !askedRefs.has(c.ref) && f.refs.includes(c.ref)) add(conns, c.ref, i + 1);
     }
   });
   const list = (m: Map<string, number[]>, name: (k: string) => string) => {
@@ -510,8 +514,15 @@ function notices(a: Analysis): string {
     notesFor = a.board.path;
     openNotes = new Set(["possible_isolation"]);
   }
-  const all = [...(a.warnings ?? [])];
-  if (a.provisional) all.push({ code: "provisional", severity: "warning", message: "The stackup is a placeholder, so height-based measures are withheld.", action: "Confirm the stackup to score them." });
+  // an open question says the same and takes the answer: it stands in for the warning
+  const asked = new Set(asking.above().map((q) => q.kind));
+  const all = (a.warnings ?? []).filter((w) => !(w.code === "possible_isolation" && asked.has("isolation")))
+    .map((w) => {
+      // confirmed already, for these same nets: the warning holds, but asks for nothing more
+      const said = w.code === "possible_isolation" && a.questions?.answered.some((e) => e.kind === "isolation" && e.answer === "isolated" && e.nets.length && e.nets.every((n) => w.message.includes(a.roles[n]?.display || n)));
+      return said ? { ...w, message: w.message.replace("; please confirm.", ". You answered that they must stay isolated.") } : w;
+    });
+  if (a.provisional && !asked.has("stackup")) all.push({ code: "provisional", severity: "warning", message: "The stackup is a placeholder, so height-based measures are withheld.", action: "Confirm the stackup to score them." });
   const warn = all.filter((w) => w.severity === "warning");
   const text = (w: (typeof all)[number]) => `${esc(w.message)}${w.action ? ` <span class="todo">${esc(w.action)}</span>` : ""}`;
   const errors = all.filter((w) => w.severity === "error").map((w) => `<div class="banner bad" role="alert">${text(w)}</div>`);
@@ -656,13 +667,16 @@ const setupFlow = new SetupFlow($("setupView"), view, {
   analysis: () => analysis,
   save: saveSetup,
   close: () => showSetup(false),
-  highlightNets: (nets) => {
+  highlightNets: showNets,
+});
+
+/** These nets alone, with some of the board around them. */
+function showNets(nets: string[]) {
     const b = view.netBounds(nets);
     // pad short nets so there is context around them
     const bbox = b ? [b[0] - 6, b[1] - 6, b[2] + 6, b[3] + 6] : null;
     view.setFinding({ nets, shapes: [], bbox } as unknown as Finding, true);
-  },
-});
+}
 
 function showSetup(on: boolean) {
   $("setupView").hidden = !on;
@@ -696,6 +710,67 @@ async function saveSetup(patch: SetupPatch): Promise<boolean> {
     return false;
   }
 }
+
+// ---- open questions ----------------------------------------------------------------------
+
+let answering = false;
+const asking = new QuestionBlock({
+  esc,
+  questions: () => analysis?.questions ?? null,
+  shown: (id) => visibleFindings().some((f) => f.id === id),
+  busy: () => answering,
+  stale: () => sync === "stale",
+});
+
+function renderQuestions() {
+  const el = $("questions");
+  if (inUse(el, renderQuestions)) return;
+  if (!setHtml(el, asking.html())) return;
+  el.querySelector("details.qdone")?.addEventListener("toggle", (e) => (asking.openAnswers = (e.target as HTMLDetailsElement).open));
+}
+
+/** Keep an answer, or take it back (``answer`` null). The findings that come back already count it. */
+async function answerQuestion(id: string, answer: string | null) {
+  if (answering) return;
+  answering = true;
+  asking.changing = "";
+  renderQuestions();
+  renderFindings();
+  try {
+    await adopt(answer == null ? await api.unanswer(id) : await api.answer(id, answer));
+    if (analysis?.questions?.effect) toast(`${answer == null ? "Answer taken back" : "Answer kept"}. ${analysis.questions.effect.text}`);
+  } catch (e) {
+    toast(`Your answer was not kept: ${(e as Error).message}`, "error");
+  }
+  answering = false;
+  renderAll();
+}
+
+/** Bring a question into view: on its finding's card, or in the block above. */
+function goToQuestion(id: string) {
+  if (id === "answers") asking.openAnswers = true;
+  else asking.opened = id;
+  const card = document.getElementById(`q-${id}`)?.closest<HTMLElement>("li.finding");
+  if (card && card.dataset.id !== selected) select(card.dataset.id!, true);
+  renderQuestions();
+  const at = id === "answers" ? $("questions").querySelector(".qdone") : document.getElementById(`q-${id}`);
+  at?.scrollIntoView({ block: "center" });
+  at?.querySelector<HTMLElement>("button:not(:disabled), summary")?.focus({ preventScroll: true });
+}
+
+document.addEventListener("click", (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>("[data-answer], [data-unanswer], [data-change], [data-goto], [data-qloop], [data-qshow], [data-qopen]");
+  if (!b || !analysis) return;
+  const d = b.dataset;
+  const q = analysis.questions?.open.find((x) => x.id === (d.qloop ?? d.qshow));
+  if (d.answer) void answerQuestion(d.q!, d.answer);
+  else if (d.unanswer) void answerQuestion(d.unanswer, null);
+  else if (d.goto) goToQuestion(d.goto);
+  else if (d.qopen) (asking.opened = asking.opened === d.qopen ? "" : d.qopen), renderQuestions();
+  else if (d.change) (asking.changing = asking.changing === d.change ? "" : d.change), renderQuestions();
+  else if (d.qshow && q) select(null), showNets(q.nets);
+  else if (d.qloop && q) showLoops(true, analysis.findings.find((f) => f.check === "hot_loop" && f.extra?.loop_id && q.waiting.includes(f.merged_into ?? f.id))?.extra?.loop_id as string | undefined);
+});
 
 // ---- findings list ---------------------------------------------------------------------
 
@@ -784,6 +859,7 @@ function moveEffect(f: Finding): string {
 
 /** The headline number. A reference change is ranked as if it added 2 mm of gap; say so instead of folding it in. */
 function metricLine(f: Finding, metric: string, limit: string): string {
+  if (f.extra?.not_measured && f.metric_value >= 99) return `${esc(f.metric_name)}: ${esc(String(f.extra.not_measured))}`;
   const rc = f.extra?.reference_change;
   if (f.check === "return_gap" && rc) {
     const gap = Number(f.extra?.gap_mm ?? 0);
@@ -805,13 +881,20 @@ function alsoLine(row: Finding, group: Finding[]): string {
   return `<div class="also" title="${esc(row.group?.note ?? "")}">also ${rest.join(", ")}</div>`;
 }
 
+/** The tag of findings whose fix is in the batch: green only when every such fix passed. */
+function batchTag(inBatch: Finding[]): string {
+  const at = inBatch.map((m) => (tooOld() ? "unavailable" : (m.preview?.drc ?? "unavailable")));
+  if (at.every((d) => d === "passed")) return `<span class="tag good">in batch</span>`;
+  return at.includes("unavailable") ? `<span class="tag off">in batch, not checked</span>` : `<span class="tag warn">in batch, checking…</span>`;
+}
+
 /** The findings of one fault, to look at one by one. */
 function memberPicker(row: Finding, group: Finding[]): string {
   if (group.length < 2) return "";
   const line = (id: string, on: boolean, text: string) => `<button class="mem ${on ? "on" : ""}" data-member="${id}" aria-pressed="${on}">${text}</button>`;
   return `<div class="members"><div class="muted small">One fault, ${group.length} findings. All are drawn; pick one to see it alone and its fix.</div>
     ${line("", !member, `<b>All ${group.length}</b>`)}
-    ${group.map((m) => line(m.id, member === m.id, `<b>${esc(memberName(row, m))}</b> <span class="muted">${esc(m.metric_name.split(" (")[0])}</span> ${esc(reading(m))}${m.decision === "accepted" ? ' <span class="tag good">in batch</span>' : m.preview?.drc === "passed" ? ' <span class="tag fixtag">fix ready</span>' : ""}`)).join("")}</div>`;
+    ${group.map((m) => line(m.id, member === m.id, `<b>${esc(memberName(row, m))}</b> <span class="muted">${esc(m.metric_name.split(" (")[0])}</span> ${esc(reading(m))}${m.decision === "accepted" ? ` ${batchTag([m])}` : m.preview?.drc === "passed" ? ' <span class="tag fixtag">fix ready</span>' : ""}`)).join("")}</div>`;
 }
 
 /** ``n``: its place in the main list; 0 for a note. */
@@ -825,14 +908,16 @@ function findingCard(row: Finding, n: number): string {
   const fixes = group.map((m) => m.preview).filter((p) => !!p);
   const badge =
     group.some((m) => m.decision === "accepted")
-      ? `<span class="tag good">in batch</span>`
+      ? batchTag(group.filter((m) => m.decision === "accepted"))
       : fixes.length
         ? fixes.some((p) => p!.drc === "passed")
           ? `<span class="tag fixtag">fix ready</span>`
           : fixes.every((p) => p!.drc === "unavailable") || tooOld()
             ? `<span class="tag off">fix not checked</span>`
             : `<span class="tag warn">checking fix…</span>`
-        : "";
+        : group.some(asking.held)
+          ? `<span class="tag warn">fix waits for an answer</span>`
+          : "";
   const canMove = !tooOld() && f.item_uuids.length > 0 && ["return_gap", "edge_decap", "switch_node", "return_via"].includes(f.check);
   const traces = view.trackLayers(f.item_uuids); // none: there is nothing to reroute
   const all = view.trackLayers(group.flatMap((m) => m.item_uuids));
@@ -864,15 +949,16 @@ function findingCard(row: Finding, n: number): string {
         </div>
       </div>
     </div>
+    ${asking.card(row)}
     ${
       open
         ? `<div class="fbody">
       ${memberPicker(row, group)}
       ${member ? `<div class="mtitle">${esc(f.title)}</div>` : ""}
-      ${f.check === "hot_loop" && f.extra?.loop_id ? `<div class="loopref small"><span>${f.extra.loop === "confirmed" ? "You confirmed this path." : f.extra.loop === "estimate" ? "No path was found: this is an estimate." : "The tool guessed this path."}</span><button class="btn sm" data-act="loop">Check the loop <kbd>l</kbd></button></div>` : ""}
+      ${f.check === "hot_loop" && f.extra?.loop_id ? `<div class="loopref small"><span>${f.extra.loop === "confirmed" ? "You confirmed this path." : f.extra.loop === "note" ? "You said its length is fine." : f.extra.loop === "estimate" ? "No path was found: this is an estimate." : "The tool guessed this path."}</span><button class="btn sm" data-act="loop">Check the loop <kbd>l</kbd></button></div>` : ""}
       ${tools}
       ${moveEffect(f)}
-      ${f.preview ? previewBlock(f) : `<div class="fix"><span class="label">${f.fix_kind === "flag" ? "What to do" : "Suggested fix"}</span>${esc(f.fix)}</div>`}
+      ${f.preview ? previewBlock(f) : asking.held(f) ? asking.waits(f, row) : `<div class="fix"><span class="label">${f.fix_kind === "flag" ? "What to do" : "Suggested fix"}</span>${esc(f.fix)}</div>`}
       ${waiving === row.id ? waiveBox(row.id) : ""}
       <p class="expl">${esc(f.explanation)}</p>
       ${f.assumptions.length ? `<ul class="assume">${f.assumptions.map((a) => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}
@@ -1064,6 +1150,7 @@ function bindFindings(list: HTMLElement) {
         else if (act === "move") {
           moves.setTool("move"); // the finding is already framed: keep the view
         }
+        else if (act === "roles") openSetup("roles");
         else if (act === "fab") pickFab();
         else if (act === "kicad") showInKiCad(member ? f : onBoard() ?? f);
         else if (act === "reroute" || act === "ripup") rerouteInKiCad({ finding: f, ripUp: act === "ripup" });
@@ -1251,7 +1338,7 @@ function renderFoot() {
 
 /** "14 s of about 40 s". The estimate is rough: some boards take KiCad many times longer than others of their size. */
 function howLong(p: CheckProgress): string {
-  const t = (s: number) => (s < 100 ? `${Math.max(1, Math.round(s))} s` : `${Math.floor(s / 60)} min ${String(Math.round(s % 60)).padStart(2, "0")} s`);
+  const t = (s: number) => (s < 100 ? `${Math.max(1, Math.round(s))}\u00a0s` : `${Math.floor(s / 60)}\u00a0min\u00a0${String(Math.round(s % 60)).padStart(2, "0")}\u00a0s`);
   if (!p.expected) return t(p.elapsed);
   return p.elapsed <= p.expected * 1.2 ? `${t(p.elapsed)} of about ${t(p.expected)}` : `${t(p.elapsed)}, longer than the usual ${t(p.expected)}; it may take several minutes`;
 }
@@ -1894,6 +1981,7 @@ function renderAll() {
   renderSetup();
   changes.render();
   ordering.render();
+  renderQuestions();
   renderFindings();
   renderFoot();
   renderSync();

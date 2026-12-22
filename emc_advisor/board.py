@@ -40,6 +40,7 @@ class Track:
     width: float
     pts: list[tuple[float, float]]  # 2 points for a segment, more for a flattened arc
     is_arc: bool = False
+    graphic: bool = False  # drawn as a graphic with a net: copper like any track, but no tool of ours may move it
 
     @property
     def line(self) -> LineString:
@@ -118,6 +119,7 @@ class Zone:
     clearance: float = 0.0  # the zone's own clearance to other nets (0: board rules only)
     min_thickness: float = 0.0  # the fill drops copper narrower than this
     bans: frozenset = frozenset()  # what a rule area does not allow: "tracks", "vias", "pads", "copperpour", "footprints"
+    graphic: bool = False  # a filled shape drawn with a net. It has no outline and is never refilled: its copper stays as drawn
 
 
 @dataclass
@@ -595,6 +597,63 @@ def _outline_from(lines: list) -> Polygon | None:
     return outer if isinstance(outer, Polygon) else max(_valid_polys(outer), key=lambda p: p.area)
 
 
+# ---- copper drawn as graphics -----------------------------------------------------
+
+
+def _filled(node: list) -> bool:
+    """``(fill yes)`` or ``(fill solid)``. A polygon without the entry is filled: so KiCad 6 and 7 read it."""
+    f = child(node, "fill")
+    if f is None:
+        return node[0] == "gr_poly"
+    f = child(f, "type") or f  # (fill (type solid)) in some files
+    return str(f[1]) not in ("no", "none") if len(f) > 1 else False
+
+
+def _drawn_copper(root: list, copper: list[str], net_names: dict[str, str]) -> tuple[list[Track], list[Zone]]:
+    """Graphics on a copper layer that have a net: (lines and outlines as tracks, filled shapes as fills of that net).
+
+    KiCad treats them as copper of the net. Graphics without a net, and texts, are left out as before: they
+    are copper too, but of no net."""
+    tracks, shapes = [], []
+    for g in root:
+        if not isinstance(g, list) or not g or g[0] not in ("gr_line", "gr_arc", "gr_circle", "gr_rect", "gr_poly", "gr_curve"):
+            continue
+        layer, net = str(value(g, "layer", "")), _net_name(g, net_names)
+        if layer not in copper or not net:
+            continue
+        kind, uid = g[0], str(_uuid(g))
+        width = fvalue(child(g, "stroke") or g, "width", 0.0) or 0.0
+        s, e = xy(child(g, "start")), xy(child(g, "end"))
+        if kind == "gr_line":
+            pts = [s, e]
+        elif kind == "gr_arc":
+            m = xy(child(g, "mid"))
+            pts = arc_points(s, m, e) if s and m and e else []
+        elif kind == "gr_curve":
+            pts = _pts(child(g, "pts"))
+            pts = _bezier(pts) if len(pts) == 4 else []
+        elif kind == "gr_rect":
+            pts = [s, (e[0], s[1]), e, (s[0], e[1]), s] if s and e else []
+        elif kind == "gr_circle":
+            c = xy(child(g, "center"))
+            pts = [*(Point(c).buffer(math.dist(c, e), quad_segs=16).exterior.coords)] if c and e and math.dist(c, e) > 0 else []
+        else:
+            pts = _pts(child(g, "pts"))
+            pts = [*pts, pts[0]] if len(pts) >= 3 else []
+        if len(pts) < 2 or any(p is None for p in pts):
+            continue
+        if kind in ("gr_rect", "gr_circle", "gr_poly") and _filled(g):
+            polys = _valid_polys(Polygon(pts))
+            if width:
+                polys = _valid_polys(unary_union([p.buffer(width / 2, quad_segs=8) for p in polys]))
+            if polys:
+                shapes.append(Zone(uuid=uid, net=net, layers=[layer], priority=0, keepout=False, outline=None, fills={layer: polys}, graphic=True))
+        elif width > 0 and LineString(pts).length > 0:
+            # ``is_arc``: read and measured like any track, but never dragged as a straight one
+            tracks.append(Track(uuid=uid, layer=layer, net=net, width=width, pts=pts, is_arc=True, graphic=True))
+    return tracks, shapes
+
+
 # ---- stackup / project --------------------------------------------------------
 
 
@@ -847,10 +906,11 @@ def quiet_branches(board: Board, net: str, tracks: list[Track], vias: list[Via],
 # ---- entry point ----------------------------------------------------------------
 
 
-def load_board(path: str | Path, data: bytes | None = None) -> Board:
-    """``data``: the file's bytes, if already read (the project file is still read from beside ``path``)."""
+def load_board(path: str | Path, data: bytes | None = None, root: list | None = None) -> Board:
+    """``data``: the file's bytes, if already read (the project file is still read from beside ``path``). ``root``: the same, parsed already; it is only read."""
     path = Path(path)
-    root = sx.parse((path.read_bytes() if data is None else data).decode("utf-8").replace("\r\n", "\n"))
+    if root is None:
+        root = sx.parse((path.read_bytes() if data is None else data).decode("utf-8").replace("\r\n", "\n"))
     if root[0] != "kicad_pcb":
         raise ValueError(f"{path} is not a KiCad board file")
     _refuse_old_format(root, path)
@@ -927,6 +987,10 @@ def load_board(path: str | Path, data: bytes | None = None) -> Board:
             if len(pts) >= 3:
                 zone.fills.setdefault(layer, []).extend(_valid_polys(Polygon(pts)))
         zones.append(zone)
+
+    drawn_tracks, drawn_shapes = _drawn_copper(root, copper, net_names)
+    tracks += drawn_tracks
+    zones += drawn_shapes
 
     part_keepouts = []  # KiCad stores them in board coordinates
     for f in children(root, "footprint"):

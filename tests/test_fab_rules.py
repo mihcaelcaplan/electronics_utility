@@ -94,7 +94,7 @@ def limits(text, kind="hard", **kw):
 
 
 def test_every_value_names_its_source_and_date():
-    assert [b["id"] for b in fr.list_builds(4)] == [B] and fr.list_builds(2) == []
+    assert [b["id"] for b in fr.list_builds(4)] == [B] and fr.list_builds(3) == []
     b = fr.get_build(B)
     for x in b.limits:
         assert x.source == "https://jlcpcb.com/capabilities/pcb-capabilities" and re.fullmatch(r"\d{4}-\d\d-\d\d", x.read_on) and x.row and x.kind in fr.KINDS

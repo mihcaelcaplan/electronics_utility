@@ -41,10 +41,10 @@ def seconds(text: str) -> float:
 
 
 def limit(text: str) -> float:
-    """When to give up on one KiCad check: 5 minutes for a small board, up to an hour. Far above the usual time,
-    because of the slow ones (see ``seconds``) and of what else the computer may be doing. It is there for a
-    KiCad that hangs; whoever does not want to wait can stop it."""
-    return round(min(max(300.0, 90 * seconds(text)), 3600.0))
+    """When to give up on one KiCad check: 10 minutes for a small board, up to 2 hours. It is there for a KiCad
+    that hangs; whoever does not want to wait can stop it. Of 28 boards the heaviest for its size (ulx3s) needed
+    1600 s of processor time: with this it still finishes on a computer that has one core to spare."""
+    return round(min(max(600.0, 180 * seconds(text)), 7200.0))
 
 
 def span(s: float) -> str:

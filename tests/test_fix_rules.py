@@ -176,3 +176,27 @@ def test_a_drawn_rule_area_forbids_only_what_it_says(write, ban):
     q, trk = placer(p), NewTrack((17, 7), (23, 7), 0.3, "F.Cu", "GND")
     assert legal(q, 20, 7) is (ban != "vias") and ("items_not_allowed" in kicad(p, gnd(20, 7))) is (ban == "vias")
     assert q.track_ok(trk.start, trk.end, 0.3, "F.Cu", "GND") is (ban != "tracks") and ("items_not_allowed" in kicad(p, trk)) is (ban == "tracks")
+
+
+def test_new_warnings_are_counted_with_a_passed_fix(monkeypatch):
+    """Vias clip the silkscreen of parts beside them. KiCad names the silkscreen, never the via."""
+    silk = [("silk_over_copper", "warning", [("Segment of C66 on F.Silkscreen", x, 10)]) for x in (12, 12.1, 12.2)]
+    vias = [gnd(12, 10), gnd(39, 40)]
+
+    def judge(before, after, cut=()):
+        def report(vs):
+            r = _report(*vs)
+            for v in r["violations"]:  # ids of their own
+                v["items"][0]["uuid"] += f"-{v['items'][0]['pos']['x']}"
+            return r
+        monkeypatch.setattr(drc, "baseline", lambda *_: report(before)["violations"])
+        return drc._judge(report(after) | {"cut_warnings": list(cut)}, None, vias, [], [], [], {}, None)
+
+    r = judge(silk[:1], silk)  # the first was there before
+    near, far = (r[v.key] for v in vias)
+    assert near["ok"] and near["project"] == "passed" and near["warned"] == {"silk_over_copper": 2} and far["warned"] == {}
+    assert drc.warning_line(r.values()) == "2 new silkscreen warnings"
+    assert drc.warning_line(judge(silk, silk).values()) == ""
+    # KiCad stopped listing them: which ones it lists says nothing
+    assert all(not v["warned"] for v in judge([], silk, cut=["silk_over_copper"]).values())
+    assert drc.warning_line([{"warned": {"starved_thermal": 1, "isolated_copper": 2}}, {"ok": True}]) == "2 new isolated copper warnings, 1 new thermal spoke warning"

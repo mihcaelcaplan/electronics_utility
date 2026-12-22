@@ -1008,6 +1008,9 @@ export class BoardView {
       ctx.lineWidth = Math.max(np.width, 2 * px);
       ctx.stroke(np.path);
     }
+    // a loop is not drawn along the copper: said once, beside its length
+    let said = f.check !== "hot_loop";
+    const straight = (t: string) => (said || !/ mm\b/.test(t) ? t : ((said = true), `${t}, straight between pads`));
     const order: Shape["style"][] = ["context", "problem", "fix", "measure"];
     for (const style of order) {
       for (const sh of f.shapes) {
@@ -1049,7 +1052,7 @@ export class BoardView {
           if (sh.text) {
             const m = sh.coords[Math.floor(sh.coords.length / 2)];
             const a = sh.coords[0];
-            this.labels.push({ x: (a[0] + m[0]) / 2, y: (a[1] + m[1]) / 2, text: sh.text, col: STYLE[style] });
+            this.labels.push({ x: (a[0] + m[0]) / 2, y: (a[1] + m[1]) / 2, text: straight(sh.text), col: STYLE[style] });
           }
         } else if (sh.type === "polygon") {
           const p = new Path2D();
@@ -1076,7 +1079,7 @@ export class BoardView {
           ctx.lineWidth = 1.5 * px;
           ctx.stroke(p);
         } else if (sh.type === "label") {
-          this.labels.push({ x: sh.coords[0], y: sh.coords[1], text: sh.text, col: STYLE.problem });
+          this.labels.push({ x: sh.coords[0], y: sh.coords[1], text: straight(sh.text), col: STYLE.problem });
         }
       }
     }

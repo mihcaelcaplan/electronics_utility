@@ -11,6 +11,15 @@ def _no_kicad(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_search_for_questions(request, monkeypatch):
+    """The background search for open questions costs a few analyses per board: only its own tests run it."""
+    if request.module.__name__.rpartition(".")[2] != "test_asking":
+        from emc_advisor.asking import Asking
+
+        monkeypatch.setattr(Asking, "start", lambda self, *a: None)
+
+
+@pytest.fixture(autouse=True)
 def _as_localhost(monkeypatch):
     """The server refuses the test client's own host name, "testserver", like any other foreign name."""
     from fastapi.testclient import TestClient

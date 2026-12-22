@@ -116,6 +116,7 @@ export interface RulesPassed {
   fab: "none" | "pending" | "passed" | "failed" | "not_run"; // none: no fab picked
   reason: string; // why it could not run
   notes: RuleNote[];
+  warned?: string; // "5 new silkscreen warnings": what a passed fix adds to the project's own warnings
   rejected: RuleNote[]; // what earlier proposals for the same finding broke
 }
 export interface RuleNote {
@@ -310,6 +311,8 @@ export interface Loop {
   node: string; // what to call it: the pins on it
   return_net: string;
   steps: LoopStep[];
+  fine: number | null; // the length you said is fine, mm
+  quiet: boolean; // it has not grown since: nothing is asked
   cap: string | null;
   larger_cap: { ref: string; value: string; mm: number; length: number } | null;
   missing: "input" | "output" | null;
@@ -325,6 +328,7 @@ export interface LoopMove { ref: string; dx: number; dy: number; turn: number }
 export interface LoopNote { id: string; loop: string; title: string; text: string; moves: LoopMove[]; at: number }
 export interface LoopList {
   loops: Loop[];
+  ask: string | null; // the loop the one question is about
   rejected: { id: string; owner: string; kind: string }[];
   not_known: { ref: string; reason: string; left: boolean }[];
   notes: LoopNote[];
@@ -383,7 +387,30 @@ export interface Versions {
   commits: { id: string; at: number; subject: string }[];
 }
 
+export interface OpenQuestion {
+  id: string;
+  kind: string; // roles | ground | connector | stackup | enclosure | isolation | loop | grounds | load
+  text: string;
+  why: string; // what the answer bears on
+  evidence: string[];
+  nets: string[];
+  refs: string[];
+  safety: boolean;
+  waiting: string[]; // findings of the main list that wait for it
+  current: boolean; // false: found on the save before, being worked out again
+  answers: { id: string; label: string }[];
+}
+export interface Questions {
+  state: "idle" | "looking" | "question" | "done" | "waiting" | "unfinished" | "failed";
+  message: string;
+  open: OpenQuestion[];
+  current: boolean; // false: they were found on an earlier save
+  answered: { id: string; kind: string; text: string; answer: string; label: string; at: number; nets: string[]; refs: string[]; answers: { id: string; label: string }[] }[];
+  effect: { id: string; text: string } | null; // what the last answer did
+}
+
 export interface Analysis {
+  questions?: Questions;
   fab: FabState;
   changes?: Changes;
   version: number; // of this analysis, counted by the server run ``session``

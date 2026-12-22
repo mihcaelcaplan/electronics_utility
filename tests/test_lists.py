@@ -343,7 +343,7 @@ def test_a_class_d_output_is_not_told_to_avoid_a_filter(tmp_path):
     j = part("J2", (26, 20), (0, 0, "OUT+", "1"), (0, 2, "OUT-", "2"), value="Speaker", lib="TerminalBlock:Screw_1x02")
     r = result(make(tmp_path, C4, SOLID, [amp, j, cap("C1", (18.5, 20), "PVDD", "GND")]))
     f, = [f for f in rows(r) if f["check"] == "connector"]
-    assert "No ferrite" not in f["fix"] and "ferrite plus capacitor" in f["fix"] and len(f["group"]["members"]) == 2
+    assert "No ferrite" not in f["fix"] and "belongs to the amplifier's design" in f["fix"] and len(f["group"]["members"]) == 2
 
 
 # ---- the page and the lists --------------------------------------------------------------------------------

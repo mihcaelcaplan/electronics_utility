@@ -37,6 +37,7 @@ class Setup:
     loops: dict = field(default_factory=dict)  # what you said about the hot loops, as loops.dump_loops writes it
     loop_notes: list[dict] = field(default_factory=list)  # moves tried on a loop and kept: {id, loop, title, text, moves, at}
     loops_left: dict[str, str] = field(default_factory=dict)  # part whose loop is not known -> the reason you left it at that
+    asked: dict[str, dict] = field(default_factory=dict)  # question id -> your answer, as questions.answer writes it
     batches: list[dict] = field(default_factory=list)  # applied batches, newest last
 
     def to_dict(self) -> dict:
@@ -66,6 +67,8 @@ def load_setup(board_path: str | Path) -> Setup:
     for k in ("roles", "stackup", "connectors", "edge_ns", "confirmed", "waivers", "choices", "via_spots", "parts", "loops", "loops_left"):
         if isinstance(data.get(k), dict):
             setattr(s, k, data[k])
+    if isinstance(data.get("asked"), dict):
+        s.asked = {k: v for k, v in data["asked"].items() if isinstance(v, dict) and all(isinstance(v.get(x), str) for x in ("kind", "answer"))}
     if isinstance(data.get("accepted"), list):
         s.accepted = [x for x in data["accepted"] if isinstance(x, str)]
     if isinstance(data.get("loop_notes"), list):
@@ -134,6 +137,38 @@ def apply_patch(setup: Setup, patch: dict) -> Setup:
     for step in patch.get("unconfirm", []) or []:
         setup.confirmed.pop(step, None)
     return setup
+
+
+def isolation_answer(setup: Setup) -> dict | None:
+    """What you said about circuits that may be isolated: {"joined": bool, "returns": [[net, ...], ...]}."""
+    said = (e.get("set") for e in setup.asked.values() if e.get("kind") == "isolation")
+    return next((s["isolation"] for s in said if isinstance(s, dict) and isinstance(s.get("isolation"), dict)), None)
+
+
+def says_joined(setup: Setup, returns: list[list[str]]) -> bool:
+    """Did you say that just these circuits may be connected? An answer about other grounds does not count."""
+    said = isolation_answer(setup)
+    return bool(said and said.get("joined") is True and _circuits(said.get("returns")) == _circuits(returns))
+
+
+def answered_facts(setup: Setup) -> dict:
+    """What your answers say that no other field holds: {"joined": {frozenset of ground nets}, "apart": the same,
+    "loads": {connector: "motor" | "speaker" | "supply"}}."""
+    out: dict = {"joined": set(), "apart": set(), "loads": {}}
+    for e in setup.asked.values():
+        s = e.get("set") if isinstance(e.get("set"), dict) else {}
+        g, iso = s.get("grounds"), s.get("isolation")
+        if isinstance(g, dict) and isinstance(g.get("nets"), list):
+            out["joined" if g.get("joined") is True else "apart"].add(frozenset(map(str, g["nets"])))
+        if isinstance(iso, dict):
+            out["joined" if iso.get("joined") is True else "apart"].add(frozenset(n for r in _circuits(iso.get("returns")) for n in r))
+        if isinstance(s.get("loads"), dict):
+            out["loads"] |= {str(k): v for k, v in s["loads"].items() if v in ("motor", "speaker", "supply")}
+    return out
+
+
+def _circuits(returns) -> set[frozenset]:
+    return {frozenset(r) for r in returns or [] if isinstance(r, (list, tuple))}
 
 
 DECISIONS = ("accept", "unaccept", "waive", "unwaive")

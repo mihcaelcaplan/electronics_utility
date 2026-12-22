@@ -54,7 +54,11 @@ def test_one_bad_rule_means_not_run_and_is_named(write, dru, says):
 
 @pytest.mark.parametrize("condition, says", [
     ("A.isOnNet('SIG')", '"isOnNet"'), ("A.NetName == 'SIG' && !B.isPlatted()", '"isPlatted"'), ("(A.Type == 'Via') || hasNetclass('x')", "without an item"),
-    ("A.hasNetclass()", "takes 1 value in"), ("A.isPlated('x')", "takes no values"), ("A.fromTo('U1-1')", "takes 2 values")])
+    ("A.hasNetclass()", "takes 1 value in"), ("A.isPlated('x')", "takes no values"), ("A.fromTo('U1-1')", "takes 2 values"),
+    ("A.existsOnLayr(('F.Cu'))", '"existsOnLayr"'), ("A.hasNetclass(A.getFild('x'))", "as plain text"), ("A . isPlatd ( )", '"isPlatd"'), ("A.NetName.isPlated()", ""),
+    ("NetName == 'SIG'", "A.NetName"), ("C.NetName == 'SIG'", '"C."'), ("a.NetName == 'SIG'", '"a."'), ("L.Name == 'x'", '"L."'), ("A.NetName.Nope == 'x'", ""),
+    ("L == 'F.Cuu'", '"F.Cuu"'), ("'In7.Cu' == A.Layer", '"In7.Cu"'), ("A.existsOnLayer(('In7.Cu'))", "as plain text"), ("A.Width > 5foo", "cannot be read"),
+    ("A.NetName == 'SIG' and B.NetName == 'x'", '"and"'), ("A.NetName == 'SIG", "cannot be read"), ("", "empty")])
 def test_functions_are_checked_without_asking_kicad(monkeypatch, condition, says):
     """KiCad 9.0.9 is reported to read an unknown function as false and keep the rule, which then never applies."""
     monkeypatch.setattr(pr, "_ask_kicad", lambda *_: "")  # a KiCad that has nothing to say
@@ -64,17 +68,83 @@ def test_functions_are_checked_without_asking_kicad(monkeypatch, condition, says
 
 def test_every_known_function_is_let_through(monkeypatch):
     monkeypatch.setattr(pr, "_ask_kicad", lambda *_: "")
-    for name, n in pr._FUNCTIONS.items():
+    monkeypatch.setattr(pr, "_version_here", lambda: (9, 0, 9))
+    for name, (n, _) in pr._FUNCTIONS.items():
         args = ", ".join(["'F.Cu'", "'x (y), z'"][:n])
         assert pr.problem(one_mm(f"(A.{name}({args}) && ((A.Type == 'Via')))"), board()) == ""
 
 
+def test_a_newer_function_needs_a_kicad_that_has_it(monkeypatch):
+    monkeypatch.setattr(pr, "_ask_kicad", lambda *_: "")
+    for here, ok in (((9, 0, 1), False), ((9, 0, 9), True), ((9, 1), True), ((), False)):
+        monkeypatch.setattr(pr, "_version_here", lambda: here)
+        assert (pr.problem(one_mm("A.hasExactNetclass('x')"), board()) == "") is ok
+
+
+@pytest.mark.parametrize("clause, says", [
+    ('(constraint assertion "!A.isPlatd()")', '"isPlatd"'), ("(condition \"A.NetName == 'SIG'\")", "no constraint"), ("(constraint clearance (max 1mm))", "no smallest value"),
+    ("(constraint clearance (opt 1mm))", "no smallest value")])
+def test_a_rule_that_asks_for_nothing_is_no_rule(monkeypatch, clause, says):
+    monkeypatch.setattr(pr, "_ask_kicad", lambda *_: "")
+    assert says in pr.problem("(version 1)\n" + rule(clause), board())
+
+
 @cli
-def test_kicad_here_accepts_every_function_on_the_list():
-    b = pr._Bench()
-    for name, n in pr._FUNCTIONS.items():
-        b.condition((name,), f"A.{name}({', '.join(["'F.Cu'", "'x'"][:n])})" + (" == 'x'" if name == "getfield" else ""))
-    assert b.run("(version 1)\n") == {(name,) for name in pr._FUNCTIONS}
+def test_a_property_in_an_assertion_is_asked_about_too():
+    assert '"Widht"' in pr.problem("(version 1)\n" + rule('(constraint assertion "A.Widht > 0.1mm")'), board())
+    assert pr.problem("(version 1)\n" + rule('(constraint assertion "A.Width > 0.1mm")'), board()) == ""
+
+
+# for every function a condition that holds for something on ``ZOO``
+TRUE_FOR = {
+    "isPlated": "A.isPlated()", "isMicroVia": "A.isMicroVia()", "isBlindBuriedVia": "A.isBlindBuriedVia()", "existsOnLayer": "A.existsOnLayer('B.Cu')",
+    "insideCourtyard": "A.insideCourtyard('U1')", "insideFrontCourtyard": "A.insideFrontCourtyard('U1')", "insideBackCourtyard": "A.insideBackCourtyard('U2')",
+    "intersectsCourtyard": "A.intersectsCourtyard('U1')", "intersectsFrontCourtyard": "A.intersectsFrontCourtyard('U1')", "intersectsBackCourtyard": "A.intersectsBackCourtyard('U2')",
+    "insideArea": "A.insideArea('area')", "intersectsArea": "A.intersectsArea('area')", "enclosedByArea": "A.enclosedByArea('area')",
+    "memberOf": "A.memberOf('grp')", "memberOfGroup": "A.memberOfGroup('grp')", "memberOfFootprint": "A.memberOfFootprint('U1')", "memberOfSheet": "A.memberOfSheet('/a/')",
+    "memberOfSheetOrChildren": "A.memberOfSheetOrChildren('/a/')", "inDiffPair": "A.inDiffPair('/d')", "getField": "A.getField('Mark') == 'yes'", "hasNetclass": "A.hasNetclass('fast')",
+    "hasExactNetclass": "A.hasExactNetclass('fast')", "hasComponentClass": "A.hasComponentClass('cc')"}
+
+
+def _zoo() -> str:
+    n = iter(range(900, 999))
+    i = lambda: f'(uuid "{u(next(n))}")'  # noqa: E731
+    box = lambda x, s: f'(fp_rect (start -{x} -{x}) (end {x} {x}) (stroke (width 0.05) (type solid)) (fill no) (layer "{s}.CrtYd") {i()})'  # noqa: E731
+    part = lambda ref, x, side: (f'(footprint "l:p" (layer "{side}.Cu") {i()} (at {x} 10) (property "Reference" "{ref}" (at 0 0) (layer "{side}.SilkS") {i()})'  # noqa: E731
+                                 f' (property "Value" "v" (at 0 0) (layer "{side}.Fab") {i()}) (property "Mark" "yes" (at 0 0) (layer "{side}.Fab") {i()}) (component_classes (class "cc"))'
+                                 f' (path "/{u(1)}/{u(2)}") (sheetname "/a/") (sheetfile "a.kicad_sch") {box(3, side)}'
+                                 f' (pad "1" thru_hole circle (at 0 0) (size 1.5 1.5) (drill 0.8) (layers "*.Cu") {i()}))')
+    grouped = u(890)
+    return ('(kicad_pcb (version 20241229) (generator "x") (general (thickness 1.6)) (layers (0 "F.Cu" signal) (4 "In1.Cu" signal) (6 "In2.Cu" signal) (2 "B.Cu" signal)'
+            ' (5 "F.SilkS" user) (7 "B.SilkS" user) (25 "Edge.Cuts" user) (31 "F.CrtYd" user) (29 "B.CrtYd" user) (35 "F.Fab" user) (33 "B.Fab" user))\n(setup (pad_to_mask_clearance 0))'
+            ' (net 0 "") (net 1 "/d_P") (net 2 "/d_N")\n' + part("U1", 10, "F") + part("U2", 30, "B")
+            + f'(segment (start 9 12) (end 11 12) (width 0.2) (layer "F.Cu") (net 1) {i()}) (segment (start 29 12) (end 31 12) (width 0.2) (layer "B.Cu") (net 2) {i()})'
+            f'(segment (start 50 10) (end 52 10) (width 0.2) (layer "F.Cu") (net 1) (uuid "{grouped}"))'
+            f'(via micro (at 60 10) (size 0.3) (drill 0.1) (layers "F.Cu" "In1.Cu") (net 1) {i()}) (via blind (at 63 10) (size 0.5) (drill 0.2) (layers "F.Cu" "In2.Cu") (net 1) {i()})'
+            f'(zone (net 0) (net_name "") (layer "F.Cu") {i()} (name "area") (hatch edge 0.5) (keepout (tracks allowed) (vias allowed) (pads allowed) (copperpour allowed) (footprints allowed))'
+            f' (fill (thermal_gap 0.5) (thermal_bridge_width 0.5)) (polygon (pts (xy 48 8) (xy 54 8) (xy 54 12) (xy 48 12)))) (group "grp" {i()} (members "{grouped}")))')
+
+
+@cli
+def test_every_function_on_the_list_works_in_the_kicad_here(tmp_path):
+    """Each has to be true for something and so break a rule: a name KiCad reads as "false", or drops, would not."""
+    import json
+
+    left = {"fromto", "iscoupleddiffpair"}  # these need a routed connection and a coupled pair; not shown here
+    assert {n.lower() for n in TRUE_FOR} | left == set(pr._FUNCTIONS)
+    here = pr._version_here()
+    known = {n: c for n, c in TRUE_FOR.items() if pr._FUNCTIONS[n.lower()][1] <= here}
+    p = tmp_path / "zoo.kicad_pcb"
+    p.write_text(_zoo())
+    p.with_suffix(".kicad_pro").write_text(json.dumps({"board": {"design_settings": {"rules": {}}}, "meta": {"version": 3}, "net_settings": {
+        "classes": [{"name": n, "clearance": 0.1, "track_width": 0.2, "via_diameter": 0.5, "via_drill": 0.2, "priority": k} for k, n in enumerate(("fast", "Default"))],
+        "netclass_patterns": [{"netclass": "fast", "pattern": "/d_P"}], "meta": {"version": 4}}}))
+    silent = []
+    for name, c in {**known, "none": "A.notThere('x')"}.items():  # one file each: with several broken, KiCad reports one rule only
+        p.with_suffix(".kicad_dru").write_text(f'(version 1)\n(rule "fn" (constraint disallow track via micro_via buried_via pad zone graphic text footprint) (condition "{c}"))\n')
+        if not any("rule 'fn'" in v["description"] for v in drc.run_drc(p)["violations"]):
+            silent.append(name)
+    assert silent == ["none"]
 
 
 @cli
@@ -121,6 +191,52 @@ def test_a_pile_of_old_violations_is_not_a_pass(write):
     with pytest.raises(drc.DrcUnavailable):
         drc.verify(p, [gnd(20, 8)])  # even copper that is fine: nobody can tell
     assert len(drc.baseline(p)) >= drc.REPORT_CAP  # the board as it is can still be described
+
+
+def _full_list(monkeypatch, kind: str, n: int, severity: str):
+    """KiCad's report with ``n`` violations of one kind, and the sentinel that proves the rules were read."""
+    def run(pcb, *_, **__):
+        sentinel = re.findall(r'\(uuid "([^"]+)"\)\)\s*\)\s*$', pcb.read_text())[-1]
+        return {"violations": [{"type": "track_width", "severity": "error", "description": "", "items": [{"uuid": sentinel}]}]
+                + [{"type": kind, "severity": severity, "description": kind, "items": [{"uuid": str(k)}]} for k in range(n)], "unconnected_items": []}
+    monkeypatch.setattr(drc, "run_drc", run)
+    monkeypatch.setattr(pr, "problem", lambda *_: "")
+
+
+@pytest.mark.parametrize("kind", sorted(set(fr._ALL_TYPES) - drc.NOT_OURS))
+def test_a_full_list_of_any_kind_is_seen_by_the_projects_check(write, monkeypatch, kind):
+    p, full = write(), drc.REPORT_CAPS.get(kind, drc.REPORT_CAP)
+    _full_list(monkeypatch, kind, full, "error")
+    with pytest.raises(drc.DrcUnavailable, match="stops listing them"):
+        drc._run_project(p, p.read_text(), allow_cut=False)
+    _full_list(monkeypatch, kind, full - 2, "error")
+    assert drc._run_project(p, p.read_text(), allow_cut=False)["cut"] == []
+
+
+@pytest.mark.parametrize("severity, project, blocks", [
+    ("(severity warning)", "error", True), ("( severity  warning )", "error", True), ("(severity warning)", None, True),  # None: the project does not say
+    ("(severity error)", "warning", True), ("(severity warning)", "warning", False), ("", "warning", False)])
+def test_a_list_full_of_warnings_can_hide_an_error_of_the_same_kind(write, monkeypatch, severity, project, blocks):
+    p = write(dru="(version 1)\n" + rule(f"{severity} (constraint hole_to_hole (min 1mm)) (condition \"A.NetName == 'SIG'\")"),
+              severities={"hole_to_hole": project} if project else {})
+    _full_list(monkeypatch, "hole_to_hole", drc.REPORT_CAP, "warning")
+    if blocks:
+        with pytest.raises(drc.DrcUnavailable, match="stops listing them.*hole to hole"):
+            drc._run_project(p, p.read_text(), allow_cut=False)
+    else:
+        assert drc._run_project(p, p.read_text(), allow_cut=False)["cut_warnings"] == ["hole_to_hole"]
+
+
+@pytest.mark.parametrize("constraint, kind", [(c, t) for c, (_, types, _) in fr.CONSTRAINTS.items() for t in types])
+def test_a_full_list_of_any_kind_is_seen_by_the_fab_check(monkeypatch, constraint, kind):
+    b = fr.get_build(B)
+    x = next(x for x in b.of("hard") if x.constraint == constraint)
+    full = [{"type": kind, "severity": "error", "description": "", "items": []}] * drc.REPORT_CAPS.get(kind, drc.REPORT_CAP)
+    monkeypatch.setattr(fr, "_run_cli", lambda *_, **__: full)
+    assert fr._pass(board(), b, [x], ({}, {}), 60)[1] == {constraint}
+    monkeypatch.setattr(fr, "_run_cli", lambda *_, **__: full[:-2])
+    with pytest.raises(fr.FabCheckUnavailable, match="did not apply"):  # not full, so the missing test copper is noticed
+        fr._pass(board(), b, [x], ({}, {}), 60)
 
 
 @cli
@@ -234,3 +350,36 @@ def test_only_the_fabs_half_failing_still_tells_what_the_project_said(write, mon
         drc.verify(p, [v], build=B)
     half = e.value.project_verdicts[v.key]
     assert half["project"] == "passed" and half["fab"] is None and re.search("could not run", str(e.value))
+
+
+# ---- how long a list this KiCad gives -------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("version, lists, other, clearance", [
+    ("9.0.1", None, 199, 499),  # known: not asked
+    ("9.0.9", {"track_width": 199, "clearance": 511}, 199, 499),
+    ("9.0.9", {"track_width": 600, "clearance": 600}, 199, 499),  # it lists more: other kinds may still stop where 9.0.1 does
+    ("9.0.9", {"track_width": 120, "clearance": 199}, 108, 179)])
+def test_another_kicad_is_asked_where_it_stops_listing(monkeypatch, version, lists, other, clearance):
+    monkeypatch.setattr(drc, "kicad_cli", lambda: __file__)
+    monkeypatch.setattr(drc, "_version", lambda *_: version)
+    monkeypatch.setattr(drc, "_longest_lists", lambda *_: lists)
+    assert (drc.report_cap("hole_to_hole"), drc.report_cap("clearance")) == (other, clearance)
+
+
+@cli
+def test_the_kicad_here_stops_where_we_think_it_does():
+    import os
+
+    k = drc.kicad_cli()
+    got = drc._longest_lists(k, os.path.getmtime(k))
+    assert drc.REPORT_CAP <= got["track_width"] < 600 and drc.REPORT_CAPS["clearance"] <= got["clearance"] < 600
+
+
+def test_a_fab_error_that_names_nothing_new_is_still_held_against_someone(monkeypatch):
+    v = gnd(20, 8)
+    item = {"type": "fab_x", "severity": "error", "description": "too thin, here 0.100 mm", "fab": {"kind": "hard", "actual": 0.1},
+            "items": [{"uuid": "old-pad", "description": "Pad 1 [GND]", "pos": {"x": 20, "y": 9}}]}
+    monkeypatch.setattr(drc, "baseline", lambda *_: [])
+    r = drc._judge({"violations": [item], "unconnected_items": []}, None, [v], [], [], [], {}, B)[v.key]
+    assert not r["ok"] and r["fab"] == "failed"

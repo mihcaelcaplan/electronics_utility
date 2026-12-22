@@ -224,8 +224,8 @@ def test_unchecked_limits_that_could_matter():
 
 def test_the_closing_line_never_approves():
     n = len(fr.get_build(B).not_checked)
-    assert n == 10 and all(x["why"] for x in fr.get_build(B).not_checked)
+    assert n and all(x["why"] for x in fr.get_build(B).not_checked)
     for m in (None, [], ["V-cut edges"]):
         line = fr.unchecked_line(n, m)
-        assert "10 published limits that are not checked" in line and "pass" not in line and "met" not in line
+        assert f"{n} published limits that are not checked" in line and "pass" not in line and "met" not in line
     assert "not an approval" in fr.unchecked_line(n, []) and "could matter for this board: V-cut edges." in fr.unchecked_line(n, ["V-cut edges"])

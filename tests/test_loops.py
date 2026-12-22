@@ -501,13 +501,15 @@ def test_recompute_is_quick_and_needs_no_routing(tmp_path):
 
 def test_an_offered_move_delivers_its_number(tmp_path):
     p = board(tmp_path, [*BUCK, cap("C1", (14, 28), "+12V", "GND")], gaps=[1.4, 0.05, 0.05])
-    f, = L.check_hot_loop(ctx := context(p))
+    ctx = context(p)
+    L.refresh(ctx, L.confirm(ctx, [], only(ctx).id))  # a loop this long is asked about first, and gets its move once confirmed
+    f, = L.check_hot_loop(ctx)
     mv = f.extra["move"]
     q = moved_file(p, only(ctx).cap.uuid, mv["dx"], mv["dy"], mv["turn"])
     after = only(c2 := context(q))
     key = {"hot-loop length": "length", "hot-loop area": "area"}.get(mv["metric"], "cap_mm")
     assert after.m[key] == pytest.approx(mv["after"], abs=0.06) and mv["after"] < mv["before"] == f.metric_value
-    assert mv["clears"] == (not L.check_hot_loop(c2)) and not L._overlaps(L.Finder(c2), after.cap)
+    assert mv["clears"] == (L.judge(c2, after)["severity"] == 0) and not L._overlaps(L.Finder(c2), after.cap)
 
 
 def test_a_capacitor_that_serves_another_chip_is_not_moved(tmp_path):
@@ -520,7 +522,7 @@ def test_nothing_is_offered_for_a_loop_the_tool_is_unsure_of(tmp_path):
     items = [*BUCK, cap("C1", (14, 28), "+12V", "GND"), part("D1", (34, 20), (0, 0, "BUCK_SW", "K"), (0, 6, "GND", "A"))]
     ctx = context(board(tmp_path, items, gaps=[1.4, 0.05, 0.05]))
     f, = L.check_hot_loop(ctx)
-    assert "move" not in f.extra and f.severity <= L.UNSURE_CAP and "Confirm or correct" in f.fix and f.extra["loop"] == "estimate"
+    assert "move" not in f.extra and f.severity <= L.UNSURE_CAP and f.fix.startswith("Confirm the path, correct it") and f.extra["loop"] == "question"
     items = L.confirm(ctx, [], f.extra["loop_id"])
     L.refresh(ctx, items)
     f, = L.check_hot_loop(ctx)

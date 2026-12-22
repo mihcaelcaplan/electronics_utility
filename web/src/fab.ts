@@ -21,6 +21,7 @@ export function ruleTags(r: RulesPassed | null | undefined, fab: string): string
   const why = r?.reason ?? "";
   return (
     tag("Project rules", p, p === "passed" ? "KiCad's design rule check, with this project's Board Setup and custom rules, finds no error in it" : why) +
+    (p === "passed" && r?.warned ? ` <span class="small muted" title="Warnings of this project's own rules that this adds. They reject nothing.">${esc(r.warned)}</span>` : "") +
     (f === "none" || !fab ? "" : tag(`${fab} rules`, f, f === "passed" ? `Passes the published rules we check. ${fab}'s own check comes last.` : why))
   );
 }
@@ -50,7 +51,7 @@ function noteList(notes: RuleNote[], fab: string): string {
 export function ruleNotes(r: RulesPassed, fab: string): string {
   const could = r.project === "not_run" || r.fab === "not_run";
   const gone = r.rejected.length ? `<details class="small muted"><summary>Earlier spots for this fix broke a rule</summary><ul class="assume">${noteList(r.rejected, fab)}</ul></details>` : "";
-  return `${could ? `<div class="notrun" role="status"><b>Could not be checked. This is not a pass.</b> ${esc(r.reason.charAt(0).toUpperCase() + r.reason.slice(1))} <button class="linkbtn" data-retry-check>Check again</button></div>` : ""}
+  return `${could ? `<div class="notrun" role="status"><b>${r.reason.startsWith("every version") ? "Not passed." : "Could not be checked. This is not a pass."}</b> ${esc(r.reason.charAt(0).toUpperCase() + r.reason.slice(1))} <button class="linkbtn" data-retry-check>Check again</button></div>` : ""}
     ${r.notes.length ? `<ul class="assume rnotes">${noteList(r.notes, fab)}</ul>` : ""}${gone}`;
 }
 

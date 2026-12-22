@@ -26,17 +26,19 @@ from shapely.ops import unary_union
 
 import subprocess
 
-from . import kicad_bridge, kicad_run, loops
+from . import kicad_bridge, kicad_run, loops, questions
+from .asking import LOOP_NOTE, Asking
 from .analysis import analyse, batch_summary, file_fingerprint, resolve_board_path
 from .board import UnsupportedBoardFormat
 from .board_view import board_geometry
 from .compare import Baseline, History, backups, commits
-from .drc import apply_moves_text, DrcUnavailable, fab_on_board, kicad_cli, rules_key, verify, verify_moves
+from .drc import apply_moves_text, DrcUnavailable, fab_on_board, kicad_cli, rules_key, verify, verify_moves, warning_line
 from .fab_rules import LAST_GATE, FabCheckUnavailable, board_summary, get_build, list_builds
 from .feed import Feed, add_routes
 from .fixes import NewTrack, NewVia, Placer, ZoneEdit, design_rules
 from .roles import FAST_ROLES
 from .moves import Move, Mover, compose, dependents, merged_zone_edits, touches
+from .pace import Pace, Superseded
 from .planes import MIN_PIECE_MM2, WEAK_TIES, PlanePieces
 from .project import apply_patch, decide, load_setup, save_setup
 from .writer import (
@@ -293,7 +295,9 @@ class State:
         self._rerank_again = False
         self.writing: dict | None = None  # a write to a board in progress: {"what", "step", "since"}
         self.history = History(self._compared)  # earlier versions of the open board, and what changed since
+        self.pace = Pace()  # lets a full run stop for a newer save
         self.feed = Feed()  # what an agent is told about the changes, and what it points at
+        self.asking = Asking(self._questions_ready)  # the few open questions
 
     @staticmethod
     def _build_mover(board, path: Path) -> Mover:
@@ -332,7 +336,8 @@ class State:
             board_path = resolve_board_path(path)
             same = board_path == self.path
             old = {} if same else self.parked.get(board_path, {})
-            for _ in range(3):
+            tries = drops = 0
+            while tries < 3:
                 sha1 = file_fingerprint(board_path)["sha1"]
                 known = self.sha1 if same else old.get("sha1")
                 setup = load_setup(board_path)
@@ -340,7 +345,13 @@ class State:
                 # verdicts are for one version of the board, one fab and one set of project rules
                 valid = sha1 == known and gate == (self.gate if same else old.get("gate"))
                 drc = (self.drc if same else old.get("drc", {})) if valid else {}
-                board, result = analyse(board_path, setup, drc=drc, skipped=self.skipped if same else old.get("skipped", set()))
+                try:
+                    board, result = analyse(board_path, setup, drc=drc, skipped=self.skipped if same else old.get("skipped", set()),
+                                            step=self.pace.step(board_path, sha1) if drops < 10 else None)
+                except Superseded:  # saved again: start over on the newer file. Not one of the tries, or quick saves would use them up
+                    drops += 1
+                    continue
+                tries += 1
                 try:
                     if result["board"]["fingerprint"]["sha1"] == sha1:
                         now = Baseline.of(board, result, setup)
@@ -384,6 +395,7 @@ class State:
                 if recheck:
                     _check_moves()
             self.start_check()
+            self.start_questions()
             return result
 
     def _park(self) -> dict:
@@ -399,6 +411,17 @@ class State:
         self._decisions(result, load_setup(self.path))
         result["changes"] = self.history.view()
         self.result = result
+
+    def start_questions(self) -> None:
+        """Look for what is worth asking, now that the findings are on screen."""
+        self.asking.start(self.path, self.sha1, load_setup(self.path))
+        self._questions_ready()
+
+    def _questions_ready(self) -> None:
+        with self.lock:
+            if self.result and self.path:
+                self.result["questions"] = self.asking.view(self.path, self.sha1, load_setup(self.path))
+                self.bump()
 
     def _compared(self, history: History) -> None:
         """A comparison made in the background is done."""
@@ -501,7 +524,6 @@ class State:
         try:
             with run:
                 while True:
-                    run.check()
                     with self.lock:  # nothing new can be offered between this look and the end
                         if not current():
                             return
@@ -515,6 +537,7 @@ class State:
                             self._thread = None
                             return
                         items, tried = runs[0]
+                    run.check()
                     n = len(items)
                     started = time.time()
                     text = path.read_text()
@@ -566,8 +589,11 @@ class State:
             if run.stopped or _sha1_or_none(path) == sha1:  # else a half-written file: checked again with the next version
                 known = isinstance(e, (DrcUnavailable, kicad_run.Stopped))
                 why = run.stopped or (str(e) if known else f"{type(e).__name__}: {e}")
-                if current():
-                    self._could_not(at, self.pending_keys(self.result), why, getattr(e, "project_verdicts", {}))
+                try:
+                    if current():
+                        self._could_not(at, self.pending_keys(self.result), why, getattr(e, "project_verdicts", {}))
+                except Exception as e2:  # the fixes then stay pending, which is no pass either; the check itself has to end
+                    known, why = False, f"{why} ({type(e2).__name__}: {e2})"
                 say("unavailable" if known else "error", why, stopped=bool(run.stopped))
         finally:
             if self._thread is threading.current_thread() and self._at() != at:
@@ -633,6 +659,7 @@ class State:
         got = [self.drc.get(k) for k in keys]
         lost = [self.unchecked[k] for k in keys if k in self.unchecked]
         notes: dict[str, dict] = {}
+        warned = ""  # what a passed fix adds to the project's own warnings
         project = fab = "pending"
         reason = ""
         if lost:
@@ -645,6 +672,7 @@ class State:
         elif keys and self.is_clean(offered | _signs(_items([p]))):
             p["drc"] = project = fab = "passed"
             notes = {n["text"]: n for v in got if v for n in v.get("notes", []) if not n["kind"].endswith("_error")}
+            warned = warning_line(v for v in got if v)
         else:
             p["drc"] = "pending"
         mine = _signs(_zones_of(p))
@@ -652,11 +680,12 @@ class State:
             zs = _zones_of(p, k)
             var["drc"] = ("unavailable" if lost or any(z.key in self.unchecked for z in zs)
                           else "passed" if self.is_clean((offered - mine) | _signs([*_vias_of(p), *_tracks_of(p), *zs])) else "pending")
-        p["rules"] = {"project": project, "fab": fab if self.gate[0] else "none", "reason": reason, "notes": list(notes.values()),
+        p["rules"] = {"project": project, "fab": fab if self.gate[0] else "none", "reason": reason, "notes": list(notes.values()), "warned": warned,
                       "rejected": self.rejected.get(f["id"], [])}
 
     def _decisions(self, result: dict, setup) -> None:
         result["fab"] = self.fab_view(result)
+        result["questions"] = self.asking.view(self.path, self.sha1, setup)
         for f in result["findings"]:
             fid = f["id"]
             f.pop("waiver", None)
@@ -1035,6 +1064,8 @@ def decide_on(req: DecideReq):
     save_setup(path, setup)
     state.patch_decisions(setup)
     state.start_check()  # a waiver taken back or another variant may be offered together for the first time
+    if req.action in ("waive", "unwaive"):
+        state.start_questions()  # nothing is asked for the sake of a finding you waived
     return _reply()
 
 
@@ -1042,7 +1073,7 @@ def decide_on(req: DecideReq):
 
 
 class LoopReq(BaseModel):
-    action: str  # confirm | correct | reject | draw | forget | leave | unleave (a part whose loop is not known)
+    action: str  # confirm | correct | reject | draw | fine | not_fine | forget | leave | unleave (a part whose loop is not known)
     id: str = ""  # of the loop; of the part for leave and unleave
     steps: list[dict] = []  # correct, draw: [{"ref", "pin", "pad"}] in order
     return_net: str = ""
@@ -1100,6 +1131,8 @@ def _loop_list(path: Path, view: dict | None = None) -> dict:
     if view is not (state._loops or (0, 0, 0))[2]:
         for l in view["loops"]:
             l["node"] = _node(mv.ctx.board, l["owner"], l["switch_net"])
+            # you said its length is fine and it has not grown since: nothing is asked
+            l["quiet"] = l["fine"] is not None and not l["look"] and l["measured"].get("length", 1e9) <= l["fine"] + loops.GROWN_MM
     state._loops = (mv, key, view)
     left = setup.loops_left
     return {**view, "not_known": [{**x, "left": left.get(x["ref"]) == x["reason"]} for x in view["not_known"]],
@@ -1220,6 +1253,10 @@ def loop_decide(req: LoopReq):
             items = loops.reject(ctx, items, lid, req.note)
         elif req.action == "draw":
             items, lid = loops.draw(ctx, items, req.steps, req.return_net, req.note)
+        elif req.action == "fine":
+            items = loops.fine(ctx, items, lid, req.note)
+        elif req.action == "not_fine":
+            items = loops.not_fine(items, lid)
         elif req.action == "forget":
             items = loops.forget(items, lid)
         else:
@@ -1231,6 +1268,63 @@ def loop_decide(req: LoopReq):
         out = {"loops": _loop_list(path, view), "id": lid}
     _rerank_soon(path)
     return JSONResponse(out)
+
+
+# ---- the open questions: questions.py chooses them, only you answer them -----------------------------
+
+
+class AnswerReq(BaseModel):
+    id: str  # of the question
+    answer: str = ""  # one of its choices, or "unsure"
+
+
+def _answered(path: Path, res: dict, setup, qid: str, note: str = "", loop: str = "") -> JSONResponse:
+    """Save, analyse again, and say what that did to the main list. ``loop``: the one the answer was about."""
+    _save_answers(path, setup)
+    out = _reopen(path)
+    with state.lock:
+        now = state.result if state.path == path else None
+        if now is None:
+            return out
+        did = questions.effect(res["findings"], now["findings"], set(setup.waivers))
+        if loop and any(f["extra"].get("loop_id") == loop and f["extra"].get("move") for f in now["findings"]):
+            note = "A move that makes the loop smaller is now suggested on its finding."
+        text = did["text"]
+        held = lambda r: {f["id"] for f in r["findings"] if f["list"] == "main" and f["extra"].get("fix_waits_for")}  # noqa: E731
+        freed = len((held(res) - held(now)) & {f["id"] for f in now["findings"] if f["list"] == "main"})
+        if freed and not did["fixes"]:  # advice in words, which nothing else counts
+            more = f"{freed} fix{'es' if freed > 1 else ''} no longer wait{'' if freed > 1 else 's'} for an answer."
+            text = f"{text} {more}" if any(did[k] for k in ("added", "gone", "noted", "changed")) else more
+        state.asking.effect = {"id": qid, "text": " ".join(filter(None, (text, note)))}
+        now["questions"] = state.asking.view(path, state.sha1, setup)
+        state.bump()
+    return _reply()
+
+
+@app.post("/api/questions/answer")
+def question_answer(req: AnswerReq):
+    """Keep your answer to an open question, or another one to a question you answered in this run."""
+    with state.work:
+        with _loop_ctx() as (path, ctx):
+            q, setup, res = state.asking.question(req.id, path, state.sha1), load_setup(path), state.result
+            ctx.loop_answers = None  # whatever happens next, they are read from the file again
+            if req.id in setup.asked:
+                setup = questions.undo(setup, req.id)
+                loops.refresh(ctx, loops.load_loops(setup.loops))  # the loop is again as it was before that answer
+            new = questions.answer(ctx, setup, q, req.answer)
+        return _answered(path, res, new, req.id, LOOP_NOTE.get(req.answer, "") if q.kind == "loop" else "", (new.asked.get(req.id, {}).get("set", {}).get("loop") or {}).get("id", ""))
+
+
+@app.post("/api/questions/undo")
+def question_undo(req: AnswerReq):
+    """Take an answer back. What you changed by hand since stays."""
+    with state.work:
+        path, res = _require()
+        try:
+            setup = questions.undo(load_setup(path), req.id)
+        except ValueError as e:
+            raise HTTPException(422, str(e))
+        return _answered(path, res, setup, req.id)
 
 
 def _move_text(m: dict) -> str:
@@ -1708,7 +1802,10 @@ def _check_moves() -> None:
             why = job.stopped or (str(e) if isinstance(e, (DrcUnavailable, WriteRefused)) else f"the check stopped with an error: {type(e).__name__}: {e}")
             verdicts = {m.id: {"ok": None, "errors": [why], "warnings": [], "project": half.get(m.id, {}).get("project", "not_run"), "fab": "not_run",
                                "notes": half.get(m.id, {}).get("notes", [])} for m in ms}
-        same_file = _sha1_or_none(path) == sha1 and rules_key(path) == gate[1]
+        try:
+            same_file = _sha1_or_none(path) == sha1 and rules_key(path) == gate[1]
+        except OSError:  # the rules file is being replaced
+            same_file = False
         with state.lock:
             if gen != state._moves_gen or state.gate != gate:
                 return  # the queue or the rules changed while this ran; a newer check is on its way
@@ -1722,7 +1819,7 @@ def _check_moves() -> None:
                 m.drc = "unchecked" if v["ok"] is None else "passed" if v["ok"] else "failed"
                 m.drc_notes = v["errors"] + v["warnings"]
                 state.move_rules[m.id] = {"project": v.get("project", "not_run"), "fab": v.get("fab") or ("not_run" if gate[0] else "none"),
-                                          "reason": v["errors"][0] if v["ok"] is None and v["errors"] else "", "notes": v.get("notes", []), "rejected": []}
+                                          "reason": v["errors"][0] if v["ok"] is None and v["errors"] else "", "notes": v.get("notes", []), "warned": warning_line([v]) if v["ok"] else "", "rejected": []}
             state.moves_version += 1
 
     threading.Thread(target=run, daemon=True).start()
@@ -2004,6 +2101,8 @@ def status():
         state.unreadable = None  # back to the version that was analysed
         if state.recheck_moves:
             _check_moves()
+        if state.asking.cut:
+            state.start_questions()  # it gave way to a save, and the file is back as it was
         if state.check["state"] == "running":
             state.start_check()  # does nothing unless the run gave up because the file changed under it
     return {
@@ -2176,7 +2275,7 @@ def kicad_guides_clear(req: GuidesReq | None = None):
     return {"removed": n, "saved": saved}
 
 
-add_routes(app, lambda: state, _require, _loop_ctx, _loop_list)
+add_routes(app, lambda: state, _require, _loop_ctx, _loop_list, reanalyse)
 
 if WEB_DIST.exists():
     app.mount("/assets", StaticFiles(directory=WEB_DIST / "assets"), name="assets")

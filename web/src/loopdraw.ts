@@ -99,6 +99,7 @@ export interface Scene {
   steps: LoopStep[];
   ret: string; // the return net: both ends on it, and a segment is ground return
   closed: boolean;
+  length: number | null; // as measured; null while it is being changed
   gapRef: string | null; // no capacitor is near: the way to this one is a gap, not a loop
   gapText: string;
   larger: LoopStep[];
@@ -265,6 +266,13 @@ export function sceneLabels(s: Scene, parts: Parts): Label[] {
     const p = own.map(at).sort((a, b) => Math.hypot(b[0] - cx, b[1] - cy) - Math.hypot(a[0] - cx, a[1] - cy))[0];
     const value = own[0].kind === "C" && own[0].value ? ` ${own[0].value}` : "";
     out.push({ x: p[0], y: p[1], text: `${ref}${value}${s.moves.has(ref) ? " (trying)" : ""}`, col: LOOP, away: away(p) });
+  }
+  if (s.closed && !s.gapRef && s.picked == null && pts.length > 2) {
+    // on the longest side: the line is no trace
+    const side = (k: number) => Math.hypot(pts[k][0] - pts[(k + 1) % pts.length][0], pts[k][1] - pts[(k + 1) % pts.length][1]);
+    const k = pts.reduce((best, _, j) => (side(j) > side(best) ? j : best), 0), b = pts[(k + 1) % pts.length];
+    const mid: XY = [(pts[k][0] + b[0]) / 2, (pts[k][1] + b[1]) / 2];
+    out.push({ x: mid[0], y: mid[1], text: `${(s.length ?? roundLength(pts)).toFixed(1)} mm round, straight between pads`, col: "#e6e9ee", away: away(mid) });
   }
   if (s.moving && !s.steps.length) {
     const box = parts.box(s.moving);

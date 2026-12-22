@@ -83,7 +83,7 @@ def test_reuse_is_exact_with_two_circuits_and_a_plane_change(tmp_path):
     assert not base.failed
     for q in Q._Collector(base, Setup()).questions():
         for a in q.answers:
-            setup = Q.patched(Setup(), a.patch)
+            setup = Q.patched(Setup(), a.patch, base.ctx)
             fast, full = eng.run(setup, base), Q.Engine(b).run(setup)
             assert key(fast.findings) == key(full.findings) and fast.coverage == full.coverage
 
@@ -226,7 +226,8 @@ def test_an_answer_is_a_confirmed_role_and_overrides_the_rules(board):
     role = after.ctx.roles[XTAL]
     assert (role.role, role.confirmed, role.source, role.confidence) == ("slow_digital", True, "user", 1.0)
     e = Q.effect(r.base.findings, after.findings)
-    assert e["removed"] >= 1 and f"{e['removed']} removed" in e["text"]
+    assert e["gone"] + e["noted"] >= 1 and ("gone" in e["text"] or "moved to the notes" in e["text"])
+    assert Q.effect(r.base.findings, r.base.findings)["text"] == "Nothing changed in the main list."
     with pytest.raises(ValueError):
         Q.answer(r.base.ctx, Setup(), q, "nonsense")
 

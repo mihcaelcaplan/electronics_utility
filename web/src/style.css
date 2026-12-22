@@ -336,6 +336,7 @@ kbd { font: 10px ui-monospace, Menlo, monospace; border: 1px solid #3a4554; bord
 .bb-main { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .bb-check { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
 .bb-check:empty { display: none; }
+.bb-check .linkbtn { white-space: nowrap; flex: none; }
 .blist { padding-left: 18px; display: grid; gap: 8px; }
 .blist .bi-t { font-weight: 600; }
 .apply { display: grid; gap: 6px; margin: 12px 0; }
@@ -676,3 +677,27 @@ button.lstep:hover { background: #212833; }
 .agentline[hidden] { display: none; }
 .agentline .say { overflow-wrap: anywhere; }
 .agentline button { flex: none; }
+
+/* open questions: above the findings, and on the card of the loop they are about */
+.questions { padding: 8px 14px; border-bottom: 1px solid var(--line); }
+.questions:empty { display: none; }
+.questions h3 { margin: 0 0 4px; font-size: 14px; }
+.qlist, .qdone ul { list-style: none; margin: 0; padding: 0; }
+.qrow { padding: 6px 0; border-top: 1px solid var(--line); }
+.qrow:first-child { border-top: 0; }
+.qtext { font-weight: 600; overflow-wrap: anywhere; }
+button.qtext { font: inherit; font-weight: 600; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; width: 100%; }
+button.qtext::before { content: "\25BE  "; color: var(--accent); }
+button.qtext[aria-expanded="false"] { font-weight: 400; }
+button.qtext[aria-expanded="false"]::before { content: "\25B8  "; }
+button.qtext[aria-expanded="false"]:hover { text-decoration: underline; }
+.qacts { display: flex; flex-wrap: wrap; gap: 5px; margin: 5px 0; }
+.qacts .btn { white-space: normal; text-align: left; }
+.qacts .btn[aria-pressed="true"] { opacity: 1; border-color: #7b8794; }
+.qcard { margin: 0 12px 8px 42px; }
+.qeffect { padding: 4px 0; }
+.qdone li { padding: 4px 0; overflow-wrap: anywhere; }
+.fix.waits { background: none; border: 1px dashed #6b5220; }
+.fix.waits .label { color: #f1cf8a; }
+.qway { margin-top: 4px; overflow-wrap: anywhere; }
+.quntil { color: #f1cf8a; margin: 3px 0; }

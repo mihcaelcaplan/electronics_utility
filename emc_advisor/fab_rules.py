@@ -41,7 +41,7 @@ from shapely.ops import nearest_points
 
 from . import fab_geometry, kicad_run, sexpr
 from .board import FORMAT_V9, _pts, _rot, _uuid, _valid_polys, arc_points
-from .drc import REPORT_CAP, REPORT_CAPS, DrcUnavailable, kicad_cli
+from .drc import DrcUnavailable, kicad_cli, report_cap
 from .sexpr import child, children, value, xy
 
 DATA_DIR = Path(__file__).parent / "fab"
@@ -581,7 +581,7 @@ def _pass(text: str, b: Build, limits: list[Limit], holes: tuple[dict, dict], ti
             seen[k] = v
     out = list(seen.values())
     counts = Counter(v.get("type") for v in raw)
-    cut = {k for k, (_, types, _) in CONSTRAINTS.items() if any(counts[t] >= REPORT_CAPS.get(t, REPORT_CAP) for t in types)}
+    cut = {k for k, (_, types, _) in CONSTRAINTS.items() if any(counts[t] >= report_cap(t) for t in types)}
     silent = [x for x in limits if x.id not in fired and x.constraint not in cut]
     if silent:
         raise FabCheckUnavailable("The fab check could not run: KiCad did not apply "

@@ -686,10 +686,18 @@ def _main_group(f: Finding) -> tuple[int | None, str]:
         kind = x.get("loop") or ("capacitor" if f.metric_name.startswith("pin to") else "estimate")
         return {"capacitor": (SUPPLY_LOOP, "a switching stage without a capacitor close by"),
                 "confirmed": (SUPPLY_LOOP, "a switching loop you confirmed"),
+                "question": (SUPPLY_LOOP, "a question about your longest switching loop, not a fault"),
                 "note": (None, "a loop that is not worth a change by itself")}.get(kind, (REST, "a switching loop the tool guessed; confirm it"))
     if f.check == "return_gap":
         if f.key == "#plane":
             return RETURN_PATH_GROUP, "a missing plane under fast traces"
+        if f.key.startswith("#slot:"):  # slots.py
+            kinds = {"clock": "clock", "switching": "switching net", "cable": "line that leaves on a cable"}
+            over = " and a ".join(kinds[k] for k in x.get("serious", []))
+            if not over:
+                return None, "no clock, switching or cable net crosses this slot"
+            # it takes the place of gap entries and adds none: under GAP_OPENING_MM a crossing was not worth a change so far
+            return (RETURN_PATH_GROUP, f"a track that cuts the ground under a {over}") if x.get("replaces") else (None, f"every opening it makes is under {GAP_OPENING_MM:g} mm")
         if f.key.startswith("#"):
             return None, "a question about a pour, not a fault"
         if x.get("returns_in"):
@@ -784,6 +792,37 @@ def _bundles(findings: list[Finding]) -> dict[int, tuple]:
     return out
 
 
+def _port(f: Finding) -> tuple[str, ...] | None:
+    """The connector an unprotected line leaves on, and the kind of line: one bare connector is one fault and one part or
+    row of parts cures it. USB data, speaker outputs and analog lines need different parts, so they stay apart. The
+    check may name the role in ``extra["role"]``; without it the kind is read off how the check weighs the line."""
+    if f.check != "connector" or f.metric_name != "filter parts on net":
+        return None
+    role = f.extra.get("role") or ("switch_node" if f.aggressor >= 1.0 else "analog" if f.severity < 0.5 else "fast_digital")
+    kind = {"clock": "data", "fast_digital": "data"}.get(role, role)
+    return "port", f.key.partition(":")[0], kind
+
+
+def _links(findings: list[Finding], idle: set[str] = frozenset()) -> dict[int, list[tuple]]:
+    """{id(finding): keys of the larger faults it is part of}: gaps of one bundle at one place, the lines of one bare
+    connector, and the gaps one track makes by cutting the ground."""
+    out = {i: [k] for i, k in _bundles(findings).items()}
+    for f in findings:
+        if port := _port(f):
+            out.setdefault(id(f), []).append(port)
+    for cut in (f for f in findings if f.key.startswith("#slot:")):
+        key, covers, serious = ("cut", cut.key), set(cut.extra.get("covers", [])), _main_group(cut)[0] is not None and cut.id not in idle
+        out[id(cut)] = [key]
+        for f in findings:
+            # a slot that is only a note does not take a gap out of the main list
+            if f.check == "return_gap" and f.key in covers and (serious or _main_group(f)[0] is None):
+                out.setdefault(id(f), []).append(key)
+    return out
+
+
+_LARGER = ("cut", "port", "gaps")  # which key names a fault that several of these make up
+
+
 def _about(f: Finding) -> str:
     if f.check == "hot_loop":
         return f.key
@@ -796,7 +835,7 @@ def _merge(key: tuple, fs: list[Finding], groups: dict[int, int | None]) -> Find
     order = lambda f: (REST + 1 if groups[id(f)] is None else groups[id(f)], -f.score, f.id)  # noqa: E731
     best = min(fs, key=order)
     alike = [f for f in fs if f.check == best.check and groups[id(f)] == groups[id(best)] and f.metric_name.split(" (")[0] == best.metric_name.split(" (")[0]]
-    lead = max(alike, key=lambda f: (f.metric_value, f.score, f.id))
+    lead = next((f for f in fs if f.key.startswith("#slot:") and groups[id(f)] == groups[id(best)]), None) or max(alike, key=lambda f: (f.metric_value, f.score, f.id))
     rest = sorted((f for f in fs if f is not lead), key=order)
 
     def number(f: Finding) -> str:
@@ -807,9 +846,14 @@ def _merge(key: tuple, fs: list[Finding], groups: dict[int, int | None]) -> Find
     also = ", ".join(_about(f) + (f": {n}" if (n := number(f)) else "") + (f" ({f.metric_name})" if f.check != lead.check else "") for f in rest)
     others = dict.fromkeys(_about(f) + (f": {number(f)}" if f.check == lead.check and number(f) else "") for f in rest if _about(f) != _about(lead))
     others = [n for n in others if ":" in n or not any(m.startswith(n + ":") for m in others)]  # with its number, if it has one
+    title = lead.title + (f" (also {', '.join(others)})" if others else "")
+    if lead.key.startswith("#slot:"):
+        title = lead.title  # it names them
+    elif key[0] == "port" and len(names := sorted({_about(f) for f in fs if _port(f)})) > 2:
+        title = f"{len(names)} lines leave the board on {key[1]} with no filter or protection part: {', '.join(names[:4])}" + (f" and {len(names) - 4} more" if len(names) > 4 else "")
     lead.group = {
         "id": hashlib.sha1("|".join(["group", *key]).encode()).hexdigest()[:12],
-        "title": lead.title + (f" (also {', '.join(others)})" if others else ""),
+        "title": title,
         "note": f"The same fault: {also}. One look at the layout covers all {len(fs)}." if rest else "",
         "members": [{"id": f.id, "name": _about(f), "title": f.title, "metric_name": f.metric_name, "metric_value": f.metric_value,
                      "metric_unit": f.metric_unit} for f in [lead, *rest]],
@@ -823,7 +867,20 @@ def _merge(key: tuple, fs: list[Finding], groups: dict[int, int | None]) -> Find
 
 def rank(findings: list[Finding], enclosure: str = "unknown") -> list[Finding]:
     """Score the findings, merge those about one fault, and split them into a main list of at most
-    MAIN_MAX, by group and then score, and notes. Sorts ``findings`` into that order; removes nothing."""
+    MAIN_MAX, by group and then score, and notes. Sorts ``findings`` into that order; removes nothing.
+    A slot (slots.py) gets a place only by taking over one that a gap it explains would have had, so it never adds one."""
+    cuts = {f.id for f in findings if f.key.startswith("#slot:")}
+    if not cuts:
+        return _rank(findings, enclosure)
+    _rank([f for f in findings if f.id not in cuts], enclosure)
+    had = [f for f in findings if f.id not in cuts and f.list == "main" and not f.merged_into]
+    _rank(findings, enclosure)
+    idle = cuts - {f.merged_into for f in had}
+    return _rank(findings, enclosure, idle) if idle else findings
+
+
+def _rank(findings: list[Finding], enclosure: str, idle: set[str] = frozenset()) -> list[Finding]:
+    """``idle``: ids of slots that stay notes, because they take no place over."""
     adj = ENCLOSURE_WEIGHT.get(enclosure, {})
     groups: dict[int, int | None] = {}
     faults: dict[tuple, list[Finding]] = {}
@@ -839,8 +896,13 @@ def rank(findings: list[Finding], enclosure: str = "unknown") -> list[Finding]:
         )
         f.folded, f.merged_into, f.group = False, None, {}
         groups[id(f)], f.list_reason = _main_group(f)
+        if f.id in idle and groups[id(f)] is not None:
+            groups[id(f)], f.list_reason = None, "the nets that cross it keep their own entries, or rank too low for the main list"
         faults.setdefault(fault_key(f), []).append(f)
-    bundle = _bundles(findings)
+    asked = sorted((f for f in findings if f.check == "hot_loop" and f.extra.get("loop") == "question"), key=lambda f: (-f.score, f.id))
+    for f in asked[1:]:
+        groups[id(f)], f.list_reason = None, "one loop is asked about at a time"
+    links = _links(findings, idle)
     joined: dict[tuple, tuple] = {}  # key of a fault -> key of the one it is part of
 
     def top(k: tuple) -> tuple:
@@ -848,10 +910,11 @@ def rank(findings: list[Finding], enclosure: str = "unknown") -> list[Finding]:
             k = joined[k]
         return k
 
+    order = lambda k: (_LARGER.index(k[0]) if k[0] in _LARGER else len(_LARGER), k)  # noqa: E731
     for key, fs in faults.items():
-        for b in sorted({bundle[id(f)] for f in fs if id(f) in bundle}):
+        for b in sorted({k for f in fs for k in links.get(id(f), [])}, key=order):
             if top(key) != top(b):
-                joined[max(top(key), top(b), key=lambda k: (k[0] != "gaps", k))] = min(top(key), top(b), key=lambda k: (k[0] != "gaps", k))
+                joined[max(top(key), top(b), key=order)] = min(top(key), top(b), key=order)
     whole: dict[tuple, list[Finding]] = {}
     for key, fs in faults.items():
         whole.setdefault(top(key), []).extend(fs)

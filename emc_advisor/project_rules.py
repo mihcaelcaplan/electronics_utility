@@ -6,13 +6,15 @@ kicad-cli says nothing about a rule it cannot use. Seen with KiCad 9.0.1:
 - an unknown function, or ``=`` for ``==``, drops that one rule and keeps the rest (9.0.9 is reported to
   read an unknown function as false instead, so function names are checked here, without asking KiCad);
 - an unknown property (``A.NetNam``) keeps the rule, which then never matches;
-- a layer this board does not have keeps the rule, which then never matches.
+- a layer this board does not have keeps the rule, which then never matches;
+- so do a word that means nothing (``NetName`` for ``A.NetName``), an item other than A, B and AB, and an
+  ``assertion`` with any of these in it; a clearance without a ``min`` asks for nothing.
 
 So KiCad is asked, once per rules file, on a small board of our own: every condition is repeated in a
 rule that must fire if the condition can be read, and every property is compared with itself on one item
 of each kind, which holds only if KiCad knows the name. Layer names are compared with the board's own.
 
-Not covered: a net, net class or text value that matches nothing. KiCad allows that on purpose.
+Not covered: a text that matches nothing (a net, a net class, ``A.Type == 'Vai'``). KiCad allows that on purpose.
 """
 
 from __future__ import annotations
@@ -32,15 +34,15 @@ from .sexpr import child, children, value
 
 _STRINGS = re.compile(r"'[^']*'")
 _PROPERTY = re.compile(r"\b(?:A|B|AB)\.(\w+)\b(?!\s*\()", re.I)
-_LAYER_IN_CONDITION = re.compile(r"\bexistsOnLayer\(\s*'([^']*)'|\.Layer(?:_Top|_Bottom)?\s*==\s*'([^']*)'", re.I)
-_CALL = re.compile(r"(\b(?:A|B|AB|L)\.)?(\w+)\s*\(([^()]*)\)", re.I)
-# the functions KiCad 9.0.1 accepts, tried one by one, and how many values each takes; it does not mind the case
-_FUNCTIONS = {f.lower(): n for n, names in enumerate((
+_TOKEN = re.compile(r"(?P<space>\s+)|(?P<text>'[^'\\]*')|(?P<number>\d+(?:\.\d*)?(?:mm|mil|in|deg|fs|ps)?(?![\w.]))|(?P<word>[A-Za-z_]\w*)|(?P<op>==|!=|<=|>=|&&|\|\||[-+*/<>!(),.])")
+# the functions of KiCad 9: how many values each takes, and the first version known to have it (test_drc_gate.py shows
+# that each works in the KiCad installed here); KiCad does not mind the case
+_FUNCTIONS = {f.lower(): (n, ()) for n, names in enumerate((
     "isPlated isMicroVia isBlindBuriedVia isCoupledDiffPair",
     "existsOnLayer insideCourtyard insideFrontCourtyard insideBackCourtyard insideArea intersectsCourtyard intersectsFrontCourtyard "
     "intersectsBackCourtyard intersectsArea enclosedByArea memberOf memberOfGroup memberOfFootprint memberOfSheet inDiffPair getField "
-    "hasNetclass hasComponentClass",
-    "fromTo")) for f in names.split()}
+    "hasNetclass",
+    "fromTo")) for f in names.split()} | {"hasexactnetclass": (1, (9, 0, 9)), "memberofsheetorchildren": (1, (9, 0, 9)), "hascomponentclass": (1, (9,))}
 _UNITS = {"mm": 1.0, "mil": 0.0254, "mils": 0.0254, "in": 25.4, "um": 0.001}
 RULES_PER_RUN, PROPERTIES_PER_RUN = 60, 8  # KiCad stops at 199 violations of one kind
 
@@ -65,14 +67,15 @@ def parse_rules(text: str) -> list[CustomRule] | None:
         top = sexpr.parse("(dru " + text + "\n)")
         if not text.strip():
             return []
-        if any(not isinstance(x, list) or not x or str(x[0]) not in ("version", "rule") for x in top[1:]) or not children(top, "version"):
+        if any(not isinstance(x, list) or not x or str(x[0]) not in ("version", "rule") for x in top[1:]) or child(top, "version") is None:
             return None
         blocks = _blocks(text)
         rules = [r for r in children(top, "rule")]
         if len(blocks) != len(rules):
             return None
         return [CustomRule(str(r[1]) if len(r) > 1 and not isinstance(r[1], list) else "", b,
-                           tuple(str(c[1]) for c in children(r, "condition") if len(c) > 1), tuple(str(c[1]) for c in children(r, "layer") if len(c) > 1), r)
+                           (*(str(c[1]) for c in children(r, "condition") if len(c) > 1),
+                            *(str(c[2]) for c in children(r, "constraint") if len(c) > 2 and str(c[1]) == "assertion")), tuple(str(c[1]) for c in children(r, "layer") if len(c) > 1), r)
                 for r, b in zip(rules, blocks)]
     except (ValueError, IndexError, TypeError):
         return None
@@ -251,16 +254,97 @@ def _ask_kicad(dru: str, rules: list[CustomRule]) -> str:
     return ""
 
 
-def _bad_call(condition: str) -> str:
-    """What is wrong with the functions a condition calls, or ""."""
-    for item, name, args in _CALL.findall(_STRINGS.sub("''", condition)):
-        need = _FUNCTIONS.get(name.lower())
-        if need is None:
-            return f'it uses a function that KiCad 9.0.1 does not know ("{name}")'
-        if not item:
-            return f'"{name}" is called without an item, such as A.{name}'
-        if (len(args.split(",")) if args.strip() else 0) != need:
-            return f'"{name}" takes {need or "no"} value{"" if need == 1 else "s"} in the brackets'
+def _tokens(condition: str) -> list[tuple[str, str]] | None:
+    """[(kind, text)]: text, number, word, op. None if something in it is none of these."""
+    out, at = [], 0
+    while at < len(condition):
+        m = _TOKEN.match(condition, at)
+        if not m:
+            return None
+        if m.lastgroup != "space":
+            out.append((m.lastgroup, m.group(m.lastgroup)))
+        at = m.end()
+    return out
+
+
+def _version_here() -> tuple[int, ...]:
+    from . import drc
+
+    return tuple(int(x) for x in re.findall(r"\d+", drc.cli_version())[:3])
+
+
+def _bad_condition(condition: str, have: set[str]) -> str:
+    """What in a condition KiCad may not know, or "". KiCad 9.0.1 says nothing about most of it, and the rule then
+    never applies: every word must be one we know, or a property, which KiCad is asked about."""
+    ts = _tokens(condition)
+    if ts is None or not ts:
+        return "it cannot be read" if ts is None else "it is empty"
+    texts = [x[1:-1] if k == "text" else x for k, x in ts] + [""] * 3
+    kinds = [k for k, _ in ts] + [""] * 3
+    layers = []  # texts that must name a layer
+    i = 0
+    while i < len(ts):
+        word = texts[i]
+        if kinds[i] != "word":
+            i += 1
+            continue
+        if texts[i + 1] == "(" and kinds[i + 1] == "op":
+            return f'"{word}" is called without an item, such as A.{word}'
+        if texts[i + 1] != "." or kinds[i + 1] != "op":
+            if word != "L":
+                return f'"{word}" stands for nothing; a property needs an item, such as A.{word}'
+            start = i
+            i += 1
+        else:
+            if word not in ("A", "B", "AB"):
+                return f'"{word}." is no item; it has to be A, B or AB'
+            name, start = texts[i + 2], i
+            if kinds[i + 2] != "word":
+                return "it cannot be read"
+            i += 3
+            if texts[i] == "(" and kinds[i] == "op":
+                need, since = _FUNCTIONS.get(name.lower(), (None, ()))
+                if need is None:
+                    return f'it uses a function that is not known ("{name}")'
+                if since > _version_here():
+                    return f'it uses a function that this KiCad may not know ("{name}")'
+                args, i = 0, i + 1
+                while texts[i] != ")" or kinds[i] != "op":
+                    if args and (texts[i], kinds[i]) != (",", "op"):
+                        return f'the values of "{name}" are more than plain texts'
+                    i += bool(args)
+                    if kinds[i] != "text":  # KiCad can work a value out, but nobody can tell here whether it means anything
+                        return f'"{name}" takes {need or "no"} value{"" if need == 1 else "s"} in the brackets, as plain text'
+                    if name.lower() == "existsonlayer":
+                        layers.append(texts[i])
+                    args, i = args + 1, i + 1
+                i += 1
+                if args != need:
+                    return f'"{name}" takes {need or "no"} value{"" if need == 1 else "s"} in the brackets'
+                continue
+            if not name.lower().startswith("layer"):
+                continue
+            if name.lower() not in ("layer", "layer_top", "layer_bottom"):
+                continue
+        # a layer, compared with a name on either side
+        if texts[i] == "==" and kinds[i + 1] == "text":
+            layers.append(texts[i + 1])
+        if start >= 2 and texts[start - 1] == "==" and kinds[start - 2] == "text":
+            layers.append(texts[start - 2])
+    for name in layers:
+        if not _names_a_layer(name, have):
+            return f'it is for a layer this board does not have ("{name}")'
+    return ""
+
+
+def _bad_constraint(r: CustomRule) -> str:
+    """A constraint that KiCad reads and that asks for nothing."""
+    cs = list(children(r.node, "constraint"))
+    if not cs:
+        return "has no constraint, so it asks for nothing"
+    for c in cs:
+        if len(c) > 1 and (str(c[1]).endswith("clearance") or str(c[1]) in ("hole_to_hole", "creepage")) and child(c, "min") is None:
+            return f'gives no smallest value for "{c[1]}", so it asks for nothing'
     return ""
 
 
@@ -273,10 +357,12 @@ def problem(dru: str, board_text: str) -> str:
         return ""
     have = board_layers(board_text)
     for r in rules:
+        if why := _bad_constraint(r):
+            return f"{_where(r)} {why}"
         for c in r.conditions:
-            if why := _bad_call(c):
+            if why := _bad_condition(c, have):
                 return f"KiCad cannot read the condition of {_where(r)}: {why}, so the rule is dropped or never applies"
-        for name in [*r.layers, *(a or b for c in r.conditions for a, b in _LAYER_IN_CONDITION.findall(c))]:
+        for name in r.layers:
             if not _names_a_layer(name, have):
                 return f'{_where(r)} is for a layer this board does not have ("{name}"), so it never applies'
     with _LOCK:  # one proof at a time: the next caller finds the answer

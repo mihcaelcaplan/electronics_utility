@@ -18,9 +18,10 @@ from .drc import newer_than_cli
 from .fixes import plan_fixes
 from .findings import Context, Finding, list_summary, rank
 from .presets import presets_for
-from .project import Setup, load_setup, sidecar_path
-from .roles import (FAST_ROLES, antenna_tracks, apply_user_roles, connector_candidates, infer_roles, is_ic, isolation_domains, part_kind,
+from .project import Setup, answered_facts, load_setup, says_joined, sidecar_path
+from .roles import (FAST_ROLES, Isolation, antenna_tracks, apply_user_roles, connector_candidates, infer_roles, is_ic, isolation_domains, part_kind,
                     reference_nets)
+from .slots import refine
 from .stackup import analyse_stackup, infer_planes, reference_layers
 
 
@@ -142,6 +143,10 @@ def build_context(board: Board, setup: Setup):
     ctx.return_nets, ctx.unknown_pours = reference_nets(board, roles)
     ctx.bridges = net_bridges(board)
     ctx.isolation = isolation_domains(board, roles)
+    if ctx.isolation.status != "none" and says_joined(setup, ctx.isolation.returns):
+        ctx.isolation = Isolation()
+    said = answered_facts(setup)
+    ctx.joined_grounds, ctx.apart_grounds, ctx.loads = said["joined"], said["apart"], said["loads"]
     ctx.antennas = antenna_tracks(board, roles)
     if getattr(setup, "loops", None):  # switching loops the user confirmed, corrected or drew
         from .loops import load_loops
@@ -166,7 +171,7 @@ def unfilled_zones(board: Board) -> list[tuple]:
     keepouts and existing fill). A zone left with little room is not reported, and neither is one that
     no pad or via of its net touches: KiCad removes such islands, so its empty fill is real."""
     out = []
-    any_fill = any(any(z.fills.values()) for z in board.zones if not z.keepout)
+    any_fill = any(any(z.fills.values()) for z in board.zones if not z.keepout and not z.graphic)
 
     def connected(z, layer) -> bool:
         spots = [p.poly for p in board.pads if p.net == z.net and layer in p.layers]
@@ -209,8 +214,8 @@ def _fill_check(ctx: Context):
         if z.net in ctx.return_nets:
             missing.setdefault(layer, []).append(area)
     ref_missing = {l: unary_union(missing[l]) for l in board.copper_layers if l in missing}
-    any_ref = any(z.net in ctx.return_nets and any(z.fills.values()) for z in board.zones if not z.keepout)
-    any_fill = any(any(z.fills.values()) for z in board.zones if not z.keepout)
+    any_ref = any(z.net in ctx.return_nets and any(z.fills.values()) for z in board.zones if not z.keepout and not z.graphic)
+    any_fill = any(any(z.fills.values()) for z in board.zones if not z.keepout and not z.graphic)
     n = len({id(z) for z, _, _ in empty})
     zones = f"{n} copper zone{'s' if n != 1 else ''}"
     nets = sorted({ctx.name(z.net) for z, _, _ in empty})
@@ -352,7 +357,7 @@ def coverage(ctx: Context, no_planes: bool, missing: dict, failed: set[str]) -> 
         limit("edge", "partial", "no closed board outline")
         warn("no_outline", "warning", "The board outline (Edge.Cuts) is missing or does not close, so distances to the board edge were not checked.",
              "Close the outline in KiCad; its design rule check shows where it is open.")
-    poured = any(z.net in ctx.return_nets and any(z.fills.values()) for z in board.zones if not z.keepout)
+    poured = any(z.net in ctx.return_nets and any(z.fills.values()) for z in board.zones if not z.keepout and not z.graphic)
     if not poured and not no_planes:
         limit("stitching", "withheld", "no ground or power pour")
         limit("return_gap return_via edge", "partial", "no ground or power pour")
@@ -456,11 +461,14 @@ def analyse(
     setup: Setup | None = None,
     drc: dict | None = None,
     skipped: set[str] | None = None,
+    step=None,
 ) -> tuple[Board, dict]:
-    """One full run. ``drc`` holds KiCad DRC verdicts per proposed via key (``{"ok", "errors",
+    """One full run. ``step`` is called before each part of it and may stop it by raising. ``drc`` holds KiCad DRC verdicts per proposed via key (``{"ok", "errors",
     "warnings"}``); proposals KiCad rejected are re-planned elsewhere, the rest are marked."""
     drc = drc or {}
     skipped = skipped or set()
+    step = step or (lambda: None)
+    step()
     t0 = time.perf_counter()
     path = resolve_board_path(path)
     mtime = path.stat().st_mtime  # before the read: a save in between then shows as a changed file
@@ -482,6 +490,7 @@ def analyse(
     for check in ALL_CHECKS:
         if no_planes and check.__name__.removeprefix("check_") in PLANE_CHECKS:
             continue  # the warning says so
+        step()
         t = time.perf_counter()
         try:
             findings.extend(check(ctx))
@@ -496,6 +505,12 @@ def analyse(
         fill_warning["message"] += (
             f" {held} finding{'s that depend' if held != 1 else ' that depends'} on that copper {'are' if held != 1 else 'is'} left out until it is filled."
             if held else " No finding depends on that copper.")
+    t = time.perf_counter()
+    try:  # what one track or one joint explains, seen over the findings that are left
+        findings = refine(ctx, findings)
+    except Exception as e:
+        errors.append({"check": "check_slots", "error": f"{type(e).__name__}: {e}", "trace": traceback.format_exc(limit=4)})
+    timings["check_slots"] = round(time.perf_counter() - t, 3)
     cover, cover_warnings = coverage(ctx, no_planes, missing, {e["check"].removeprefix("check_") for e in errors})
     warnings += cover_warnings
     waived = set(setup.waivers)
@@ -504,6 +519,7 @@ def analyse(
         if f.id in waived:
             f.list, f.list_reason = "notes", "you waived it"
     findings.sort(key=lambda f: (f.id in waived, f.place))
+    step()
     t = time.perf_counter()
     plans: dict = {}
     try:
@@ -531,11 +547,11 @@ def analyse(
             "copper_layers": board.copper_layers,
             "thickness": board.thickness,
             "counts": {
-                "tracks": len(board.tracks),
+                "tracks": sum(not t.graphic for t in board.tracks),
                 "vias": len(board.vias),
                 "footprints": len(board.footprints),
                 "pads": len(board.pads),
-                "zones": len(board.zones),
+                "zones": sum(not z.graphic for z in board.zones),
                 "nets": len(board.nets),
             },
             "fingerprint": fingerprint,

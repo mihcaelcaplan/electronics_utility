@@ -357,11 +357,16 @@ class Placer:
             g = Point(v.at).buffer(v.size / 2, quad_segs=6)
             for l in via_layers(b, v):
                 add(l, g, v.net, uid=v.uuid)
+        for z in b.zones:
+            if z.graphic:  # copper drawn as a shape: KiCad never refills it, so it stands like a track and gives way to nothing
+                for l, polys in z.fills.items():
+                    for poly in polys:
+                        add(l, poly, z.net, uid=z.uuid)
         self.classes = class_clearances(b)
         clear: dict[str, list] = {l: [self.class_clearance(n) for n in nets[l]] for l in self.cu}
         n_items = {l: len(geoms[l]) for l in self.cu}  # everything after these is pour fill
         for z in b.zones:
-            if z.keepout:
+            if z.keepout or z.graphic:
                 continue
             for l, polys in z.fills.items():
                 for poly in polys:
@@ -748,7 +753,7 @@ def _plan_return_vias(ctx: Context, f: Finding, placer: Placer, rejected: set[st
             v.reach = max(v.reach, math.dist(v.at, at))
             continue
         refs = sorted({r for l in s["layers"] for r in reference_layers(ctx.board, l)} | set(s["layers"]), key=placer.cu.index)
-        net = max(gnd_nets, key=lambda n: sum(placer.ground_fill(l, n).intersects(Point(at).buffer(3)) for l in refs))
+        net = max(s.get("nets") or gnd_nets, key=lambda n: sum(placer.ground_fill(l, n).intersects(Point(at).buffer(3)) for l in refs))
         best = None
         mine = (spots or {}).get(s["uuid"])
         if mine:
@@ -1206,7 +1211,8 @@ def _only_if_it_helps(f: Finding, plan: FixPlan) -> FixPlan | None:
     if _helps(plan.before, best):
         return plan
     why = "; ".join(sorted({u["reason"] for u in plan.unplaced if u.get("reason")}))
-    f.fix += (f" No automatic fix is offered: the best one found leaves the {f.metric_name} at {best:.2f} {f.metric_unit} (now {plan.before:.2f} {f.metric_unit})"
+    size = lambda v: f.extra["not_measured"] if v >= 99.0 and f.extra.get("not_measured") else f"{v:.2f} {f.metric_unit}"  # noqa: E731
+    f.fix += (f" No automatic fix is offered: the best one found leaves the {f.metric_name} at {size(best)} (now {size(plan.before)})"
               + (f"; {why}" if why else "") + ".")
     return None
 
@@ -1219,7 +1225,7 @@ def plan_fixes(ctx: Context, findings: list[Finding], rejected: set[str], choice
     accepted plans is free of clashes between them.
     """
     choices = choices or {}
-    targets = [f for f in findings if f.check in PLANNERS]
+    targets = [f for f in findings if f.check in PLANNERS and not f.extra.get("fix_waits_for")]  # a fix waits for its premise
     if not targets:
         return {}
     placer = Placer(ctx, design_rules(ctx.board))

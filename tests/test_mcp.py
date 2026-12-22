@@ -96,10 +96,23 @@ def test_six_tools_and_nothing_that_writes_or_decides():
     # every other POST of the server is closed; a new one stays closed until it is looked at here
     assert mine == {"/api/open", "/api/reanalyse", "/api/feed/local", "/api/pointer", "/api/kicad/select", "/api/kicad/switch", "/api/kicad/switch/confirm"}
     closed = posts - mine
-    assert {"/api/batch/apply", "/api/batch/rollback", "/api/moves/apply", "/api/moves/decide", "/api/decide", "/api/loops/decide", "/api/setup", "/api/parts", "/api/kicad/refill", "/api/kicad/handoff"} <= closed
+    assert {"/api/batch/apply", "/api/batch/rollback", "/api/moves/apply", "/api/moves/decide", "/api/decide", "/api/loops/decide", "/api/questions/answer", "/api/questions/undo", "/api/setup", "/api/parts", "/api/kicad/refill", "/api/kicad/handoff"} <= closed
     for p in closed:
         with pytest.raises(PermissionError):
             m.call("POST", p)
+
+
+def test_an_agent_cannot_answer_a_question(fake):
+    """Not under another spelling, not with another method, and no tool takes an answer."""
+    for p in ("/api/questions/answer", "/api/questions/undo", "/api/loops/decide", "/api/setup"):
+        for how in ("POST", "GET", "PUT"):
+            for q in (p, p + "/", p + "?x=1", "/api/open/.." + p.removeprefix("/api"), p.replace("/api", "/api/"), p.replace("s/", "s%2f")):
+                with pytest.raises(PermissionError):
+                    m.call(how, q, {"id": "x", "answer": "yes"})
+    assert not fake.calls
+    assert not any("question" in p or "answer" in p for _, p in m.ALLOWED)
+    for t in asyncio.run(m.server.list_tools()):
+        assert not {"answer", "question"} & set(t.input_schema.get("properties", {}))
 
 
 def test_every_request_goes_through_the_one_door():

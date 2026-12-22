@@ -17,6 +17,7 @@ from .test_core import BOARD
 
 # like kicad-cli, but it starts a child of its own, says so, and then hangs
 FAKE = """#!/bin/sh
+[ "$1" = version ] && echo 9.0.1 && exit 0
 sleep 300 &
 echo "$$ $!" >> "%s"
 wait
@@ -52,9 +53,10 @@ def fake(tmp_path, monkeypatch):
     return alive
 
 
-def _gone(alive) -> bool:
+def _gone(alive, left: int = 0) -> bool:
+    """A killed child is still listed until the system clears it away, up to 2 s on Linux."""
     for _ in range(300):
-        if not alive():
+        if len(alive()) <= left:
             return True
         time.sleep(0.01)
     return False
@@ -135,7 +137,7 @@ def test_one_checks_stop_does_not_touch_another(tmp_path, fake):
     assert len(fake(4)) == 4
     a.stop("x")
     ts[0].join(10)
-    assert not ts[0].is_alive() and ts[1].is_alive() and len(fake()) == 2
+    assert not ts[0].is_alive() and _gone(fake, 2) and ts[1].is_alive() and len(fake()) == 2
     b.stop("x")
     ts[1].join(10)
     assert _gone(fake)

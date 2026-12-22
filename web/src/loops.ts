@@ -33,7 +33,7 @@ const n1 = (v: number | null | undefined) => (v == null ? "–" : v >= 100 ? v.t
 const sent = (s: LoopStep[]): SentStep[] => s.map(({ ref, pin, pad }) => ({ ref, pin, pad }));
 const pinName = (s: LoopStep) => `${s.ref}.${s.name || s.pin}`;
 const shortNet = (n: string) => n.replace(/^.*\//, "").replaceAll("{slash}", "/");
-const asks = (l: Loop) => l.state === "proposed" || l.state === "needs_look";
+const asks = (l: Loop) => (l.state === "proposed" && !l.quiet) || l.state === "needs_look";
 const refsOf = (l: { steps: { ref: string }[] }) => [...new Set(l.steps.map((s) => s.ref))];
 
 export class LoopScreen implements Overlay {
@@ -308,6 +308,7 @@ export class LoopScreen implements Overlay {
   private async takeBack({ id, action, was }: { id: string; action: string; was: Loop | null }) {
     this.last = null;
     if (action === "leave") return this.bring("unleave", id);
+    if (action === "fine") return this.bring("not_fine", id);
     const before = was?.user_state ?? "proposed";
     if (was && before === "drawn") return this.bring(action === "reject" ? "draw" : "correct", was.id, was);
     await this.bring("forget", id, !was || before === "proposed" ? null : was);
@@ -647,6 +648,7 @@ export class LoopScreen implements Overlay {
       steps,
       ret: l?.return_net ?? (this.groundOf(steps) || ""),
       closed: !d?.open,
+      length: d || t?.moves.size ? null : (l?.measured.length ?? null),
       gapRef: !d && !t && l?.missing && steps.length ? (l.nearest?.ref ?? null) : null,
       gapText: l?.nearest ? `gap: ${n1(l.nearest.mm)} mm` : "",
       larger: !d && !t && this.picked == null ? (this.detail?.larger?.steps ?? []) : [],
@@ -822,7 +824,7 @@ export class LoopScreen implements Overlay {
     const act: Record<string, () => void> = {
       leave: () => this.host.leave(),
       row: () => this.show(this.sel === v ? null : v),
-      confirm: () => this.confirm(),
+      confirm: () => (this.loop?.quiet && !this.draft ? void this.answer("confirm") : this.confirm()), // ⏎ goes on to the next one there
       reading: () => this.reading(n),
       step: () => this.pick(this.picked === n ? null : n),
       option: () => this.choose(this.options()[n]),
@@ -832,6 +834,8 @@ export class LoopScreen implements Overlay {
       undo: () => this.undo(),
       discard: () => (this.drafts.delete(this.sel!), this.sel === NEW && (this.sel = null), this.unpick(), this.render(true)),
       reject: () => void this.answer("reject"),
+      fine: () => void this.answer("fine"),
+      notfine: () => void this.bring("not_fine", this.sel!),
       forget: () => void this.answer("forget"),
       leaveit: () => void this.answer("leave"),
       try: () => this.tryMove(),
@@ -940,12 +944,13 @@ export class LoopScreen implements Overlay {
     }
     const tag = {
       proposed: `<span class="tag ${l.certain ? "" : "warn"}">${l.certain ? "to confirm" : "to confirm, unsure"}</span>`,
+      fine: `<span class="tag said">you said ${n1(l.fine)} mm is fine</span>`,
       needs_look: `<span class="tag warn">needs another look</span>`,
       confirmed: `<span class="tag said">path confirmed</span>`,
       corrected: `<span class="tag said">path corrected</span>`,
       drawn: `<span class="tag said">path drawn</span>`,
       rejected: `<span class="tag">path rejected</span>`,
-    }[l.state];
+    }[l.quiet && l.state === "proposed" ? "fine" : l.state];
     return `<li class="lrow ${open ? "open" : ""}"><button class="lrhead" data-l="row" data-v="${esc(id)}" aria-expanded="${open}"><span class="lt"><b>${esc(l.title)}</b>${l.node ? ` <span>${esc(l.node)}</span>` : ""} ${tag}${draft}</span>
       <span class="small muted">${esc(refsOf(l).join(" – "))}${l.steps.length ? " · " : ""}${this.numbers(l)}</span></button>${open ? this.card(l) : ""}</li>`;
   }
@@ -963,16 +968,19 @@ export class LoopScreen implements Overlay {
     const notes = this.list!.notes.filter((x) => x.loop === l.id);
     const mine = !asks(l) || l.user_state !== "proposed";
     const confirmText = d ? "Save this path" : l.state === "needs_look" ? "Confirm as it is now" : l.missing ? "Confirm: none is nearer" : "Confirm this path";
+    const canBeFine = !d && !l.quiet && !l.missing && !l.look.length && l.measured.length != null && (this.list!.ask === l.id || l.fine != null || !!l.reported?.over_limit);
     const buttons = t
       ? ""
       : `<div class="lact">
-        ${d || asks(l) ? `<button class="btn primary" data-l="confirm" ${this.busy || d?.error ? "disabled" : ""}>${this.saving ? "Saving…" : `${confirmText} <kbd>⏎</kbd>`}</button>` : ""}
+        ${d || asks(l) || l.state === "proposed" ? `<button class="btn ${d || asks(l) ? "primary" : ""}" data-l="confirm" ${this.busy || d?.error ? "disabled" : ""}>${this.saving ? "Saving…" : `${confirmText}${d || asks(l) ? " <kbd>⏎</kbd>" : ""}`}</button>` : ""}
         ${d ? `<button class="btn" data-l="discard">Discard the change</button>` : l.readings.map((r, i) => `<button class="btn lreading" data-l="reading" data-v="${i}"><span>Other reading: ${esc(r.when)}</span>${i ? "" : " <kbd>o</kbd>"}</button>`).join("")}
+        ${canBeFine ? `<button class="btn" data-l="fine" ${this.busy ? "disabled" : ""} title="It is not asked about again until it is more than 0.5 mm longer. The path stays unconfirmed">Its length is fine, leave it</button>` : ""}
         ${l.state === "needs_look" && !d ? `<button class="btn" data-l="step" data-v="0">Correct</button>` : ""}
-        ${mine && !d ? `<button class="btn" data-l="forget" title="The tool's own proposal comes back">Forget my answer</button>` : ""}
+        ${mine && !d && !(l.quiet && l.state === "proposed") ? `<button class="btn" data-l="forget" title="The tool's own proposal comes back">Forget my answer</button>` : ""}
       </div>`;
     return `<div class="lbody">
       ${say("lwarn", "Changed since you confirmed it:", l.look)}
+      ${l.fine == null || d ? "" : `<p class="small">You said ${n1(l.fine)} mm is fine${l.quiet ? ". Nothing is asked about it until it is more than 0.5 mm longer" : `; it is ${n1(l.measured.length)} mm now`}. <button class="linkbtn" data-l="notfine">Take that back</button></p>`}
       ${l.missing ? `<p class="lwarn"><b>No ${l.missing} capacitor within 10 mm.</b> ${l.nearest ? `The nearest free one is ${esc(l.nearest.ref)} ${esc(l.nearest.value)}, ${n1(l.nearest.mm)} mm away${l.nearest.serves ? `; it probably serves ${esc(l.nearest.serves)}` : ""}.${d ? "" : " The way there is drawn as a gap."}` : "No free one was found."}</p>` : ""}
       ${d ? `<p class="lwarn"><b>Changed, not saved:</b> ${esc(d.what)}. The dashed line is the path before.</p>` : say("lwarn", "Not sure:", l.unsure)}
       ${d?.error ? `<p class="lbad" role="alert">${esc(d.error)}</p>` : ""}

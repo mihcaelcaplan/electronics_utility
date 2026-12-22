@@ -147,3 +147,16 @@ def test_pins_name_every_pad(client):
     l, r = first(client), client.get("/api/loops/pins").json()
     assert r["sha1"] == client.get("/api/loops").json()["sha1"]
     assert all(r["pins"][s["pad"]] == s["pin"] for s in l["steps"])
+
+
+def test_a_fine_length_is_quiet_kept_and_taken_back(client):
+    l = first(client)
+    assert l["fine"] is None and l["quiet"] is False
+    r = decide(client, "fine", id=l["id"]).json()["loops"]["loops"][0]
+    assert r["quiet"] and r["state"] == "proposed" and r["fine"] == pytest.approx(l["measured"]["length"], abs=0.01)  # nothing was said about the path
+    settled(client)
+    client.post("/api/open", json={"path": str(client.path)}).raise_for_status()
+    assert first(client)["quiet"] and load_setup(client.path).loops
+    assert decide(client, "confirm", id=l["id"]).status_code == 200
+    r = decide(client, "not_fine", id=l["id"]).json()["loops"]["loops"][0]
+    assert r["fine"] is None and not r["quiet"]

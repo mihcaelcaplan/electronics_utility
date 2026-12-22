@@ -665,6 +665,8 @@ class Mover:
             fill, terms = self._zone_fill(z, layer)
             if fill.is_empty or not fill.dwithin(g, gap - 1e-4):
                 continue
+            if z.graphic:
+                return [], f"copper of {z.net} drawn as a graphic is in the way, and a refill does not move it"
             if not z.uuid:
                 return [], f"a {z.net} pour in the way has no id in the board file, so it cannot be cut back"
             prior = [c.geom() for m in taken for c in m.fill_cuts if c.zone_uuid == z.uuid and c.layer == layer]

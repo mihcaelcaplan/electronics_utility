@@ -254,10 +254,10 @@ def test_auto_net_named_after_a_passive_pin_gets_its_part():
 
 def test_a_folder_opens_the_board_not_the_advisors_copy(tmp_path: Path):
     from emc_advisor.analysis import resolve_board_path
-    for stem in ("myboard", "myboard-emc"):
+    for stem in ("boardx", "boardx-emc"):
         (tmp_path / f"{stem}.kicad_pcb").write_text(BOARD)
         (tmp_path / f"{stem}.kicad_pro").write_text("{}")
-    assert resolve_board_path(tmp_path).name == "myboard.kicad_pcb"
+    assert resolve_board_path(tmp_path).name == "boardx.kicad_pcb"
 
 
 def test_unnamed_rail_that_only_feeds_power_pins_is_power(tmp_path: Path):

@@ -59,19 +59,23 @@ def kicad_cli() -> str | None:
 
 
 @lru_cache(maxsize=4)
-def _major(cli: str, mtime: float) -> int | None:
+def _version(cli: str, mtime: float) -> str:
     try:
-        out = subprocess.run([cli, "version"], capture_output=True, text=True, timeout=20).stdout
+        return subprocess.run([cli, "version"], capture_output=True, text=True, timeout=20).stdout.strip()
     except (OSError, subprocess.SubprocessError):
-        return None
-    m = re.match(r"\s*(\d+)\.", out)
-    return int(m.group(1)) if m else None
+        return ""
+
+
+def cli_version() -> str:
+    """What the installed kicad-cli calls itself, such as "9.0.1"; "" if there is none or it does not say."""
+    cli = kicad_cli()
+    return _version(cli, os.path.getmtime(cli)) if cli else ""
 
 
 def cli_major() -> int | None:
     """The installed kicad-cli's major version; None if there is none or it does not say."""
-    cli = kicad_cli()
-    return _major(cli, os.path.getmtime(cli)) if cli else None
+    m = re.match(r"(\d+)\.", cli_version())
+    return int(m.group(1)) if m else None
 
 
 def newer_than_cli(version: str) -> dict | None:
@@ -105,16 +109,46 @@ def run_drc(pcb: Path, timeout: float | None = None) -> dict:
         raise DrcUnavailable(str(e)) from e
     if proc.returncode or not out.exists():  # a crash may leave a report behind: it does not count
         said = (proc.stderr or proc.stdout).strip()[:300] or f"it ended with code {proc.returncode}"
-        raise DrcUnavailable(f"kicad-cli DRC failed: {said}")
+        raise DrcUnavailable(f"KiCad failed ({said})")
     try:
         return json.loads(out.read_text())
     except ValueError as e:
         raise DrcUnavailable(f"kicad-cli wrote a DRC report that could not be read ({e})")
 
 
-# KiCad stops listing violations of one kind at this many (seen in 9.0.1; it can overshoot a little)
+# KiCad 9.0.1 stops listing violations of one kind at this many (it can overshoot a little)
 REPORT_CAP = 199
 REPORT_CAPS = {"clearance": 499}
+CAPS_KNOWN_FOR = "9.0.1"
+
+
+def report_cap(kind: str) -> int:
+    """A list this long may have been cut short by the KiCad installed here. Another version than the one we
+    know is asked: it checks a board with more faults than it lists, once."""
+    known = REPORT_CAPS.get(kind, REPORT_CAP)
+    cli = kicad_cli()
+    if not cli or _version(cli, os.path.getmtime(cli)) == CAPS_KNOWN_FOR:
+        return known
+    seen = _longest_lists(cli, os.path.getmtime(cli))["clearance" if kind == "clearance" else "track_width"]
+    return known if seen >= known else int(0.9 * seen)  # it can overshoot, so its limit may be a little lower
+
+
+@lru_cache(maxsize=4)
+def _longest_lists(cli: str, mtime: float) -> dict[str, int]:
+    """How many of 600 faults of a kind this KiCad lists. Raises ``DrcUnavailable`` when it cannot be told."""
+    pairs = "\n".join(f'(segment (start 0 {k}) (end 5 {k}) (width 0.2) (layer "F.Cu") (net 1) (uuid "{uuid.uuid4()}"))\n'
+                      f'(segment (start 0 {k + 0.25}) (end 5 {k + 0.25}) (width 0.2) (layer "F.Cu") (net 2) (uuid "{uuid.uuid4()}"))' for k in range(600))
+    with tempfile.TemporaryDirectory(prefix="emc-caps-") as d, kicad_run.label("how many faults of a kind this KiCad lists"):
+        pcb = Path(d) / "caps.kicad_pcb"
+        pcb.write_text('(kicad_pcb (version 20241229) (generator "emc_advisor") (general (thickness 1.6))\n(layers (0 "F.Cu" signal) (2 "B.Cu" signal) (25 "Edge.Cuts" user))\n'
+                       f'(setup (pad_to_mask_clearance 0))\n(net 0 "")\n(net 1 "a")\n(net 2 "b")\n{pairs}\n)\n')
+        pcb.with_suffix(".kicad_dru").write_text('(version 1)\n(rule "w" (severity error) (constraint track_width (min 0.5mm)))\n(rule "c" (severity error) (constraint clearance (min 0.2mm)))\n')
+        found = Counter(v.get("type") for v in run_drc(pcb).get("violations", []))
+    if not found["track_width"] or not found["clearance"]:
+        raise DrcUnavailable("it could not be told how many faults of a kind this KiCad lists, so a new one could go unseen. Nothing is marked as passed")
+    return {k: found[k] for k in ("track_width", "clearance")}
+
+
 # kinds that added vias, short tracks and reshaped pours cannot cause: a full list of them hides nothing
 NOT_OURS = {"courtyards_overlap", "malformed_courtyard", "missing_courtyard", "npth_inside_courtyard", "pth_inside_courtyard", "duplicate_footprints",
             "extra_footprint", "missing_footprint", "footprint", "footprint_filters_mismatch", "footprint_symbol_mismatch", "footprint_type_mismatch",
@@ -158,6 +192,15 @@ def rules_key(board_path: Path) -> str:
     return hashlib.sha1(raw + b"|" + (dru.read_bytes() if dru.exists() else b"")).hexdigest()[:16]
 
 
+def _severities(board_path: Path) -> dict | None:
+    """The project's severity per kind of violation. None if the project does not say."""
+    try:
+        got = json.loads(board_path.with_suffix(".kicad_pro").read_text())["board"]["design_settings"]["rule_severities"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return got if isinstance(got, dict) and got else None
+
+
 def _run_project(board_path: Path, text: str, allow_cut: bool, root: list | None = None) -> dict:
     """KiCad's DRC on a temporary copy of the board, with the project's rules."""
     from .project_rules import problem
@@ -178,15 +221,19 @@ def _run_project(board_path: Path, text: str, allow_cut: bool, root: list | None
         report = run_drc(dst)
     raw = {k: report.get(k, []) for k in ("violations", "unconnected_items")}
     counts = Counter(v.get("type") for vs in raw.values() for v in vs)
-    cut = {t for t, n in counts.items() if n >= REPORT_CAPS.get(t, REPORT_CAP) and t not in NOT_OURS}
+    cut = {t for t, n in counts.items() if t not in NOT_OURS and n >= report_cap(t)}
     fired = any(v.get("type") == "track_width" and any(i.get("uuid") == sentinel for i in v.get("items", [])) for v in raw["violations"])
     if not fired and "track_width" not in cut:
         raise DrcUnavailable("KiCad did not apply the project's design rules (is the .kicad_dru valid?); "
                              "the DRC result cannot be trusted, so nothing is marked as passed")
     for k, vs in raw.items():
         report[k] = [v for v in vs if not any(i.get("uuid") == sentinel for i in v.get("items", []))]
-    # a kind that is only ever a warning here cannot reject anything, listed or not
-    errors = {t for t in cut if "(severity error)" in rules or any(v.get("type") == t and v.get("severity") == "error" for vs in raw.values() for v in vs)}
+    # a kind that is only ever a warning here cannot reject anything, listed or not. A custom rule can turn an error into
+    # a warning for some items, though: those may fill the list and leave a real error of the same kind unlisted
+    own = _severities(board_path) if re.search(r"\(\s*severity\b", rules) else {}
+    to_error = re.search(r"\(\s*severity\s+\"?error\b", rules)
+    errors = {t for t in cut if to_error or (own is None or own and own.get(t, "error") == "error")
+              or any(v.get("type") == t and v.get("severity") == "error" for vs in raw.values() for v in vs)}
     if errors and not allow_cut:
         raise DrcUnavailable("the check against the project's rules could not run: the board already breaks them in so many places that KiCad stops listing them "
                              f"({', '.join(sorted(t.replace('_', ' ') for t in errors))}), so a new problem could go unseen. Nothing is marked as passed.")
@@ -261,7 +308,7 @@ def baseline(board_path: Path, build: str | None = None) -> list[dict]:
 
 
 def _verdict(build) -> dict:
-    return {"ok": True, "errors": [], "warnings": [], "notes": [], "project": "passed", "fab": "passed" if build else None}
+    return {"ok": True, "errors": [], "warnings": [], "warned": {}, "notes": [], "project": "passed", "fab": "passed" if build else None}
 
 
 def _add(r: dict, item: dict) -> None:
@@ -269,6 +316,8 @@ def _add(r: dict, item: dict) -> None:
     from .fab_rules import classify
 
     kind, msg = classify(item), f"{item.get('type')}: {item.get('description')}"
+    if kind == "project_warning":  # counted before the same words are folded into one
+        r["warned"][item.get("type")] = r["warned"].get(item.get("type"), 0) + 1
     if msg in r["errors"] or msg in r["warnings"]:
         return
     r["notes"].append({"kind": kind, "text": str(item.get("description"))})
@@ -327,7 +376,7 @@ def _judge(report: dict, board_path: Path, vias, tracks, zones, moves, owner: di
     removed = {z.key: [Polygon(r).buffer(0.5) for r in z.removed if len(r) >= 3] for z in zones}
     items = [i for i in report.get("violations", []) + report.get("unconnected_items", []) if not i.get("excluded")]
     new, unnamed = set(), set()
-    if zones or moves or any(i.get("severity") == "error" and not any(x.get("uuid") in by_uuid for x in i.get("items", [])) for i in items):
+    if zones or moves or any((i.get("severity") == "error" or not i.get("fab")) and i.get("type") not in NOT_OURS and not any(x.get("uuid") in by_uuid for x in i.get("items", [])) for i in items):
         before = baseline(board_path, build)
         new = {id(i) for i in new_items(items, before)}
         # KiCad names other pairs of an open net from run to run: there only a higher count is new
@@ -338,7 +387,9 @@ def _judge(report: dict, board_path: Path, vias, tracks, zones, moves, owner: di
         for i in before:
             had[_what(i)] = min(had.get(_what(i), math.inf), _margin(i))
         fresh = lambda i: _margin(i) < had.get(_what(i), math.inf) - DRC_TOL  # noqa: E731
-        unnamed = {id(i) for i in items if id(i) in new and fresh(i) and i.get("severity") == "error" and i.get("type") not in NOT_OURS
+        unnamed = {id(i) for i in items if id(i) in new and fresh(i) and i.get("type") not in NOT_OURS
+                   # where KiCad cut the list of a warning short, which ones it lists can change by itself
+                   and (i.get("severity") == "error" or not i.get("fab") and i.get("type") not in report.get("cut_warnings", []))
                    and (i.get("type") != "unconnected_items" or opens[_nets(i)] > 0)}
     for item in items:
         uu = [i.get("uuid") for i in item.get("items", [])]
@@ -360,11 +411,24 @@ def _judge(report: dict, board_path: Path, vias, tracks, zones, moves, owner: di
             _add(result[key], item)
     for r in result.values():
         for t in report.get("cut_warnings", []):
-            r["warnings"].append(f"{t}: KiCad stopped listing these warnings at {REPORT_CAPS.get(t, REPORT_CAP)}, so there may be more")
-            r["notes"].append({"kind": "cut_note", "text": f"KiCad stopped listing {t.replace('_', ' ')} warnings at {REPORT_CAPS.get(t, REPORT_CAP)}, so there may be more"})
+            r["warnings"].append(f"{t}: KiCad stopped listing these warnings at {report_cap(t)}, so there may be more")
+            r["notes"].append({"kind": "cut_note", "text": f"KiCad stopped listing {t.replace('_', ' ')} warnings at {report_cap(t)}, so there may be more"})
         if build and not (report.get("fab") or {}).get("notes_ran", True):
             r["notes"].append({"kind": "notes_missing", "text": "Cost notes, recommendations and unclear rules could not be checked; the fab's hard limits were."})
     return result
+
+
+# KiCad's names for the warnings that new copper can cause, in plain words
+_WARNING_WORDS = {"silk_over_copper": "silkscreen", "starved_thermal": "thermal spoke", "isolated_copper": "isolated copper", "via_dangling": "dangling via",
+                  "track_dangling": "dangling track", "solder_mask_bridge": "solder mask", "unconnected_items": "open connection"}
+
+
+def warning_line(verdicts) -> str:
+    """What passed fixes add to the project's own warnings, in one line: "5 new silkscreen warnings". "" if nothing."""
+    total: Counter = Counter()
+    for v in verdicts:
+        total.update(v.get("warned") or {})
+    return ", ".join(f"{n} new {_WARNING_WORDS.get(t, str(t).replace('_', ' '))} warning{'s' if n != 1 else ''}" for t, n in total.most_common())
 
 
 def _nets(item: dict) -> tuple:
