@@ -1,0 +1,339 @@
+"""'Show me in KiCad': select a finding's items in the running PCB editor over the IPC API.
+
+Needs KiCad 9+ with Preferences > Plugins > "Enable KiCad API" switched on and the
+board open in the PCB editor. Selecting and zooming (via the zoomFitSelection tool
+action) were confirmed on KiCad 9.0.1, which lacks GetItemsById: items are found by
+listing them instead.
+"""
+
+from __future__ import annotations
+
+import time
+from pathlib import Path
+
+ZOOM_ACTIONS = ("common.Control.zoomFitSelection",)
+
+
+class KiCadUnavailable(RuntimeError):
+    pass
+
+
+def _connect(timeout_ms: int = 1500):
+    try:
+        from kipy import KiCad
+        from kipy.errors import ApiError  # noqa: F401
+    except ImportError as e:  # pragma: no cover
+        raise KiCadUnavailable("kicad-python is not installed in this environment") from e
+    try:
+        kicad = KiCad(client_name="emc-advisor", timeout_ms=timeout_ms)
+        kicad.ping()
+        return kicad
+    except Exception as e:
+        raise KiCadUnavailable(
+            "Could not reach KiCad. Open the board in the PCB editor and enable "
+            "Preferences > Plugins > Enable KiCad API, then try again."
+        ) from e
+
+
+def _doc_path(b) -> str | None:
+    try:
+        proj = b._doc.project.path
+        return str(Path(proj) / b.name) if proj else None
+    except Exception:
+        return None
+
+
+def status(board_path: str | None) -> dict:
+    try:
+        kicad = _connect()
+    except KiCadUnavailable as e:
+        return {"connected": False, "message": str(e)}
+    out = {"connected": True, "version": str(kicad.get_version())}
+    try:
+        b = kicad.get_board()
+        out["open_board"] = b.name
+        out["open_path"] = _doc_path(b)
+        if board_path:
+            if out["open_path"]:
+                out["same_board"] = Path(out["open_path"]).resolve() == Path(board_path).resolve()
+            else:
+                out["same_board"] = Path(board_path).name == b.name
+    except Exception as e:
+        out["open_board"] = None
+        out["message"] = f"KiCad is running but no board is open in the PCB editor ({type(e).__name__})."
+    return out
+
+
+BUSY_WAIT_S = 8.0
+
+
+def _patient(call, what: str):
+    """Run a KiCad call, waiting out "KiCad is busy" (it says so while a dialog or an interactive
+    tool is open, or while it is still loading) for up to BUSY_WAIT_S."""
+    def run():
+        t0 = time.monotonic()
+        while True:
+            try:
+                return call()
+            except Exception as e:
+                if "busy" not in str(e).lower() or time.monotonic() - t0 > BUSY_WAIT_S:
+                    if "busy" in str(e).lower():
+                        raise KiCadUnavailable(
+                            f"KiCad stayed busy for {BUSY_WAIT_S:.0f} s and could not {what}. In the PCB editor press Esc "
+                            "(a zone or item selected with its edit handles, or a running tool, blocks KiCad's API), close any "
+                            "open dialog, and try again. If the PCB editor window is closed, open it from the project window: "
+                            "KiCad keeps the board loaded there.") from e
+                    raise
+                time.sleep(0.4)
+    return run
+
+
+def reload_hook(board_path: str):
+    """When KiCad's PCB editor has exactly this board open, return (save, reload) callables;
+    otherwise None. Save is what Ctrl+S does; reload is File > Revert (reads the file again).
+    Both wait while KiCad is busy and allow a large board 60 s."""
+    try:
+        kicad = _connect(timeout_ms=60000)
+        b = kicad.get_board()
+    except Exception:
+        return None
+    p = _doc_path(b)
+    if not p or Path(p).resolve() != Path(board_path).resolve():
+        return None
+    return _patient(b.save, "save the board"), _patient(b.revert, "reload the board")
+
+
+def refill(board_path: str) -> dict:
+    """Have KiCad refill every zone of this board and save it, so the file on disk has current
+    fills (kicad-cli 9.0 cannot refill). Only when KiCad has exactly this board open."""
+    try:
+        kicad = _connect(timeout_ms=60000)
+        b = kicad.get_board()
+    except Exception as e:
+        return {"ok": False, "reason": f"KiCad is not reachable ({e})"}
+    p = _doc_path(b)
+    if not p or Path(p).resolve() != Path(board_path).resolve():
+        return {"ok": False, "reason": "KiCad does not have this board open"}
+    try:
+        _patient(b.save, "save the board")()  # keep what you have in KiCad; the refill then starts from the same board
+        _patient(lambda: b.refill_zones(block=True, max_poll_seconds=120), "refill the zones")()
+        _patient(b.save, "save the board")()
+    except Exception as e:
+        msg = str(e)
+        if "busy" in msg.lower():
+            msg = "KiCad is busy: press Esc in the PCB editor (a selected zone or a running tool blocks it) or close the open dialog, then try again"
+        return {"ok": False, "reason": msg}
+    return {"ok": True}
+
+
+def _find_items(board, ids, wanted: set[str]) -> list:
+    """Items by uuid. KiCad 9.0.1 has no GetItemsById handler, so fall back to listing."""
+    try:
+        return list(board.get_items_by_id(ids))
+    except Exception:
+        pass
+    found = []
+    for getter in ("get_vias", "get_tracks", "get_footprints", "get_zones", "get_pads", "get_shapes"):
+        try:
+            for it in getattr(board, getter)():
+                if it.id.value in wanted:
+                    found.append(it)
+        except Exception:
+            continue
+    return found
+
+
+def select(board_path: str, uuids: list[str], zoom: bool = True) -> dict:
+    from kipy.proto.common.types import KIID
+
+    kicad = _connect()
+    try:
+        board = kicad.get_board()
+    except Exception as e:
+        raise KiCadUnavailable("KiCad is running but no board is open in the PCB editor.") from e
+    if Path(board_path).name != board.name:
+        raise KiCadUnavailable(f"KiCad has '{board.name}' open, not '{Path(board_path).name}'.")
+    ids = []
+    for u in uuids:
+        k = KIID()
+        k.value = u
+        ids.append(k)
+    items = _find_items(board, ids, set(uuids)) if ids else []
+    board.clear_selection()
+    if items:
+        board.add_to_selection(items)
+    zoomed = False
+    if zoom and items:
+        for action in ZOOM_ACTIONS:
+            try:
+                kicad.run_action(action)
+                zoomed = True
+                break
+            except Exception:
+                continue
+    return {"selected": len(items), "requested": len(set(uuids)), "zoomed": zoomed}
+
+
+GUIDE_LAYER = "BL_Cmts_User"  # User.Comments: never fabricated
+
+
+def bring_to_front() -> bool:
+    """Bring KiCad's windows forward (no Accessibility permission needed)."""
+    import subprocess
+
+    try:
+        subprocess.run(["osascript", "-e", 'tell application id "org.kicad.kicad" to activate'],
+                       capture_output=True, timeout=5)
+        return True
+    except Exception:
+        return False
+
+
+def _ids(uuids):
+    from kipy.proto.common.types import KIID
+
+    out = []
+    for u in uuids:
+        k = KIID()
+        k.value = u
+        out.append(k)
+    return out
+
+
+def clear_guides(board_path: str, guide_ids: list[str]) -> int:
+    """Remove guide lines this advisor drew in KiCad earlier (by uuid). Returns how many went."""
+    if not guide_ids:
+        return 0
+    board = _board_for(board_path)
+    items = _find_items(board, _ids(guide_ids), set(guide_ids))
+    if not items:
+        return 0
+    c = board.begin_commit()
+    board.remove_items(items)
+    board.push_commit(c, "EMC advisor: remove reroute guide")
+    return len(items)
+
+
+def _board_for(board_path: str):
+    kicad = _connect(timeout_ms=60000)
+    try:
+        board = kicad.get_board()
+    except Exception as e:
+        raise KiCadUnavailable("KiCad is running but no board is open in the PCB editor.") from e
+    p = _doc_path(board)
+    if (p and Path(p).resolve() != Path(board_path).resolve()) or (not p and Path(board_path).name != board.name):
+        raise KiCadUnavailable(f"KiCad has '{board.name}' open, not '{Path(board_path).name}'.")
+    return board
+
+
+HIGHLIGHT_ACTIONS = ("pcbnew.EditorControl.highlightNetSelection",)
+CLEAR_HIGHLIGHT_ACTIONS = ("pcbnew.EditorControl.clearHighlight",)
+
+
+def _layer_id(name: str):
+    from kipy.proto.board import board_types_pb2 as bt
+
+    special = {"User.Comments": "BL_Cmts_User", "Edge.Cuts": "BL_Edge_Cuts", "User.Drawings": "BL_Dwgs_User"}
+    return getattr(bt.BoardLayer, special.get(name) or "BL_" + name.replace(".", "_"))
+
+
+def _run(kicad, actions) -> bool:
+    for action in actions:
+        try:
+            kicad.run_action(action)
+            return True
+        except Exception:
+            continue
+    return False
+
+
+def restore_view(board_path: str, layers: list[int] | None) -> dict:
+    """Undo what a hand-off did to KiCad's view: the layers it showed and the net it highlighted."""
+    kicad = _connect(timeout_ms=60000)
+    board = _patient(lambda: _board_for(board_path), "find the board")()
+    if layers:
+        board.set_visible_layers(layers)
+    return {"layers": bool(layers), "highlight_cleared": _run(kicad, CLEAR_HIGHLIGHT_ACTIONS)}
+
+
+def handoff(board_path: str, rip: list[str], focus: list[str], guide_rings: list[list], layer: str | None,
+            label: str, view_layers: list[str] | None = None) -> dict:
+    """Hand a reroute to KiCad: draw the guide (outlines of the plane gaps to route around) on
+    User.Comments, take up the ``rip`` segments (one commit: Ctrl+Z in KiCad puts them back),
+    make ``layer`` the active layer, zoom to the spot and bring KiCad forward."""
+    from kipy.board_types import BoardSegment
+    from kipy.geometry import Vector2
+    from kipy.proto.board import board_types_pb2 as bt
+
+    kicad = _connect(timeout_ms=60000)
+    board = _patient(lambda: _board_for(board_path), "find the board")()
+    guide = []
+    for ring in guide_rings:
+        for (x0, y0), (x1, y1) in zip(ring, ring[1:]):
+            s = BoardSegment()
+            s.layer = getattr(bt.BoardLayer, GUIDE_LAYER)
+            s.start = Vector2.from_xy_mm(x0, y0)
+            s.end = Vector2.from_xy_mm(x1, y1)
+            try:
+                s.attributes.stroke.width = int(0.12e6)
+            except Exception:
+                pass
+            guide.append(s)
+    made = []
+    if guide:
+        c = board.begin_commit()
+        made = board.create_items(guide)
+        board.push_commit(c, f"EMC advisor: reroute guide for {label}")
+    ripped = 0
+    focus_items = _find_items(board, _ids(focus), set(focus)) if focus else []
+    # show only what the reroute needs: the trace's layer(s), the planes it returns on, the guide
+    shown_before, shown = None, []
+    if view_layers:
+        try:
+            shown_before = [int(l) for l in board.get_visible_layers()]
+            want = []
+            for n in [*view_layers, "User.Comments", "Edge.Cuts"]:
+                try:
+                    lid = int(_layer_id(n))
+                except AttributeError:
+                    continue
+                if lid not in want:
+                    want.append(lid)
+            board.set_visible_layers(want)
+            shown = [n for n in dict.fromkeys([*view_layers, "User.Comments", "Edge.Cuts"])]
+        except Exception:
+            shown_before = None
+    # highlight the net (before taking anything up: KiCad highlights by net, so it stays lit)
+    highlighted = False
+    if focus_items:
+        board.clear_selection()
+        board.add_to_selection(focus_items)
+        highlighted = _run(kicad, HIGHLIGHT_ACTIONS)
+        board.clear_selection()
+    if rip:
+        items = _find_items(board, _ids(rip), set(rip))
+        if items:
+            c = board.begin_commit()
+            board.remove_items(items)
+            board.push_commit(c, f"EMC advisor: take up {label} to reroute")
+            ripped = len(items)
+    if layer:
+        try:
+            board.set_active_layer(_layer_id(layer))
+        except Exception:
+            pass
+    # zoom: select what frames the spot (what is left of the trace, and the guide), zoom, then let go
+    board.clear_selection()
+    frame = [*made, *focus_items] or made
+    if frame:
+        board.add_to_selection(frame)
+        for action in ZOOM_ACTIONS:
+            try:
+                kicad.run_action(action)
+                break
+            except Exception:
+                continue
+        board.clear_selection()
+    bring_to_front()
+    return {"guide_ids": [str(m.id.value) for m in made], "ripped": ripped, "guide_lines": len(made),
+            "shown_before": shown_before, "shown": shown, "highlighted": highlighted}

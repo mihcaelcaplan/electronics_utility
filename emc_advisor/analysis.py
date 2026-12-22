@@ -1,0 +1,560 @@
+"""Run a full analysis of one board and package the results for the web view."""
+
+from __future__ import annotations
+
+import hashlib
+import re
+import time
+import traceback
+from pathlib import Path
+
+from shapely import STRtree
+from shapely.geometry import LineString, Point
+from shapely.ops import unary_union
+
+from .board import Board, format_warning, load_board, net_bridges, via_layers
+from .checks import ALL_CHECKS, cable_connectors
+from .drc import newer_than_cli
+from .fixes import plan_fixes
+from .findings import Context, Finding, list_summary, rank
+from .presets import presets_for
+from .project import Setup, load_setup, sidecar_path
+from .roles import (FAST_ROLES, antenna_tracks, apply_user_roles, connector_candidates, infer_roles, is_ic, isolation_domains, part_kind,
+                    reference_nets)
+from .stackup import analyse_stackup, infer_planes, reference_layers
+
+
+def file_fingerprint(path: Path, data: bytes | None = None) -> dict:
+    """``data``: the file's bytes, if already read, so that the fingerprint is that of what was read."""
+    st = path.stat()
+    if data is None:
+        data = path.read_bytes()
+    return {"mtime": st.st_mtime, "size": len(data), "sha1": hashlib.sha1(data).hexdigest()[:16]}
+
+
+def resolve_board_path(path: str | Path) -> Path:
+    """Accept a .kicad_pcb, a .kicad_pro, or a project directory."""
+    p = Path(path).expanduser().resolve()
+    if p.is_dir():
+        # the advisor's own batch copy (<board>-emc) sits next to the board: never pick it over the board
+        mine = lambda f: f.stem.endswith("-emc")  # noqa: E731
+        pcbs = sorted((f for f in p.glob("*.kicad_pcb") if not mine(f))) or sorted(p.glob("*.kicad_pcb"))
+        pro = sorted(p.glob("*.kicad_pro"), key=lambda f: (mine(f), f.name))
+        if pro and (p / (pro[0].stem + ".kicad_pcb")).exists():
+            return p / (pro[0].stem + ".kicad_pcb")
+        if len(pcbs) == 1:
+            return pcbs[0]
+        raise FileNotFoundError(f"no unique .kicad_pcb in {p}")
+    if p.suffix == ".kicad_pro":
+        p = p.with_suffix(".kicad_pcb")
+    if p.suffix != ".kicad_pcb" or not p.exists():
+        raise FileNotFoundError(f"not a KiCad board: {p}")
+    return p
+
+
+def _setup_summary(board: Board, setup: Setup, roles: dict, guesses: dict, stack, connectors: list[dict]) -> dict:
+    """What the setup flow shows: guesses, user choices and how much is left to review."""
+    review = [n for n, r in roles.items() if r.role != "ground" or r.source != "name"]
+    roles_left = sum(1 for n in review if n not in setup.roles)
+    conn_left = sum(1 for c in connectors if not c["confirmed"])
+    stack_needs = stack.status != "confirmed"
+    return {
+        "sidecar": str(sidecar_path(board.path)),
+        "saved": sidecar_path(board.path).exists(),
+        "guesses": guesses,
+        "presets": presets_for(len(board.copper_layers)),
+        "connectors": connectors,
+        "enclosure": setup.enclosure,
+        "edge_ns": setup.edge_ns,
+        "confirmed": setup.confirmed,
+        "stackup_choice": setup.stackup,
+        "progress": {
+            "roles_left": roles_left,
+            "roles_total": len(review),
+            "stackup_needed": stack_needs,
+            "connectors_left": conn_left,
+            "enclosure_needed": setup.enclosure == "unknown",
+            "done": roles_left == 0 and not stack_needs and conn_left == 0 and setup.enclosure != "unknown",
+        },
+        "orphans": sorted(n for n in setup.roles if n not in roles),
+    }
+
+
+def _finding_out(f: Finding, plans: dict, setup: Setup, skipped: set[str], held: set[str] = frozenset()) -> dict:
+    d = f.to_dict()
+    if f.id in held:
+        d["fix"] += " Possible isolation here: no automatic fix is offered, and nothing should be added across the gap until you have confirmed it."
+    plan = plans.get(f.id)
+    d["preview"] = plan.to_dict() if plan is not None and not plan.empty else None
+    if plan is not None and not plan.empty:
+        d["fix_kind"] = "preview"
+    elif plan is not None:
+        d["fix"] += " No legal spot was found for one automatically: " + "; ".join(sorted({u["reason"] for u in plan.unplaced}))[:300]
+    if f.id in setup.waivers:
+        d["decision"], d["waiver"] = "waived", setup.waivers[f.id]
+    elif f.id in setup.accepted:
+        d["decision"] = "accepted"
+    elif f.id in skipped:
+        d["decision"] = "skipped"
+    else:
+        d["decision"] = None
+    return d
+
+
+def batch_summary(setup: Setup, findings: list[dict]) -> dict:
+    """The accepted batch, from analysed findings (dicts with their ``preview``)."""
+    by_id = {f["id"]: f for f in findings}
+    items, stale = [], []
+    for fid in setup.accepted:
+        f = by_id.get(fid)
+        p = f and f.get("preview")
+        if not p:
+            stale.append(fid)  # finding gone (fixed in KiCad?) or no fix fits any more
+            continue
+        items.append({"finding_id": fid, "title": f["title"], "vias": len(p["vias"]), "tracks": len(p["tracks"]),
+                      "zones": len(p["variants"][p["chosen"]]["edits"]) if p["variants"] else 0,
+                      "variant": p["variants"][p["chosen"]]["label"] if p["variants"] else None, "drc": p["drc"],
+                      "before": p["before"], "after": p["after"], "unit": p["unit"]})
+    return {
+        "items": items,
+        "stale": stale,
+        "vias": sum(i["vias"] for i in items),
+        "tracks": sum(i["tracks"] for i in items),
+        "zones": sum(i["zones"] for i in items),
+        "ready": bool(items) and all(i["drc"] == "passed" for i in items),
+        "history": setup.batches[-10:],
+    }
+
+
+def build_context(board: Board, setup: Setup):
+    """The analysis context for a board and its confirmed setup."""
+    roles = infer_roles(board)
+    guesses = {n: {"role": r.role, "confidence": r.confidence, "reason": r.reason} for n, r in roles.items()}
+    apply_user_roles(roles, setup.roles, setup.edge_ns)
+    stack = analyse_stackup(board, setup.stackup or None)
+    planes = infer_planes(board, roles)
+    connectors = []
+    for c in connector_candidates(board):
+        mark = setup.connectors.get(c["ref"])
+        connectors.append({**c, "kind": mark or c["guess"], "confirmed": mark is not None})
+    ctx = Context(board, roles, stack, planes, connectors, setup.enclosure)
+    # what counts as return copper, and what the checks and fixes should know about the board's wiring
+    ctx.return_nets, ctx.unknown_pours = reference_nets(board, roles)
+    ctx.bridges = net_bridges(board)
+    ctx.isolation = isolation_domains(board, roles)
+    ctx.antennas = antenna_tracks(board, roles)
+    if getattr(setup, "loops", None):  # switching loops the user confirmed, corrected or drew
+        from .loops import load_loops
+
+        ctx.user_loops = load_loops(setup.loops)
+    for net, tracks in ctx.antennas.items():  # the radiating copper has no plane on purpose; the feed stays
+        ids = {id(t) for t in tracks}
+        ctx.tracks_by_net[net] = [t for t in ctx.tracks_by_net[net] if id(t) not in ids]
+    return ctx, guesses, stack, planes, connectors
+
+
+# Checks that read the fill of the ground and power planes; without it their findings mean nothing.
+PLANE_CHECKS = {"return_gap": "traces over plane gaps", "return_via": "layer changes without a return via", "stitching": "ground stitching"}
+UNFILLED_MIN_MM2 = 20.0  # smaller leftovers are normal: a zone squeezed out by its neighbours
+UNFILLED_MIN_SHARE = 0.2
+
+
+def unfilled_zones(board: Board) -> list[tuple]:
+    """[(zone, layer, area)] for copper zones with no fill on a layer where they should have some.
+
+    ``area`` is the outline less what other zones there may rightly take (higher-priority outlines,
+    keepouts and existing fill). A zone left with little room is not reported, and neither is one that
+    no pad or via of its net touches: KiCad removes such islands, so its empty fill is real."""
+    out = []
+    any_fill = any(any(z.fills.values()) for z in board.zones if not z.keepout)
+
+    def connected(z, layer) -> bool:
+        spots = [p.poly for p in board.pads if p.net == z.net and layer in p.layers]
+        spots += [Point(v.at) for v in board.vias if v.net == z.net and layer in via_layers(board, v)]
+        outline = z.outline.buffer(0)
+        return any(outline.intersects(g) for g in spots)
+
+    for z in board.zones:
+        if z.keepout or not z.net or z.outline is None:
+            continue
+        for layer in z.layers:
+            if z.fills.get(layer):
+                continue
+            taken = [o.outline.buffer(0) for o in board.zones if o is not z and layer in o.layers and o.outline is not None
+                     and o.net != z.net and (o.keepout or o.priority > z.priority)]
+            taken += [p for o in board.zones if o is not z for p in o.fills.get(layer, [])]
+            want = z.outline.buffer(0)
+            if board.outline is not None:
+                want = want.intersection(board.outline)
+            free = want.difference(unary_union(taken)) if taken else want
+            if free.area >= max(UNFILLED_MIN_MM2, UNFILLED_MIN_SHARE * want.area) and (not any_fill or connected(z, layer)):
+                out.append((z, layer, free))
+    return out
+
+
+def _layers_text(layers) -> str:
+    layers = list(layers)
+    return layers[0] if len(layers) == 1 else ", ".join(layers[:-1]) + " and " + layers[-1]
+
+
+def _fill_check(ctx: Context):
+    """What missing zone fills do to this run: (missing reference copper per layer, no reference
+    fill at all, warning or None)."""
+    board = ctx.board
+    empty = unfilled_zones(board)
+    if not empty:
+        return {}, False, None
+    missing: dict[str, list] = {}
+    for z, layer, area in empty:
+        if z.net in ctx.return_nets:
+            missing.setdefault(layer, []).append(area)
+    ref_missing = {l: unary_union(missing[l]) for l in board.copper_layers if l in missing}
+    any_ref = any(z.net in ctx.return_nets and any(z.fills.values()) for z in board.zones if not z.keepout)
+    any_fill = any(any(z.fills.values()) for z in board.zones if not z.keepout)
+    n = len({id(z) for z, _, _ in empty})
+    zones = f"{n} copper zone{'s' if n != 1 else ''}"
+    nets = sorted({ctx.name(z.net) for z, _, _ in empty})
+    names = ", ".join(nets[:4]) + (f" and {len(nets) - 4} more" if len(nets) > 4 else "")
+    if ref_missing and not any_ref:
+        severity = "error"
+        msg = ("No copper zone on this board is filled" if not any_fill else "No ground or power zone on this board is filled") + (
+            f" ({names}), so the reference planes are unknown. Not checked: {', '.join(PLANE_CHECKS.values())}.")
+    elif ref_missing:
+        severity = "warning"
+        msg = f"{zones} ({names}) have no fill; ground or power copper is missing on {_layers_text(ref_missing)}." if n > 1 else (
+            f"{zones} ({names}) has no fill; ground or power copper is missing on {_layers_text(ref_missing)}.")
+    else:
+        severity = "info"
+        layers = [l for l in board.copper_layers if any(l == x for _, x, _ in empty)]
+        msg = f"{zones} ({names}) {'have' if n > 1 else 'has'} no fill on {_layers_text(layers)}. Areas measured on {'those nets' if n > 1 else 'that net'} are too small."
+    sw = sorted({ctx.name(z.net) for z, _, _ in empty if ctx.role(z.net) == "switch_node"})
+    if sw and severity != "info":
+        msg += f" The copper area of switch node {', '.join(sw[:3])} is measured too small."
+    return ref_missing, bool(ref_missing) and not any_ref, {
+        "code": "zones_unfilled",
+        "severity": severity,
+        "message": msg,
+        "action": "In KiCad's PCB editor press B to fill all zones, then save. If a zone stays empty, reshape or delete it.",
+    }
+
+
+def _needs_missing_copper(ctx: Context, f: Finding, missing: dict) -> bool:
+    """Does a plane-dependent finding rest on copper that is only missing because a zone is unfilled?
+    True when one of its nets runs (or has a via) where that copper should be on a neighbouring layer."""
+    if f.check not in ("return_gap", "return_via") and not (f.check == "edge_decap" and f.key.startswith("edge:")):
+        return False
+    under = {layer: [missing[r] for r in reference_layers(ctx.board, layer) if r in missing] for layer in ctx.board.copper_layers}
+    for net in f.nets:
+        for t in ctx.tracks_by_net.get(net, []):
+            if f.check == "edge_decap" and ctx.reference_copper(t.layer).is_empty:
+                continue  # only the board edge was measured there
+            if any(g.intersects(t.line) for g in under.get(t.layer, [])):
+                return True
+    return False
+
+
+# ---- coverage: what this run could not check ------------------------------------------
+
+UNKNOWN_POUR_MIN_MM2 = 100.0  # own choice: smaller pours on unclassified nets are not worth a warning
+_CHECK_NAMES = {
+    "return_gap": "plane gaps", "hot_loop": "switching loops", "return_via": "return vias", "connector": "connectors",
+    "switch_node": "switch nodes", "edge": "board edge", "decoupling": "decoupling", "io_ground": "I/O grounds", "stitching": "ground stitching",
+}
+
+
+def _some(names, n: int = 4) -> str:
+    names = list(names)
+    return ", ".join(names[:n]) + (f" and {len(names) - n} more" if len(names) > n else "")
+
+
+def _converter_like(ctx: Context) -> list[str]:
+    """Parts that look like a switching converter or bridge although no net near them is a switch node:
+    an inductor between a supply and an IC or transistor, or two transistors that meet on one net."""
+    board, out = ctx.board, []
+    quiet = {"other", "analog"}  # RF chokes, clocks and rails are not candidates
+    actives: dict[str, set[str]] = {}
+    for fp in board.footprints:
+        if is_ic(fp) or part_kind(fp) == "Q":
+            for p in fp.pads:
+                if p.net:
+                    actives.setdefault(p.net, set()).add(fp.ref)
+    for fp in board.footprints:
+        if part_kind(fp) not in ("L", "T"):
+            continue
+        nets = {p.net for p in fp.pads if p.net}
+        if any(ctx.role(n) == "switch_node" for n in nets):
+            continue
+        hot = [n for n in nets if ctx.role(n) in quiet and actives.get(n)]
+        if hot and (part_kind(fp) == "T" or any(ctx.role(n) == "power" for n in nets)
+                    or any(len(ctx.pads_by_net.get(n, [])) >= 4 for n in nets - set(hot))):
+            out.append(fp.ref)
+    return sorted(out)
+
+
+def _transistor_loops(ctx: Context) -> list[str]:
+    """Switch nodes driven by separate transistors that no measured hot loop runs through. A bridge's loop
+    holds both its transistors: one through the gate driver and a single transistor is another loop."""
+    rings = [{p.footprint for p in l.get("ring") or []} for loops in (getattr(ctx, "hot_loops", None) or {}).values() for l in loops]
+    nodes: dict[str, set[str]] = {}
+    for fp in ctx.board.footprints:
+        if part_kind(fp) == "Q":
+            for p in fp.pads:
+                if ctx.role(p.net) == "switch_node":
+                    nodes.setdefault(p.net, set()).add(fp.ref)
+    return sorted(", ".join(sorted(refs)) for refs in nodes.values() if not any(len(refs & r) >= min(2, len(refs)) for r in rings))
+
+
+def _left_out(ctx: Context) -> dict[str, list[dict]]:
+    """What the checks themselves had to skip (``ctx.not_checked``), by check, without repeats."""
+    out: dict[str, list[dict]] = {}
+    for e in getattr(ctx, "not_checked", []):
+        rows = out.setdefault(e["check"], [])
+        if e not in rows:
+            rows.append(e)
+    return out
+
+
+def coverage(ctx: Context, no_planes: bool, missing: dict, failed: set[str]) -> tuple[dict, list[dict]]:
+    """({"complete": bool, "checks": [{"check", "name", "status", "why"}, ...]}, warnings).
+
+    ``status`` is "ran", "partial" (ran, but blind to something), "withheld" (not run, or nothing it could
+    measure) or "failed" (stopped with an error); ``why`` lists the reasons and is empty only for "ran".
+
+    Says which checks had nothing to work on, so that an empty findings list is not read as a clean board."""
+    board = ctx.board
+    checks = {k: {"status": "ran", "why": []} for k in _CHECK_NAMES}
+    warnings: list[dict] = []
+
+    def limit(names: str, status: str, why: str) -> None:
+        for n in names.split():
+            c = checks[n]
+            c["why"].append(why)
+            c["status"] = max(c["status"], status, key=("ran", "partial", "withheld", "failed").index)
+
+    def warn(code: str, severity: str, message: str, action: str) -> None:
+        warnings.append({"code": code, "severity": severity, "message": message, "action": action})
+
+    if no_planes:
+        limit("return_gap return_via stitching", "withheld", "no plane is filled")
+    elif missing:
+        limit("return_gap return_via stitching edge", "partial", f"zones are not filled on {_layers_text(missing)}")
+    for name in failed:
+        for k in ("edge", "decoupling") if name == "edge_decap" else (name,):
+            if k in checks:
+                limit(k, "failed", "the check stopped with an error")
+
+    if not ctx.ground_nets:
+        limit("hot_loop return_via decoupling io_ground stitching", "withheld", "no ground net")
+        limit("return_gap", "partial", "no ground net")
+        warn("no_ground", "error", "No ground net was found. Switching loops, return vias, decoupling, I/O grounds and ground stitching could not be checked.",
+             "Set the ground net's role in setup.")
+    if board.outline is None:
+        limit("edge", "partial", "no closed board outline")
+        warn("no_outline", "warning", "The board outline (Edge.Cuts) is missing or does not close, so distances to the board edge were not checked.",
+             "Close the outline in KiCad; its design rule check shows where it is open.")
+    poured = any(z.net in ctx.return_nets and any(z.fills.values()) for z in board.zones if not z.keepout)
+    if not poured and not no_planes:
+        limit("stitching", "withheld", "no ground or power pour")
+        limit("return_gap return_via edge", "partial", "no ground or power pour")
+        warn("no_reference_pour", "warning", "This board has no ground or power pour at all. Every trace lacks a return plane: that is one fault, "
+             "however many findings repeat it, and there is no plane edge, gap or stitching to check.",
+             "Add a ground pour, best on the layer next to the fast traces, and analyse again.")
+    ic_pads = [p for fp in board.footprints if is_ic(fp) for p in fp.pads if p.net]
+    unnamed = sum(1 for p in ic_pads if not p.pinfunction)
+    if ic_pads and unnamed > 0.5 * len(ic_pads):
+        limit("hot_loop switch_node decoupling", "partial", "most IC pins have no names in the file")
+        warn("no_pin_names", "warning", f"{unnamed} of {len(ic_pads)} IC pins have no pin name in this file. Converters, supply pins and clocks are then "
+             "recognised from net names only, so switching loops, switch nodes and decoupling may be missed.",
+             "Update the PCB from the schematic in KiCad to bring the pin names in, or set the roles in setup.")
+    if likely := _converter_like(ctx):
+        limit("hot_loop switch_node", "partial", f"possible converters without a known switch node ({_some(likely)})")
+        warn("no_switch_node", "warning", f"{_some(likely)} {'look' if len(likely) > 1 else 'looks'} like part of a switching converter or filter, but no switch node "
+             "was recognised there, so its loop and copper area were not checked.", "Set the role of the net between the inductor and the switch in setup.")
+    if loops := _transistor_loops(ctx):
+        text = "; ".join(loops[:4]) + (f" and {len(loops) - 4} more" if len(loops) > 4 else "")
+        limit("hot_loop", "partial", f"loops of separate transistors not measured ({text})")
+        warn("transistor_loops", "info", f"The switching loops of separate transistors are not measured: {text}.",
+             "Check by eye that each bridge has a capacitor close by, from its supply to its ground.")
+    for check, rows in _left_out(ctx).items():
+        if check not in checks:
+            continue
+        reasons: dict[str, list[str]] = {}
+        for e in rows:
+            reasons.setdefault(e["reason"].rstrip("."), []).append(e["ref"])
+        text = "; ".join(f"{_some(refs)}: {why}" for why, refs in list(reasons.items())[:3])
+        limit(check, "partial", text)
+        warn(f"{check}_not_checked", "info", f"Left out of the {_CHECK_NAMES[check]} check: {text}.", "Look at these by eye.")
+    if not any(r.role in FAST_ROLES for r in ctx.roles.values()):
+        limit("return_gap return_via connector edge", "partial", "no fast net was recognised")
+        warn("no_fast_nets", "warning", "No clock, RF, switching or fast digital net was recognised, so the checks on fast nets had nothing to look at.",
+             "Set the roles of the board's fastest nets in setup.")
+    big = {}
+    for z in board.zones:
+        if z.net in ctx.unknown_pours and not z.keepout:
+            big[z.net] = big.get(z.net, 0.0) + sum(p.area for ps in z.fills.values() for p in ps)
+    big = {n: a for n, a in big.items() if a >= UNKNOWN_POUR_MIN_MM2}
+    if big:
+        limit("return_gap return_via", "partial", "some pours may or may not be return planes")
+        text = _some([f"{ctx.name(n)} ({a:.0f} mm², {ctx.unknown_pours[n]})" for n, a in sorted(big.items(), key=lambda kv: -kv[1])], 3)
+        warn("unknown_reference", "info", f"Not counted as return planes: {text}. A gap reported over such a pour may not be one.",
+             "If a net listed here is a supply or ground, set its role in setup.")
+    if ctx.antennas:
+        limit("return_gap edge", "partial", "printed antennas are left out")
+        text = _some([f"{sum(t.length for t in ts):.0f} mm of {ctx.name(n)}" for n, ts in ctx.antennas.items()])
+        warn("antenna", "info", f"{text} is taken as a printed antenna, because no layer has copper under or over it. It is not checked for plane gaps or edge "
+             "distance; the rest of the net is.", "If this is not an antenna, the missing copper is a fault: add a plane under it.")
+    iso = ctx.isolation
+    if iso.status != "none":
+        ends = [" / ".join(ctx.name(n) for n in r) for r in iso.returns]
+        parts = [s.ref for s in iso.straddlers]
+        across = f" ({_some(parts)} {'sit' if len(parts) > 1 else 'sits'} across it)" if parts else ""
+        warn("possible_isolation", "warning", f"Possible isolation between {' and '.join(ends)}{across}. Automatic fixes near it are withheld; please confirm.",
+             "Treat every suggestion near this gap with care: add no copper, via or capacitor across it unless you know the circuits may be joined.")
+    out = {"complete": all(c["status"] == "ran" for c in checks.values()),
+           "checks": [{"check": k, "name": _CHECK_NAMES[k], **c} for k, c in checks.items()]}
+    return out, warnings
+
+
+ISOLATION_KEEP_MM = 8.0  # own choice, not a creepage figure: new copper this close to another domain is not proposed
+
+
+def _hold_isolated_fixes(ctx: Context, findings: list[Finding], plans: dict) -> set[str]:
+    """Drop automatic fixes that would work across or near a possible isolation gap. Returns the ids of
+    the findings affected, those that name nets of two domains included."""
+    iso = ctx.isolation
+    if iso.status == "none":
+        return set()
+    copper: list[list] = [[] for _ in iso.domains]
+    where = {n: i for i, d in enumerate(iso.domains) for n in d}
+    for p in ctx.board.pads:
+        if p.net in where:
+            copper[where[p.net]].append(p.poly)
+    for t in ctx.board.tracks:
+        if t.net in where:
+            copper[where[t.net]].append(t.line)
+    for z in ctx.board.zones:
+        if z.net in where:
+            copper[where[z.net]] += [g for ps in z.fills.values() for g in ps]
+    trees = [STRtree(c) if c else None for c in copper]
+    held = set()
+    for f in findings:
+        nets, spots = set(f.nets), []
+        plan = plans.get(f.id)
+        if plan is not None:
+            nets |= {v.net for v in plan.vias} | {t.net for t in plan.tracks}
+            spots = [(v.net, Point(v.at)) for v in plan.vias] + [(t.net, LineString([t.start, t.end])) for t in plan.tracks]
+        near = any(tree is not None and i != where.get(n) and tree.query(g, predicate="dwithin", distance=ISOLATION_KEEP_MM).size
+                   for n, g in spots for i, tree in enumerate(trees))
+        if near or iso.crosses(nets):
+            held.add(f.id)
+            plans.pop(f.id, None)
+    return held
+
+
+def analyse(
+    path: str | Path,
+    setup: Setup | None = None,
+    drc: dict | None = None,
+    skipped: set[str] | None = None,
+) -> tuple[Board, dict]:
+    """One full run. ``drc`` holds KiCad DRC verdicts per proposed via key (``{"ok", "errors",
+    "warnings"}``); proposals KiCad rejected are re-planned elsewhere, the rest are marked."""
+    drc = drc or {}
+    skipped = skipped or set()
+    t0 = time.perf_counter()
+    path = resolve_board_path(path)
+    mtime = path.stat().st_mtime  # before the read: a save in between then shows as a changed file
+    data = path.read_bytes()
+    fingerprint = {**file_fingerprint(path, data), "mtime": mtime}
+    board = load_board(path, data)
+    if setup is None:
+        setup = load_setup(path)
+    t_load = time.perf_counter()
+    ctx, guesses, stack, planes, connectors = build_context(board, setup)
+    roles = ctx.roles
+    t_ctx = time.perf_counter()
+
+    findings: list[Finding] = []
+    timings = {"load_s": round(t_load - t0, 3), "context_s": round(t_ctx - t_load, 3)}
+    errors = []
+    missing, no_planes, fill_warning = _fill_check(ctx)
+    warnings = [w for w in (format_warning(board), newer_than_cli(board.version), fill_warning) if w]
+    for check in ALL_CHECKS:
+        if no_planes and check.__name__.removeprefix("check_") in PLANE_CHECKS:
+            continue  # the warning says so
+        t = time.perf_counter()
+        try:
+            findings.extend(check(ctx))
+        except Exception as e:  # a broken check must not hide the others
+            errors.append({"check": check.__name__, "error": f"{type(e).__name__}: {e}", "trace": traceback.format_exc(limit=4)})
+        timings[check.__name__] = round(time.perf_counter() - t, 3)
+    if missing and not no_planes:
+        real = [f for f in findings if not _needs_missing_copper(ctx, f, missing)]
+        held = len(findings) - len(real)
+        findings = real
+        fill_warning["withheld"] = held
+        fill_warning["message"] += (
+            f" {held} finding{'s that depend' if held != 1 else ' that depends'} on that copper {'are' if held != 1 else 'is'} left out until it is filled."
+            if held else " No finding depends on that copper.")
+    cover, cover_warnings = coverage(ctx, no_planes, missing, {e["check"].removeprefix("check_") for e in errors})
+    warnings += cover_warnings
+    waived = set(setup.waivers)
+    rank([f for f in findings if f.id not in waived], setup.enclosure)
+    for f in findings:
+        if f.id in waived:
+            f.list, f.list_reason = "notes", "you waived it"
+    findings.sort(key=lambda f: (f.id in waived, f.place))
+    t = time.perf_counter()
+    plans: dict = {}
+    try:
+        rejected = {k for k, r in drc.items() if not r["ok"]}
+        plans = plan_fixes(ctx, [f for f in findings if f.id not in waived], rejected, setup.choices, setup.via_spots)
+    except Exception as e:
+        errors.append({"check": "plan_fixes", "error": f"{type(e).__name__}: {e}", "trace": traceback.format_exc(limit=4)})
+    held = _hold_isolated_fixes(ctx, findings, plans)
+    for plan in plans.values():
+        for k, var in enumerate(plan.variants):
+            vv = [drc.get(key) for key in plan.keys(k)]
+            var["drc"] = "passed" if vv and all(vv) else "pending"
+        verdicts = [drc.get(key) for key in plan.keys()]
+        if not plan.empty and verdicts and all(verdicts):
+            plan.drc = "passed"
+            plan.drc_notes = sorted({w for r in verdicts for w in r["warnings"]})
+    timings["plan_fixes"] = round(time.perf_counter() - t, 3)
+    timings["total_s"] = round(time.perf_counter() - t0, 3)
+
+    result = {
+        "board": {
+            "path": str(board.path),
+            "name": board.path.stem,
+            "version": board.version,
+            "copper_layers": board.copper_layers,
+            "thickness": board.thickness,
+            "counts": {
+                "tracks": len(board.tracks),
+                "vias": len(board.vias),
+                "footprints": len(board.footprints),
+                "pads": len(board.pads),
+                "zones": len(board.zones),
+                "nets": len(board.nets),
+            },
+            "fingerprint": fingerprint,
+        },
+        "stackup": stack.to_dict(),
+        "planes": {
+            l: {"is_plane": p.is_plane, "nets": {k: round(v, 3) for k, v in list(p.nets.items())[:6]}} for l, p in planes.items()
+        },
+        "roles": {n: {**r.to_dict(), "display": ctx.name(n)} for n, r in roles.items()},
+        "cable_connectors": [c.ref for c in cable_connectors(ctx)],
+        "setup": _setup_summary(board, setup, roles, guesses, stack, connectors),
+        "provisional": stack.assumed,
+        "findings": [_finding_out(f, plans, setup, skipped, held) for f in findings],
+        "warnings": warnings,
+        "coverage": cover,
+        "errors": errors,
+        "timings": timings,
+        "analysed_at": time.time(),
+    }
+    result["batch"] = batch_summary(setup, result["findings"])
+    result["lists"] = list_summary(result["findings"], cover["checks"])
+    return board, result

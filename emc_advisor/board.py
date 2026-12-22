@@ -1,0 +1,942 @@
+"""Board model read straight from ``.kicad_pcb`` (KiCad 8/9/10 S-expression format).
+
+KiCad 6 and 7 files use the same geometry and are read too, with a warning (see
+``format_warning``); older ones are refused, because their footprints would be lost.
+
+Only what the EMC checks and the board view need: copper layers, nets,
+tracks, arcs, vias, pads (with absolute geometry), zone fills, the board
+outline and the stackup block. Everything is in millimetres, KiCad's board
+coordinates (y grows downwards).
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import shapely
+import shapely.affinity
+import shapely.ops
+from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
+from shapely.ops import unary_union
+
+from . import sexpr as sx
+from .sexpr import child, children, fvalue, value, xy
+
+ARC_SEG_MM = 0.25  # chord length used when flattening arcs
+
+
+# ---- primitives -------------------------------------------------------------
+
+
+@dataclass
+class Track:
+    uuid: str
+    layer: str
+    net: str
+    width: float
+    pts: list[tuple[float, float]]  # 2 points for a segment, more for a flattened arc
+    is_arc: bool = False
+
+    @property
+    def line(self) -> LineString:
+        return LineString(self.pts)
+
+    @property
+    def length(self) -> float:
+        return self.line.length
+
+
+@dataclass
+class Via:
+    uuid: str
+    at: tuple[float, float]
+    size: float
+    drill: float
+    layers: tuple[str, str]  # (from, to) copper layers
+    net: str
+
+
+@dataclass
+class Pad:
+    uuid: str
+    footprint: str  # reference designator
+    number: str
+    net: str
+    kind: str  # smd, thru_hole, np_thru_hole, connect
+    shape: str
+    at: tuple[float, float]
+    angle: float
+    size: tuple[float, float]
+    layers: list[str]  # resolved copper layers
+    drill: float | None
+    pinfunction: str
+    pintype: str
+    poly: Polygon
+    offset: tuple[float, float] = (0.0, 0.0)  # from ``at`` to the middle of the copper, in board axes
+
+    @property
+    def center(self) -> tuple[float, float]:
+        """The middle of the copper. ``at`` is KiCad's pad position: the hole, where there is one.
+        They differ on pads whose drill has an ``(offset ...)``; SMD pads can have one too."""
+        return (self.at[0] + self.offset[0], self.at[1] + self.offset[1])
+
+
+@dataclass
+class Footprint:
+    uuid: str
+    ref: str
+    value: str
+    lib_id: str
+    at: tuple[float, float]
+    angle: float
+    side: str  # "F" or "B"
+    pads: list[Pad] = field(default_factory=list)
+    bbox: tuple[float, float, float, float] | None = None  # from courtyard, else pads
+    holes: list = field(default_factory=list)  # non-plated holes: [((x, y), radius), ...]
+    net_tie: bool = False  # the footprint joins nets on purpose (net_tie_pad_groups)
+    dnp: bool = False  # marked "do not populate"
+
+    @property
+    def prefix(self) -> str:
+        m = re.match(r"[A-Za-z_#]+", self.ref)
+        return m.group(0).upper() if m else ""
+
+
+@dataclass
+class Zone:
+    uuid: str
+    net: str
+    layers: list[str]
+    priority: int
+    keepout: bool
+    outline: Polygon | None
+    fills: dict[str, list[Polygon]] = field(default_factory=dict)  # layer -> polygons
+    clearance: float = 0.0  # the zone's own clearance to other nets (0: board rules only)
+    min_thickness: float = 0.0  # the fill drops copper narrower than this
+
+
+@dataclass
+class StackupLayer:
+    name: str
+    type: str
+    thickness: float | None
+    material: str | None
+    epsilon_r: float | None
+    loss_tangent: float | None
+
+
+@dataclass
+class Board:
+    path: Path
+    version: str
+    copper_layers: list[str]  # top to bottom
+    nets: list[str]
+    tracks: list[Track]
+    vias: list[Via]
+    footprints: list[Footprint]
+    zones: list[Zone]
+    outline: Polygon | None
+    thickness: float
+    stackup: list[StackupLayer] | None
+    netclasses: dict[str, str]  # net name -> netclass (from .kicad_pro), "Default" omitted
+
+    # --- convenience --------------------------------------------------------
+
+    @property
+    def pads(self) -> list[Pad]:
+        return [p for fp in self.footprints for p in fp.pads]
+
+    def footprint(self, ref: str) -> Footprint | None:
+        for fp in self.footprints:
+            if fp.ref == ref:
+                return fp
+        return None
+
+    def layer_index(self, layer: str) -> int:
+        return self.copper_layers.index(layer)
+
+    def zone_fill(self, layer: str, nets: set[str] | None = None):
+        """Union of filled zone copper on ``layer`` (optionally only for ``nets``)."""
+        polys = [
+            p
+            for z in self.zones
+            if not z.keepout and (nets is None or z.net in nets)
+            for p in z.fills.get(layer, [])
+        ]
+        return unary_union(polys) if polys else Polygon()
+
+
+# ---- geometry helpers -------------------------------------------------------
+
+
+def _rot(x: float, y: float, deg: float) -> tuple[float, float]:
+    """Rotate by ``deg`` counter-clockwise as seen on screen (KiCad, y down)."""
+    if not deg:
+        return x, y
+    a = math.radians(deg)
+    c, s = math.cos(a), math.sin(a)
+    return x * c + y * s, -x * s + y * c
+
+
+def arc_points(start, mid, end, seg: float = ARC_SEG_MM) -> list[tuple[float, float]]:
+    """Flatten a three-point arc into a polyline (start and end included)."""
+    (x1, y1), (x2, y2), (x3, y3) = start, mid, end
+    d = 2 * (x1 * (y2 - y3) + x2 * (y3 - y1) + x3 * (y1 - y2))
+    if abs(d) < 1e-12:
+        return [start, end]
+    ux = ((x1**2 + y1**2) * (y2 - y3) + (x2**2 + y2**2) * (y3 - y1) + (x3**2 + y3**2) * (y1 - y2)) / d
+    uy = ((x1**2 + y1**2) * (x3 - x2) + (x2**2 + y2**2) * (x1 - x3) + (x3**2 + y3**2) * (x2 - x1)) / d
+    r = math.hypot(x1 - ux, y1 - uy)
+    a1 = math.atan2(y1 - uy, x1 - ux)
+    a2 = math.atan2(y2 - uy, x2 - ux)
+    a3 = math.atan2(y3 - uy, x3 - ux)
+
+    def sweep(a, b):
+        return (b - a) % (2 * math.pi)
+
+    # pick the direction from a1 to a3 that passes through a2
+    if sweep(a1, a2) <= sweep(a1, a3):
+        total = sweep(a1, a3)
+    else:
+        total = sweep(a1, a3) - 2 * math.pi
+    n = max(2, int(abs(total) * r / seg) + 1)
+    return [(ux + r * math.cos(a1 + total * i / n), uy + r * math.sin(a1 + total * i / n)) for i in range(n + 1)]
+
+
+def _circle_arc_from_center(center, start, angle_deg):
+    """Older KiCad arcs: (start=center) (end=start point) (angle)."""
+    cx, cy = center
+    sx_, sy_ = start
+    r = math.hypot(sx_ - cx, sy_ - cy)
+    a0 = math.atan2(sy_ - cy, sx_ - cx)
+    total = math.radians(angle_deg)
+    n = max(2, int(abs(total) * r / ARC_SEG_MM) + 1)
+    return [(cx + r * math.cos(a0 + total * i / n), cy + r * math.sin(a0 + total * i / n)) for i in range(n + 1)]
+
+
+def _pts(node: list | None) -> list[tuple[float, float]]:
+    """Read a ``(pts (xy ..) (arc (start)(mid)(end)) ..)`` list."""
+    out: list[tuple[float, float]] = []
+    if node is None:
+        return out
+    for c in node:
+        if not isinstance(c, list):
+            continue
+        if c[0] == "xy":
+            out.append((float(c[1]), float(c[2])))
+        elif c[0] == "arc":
+            s, m, e = xy(child(c, "start")), xy(child(c, "mid")), xy(child(c, "end"))
+            if s and m and e:
+                pts = arc_points(s, m, e)
+                out.extend(pts if not out or out[-1] != pts[0] else pts[1:])
+    return out
+
+
+def _valid_polys(geom) -> list[Polygon]:
+    """Repair KiCad's fractured fill outlines into proper polygons with holes."""
+    if geom.is_empty:
+        return []
+    if not geom.is_valid:
+        # "structure" reads a self-touching fractured outline the way KiCad does (holes stay holes);
+        # the default "linework" repair can turn a hole joined by touching cuts into copper
+        try:
+            geom = shapely.make_valid(geom, method="structure")
+        except (TypeError, ValueError):  # shapely < 2.1
+            geom = geom.buffer(0)
+    if isinstance(geom, Polygon):
+        return [geom]
+    out = []
+    for g in getattr(geom, "geoms", []):
+        out.extend(_valid_polys(g) if not isinstance(g, Polygon) else [g])
+    return [p for p in out if isinstance(p, Polygon) and p.area > 0]
+
+
+# ---- layers -----------------------------------------------------------------
+
+
+def _copper_layers(root: list) -> list[str]:
+    layers = child(root, "layers")
+    names = []
+    for c in layers or []:
+        if isinstance(c, list) and len(c) >= 3 and str(c[1]).endswith(".Cu"):
+            names.append(str(c[1]))
+
+    def order(n: str) -> tuple[int, int]:
+        if n == "F.Cu":
+            return (0, 0)
+        if n == "B.Cu":
+            return (2, 0)
+        m = re.match(r"In(\d+)\.Cu", n)
+        return (1, int(m.group(1)) if m else 0)
+
+    return sorted(set(names), key=order)
+
+
+def _resolve_layers(spec: list[str], copper: list[str]) -> list[str]:
+    out: list[str] = []
+    for s in spec:
+        s = str(s)
+        if s in ("*.Cu", "F&B.Cu"):
+            out.extend(copper if s == "*.Cu" else ["F.Cu", "B.Cu"])
+        elif s in copper:
+            out.append(s)
+    seen: set[str] = set()
+    return [x for x in out if not (x in seen or seen.add(x))]
+
+
+def _via_span(a: str, b: str, copper: list[str]) -> list[str]:
+    i, j = sorted((copper.index(a), copper.index(b)))
+    return copper[i : j + 1]
+
+
+# ---- pads -------------------------------------------------------------------
+
+
+def _pad_local_poly(shape: str, w: float, h: float, node: list) -> Polygon:
+    if shape == "circle":
+        return Point(0, 0).buffer(w / 2, quad_segs=8)
+    if shape == "oval":
+        if abs(w - h) < 1e-9:
+            return Point(0, 0).buffer(w / 2, quad_segs=8)
+        if w > h:
+            return LineString([(-(w - h) / 2, 0), ((w - h) / 2, 0)]).buffer(h / 2, quad_segs=8)
+        return LineString([(0, -(h - w) / 2), (0, (h - w) / 2)]).buffer(w / 2, quad_segs=8)
+    if shape == "roundrect":
+        r = min(w, h) * (fvalue(node, "roundrect_rratio", 0.25) or 0.0)
+        if r <= 1e-6:
+            return box(-w / 2, -h / 2, w / 2, h / 2)
+        return box(-w / 2 + r, -h / 2 + r, w / 2 - r, h / 2 - r).buffer(r, quad_segs=4)
+    if shape == "trapezoid":
+        delta = child(node, "rect_delta")
+        dx, dy = (float(delta[1]), float(delta[2])) if delta else (0.0, 0.0)
+        return Polygon(
+            [
+                (-w / 2 - dy / 2, h / 2 + dx / 2),
+                (w / 2 + dy / 2, h / 2 - dx / 2),
+                (w / 2 - dy / 2, -h / 2 + dx / 2),
+                (-w / 2 + dy / 2, -h / 2 - dx / 2),
+            ]
+        )
+    if shape == "custom":
+        parts = []
+        opts = child(node, "options")
+        anchor = value(opts, "anchor", "rect") if opts else "rect"
+        parts.append(Point(0, 0).buffer(w / 2) if anchor == "circle" else box(-w / 2, -h / 2, w / 2, h / 2))
+        prims = child(node, "primitives")
+        for p in prims or []:
+            if not isinstance(p, list):
+                continue
+            pw = fvalue(p, "width", 0.0) or 0.0
+            if p[0] == "gr_poly":
+                pts = _pts(child(p, "pts"))
+                if len(pts) >= 3:
+                    g = Polygon(pts)
+                    parts.append(g.buffer(pw / 2) if pw else g)
+            elif p[0] == "gr_circle":
+                c, e = xy(child(p, "center")), xy(child(p, "end"))
+                if c and e:
+                    parts.append(Point(c).buffer(math.dist(c, e) + pw / 2))
+            elif p[0] in ("gr_line", "gr_arc"):
+                s, e = xy(child(p, "start")), xy(child(p, "end"))
+                if s and e:
+                    parts.append(LineString([s, e]).buffer(max(pw, 0.01) / 2))
+            elif p[0] == "gr_rect":
+                s, e = xy(child(p, "start")), xy(child(p, "end"))
+                if s and e:
+                    parts.append(box(min(s[0], e[0]), min(s[1], e[1]), max(s[0], e[0]), max(s[1], e[1])))
+        return unary_union(parts)
+    return box(-w / 2, -h / 2, w / 2, h / 2)  # rect and anything unknown
+
+
+def _transform(geom, angle: float, at: tuple[float, float]):
+    """Rotate a local-frame geometry by ``angle`` (KiCad sense) then move to ``at``."""
+    a = math.radians(angle)
+    c, s = math.cos(a), math.sin(a)
+    # x' = x c + y s ; y' = -x s + y c
+    return shapely.affinity.affine_transform(geom, [c, s, -s, c, at[0], at[1]])
+
+
+def _net_name(node: list, net_names: dict[str, str]) -> str:
+    n = child(node, "net")
+    if n is None or len(n) < 2:
+        return ""
+    if len(n) >= 3:  # (net 5 "name")
+        return str(n[2])
+    v = n[1]
+    if isinstance(v, sx.QStr):  # KiCad 10 style (net "name")
+        return str(v)
+    return net_names.get(str(v), "")
+
+
+def _uuid(node: list) -> str:
+    """The item's id: ``uuid`` since KiCad 8, ``tstamp`` before."""
+    return value(node, "uuid") or value(node, "tstamp", "")
+
+
+def _parse_footprint(node: list, copper: list[str], net_names: dict[str, str]) -> Footprint:
+    at_node = child(node, "at")
+    at = (float(at_node[1]), float(at_node[2]))
+    fp_angle = float(at_node[3]) if len(at_node) > 3 else 0.0
+    side = "B" if value(node, "layer", "F.Cu") == "B.Cu" else "F"
+    ref, val = "", ""
+    for p in children(node, "property"):
+        if p[1] == "Reference":
+            ref = str(p[2])
+        elif p[1] == "Value":
+            val = str(p[2])
+    for t in children(node, "fp_text"):  # KiCad 6/7
+        if t[1] == "reference" and not ref:
+            ref = str(t[2])
+        elif t[1] == "value" and not val:
+            val = str(t[2])
+    fp = Footprint(
+        uuid=str(_uuid(node)),
+        ref=ref,
+        value=val,
+        lib_id=str(node[1]),
+        at=at,
+        angle=fp_angle,
+        side=side,
+        net_tie=child(node, "net_tie_pad_groups") is not None,
+        dnp="dnp" in [str(a) for a in child(node, "attr") or []],
+    )
+    for pn in children(node, "pad"):
+        kind, shape = str(pn[2]), str(pn[3])
+        if kind == "np_thru_hole":
+            pat = child(pn, "at")
+            dx, dy = _rot(float(pat[1]), float(pat[2]), fp_angle)
+            dn = child(pn, "drill")
+            nums = [float(x) for x in (dn[1:] if dn is not None else []) if not isinstance(x, list) and x != "oval"]
+            if nums:
+                fp.holes.append(((at[0] + dx, at[1] + dy), max(nums) / 2))
+            continue
+        pat = child(pn, "at")
+        lx, ly = float(pat[1]), float(pat[2])
+        pad_angle = float(pat[3]) if len(pat) > 3 else 0.0
+        dx, dy = _rot(lx, ly, fp_angle)
+        pos = (at[0] + dx, at[1] + dy)
+        size = child(pn, "size")
+        w, h = float(size[1]), float(size[2])
+        layers = _resolve_layers(child(pn, "layers")[1:], copper)
+        if not layers:
+            continue
+        drill_node = child(pn, "drill")
+        drill = None
+        if drill_node is not None:
+            nums = [x for x in drill_node[1:] if not isinstance(x, list) and x != "oval"]
+            drill = float(nums[0]) if nums else None
+        # the copper is shifted from the pad's position (its hole) in the pad's own rotated frame. Pad angles
+        # in the file are absolute, and a footprint on the back is stored already mirrored: no side to handle
+        off = child(drill_node, "offset") if drill_node is not None else None
+        shift = _rot(float(off[1]), float(off[2]), pad_angle) if off is not None else (0.0, 0.0)
+        poly = _transform(_pad_local_poly(shape, w, h, pn), pad_angle, (pos[0] + shift[0], pos[1] + shift[1]))
+        fp.pads.append(
+            Pad(
+                uuid=str(_uuid(pn)),
+                footprint=ref,
+                number=str(pn[1]),
+                net=_net_name(pn, net_names),
+                kind=kind,
+                shape=shape,
+                at=pos,
+                angle=pad_angle,
+                size=(w, h),
+                layers=layers,
+                drill=drill,
+                pinfunction=str(value(pn, "pinfunction", "") or ""),
+                pintype=str(value(pn, "pintype", "") or ""),
+                poly=poly,
+                offset=shift,
+            )
+        )
+    # bounding box: courtyard if present, else pads
+    crt = []
+    for kind in ("fp_line", "fp_rect", "fp_poly", "fp_circle", "fp_arc"):
+        for g in children(node, kind):
+            if str(value(g, "layer", "")).endswith("CrtYd"):
+                for key in ("start", "end", "center", "mid"):
+                    p = xy(child(g, key))
+                    if p:
+                        crt.append(p)
+                crt.extend(_pts(child(g, "pts")))
+    if crt:
+        pts = [(at[0] + _rot(x, y, fp_angle)[0], at[1] + _rot(x, y, fp_angle)[1]) for x, y in crt]
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        fp.bbox = (min(xs), min(ys), max(xs), max(ys))
+    elif fp.pads:
+        fp.bbox = unary_union([p.poly for p in fp.pads]).bounds
+    return fp
+
+
+# ---- outline ------------------------------------------------------------------
+
+
+def _bezier(ctrl: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """Flatten a cubic curve given by its four control points."""
+    a, b, c, d = ctrl
+    n = max(4, int((math.dist(a, b) + math.dist(b, c) + math.dist(c, d)) / ARC_SEG_MM) + 1)
+    out = []
+    for i in range(n + 1):
+        t = i / n
+        w = ((1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t**3)
+        out.append(tuple(sum(k * p[j] for k, p in zip(w, ctrl)) for j in (0, 1)))
+    return out
+
+
+def _edge_lines(node: list, transform=None) -> list:
+    lines = []
+    prefix = "fp_" if transform else "gr_"
+    for c in node:
+        if not isinstance(c, list) or not c or not str(c[0]).startswith(prefix):
+            continue
+        if value(c, "layer") != "Edge.Cuts":
+            continue
+        kind = str(c[0])[3:]
+        pts: list = []
+        if kind == "line":
+            pts = [xy(child(c, "start")), xy(child(c, "end"))]
+        elif kind == "arc":
+            s, m, e = xy(child(c, "start")), xy(child(c, "mid")), xy(child(c, "end"))
+            if m:
+                pts = arc_points(s, m, e)
+            else:
+                pts = _circle_arc_from_center(s, e, fvalue(c, "angle", 0.0))
+        elif kind == "circle":
+            ctr, e = xy(child(c, "center")), xy(child(c, "end"))
+            r = math.dist(ctr, e)
+            n = max(16, int(2 * math.pi * r / ARC_SEG_MM))
+            pts = [(ctr[0] + r * math.cos(2 * math.pi * i / n), ctr[1] + r * math.sin(2 * math.pi * i / n)) for i in range(n + 1)]
+        elif kind == "rect":
+            s, e = xy(child(c, "start")), xy(child(c, "end"))
+            pts = [s, (e[0], s[1]), e, (s[0], e[1]), s]
+        elif kind == "poly":
+            pts = _pts(child(c, "pts"))
+            if pts:
+                pts = pts + [pts[0]]
+        elif kind == "curve":
+            pts = _pts(child(c, "pts"))
+            if len(pts) == 4:
+                pts = _bezier(pts)
+        pts = [p for p in pts if p]
+        if len(pts) >= 2:
+            if transform:
+                pts = [transform(p) for p in pts]
+            lines.append(LineString(pts))
+    return lines
+
+
+OUTLINE_JOIN_MM = (0.01, 0.05)  # own choice: gaps between outline ends that are closed, smallest first
+
+
+def _join_ends(lines: list, tol: float) -> list:
+    """Move the ends of open lines that lie within ``tol`` of each other onto one point."""
+    spots: list[tuple[float, float]] = []
+
+    def snap(p):
+        for q in spots:
+            if math.dist(p, q) <= tol:
+                return q
+        spots.append(p)
+        return p
+
+    out = []
+    for ln in lines:
+        c = list(ln.coords)
+        if c[0] != c[-1] and ln.length > 2 * tol:
+            c[0], c[-1] = snap(c[0]), snap(c[-1])
+        out.append(LineString(c))
+    return out
+
+
+def _outline(root: list, pads: list | None = None) -> Polygon | None:
+    """The board area from Edge.Cuts, or None when the drawing does not close. With ``pads``, an area
+    that misses most of them is not the board (a closed cut-out inside a broken outline)."""
+    lines = _edge_lines(root)
+    for fp in children(root, "footprint"):
+        at_node = child(fp, "at")
+        at = (float(at_node[1]), float(at_node[2]))
+        ang = float(at_node[3]) if len(at_node) > 3 else 0.0
+
+        def tf(p, at=at, ang=ang):
+            r = _rot(p[0], p[1], ang)
+            return (at[0] + r[0], at[1] + r[1])
+
+        lines.extend(_edge_lines(fp, tf))
+    if not lines:
+        return None
+    for tol in (0.0, *OUTLINE_JOIN_MM):
+        outer = _outline_from(_join_ends(lines, tol) if tol else lines)
+        if outer is not None and not (pads and sum(outer.intersects(Point(p.at)) for p in pads) < 0.5 * len(pads)):
+            return outer
+    return None
+
+
+def _outline_from(lines: list) -> Polygon | None:
+    merged = shapely.set_precision(unary_union(lines), 1e-3)
+    faces = [f for f in shapely.ops.polygonize(merged) if f.area > 0]
+    if not faces:
+        return None
+    faces.sort(key=lambda f: f.area, reverse=True)
+    outer = Polygon(faces[0].exterior)
+    for f in faces[1:]:
+        if outer.contains(f.representative_point()) and f.area < outer.area:
+            # a face inside the outer one is either a cut-out or the board itself
+            # when nested; treat nested faces of odd depth as holes
+            depth = sum(1 for g in faces if g is not f and Polygon(g.exterior).contains(f.representative_point()))
+            if depth % 2 == 1:
+                outer = outer.difference(Polygon(f.exterior))
+    return outer if isinstance(outer, Polygon) else max(_valid_polys(outer), key=lambda p: p.area)
+
+
+# ---- stackup / project --------------------------------------------------------
+
+
+def _stackup(root: list) -> list[StackupLayer] | None:
+    setup = child(root, "setup")
+    st = child(setup, "stackup") if setup else None
+    if st is None:
+        return None
+    out = []
+    for ln in children(st, "layer"):
+        out.append(
+            StackupLayer(
+                name=str(ln[1]),
+                type=str(value(ln, "type", "")),
+                thickness=fvalue(ln, "thickness"),
+                material=(str(value(ln, "material")) if value(ln, "material") is not None else None),
+                epsilon_r=fvalue(ln, "epsilon_r"),
+                loss_tangent=fvalue(ln, "loss_tangent"),
+            )
+        )
+    return out
+
+
+def _netclasses(pro_path: Path, nets: list[str]) -> dict[str, str]:
+    if not pro_path.exists():
+        return {}
+    try:
+        data = json.loads(pro_path.read_text())
+    except (OSError, json.JSONDecodeError):
+        return {}
+    ns = data.get("net_settings") or {}
+    classes = ns.get("classes") or []
+    # KiCad 9 and 10 give each class a priority; the lowest number wins when a net is in several
+    prio = {c.get("name"): c.get("priority", 0) for c in classes}
+    found: dict[str, list[str]] = {}
+    for pat in ns.get("netclass_patterns") or []:
+        rx = re.compile("^" + re.escape(pat.get("pattern", "")).replace(r"\*", ".*").replace(r"\?", ".") + "$")
+        for n in nets:
+            if rx.match(n):
+                found.setdefault(n, []).append(pat.get("netclass", ""))
+    # KiCad 6 lists the nets inside each class instead
+    known = {n.replace("{slash}", "/"): n for n in nets}
+    for c in classes:
+        for n in c.get("nets") or []:
+            found.setdefault(known.get(str(n).replace("{slash}", "/"), str(n)), []).append(c.get("name", ""))
+    for n, cls in (ns.get("netclass_assignments") or {}).items():
+        # a string up to KiCad 8, a list since KiCad 9
+        found.setdefault(n, []).extend(cls if isinstance(cls, list) else [cls])
+    out = {}
+    for n, cs in found.items():
+        cs = [c for c in cs if c and c != "Default"]
+        if cs:
+            # equal or missing priorities: the later entry wins, so an explicit assignment beats a pattern
+            out[n] = min(reversed(cs), key=lambda c: prio.get(c, 0))
+    return out
+
+
+# ---- file format ----------------------------------------------------------------
+
+FORMAT_V6 = 20211014  # KiCad 6.0: first release with (footprint ...) and three-point arcs
+FORMAT_V8 = 20240108  # KiCad 8.0: first release with (uuid ...) on every item
+FORMAT_V9 = 20241229  # KiCad 9.0
+FORMAT_NEWEST = 20260206  # KiCad 10.0: newest format this reader was checked against
+
+
+class UnsupportedBoardFormat(ValueError):
+    """The board file is too old to read correctly."""
+
+
+def _format_number(version: str) -> int | None:
+    return int(version) if version.isdigit() else None
+
+
+def _refuse_old_format(root: list, path: Path) -> None:
+    v = _format_number(str(value(root, "version", "")))
+    if child(root, "module") is not None or (v is not None and v < FORMAT_V6):
+        raise UnsupportedBoardFormat(
+            f"{path.name} was saved by KiCad 5 or older (file format {v if v is not None else 'unknown'}). Its footprints and pads cannot be "
+            "read, so any result would be wrong. Open the board in KiCad 9, press B to refill the zones, save it, then open it here again."
+        )
+
+
+def format_warning(board: Board) -> dict | None:
+    """A warning about the board's file format, or None for KiCad 8 to 10."""
+    v = _format_number(board.version)
+    if v is not None and FORMAT_V8 <= v <= FORMAT_NEWEST:
+        return None
+    if v is not None and v < FORMAT_V8:
+        release = "KiCad 7" if v >= 20221018 else "KiCad 6"
+        return {
+            "code": "old_format",
+            "severity": "warning",
+            "message": f"This board was saved by {release} (file format {v}). Its copper, pads and nets are read correctly, "
+                       "and fixes can be written to it.",
+            "action": f"After you apply a fix or move, open the board in KiCad 9 or later: {release} may no longer open the file. If you still use {release}, write to a copy.",
+        }
+    return {
+        "code": "unknown_format",
+        "severity": "warning",
+        "message": f"This board's file format ({board.version or 'none given'}) is newer than KiCad 10 or not known, so parts of it may be read wrongly.",
+        "action": "Check the track, pad and zone counts against KiCad before you trust the findings.",
+    }
+
+
+def _strip_pin_suffix(footprints: list[Footprint], version: int | None) -> None:
+    """Most KiCad 10 files write pin functions as name_padnumber ('BSNL_20' on pad 20). Drop the suffix,
+    or no pin rule matches; only when nearly every pin of the board has it ('Pin_1' is a real name)."""
+    if version is None or version <= FORMAT_V9:
+        return
+    pads = [p for fp in footprints for p in fp.pads if p.pinfunction and p.number]
+    suffixed = [p for p in pads if p.pinfunction.endswith("_" + p.number)]
+    if len(suffixed) >= 0.9 * len(pads):
+        for p in suffixed:
+            p.pinfunction = p.pinfunction[: -len(p.number) - 1]
+
+
+# ---- deliberate joins between nets ------------------------------------------------
+
+
+@dataclass
+class NetBridge:
+    """A part that joins nets at DC on purpose, so return current can pass from one to the other there."""
+
+    ref: str
+    kind: str  # "0R" | "net_tie" | "solder_bridge"
+    nets: tuple[str, ...]  # sorted; usually two
+    at: tuple[float, float]
+    uuid: str
+
+
+# standing alone: not the unit in "100NF", nor the head of a part number ("NC7SZ125")
+_NOT_FITTED = re.compile(r"(?:^|[^A-Za-z0-9])(?:DNP|DNF|DNI|DNM|NF|NC|NA|N/A|NM)(?:$|[^A-Za-z0-9])")
+
+
+def not_fitted(fp: Footprint) -> bool:
+    """Marked 'do not populate' in KiCad, or by a value such as DNP, NF or NA."""
+    return fp.dnp or bool(_NOT_FITTED.search(fp.value))
+
+
+def parse_ohms(value: str) -> float | None:
+    """'0R' 0, '0R01' 0.01, 'R010' 0.01, '5m' and '5mR' 0.005, '4k7' 4700, '1M' 1e6, '0.5' 0.5; else None."""
+    m = re.match(r"^\s*(\d*)([.,]?)(\d*)\s*(m|k|K|M|R|r|E|Ω|Ohms?|ohms?|OHMS?)?(\d*)", value or "")
+    if not m or not (m.group(1) or m.group(3) or (m.group(4) and m.group(5))):
+        return None
+    unit, tail = m.group(4) or "", m.group(5)
+    if tail and m.group(2):
+        return None
+    num = float(f"{m.group(1) or 0}.{m.group(3) or tail or 0}") if m.group(2) or tail else float(m.group(1))
+    return num * {"m": 1e-3, "k": 1e3, "K": 1e3, "M": 1e6}.get(unit, 1.0)
+
+
+def net_bridges(board: Board) -> list[NetBridge]:
+    """Fitted 0R resistors, net ties and closed solder jumpers that join two or more nets.
+
+    Inductors and ferrites are left out: they pass DC but not the frequencies that matter here."""
+    out = []
+    for fp in board.footprints:
+        nets = tuple(sorted({p.net for p in fp.pads if p.net and not p.net.startswith("unconnected-")}))
+        if len(nets) < 2 or not_fitted(fp):
+            continue
+        if fp.net_tie or fp.prefix == "NT" or re.search(r"net[_-]?tie", f"{fp.lib_id} {fp.value}", re.I):
+            kind = "net_tie"
+        elif re.search(r"jumper", fp.lib_id, re.I):
+            if not re.search(r"bridged", fp.lib_id, re.I):
+                continue
+            kind = "solder_bridge"
+        elif len(nets) == 2 and parse_ohms(fp.value) == 0 and (fp.prefix == "R" or re.match(r"resistor|(?:.*:)?R_", fp.lib_id, re.I)):
+            kind = "0R"
+        else:
+            continue
+        out.append(NetBridge(fp.ref, kind, nets, fp.at, fp.uuid))
+    return out
+
+
+# ---- branches that carry no signal --------------------------------------------------
+
+STRAP_MIN_OHM = 1000.0  # own choice: from here up a resistor to a supply or ground sets a level and does not terminate a line
+
+
+def _carries_nothing(fp: Footprint, net: str, rails: set[str]) -> bool:
+    """A test point, a part that is not fitted, or a strap resistor from ``net`` to a supply or ground."""
+    if fp.prefix == "TP" or "testpoint" in re.sub(r"[^a-z]", "", fp.lib_id.lower()) or not_fitted(fp):
+        return True
+    other = {p.net for p in fp.pads if p.net} - {net}
+    return fp.prefix == "R" and len(fp.pads) == 2 and bool(other) and other <= rails and (parse_ohms(fp.value) or 0.0) >= STRAP_MIN_OHM
+
+
+def quiet_branches(board: Board, net: str, tracks: list[Track], vias: list[Via], pads: list[Pad], rails: set[str]) -> tuple[set[int], set[int]]:
+    """(ids of tracks, ids of pads) of ``net`` that lead only to parts ``_carries_nothing`` is true for.
+
+    The net is a graph of joints (pads, vias, track ends) and tracks. Ends at a quiet pad are taken away one
+    after the other, back to where the branch leaves the rest. A loop is left alone, and so is a track that
+    ends in the open: that may be unfinished, or an antenna."""
+    parts = {p.footprint for p in pads}
+    fps = {fp.ref: fp for fp in board.footprints if fp.ref in parts}
+    quiet = {i for i, p in enumerate(pads) if p.footprint in fps and _carries_nothing(fps[p.footprint], net, rails)}
+    if not quiet or not tracks:
+        return set(), {id(pads[i]) for i in quiet}
+    # joints: (layers, shape, pad index or None)
+    joints = [(set(p.layers), p.poly, i) for i, p in enumerate(pads)] + [(set(via_layers(board, v)), Point(v.at).buffer(v.size / 2), None) for v in vias]
+    joints += [({l}, g, None) for z in board.zones if z.net == net and not z.keepout for l, gs in z.fills.items() for g in gs]
+    joints += [({t.layer}, Point(e).buffer(0.01), None) for t in tracks for e in (t.pts[0], t.pts[-1])]
+    root = list(range(len(joints)))
+
+    def find(i):
+        while root[i] != i:
+            root[i] = root[root[i]]
+            i = root[i]
+        return i
+
+    tree = shapely.STRtree([g for _, g, _ in joints])
+    for i, j in zip(*tree.query([g for _, g, _ in joints], predicate="intersects")):
+        if i < j and joints[i][0] & joints[j][0]:
+            root[find(int(j))] = find(int(i))
+    held: dict[int, list[int]] = {}
+    for i, (_, _, pad) in enumerate(joints):
+        held.setdefault(find(i), [])
+        if pad is not None:
+            held[find(i)].append(pad)
+    # a track reaches every joint its copper touches, a branch in its middle included
+    reach: list[set[int]] = [set() for _ in tracks]
+    at: dict[int, set[int]] = {r: set() for r in held}
+    for k, j in zip(*tree.query([t.line for t in tracks], predicate="dwithin", distance=[t.width / 2 for t in tracks])):
+        if tracks[k].layer in joints[j][0]:
+            r = find(int(j))
+            reach[k].add(r)
+            at[r].add(int(k))
+    gone: set[int] = set()
+    todo = [r for r, ps in held.items() if ps and set(ps) <= quiet and len(at[r]) <= 1]
+    dead = set(todo)
+    while todo:
+        r = todo.pop()
+        for k in list(at[r]):
+            reach[k].discard(r)
+            if len(reach[k]) <= 1:
+                gone.add(k)
+                for q in reach[k]:
+                    at[q].discard(k)
+                    if q not in dead and len(at[q]) <= 1 and set(held[q]) <= quiet:
+                        dead.add(q)
+                        todo.append(q)
+    return {id(tracks[k]) for k in gone}, {id(pads[i]) for i in quiet}
+
+
+# ---- entry point ----------------------------------------------------------------
+
+
+def load_board(path: str | Path, data: bytes | None = None) -> Board:
+    """``data``: the file's bytes, if already read (the project file is still read from beside ``path``)."""
+    path = Path(path)
+    root = sx.parse((path.read_bytes() if data is None else data).decode("utf-8").replace("\r\n", "\n"))
+    if root[0] != "kicad_pcb":
+        raise ValueError(f"{path} is not a KiCad board file")
+    _refuse_old_format(root, path)
+    copper = _copper_layers(root)
+    net_names = {str(n[1]): str(n[2]) for n in children(root, "net") if len(n) >= 3}
+
+    tracks: list[Track] = []
+    for s in children(root, "segment"):
+        layer = str(value(s, "layer"))
+        if layer not in copper:
+            continue
+        tracks.append(
+            Track(
+                uuid=str(_uuid(s)),
+                layer=layer,
+                net=_net_name(s, net_names),
+                width=fvalue(s, "width", 0.2),
+                pts=[xy(child(s, "start")), xy(child(s, "end"))],
+            )
+        )
+    for a in children(root, "arc"):
+        layer = str(value(a, "layer"))
+        if layer not in copper:
+            continue
+        tracks.append(
+            Track(
+                uuid=str(_uuid(a)),
+                layer=layer,
+                net=_net_name(a, net_names),
+                width=fvalue(a, "width", 0.2),
+                pts=arc_points(xy(child(a, "start")), xy(child(a, "mid")), xy(child(a, "end"))),
+                is_arc=True,
+            )
+        )
+
+    vias: list[Via] = []
+    for v in children(root, "via"):
+        ly = [str(x) for x in (child(v, "layers") or [])[1:]]
+        if len(ly) < 2:
+            ly = [copper[0], copper[-1]]
+        vias.append(
+            Via(
+                uuid=str(_uuid(v)),
+                at=xy(child(v, "at")),
+                size=fvalue(v, "size", 0.6),
+                drill=fvalue(v, "drill", 0.3),
+                layers=(ly[0], ly[1]),
+                net=_net_name(v, net_names),
+            )
+        )
+
+    footprints = [_parse_footprint(f, copper, net_names) for f in children(root, "footprint")]
+    _strip_pin_suffix(footprints, _format_number(str(value(root, "version", ""))))
+
+    zones: list[Zone] = []
+    for z in children(root, "zone"):
+        zl = child(z, "layers")
+        layers = _resolve_layers(zl[1:], copper) if zl else _resolve_layers([value(z, "layer", "")], copper)
+        poly_pts = _pts(child(child(z, "polygon") or [], "pts"))
+        zone = Zone(
+            uuid=str(_uuid(z)),
+            net=str(value(z, "net_name", "") or _net_name(z, net_names)),
+            layers=layers,
+            priority=int(value(z, "priority", "0")),
+            keepout=child(z, "keepout") is not None,
+            outline=Polygon(poly_pts) if len(poly_pts) >= 3 else None,
+            clearance=fvalue(child(z, "connect_pads") or [], "clearance", 0.0),
+            min_thickness=fvalue(z, "min_thickness", 0.0),
+        )
+        for fpoly in children(z, "filled_polygon"):
+            layer = str(value(fpoly, "layer", layers[0] if layers else ""))
+            pts = _pts(child(fpoly, "pts"))
+            if len(pts) >= 3:
+                zone.fills.setdefault(layer, []).extend(_valid_polys(Polygon(pts)))
+        zones.append(zone)
+
+    nets = sorted({n for n in net_names.values() if n} | {t.net for t in tracks if t.net} | {p.net for f in footprints for p in f.pads if p.net}
+                  | {v.net for v in vias if v.net} | {z.net for z in zones if z.net})  # KiCad 10 files have no net table
+
+    return Board(
+        path=path,
+        version=str(value(root, "version", "")),
+        copper_layers=copper,
+        nets=nets,
+        tracks=tracks,
+        vias=vias,
+        footprints=footprints,
+        zones=zones,
+        outline=_outline(root, [p for f in footprints for p in f.pads]),
+        thickness=fvalue(child(root, "general") or [], "thickness", 1.6),
+        stackup=_stackup(root),
+        netclasses=_netclasses(path.with_suffix(".kicad_pro"), nets),
+    )
+
+
+def via_layers(board: Board, via: Via) -> list[str]:
+    return _via_span(via.layers[0], via.layers[1], board.copper_layers)

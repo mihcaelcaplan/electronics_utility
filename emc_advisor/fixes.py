@@ -1,0 +1,1200 @@
+"""Fix previews.
+
+Three additive fixes and one reshape:
+
+- **return vias** beside signal vias that change layer (check 3);
+- **I/O ground vias** at the ground pads of cable connectors and TVS/ESD parts (check 4);
+- **stitching vias** where ground pours on two layers overlap far from any ground via;
+- a **switch-node trim**: a smaller outline for the switch node's own zones (check 5). It never
+  adds copper, never changes which items connect, and keeps every pad and via of the net fully
+  covered by the copper that covered it before.
+
+A proposed via is only offered when, on the board's own geometry:
+
+- it lies inside the board, keeps the copper-to-edge clearance, and avoids keepout zones;
+- on every copper layer it keeps clearance from copper of any other net, and from every pad
+  (no via-in-pad, which changes the fab process);
+- its hole keeps the hole-to-hole distance from every other hole;
+- its centre sits inside ground copper on at least one of the planes the signal references.
+
+KiCad's own DRC then runs on a copy of the board with every proposal added (see ``drc.py``);
+a proposal that adds a DRC error is rejected and the planner picks the next spot.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+from collections import Counter
+from functools import cached_property
+from dataclasses import asdict, dataclass, field
+
+import shapely
+import numpy as np
+from shapely.geometry import Point
+from shapely.ops import unary_union
+
+from .board import Board, via_layers
+from .findings import Context, Finding
+from .stackup import reference_layers
+
+RETURN_VIA_MM = 1.5  # same limit as check 3 (Altium, kistitch)
+REACH_MAX_MM = 2.5  # beyond 1.5 mm a via still helps, but the fix says it falls short
+CLEARANCE_FLOOR = 0.2  # mm, never place closer than this even if the board allows less
+HOLE_TO_HOLE_FLOOR = 0.25
+EDGE_MARGIN = 0.05
+
+
+@dataclass
+class Rules:
+    clearance: float
+    hole_to_hole: float
+    edge: float
+    via_size: float
+    via_drill: float
+    source: str
+    alternates: list = field(default_factory=list)  # smaller (size, drill) the board already uses
+    hole_clearance: float = 0.25  # copper to another item's hole
+
+    def hole_gap(self, size: float, drill: float, r: float) -> float:
+        """Least centre distance from a new via to a hole of radius ``r``."""
+        return max(r + drill / 2 + self.hole_to_hole, r + size / 2 + self.hole_clearance)
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+def design_rules(board: Board, use_pick: bool = True) -> Rules:
+    """Placement rules: the board's own constraints (``.kicad_pro``), never below a safe floor.
+
+    The via size copies the most common ground via already on the board, so new vias look
+    like the designer's own; it is raised if it breaks the board's minimum via rules.
+
+    With a fab build picked in Setup, each limit is the stricter of the project's and the fab's.
+    """
+    r: dict = {}
+    pro = board.path.with_suffix(".kicad_pro")
+    try:
+        r = json.loads(pro.read_text())["board"]["design_settings"]["rules"]
+    except Exception:
+        pass
+    own, fab = bool(r), ""
+    from .project import load_setup
+
+    if build := load_setup(board.path).fab_build:
+        from .fab_rules import get_build, placement_rules
+
+        # what is assumed for a project that sets nothing stays the floor: the fab only ever raises a limit
+        r = placement_rules({"min_through_hole_diameter": 0.2, "min_via_diameter": 0.25, "min_via_annular_width": 0.13, **r}, build)
+        fab = f" · {get_build(build).name} limits"
+    sizes = Counter((round(v.size, 3), round(v.drill, 3)) for v in board.vias if v.net and _looks_ground(v.net))
+    size, drill = sizes.most_common(1)[0][0] if sizes else (0.6, 0.3)
+
+    def legal(sz: float, dr: float) -> bool:
+        return (
+            dr >= float(r.get("min_through_hole_diameter", 0.2)) - 1e-6
+            and sz >= float(r.get("min_via_diameter", 0.25)) - 1e-6
+            and sz - dr >= 2 * float(r.get("min_via_annular_width", 0.13)) - 1e-6
+        )
+
+    drill = max(drill, float(r.get("min_through_hole_diameter", 0.2)))
+    size = max(size, float(r.get("min_via_diameter", 0.25)), drill + 2 * float(r.get("min_via_annular_width", 0.13)))
+    used = set(sizes)
+    try:
+        dims = json.loads(pro.read_text())["board"]["design_settings"].get("via_dimensions", [])
+        used |= {(round(d["diameter"], 3), round(d["drill"], 3)) for d in dims if d.get("diameter")}
+    except Exception:
+        pass
+    picked = ""
+    try:
+        from .project import chosen_parts
+
+        want = (chosen_parts(board.path).get("gnd_via") or {}) if use_pick else {}
+        if want and legal(float(want["size"]), float(want["drill"])):
+            size, drill, picked = float(want["size"]), float(want["drill"]), " · via size you picked"
+    except Exception:
+        pass
+    alternates = sorted({(a, b) for a, b in used if a < size and legal(a, b)}, reverse=True)
+    return Rules(
+        clearance=max(CLEARANCE_FLOOR, float(r.get("min_clearance", 0.0))),
+        hole_to_hole=max(HOLE_TO_HOLE_FLOOR, float(r.get("min_hole_to_hole", 0.0))),
+        edge=max(0.3, float(r.get("min_copper_edge_clearance", 0.0))) + EDGE_MARGIN,
+        via_size=round(size, 3),
+        via_drill=round(drill, 3),
+        source=(f"{pro.name} design rules" if own else "defaults (no design rules found)") + fab + picked,
+        alternates=[list(x) for x in alternates],
+        hole_clearance=max(HOLE_TO_HOLE_FLOOR, float(r.get("min_hole_clearance", 0.0))),
+    )
+
+
+def _looks_ground(net: str) -> bool:
+    n = net.upper().lstrip("/")
+    return n.startswith(("GND", "AGND", "DGND", "PGND", "VSS")) or n.endswith("GND")
+
+
+@dataclass
+class NewVia:  # noqa: D101
+    at: tuple[float, float]
+    size: float
+    drill: float
+    net: str
+    layers: tuple[str, str]
+    serves: list[str] = field(default_factory=list)  # uuids of the signal vias it gives a return path
+    connects: list[str] = field(default_factory=list)  # layers where it lands in ground copper
+    reach: float = 0.0  # centre distance to the farthest signal via it serves
+    note: str = ""
+
+    @property
+    def key(self) -> str:
+        return f"{self.net}@{self.at[0]:.3f},{self.at[1]:.3f}/{self.size:.3f}"
+
+    @property
+    def uuid(self) -> str:
+        """Deterministic, so a DRC result and a later write refer to the same item."""
+        h = hashlib.sha1(("emc-advisor:" + self.key).encode()).hexdigest()
+        return f"{h[:8]}-{h[8:12]}-4{h[13:16]}-a{h[17:20]}-{h[20:32]}"
+
+    def to_dict(self) -> dict:
+        d = asdict(self)
+        d["key"], d["uuid"] = self.key, self.uuid
+        return d
+
+
+@dataclass
+class NewTrack:
+    """A short ground track from a pad to a new via (only where no ground pour links them)."""
+
+    start: tuple[float, float]
+    end: tuple[float, float]
+    width: float
+    layer: str
+    net: str
+
+    @property
+    def key(self) -> str:
+        return f"{self.net}:{self.layer}:{self.start[0]:.3f},{self.start[1]:.3f}-{self.end[0]:.3f},{self.end[1]:.3f}/{self.width:.3f}"
+
+    @property
+    def uuid(self) -> str:
+        h = hashlib.sha1(("emc-advisor:" + self.key).encode()).hexdigest()
+        return f"{h[:8]}-{h[8:12]}-4{h[13:16]}-b{h[17:20]}-{h[20:32]}"
+
+    def to_dict(self) -> dict:
+        d = asdict(self)
+        d["key"], d["uuid"] = self.key, self.uuid
+        return d
+
+
+def keyhole(poly) -> list:
+    """One ring for a polygon with holes, the way KiCad writes and fractures zone fills: holes are taken left to right, and each is
+    joined by a horizontal cut from its leftmost vertex to the nearest edge on its left, split at
+    that point. A cut never crosses copper edges or other cuts, and never meets an earlier cut's end."""
+    a = shapely.get_coordinates(poly.exterior)[:-1]
+    if not poly.exterior.is_ccw:
+        a = a[::-1]
+    holes = []
+    for hole in poly.interiors:
+        h = shapely.get_coordinates(hole)[:-1]
+        if hole.is_ccw:
+            h = h[::-1]  # holes run the other way round
+        j = int(np.lexsort((h[:, 1], h[:, 0]))[0])
+        holes.append((h[j, 0], h[j, 1], np.concatenate([h[j:], h[: j + 1]])))
+    holes.sort(key=lambda t: (t[0], t[1]))
+    for x0, y0, h in holes:
+        ax, ay = a[:, 0], a[:, 1]
+        bx, by = np.roll(ax, -1), np.roll(ay, -1)
+        k = np.flatnonzero(((ay <= y0) & (by > y0)) | ((by <= y0) & (ay > y0)))
+        xi = ax[k] + (y0 - ay[k]) * (bx[k] - ax[k]) / (by[k] - ay[k])
+        ok = xi <= x0 + 1e-12
+        if not ok.any():  # cannot happen for a hole inside the outline; fall back to the nearest vertex
+            i = int(np.argmin(np.hypot(ax - x0, ay - y0)))
+            a = np.concatenate([a[: i + 1], h, a[i:]])
+            continue
+        m = int(np.argmax(np.where(ok, xi, -np.inf)))
+        i, X = int(k[m]), np.array([[xi[m], y0]])
+        nxt = (i + 1) % len(a)
+        if math.dist(X[0], a[i]) < 1e-9:
+            a = np.concatenate([a[: i + 1], h, a[i:]])
+        elif math.dist(X[0], a[nxt]) < 1e-9:
+            a = np.concatenate([a[: nxt + 1], h, a[nxt:]])
+        else:
+            a = np.concatenate([a[: i + 1], X, h, X, a[i + 1 :]])
+    ring = [(x, y) for x, y in np.round(a, 6).tolist()]  # KiCad stores nm: keep it, or fills nudge into clearances
+    return ring + [ring[0]]
+
+
+@dataclass
+class ZoneEdit:
+    """A new outline for one existing zone. ``removed`` is the copper that goes."""
+
+    zone_uuid: str
+    layer: str
+    net: str
+    outline: list  # [(x, y), ...] exterior ring of the new outline
+    removed: list  # [[(x, y), ...], ...] rings of the copper removed (for the preview)
+    old_area: float
+    new_area: float
+    width: float
+    fill: list = field(default_factory=list)  # exterior ring of the copper that stays
+    more_fills: list = field(default_factory=list)  # further fill islands (plane pull-backs), rings
+
+    @cached_property
+    def key(self) -> str:
+        if not self.outline:  # a fill-only cut: the layer and the copper left tell two of them apart
+            h = hashlib.sha1(repr([[(round(x, 4), round(y, 4)) for x, y in r] for r in [self.fill, *self.more_fills]]).encode()).hexdigest()
+            return f"zone:{self.zone_uuid}:{self.layer}:{h[:12]}"
+        return f"zone:{self.zone_uuid}:{self.width:.2f}"
+
+    def to_dict(self) -> dict:
+        d = asdict(self)
+        d["key"] = self.key
+        return d
+
+
+@dataclass
+class FixPlan:
+    finding_id: str
+    kind: str
+    summary: str
+    vias: list[NewVia]
+    unplaced: list[dict]  # targets with no legal spot: {uuid, at, reason}
+    metric_name: str
+    before: float
+    after: float
+    unit: str
+    tracks: list[NewTrack] = field(default_factory=list)
+    variants: list[dict] = field(default_factory=list)  # zone trims: {label, width, note, edits, after}
+    chosen: int = 0
+    drc: str = "pending"  # pending | passed
+    drc_notes: list[str] = field(default_factory=list)
+
+    @property
+    def zone_edits(self) -> list[ZoneEdit]:
+        return self.variants[self.chosen]["edits"] if self.variants else []
+
+    def keys(self, variant: int | None = None) -> list[str]:
+        v = self.chosen if variant is None else variant
+        zone = [e.key for e in self.variants[v]["edits"]] if self.variants else []
+        return [x.key for x in self.vias] + [t.key for t in self.tracks] + zone
+
+    @property
+    def empty(self) -> bool:
+        return not (self.vias or self.tracks or self.variants)
+
+    def to_dict(self) -> dict:
+        return {
+            "finding_id": self.finding_id,
+            "kind": self.kind,
+            "summary": self.summary,
+            "vias": [v.to_dict() for v in self.vias],
+            "tracks": [t.to_dict() for t in self.tracks],
+            "variants": [
+                {**{k: v for k, v in var.items() if k != "edits"}, "edits": [e.to_dict() for e in var["edits"]]} for var in self.variants
+            ],
+            "chosen": self.chosen,
+            "unplaced": self.unplaced,
+            "metric_name": self.metric_name,
+            "before": round(self.before, 2),
+            "after": round(self.after, 2),
+            "unit": self.unit,
+            "drc": self.drc,
+            "drc_notes": self.drc_notes,
+        }
+
+
+class Placer:
+    """Where a new through via may legally go, built once per board.
+
+    Every obstacle is kept per copper layer with its net. For one signal via the planner asks
+    for the *legal region* of via centres in a small window, then tests all candidate points
+    against it at once, which keeps planning to a few milliseconds per via.
+    """
+
+    def __init__(self, ctx: Context, rules: Rules):
+        self.ctx, self.rules = ctx, rules
+        b = ctx.board
+        self.cu = b.copper_layers
+        self.span = (self.cu[0], self.cu[-1])
+        geoms: dict[str, list] = {l: [] for l in self.cu}
+        nets: dict[str, list] = {l: [] for l in self.cu}
+        ispad: dict[str, list] = {l: [] for l in self.cu}
+        uids: dict[str, list] = {l: [] for l in self.cu}
+
+        def add(layer, g, net, pad=False, uid=""):
+            if layer in geoms and g is not None and not g.is_empty:
+                geoms[layer].append(g)
+                nets[layer].append(net)
+                ispad[layer].append(pad)
+                uids[layer].append(uid)
+
+        for t in b.tracks:
+            add(t.layer, t.line.buffer(t.width / 2, quad_segs=4), t.net, uid=t.uuid)
+        for p in b.pads:
+            for l in p.layers:
+                add(l, p.poly, p.net, pad=True)  # any pad is an obstacle for a via (no via-in-pad)
+        for v in b.vias:
+            g = Point(v.at).buffer(v.size / 2, quad_segs=6)
+            for l in via_layers(b, v):
+                add(l, g, v.net, uid=v.uuid)
+        clear: dict[str, list] = {l: [] for l in self.cu}
+        for l in self.cu:
+            clear[l] = [0.0] * len(geoms[l])
+        n_items = {l: len(geoms[l]) for l in self.cu}  # everything after these is pour fill
+        for z in b.zones:
+            if z.keepout:
+                continue
+            for l, polys in z.fills.items():
+                for poly in polys:
+                    if l in geoms and poly is not None and not poly.is_empty:
+                        add(l, poly, z.net)
+                        clear[l].append(z.clearance)
+        self.trees = {l: shapely.STRtree(geoms[l]) for l in self.cu}
+        self.geoms = {l: np.array(geoms[l], dtype=object) for l in self.cu}
+        self.nets = {l: np.array(nets[l], dtype=object) for l in self.cu}
+        self.ispad = {l: np.array(ispad[l], dtype=bool) for l in self.cu}
+        self.uids = {l: np.array(uids[l], dtype=object) for l in self.cu}  # track or via uuid of each item ("" for others)
+        self.clear = {l: np.array(clear[l], dtype=float) for l in self.cu}  # per item: its own clearance (zones)
+        self.isfill = {l: np.arange(len(geoms[l])) >= n_items[l] for l in self.cu}
+        # small items (tracks, pads, vias) in their own index; big pours are tested as shapes
+        self.small = {l: np.flatnonzero(shapely.area(self.geoms[l]) < 20) if len(self.geoms[l]) else np.zeros(0, int) for l in self.cu}
+        self.small_trees = {l: shapely.STRtree(self.geoms[l][self.small[l]]) for l in self.cu}
+
+        holes = [(v.at, v.drill / 2) for v in b.vias]
+        self.hole_owner = [v.uuid for v in b.vias]  # the via each hole belongs to ("" for pads and footprint holes)
+        for p in b.pads:
+            if p.kind in ("thru_hole", "np_thru_hole"):
+                if p.drill:
+                    r = p.drill / 2
+                else:
+                    x0, y0, x1, y1 = p.poly.bounds
+                    r = min(x1 - x0, y1 - y0) / 2
+                holes.append((p.at, r))
+        for fp in b.footprints:
+            holes.extend(fp.holes)
+        self.hole_owner += [""] * (len(holes) - len(self.hole_owner))
+        self.holes = holes
+        self.hole_tree = shapely.STRtree([Point(h[0]) for h in holes]) if holes else None
+        self.keepouts = unary_union([z.outline for z in b.zones if z.keepout and z.outline is not None])
+        self.outline = b.outline
+        self._inner: dict[float, object] = {}
+        yards = [shapely.box(*fp.bbox) for fp in b.footprints if fp.bbox]
+        self.courtyards = unary_union(yards) if yards else None
+        self._ground: dict[tuple[str, str], object] = {}
+
+    def ground_fill(self, layer: str, net: str):
+        k = (layer, net)
+        if k not in self._ground:
+            g = self.ctx.fill(layer, frozenset([net]))
+            shapely.prepare(g)
+            self._ground[k] = g
+        return self._ground[k]
+
+    def inner(self, R: float):
+        """Board area where a via of radius ``R`` keeps the copper-to-edge clearance."""
+        if R not in self._inner:
+            self._inner[R] = self.outline.buffer(-(R + self.rules.edge), quad_segs=8) if self.outline is not None else None
+        return self._inner[R]
+
+    def region(self, center, reach: float, net: str, size: float, drill: float, extra: list[NewVia],
+               fills_give_way: bool = False, ignore: frozenset = frozenset()):
+        """Legal centres for a ``net`` via of ``size``/``drill`` within ``reach`` of ``center``.
+
+        With ``fills_give_way``, other nets' pour fills are not obstacles: the caller cuts them back
+        around the via (as KiCad's refill would). Items whose uuid is in ``ignore`` (a via being
+        moved, and its segments) are not obstacles either, nor is that via's own hole."""
+        R, hd = size / 2, drill / 2
+        win = Point(center).buffer(reach + 0.05, quad_segs=16)
+        allowed = win
+        inner = self.inner(R)
+        if inner is not None:
+            allowed = allowed.intersection(inner)
+        grow = R + self.rules.clearance
+        probe = win.buffer(grow)
+        blocks = []
+        for l in self.cu:
+            idx = self.trees[l].query(probe)
+            if len(idx):
+                keep = (self.nets[l][idx] != net) | self.ispad[l][idx]
+                if fills_give_way:
+                    keep &= ~self.isfill[l][idx]
+                if ignore:
+                    keep &= ~np.isin(self.uids[l][idx], list(ignore))
+                blocks.extend(self.geoms[l][idx][keep])
+        # clip big pours to the window first: buffering a whole plane is what costs time
+        clip = probe.buffer(0.1)
+        blocks = [b if b.area < 20 else b.intersection(clip) for b in blocks]
+        blocks = [b for b in blocks if not b.is_empty]
+        forbidden = [shapely.union_all(shapely.buffer(np.array(blocks, dtype=object), grow, quad_segs=4))] if blocks else []
+        if self.hole_tree is not None:
+            for i in self.hole_tree.query(win.buffer(2.0)):
+                if ignore and self.hole_owner[int(i)] in ignore:
+                    continue
+                c, r = self.holes[int(i)]
+                forbidden.append(Point(c).buffer(self.rules.hole_gap(2 * R, 2 * hd, r), quad_segs=8))
+        for v in extra:
+            forbidden.append(Point(v.at).buffer(v.drill / 2 + hd + self.rules.hole_to_hole, quad_segs=8))
+            # never overlap another new via; another net's keeps the copper clearance too
+            forbidden.append(Point(v.at).buffer(v.size / 2 + R + (self.rules.clearance if v.net != net else 0.0), quad_segs=8))
+        if not self.keepouts.is_empty:
+            forbidden.append(self.keepouts.buffer(R))
+        wall = self.ctx.barrier(net)
+        if not wall.is_empty:
+            forbidden.append(wall.buffer(R))
+        if forbidden:
+            allowed = allowed.difference(unary_union(forbidden))
+        return allowed
+
+    def _pours(self, layer: str, net: str, grow: float):
+        key = (layer, net, round(grow, 4))
+        cache = self.__dict__.setdefault("_pour_cache", {})
+        if key not in cache:
+            areas = shapely.area(self.geoms[layer]) if len(self.geoms[layer]) else np.zeros(0)
+            g = [self.geoms[layer][i] for i in np.flatnonzero(areas >= 20) if self.nets[layer][i] != net]
+            u = shapely.union_all(g).buffer(grow, quad_segs=4) if g else None
+            if u is not None:
+                shapely.prepare(u)
+            cache[key] = u
+        return cache[key]
+
+    def legal_points(self, xs, ys, net: str, size: float, drill: float, extra: list[NewVia] = (), fills_give_way: bool = False):
+        """Vectorised: which of these centres can take a ``net`` via, next to the new vias in ``extra``.
+        ``fills_give_way`` as in ``region``."""
+        R, hd = size / 2, drill / 2
+        ok = np.ones(len(xs), bool)
+        inner = self.inner(R)
+        if inner is not None:
+            ok &= shapely.contains_xy(inner, xs, ys)
+        if not self.keepouts.is_empty:
+            ok &= ~shapely.contains_xy(self.keepouts.buffer(R), xs, ys)
+        if not self.ctx.barrier(net).is_empty:
+            ok &= ~shapely.contains_xy(self.ctx.barrier(net).buffer(R), xs, ys)
+        for v in extra:
+            keep = max(v.drill / 2 + hd + self.rules.hole_to_hole, v.size / 2 + R + (self.rules.clearance if v.net != net else 0.0))
+            ok &= np.hypot(xs - v.at[0], ys - v.at[1]) >= keep
+        grow = R + self.rules.clearance - 1e-4
+        for l in self.cu:  # each layer only looks at what the ones before it left
+            idx = np.flatnonzero(ok)
+            if not len(idx):
+                return ok
+            # big pours of other nets: one buffered, prepared shape per layer is far faster
+            pours = None if fills_give_way else self._pours(l, net, grow)
+            if pours is not None:
+                ok[idx] &= ~shapely.contains_xy(pours, xs[idx], ys[idx])
+                idx = np.flatnonzero(ok)
+            pi, si = self.small_trees[l].query(shapely.points(np.c_[xs[idx], ys[idx]]), predicate="dwithin", distance=grow)
+            if len(pi):
+                gi = self.small[l][si]
+                bad = (self.nets[l][gi] != net) | self.ispad[l][gi]
+                if fills_give_way:
+                    bad &= ~self.isfill[l][gi]
+                ok[idx[pi[bad]]] = False
+        idx = np.flatnonzero(ok)
+        if len(idx) and self.hole_tree is not None:
+            pts = shapely.points(np.c_[xs[idx], ys[idx]])
+            rmax = max(r for _, r in self.holes)
+            pi, hi = self.hole_tree.query(pts, predicate="dwithin", distance=self.rules.hole_gap(size, drill, rmax))
+            for a, h in zip(pi, hi):
+                c, r = self.holes[int(h)]
+                if math.dist(c, (xs[idx[a]], ys[idx[a]])) < self.rules.hole_gap(size, drill, r):
+                    ok[idx[a]] = False
+        return ok
+
+    def track_ok(self, a, b, width: float, layer: str, net: str) -> bool:
+        """A ground track from a to b on ``layer`` keeps clearance from other nets' copper."""
+        g = shapely.LineString([a, b]).buffer(width / 2 + self.rules.clearance - 1e-4, quad_segs=4)
+        for i in self.trees[layer].query(g, predicate="intersects"):
+            if self.nets[layer][int(i)] != net:
+                return False
+        if self.ctx.barrier(net).distance(shapely.LineString([a, b])) < width / 2:
+            return False
+        if self.outline is not None and self.outline.boundary.distance(g) < self.rules.edge - self.rules.clearance:
+            return False
+        return True
+
+    def check(self, at, net: str, size: float, drill: float, extra: list[NewVia]) -> bool:
+        reg = self.region(at, 0.01, net, size, drill, extra)
+        return bool(shapely.contains_xy(reg, at[0], at[1]))
+
+
+def _ring_points(center, r0: float, r1: float, step: float = 0.08):
+    """Candidate centres on rings around ``center``, about ``step`` apart, nearest ring first."""
+    xs, ys, rs = [], [], []
+    r = r0
+    while r <= r1 + 1e-9:
+        k = max(12, int(2 * math.pi * r / step))
+        a = np.linspace(0, 2 * math.pi, k, endpoint=False)
+        xs.append(center[0] + r * np.cos(a))
+        ys.append(center[1] + r * np.sin(a))
+        rs.append(np.full(k, r))
+        r += step
+    return np.round(np.concatenate(xs), 3), np.round(np.concatenate(ys), 3), np.concatenate(rs)
+
+
+def _joins(v: NewVia, s: dict) -> bool:
+    """Does ``v`` land on a plane of each side of signal via ``s``'s layer change?"""
+    return all(not side or set(side) & set(v.connects) for side in s.get("join") or [])
+
+
+def _place_one(ctx, placer: Placer, s: dict, net: str, refs: list[str], size, drill, placed, rejected, reach, cutter=None):
+    """Best legal spot for one ground via of this size near signal via ``s``, or None. With a
+    ``cutter`` (see PourCuts) other nets' pours give way, and only spots it can cut are taken."""
+    at = tuple(s["at"])
+    r0 = s["size"] / 2 + size / 2 + placer.rules.clearance + 0.002  # spot coords are rounded to 1 µm
+    if r0 > reach:
+        return None
+    xs, ys, rs = _ring_points(at, r0, reach)
+    conn = np.zeros((len(refs), len(xs)), dtype=bool)
+    for i, l in enumerate(refs):
+        conn[i] = shapely.contains_xy(placer.ground_fill(l, net), xs, ys)
+    nconn = conn.sum(axis=0)
+    good = nconn > 0
+    for side in s.get("join") or []:  # it must reach a plane on each side of the layer change
+        if side:
+            good &= conn[[i for i, l in enumerate(refs) if l in side]].any(axis=0)
+    if good.any():
+        good[good] = placer.legal_points(xs[good], ys[good], net, size, drill, placed, fills_give_way=cutter is not None)
+    if not good.any():
+        return None
+    yard = shapely.contains_xy(placer.courtyards, xs, ys) if placer.courtyards is not None else np.zeros(len(xs), bool)
+    score = rs + 0.4 * (len(refs) - nconn) + 0.3 * yard
+    score[~good] = np.inf
+    for i in np.argsort(score)[: None if cutter is None else 60]:
+        if not np.isfinite(score[i]):
+            break
+        v = NewVia((float(xs[i]), float(ys[i])), size, drill, net, placer.span, [s["uuid"]],
+                   [l for j, l in enumerate(refs) if conn[j, i]], float(rs[i]))
+        if v.key not in rejected and (cutter is None or cutter.cut(v)):
+            return v
+    return None
+
+
+class PourCuts:
+    """Other nets' pours giving way to one plan's new vias, by the rules of a via move: the same
+    cut (``Mover._fill_cuts``) and the same new fill (``merged_zone_edits``).
+
+    ``prior`` holds the cuts of other plans: a cut must also be sound together with those, since
+    any of them may be accepted too. Zones in ``busy`` (a trim gives them a new outline) are not cut."""
+
+    def __init__(self, ctx: Context, placer: Placer, busy: set[str], prior: list):
+        from .moves import Mover
+
+        if getattr(placer, "_mover", None) is None:
+            placer._mover = Mover(ctx, placer)
+        self.mover, self.busy, self.prior = placer._mover, busy, prior
+        self.cuts: dict[str, list] = {}  # via key -> its FillCuts
+        self.blocked = False  # a spot was lost only because a trim reshapes the zone
+
+    def cut(self, v: NewVia) -> bool:
+        have = self.prior + [c for cs in self.cuts.values() for c in cs]
+        new: list = []
+        for l in self.mover.placer.cu:
+            cs, why = self.mover._fill_cuts(l, v.net, [[v.at, (v.at[0] + 1e-6, v.at[1])]], v.size, [], have + new)
+            if why:
+                return False
+            new += cs
+        if any(c.zone_uuid in self.busy for c in new):
+            self.blocked = True
+            return False
+        self.cuts[v.key] = new
+        return True
+
+    def edits(self) -> list[ZoneEdit]:
+        from types import SimpleNamespace
+
+        from .moves import merged_zone_edits
+
+        cuts = [c for cs in self.cuts.values() for c in cs]
+        out = merged_zone_edits(self.mover.board, [SimpleNamespace(kind="via", zone=None, fill_cuts=cuts)]) if cuts else []
+        for e in out:
+            e.removed = [r for c in cuts if (c.zone_uuid, c.layer) == (e.zone_uuid, e.layer) for r in c.removed]
+        return out
+
+
+def place_at(placer: Placer, at, net: str, refs: list[str], sizes, others: list[NewVia], rejected: set[str] = frozenset(),
+             snap: float = 0.0) -> NewVia | None:
+    """A ground via exactly where you put it, or (with ``snap``) at the nearest legal spot within
+    ``snap`` mm: it stops at other copper, pads and holes, and pushes nothing. It must land in
+    ``net`` copper on one of ``refs``. Usual size first, then the board's smaller ones."""
+    want = Point(at)
+    for size, drill in sizes:
+        reg = placer.region(at, max(snap, 0.01), net, size, drill, others)
+        land = unary_union([placer.ground_fill(l, net) for l in refs])
+        ok = reg.intersection(land) if not land.is_empty else reg
+        if ok.is_empty:
+            continue
+        if ok.contains(want):
+            spot = (round(at[0], 3), round(at[1], 3))
+        elif snap:
+            from shapely.ops import nearest_points
+
+            q = nearest_points(ok.buffer(-0.002) if not ok.buffer(-0.002).is_empty else ok, want)[0]
+            spot = (round(q.x, 3), round(q.y, 3))
+        else:
+            continue
+        conn = [l for l in refs if placer.ground_fill(l, net).contains(Point(spot))]
+        v = NewVia(spot, size, drill, net, placer.span, connects=conn)
+        if conn and v.key not in rejected and placer.check(spot, net, size, drill, others):
+            return v
+    return None
+
+
+def drag_return_via(ctx: Context, placer: Placer, sig: list[dict], plan_vias: list[dict], index: int, at,
+                    others: list[NewVia]) -> dict:
+    """Where the ``index``-th proposed ground via of a return-via fix lands if you drag it to ``at``:
+    it stops at the nearest legal spot (collisions on, nothing pushed). Returns the via, the
+    finding's measure with it there, and how far it ended up from where you pointed."""
+    old = plan_vias[index]
+    serves = [s for s in sig if s["uuid"] in (old.get("serves") or [])] or sig[:1]
+    refs = sorted({r for s in serves for l in s["layers"] for r in reference_layers(ctx.board, l)}
+                  | {l for s in serves for l in s["layers"]}, key=placer.cu.index)
+    rules = placer.rules
+    sizes = [(old["size"], old["drill"])] + [x for x in [(rules.via_size, rules.via_drill)] + [tuple(a) for a in rules.alternates]
+                                             if x != (old["size"], old["drill"])]
+    rest = [NewVia(tuple(v["at"]), v["size"], v["drill"], v["net"], tuple(v["layers"])) for i, v in enumerate(plan_vias) if i != index]
+    v = place_at(placer, tuple(at), old["net"], refs, sizes, rest + others, snap=1.0)
+    if v is None:
+        return {"ok": False, "reason": f"no legal spot for a {old['net']} via within 1 mm of there"}
+    v.serves = [s["uuid"] for s in serves]
+    v.reach = max(math.dist(v.at, s["at"]) for s in serves)
+    spots = [tuple(x.at) for x in rest] + [v.at]
+    after = max(min([s["d"]] + [math.dist(q, s["at"]) for q in spots]) for s in sig)
+    return {"ok": True, "via": v.to_dict(), "after": round(after, 2), "snapped": round(math.dist(v.at, at), 3),
+            "reach": round(v.reach, 2), "limit": RETURN_VIA_MM}
+
+
+def plan_return_vias(ctx: Context, f: Finding, placer: Placer, rejected: set[str], taken: list[NewVia],
+                     spots: dict | None = None, busy: set[str] = frozenset(), prior: list | None = None) -> FixPlan | None:
+    """Vias for one finding. If KiCad rejected the pour cut they need, the vias behind that cut
+    are planned again elsewhere."""
+    lost: set[str] = set()
+    prior = prior if prior is not None else []  # every plan's pour cuts; this one adds its own
+    for _ in range(12):
+        cutter = PourCuts(ctx, placer, busy, prior)
+        plan = _plan_return_vias(ctx, f, placer, rejected | lost, taken, spots, cutter)
+        bad = {e.zone_uuid for e in plan.zone_edits if e.key in rejected} if plan else set()
+        if not bad:
+            prior += [c for cs in cutter.cuts.values() for c in cs]
+            return plan
+        lost |= {k for k, cs in cutter.cuts.items() if any(c.zone_uuid in bad for c in cs)}
+    return _plan_return_vias(ctx, f, placer, rejected | lost, taken, spots, None)
+
+
+def _plan_return_vias(ctx: Context, f: Finding, placer: Placer, rejected: set[str], taken: list[NewVia],
+                      spots: dict | None, cutter: PourCuts | None) -> FixPlan | None:
+    if f.extra.get("need") == "cap":
+        return None  # a stitching capacitor, not a via: no via fix to plan
+    sig = f.extra.get("vias") or []
+    gnd_nets = f.extra.get("nets") or sorted(ctx.ground_nets)
+    if not sig or not gnd_nets:
+        return None
+    rules = placer.rules
+    sizes = [(rules.via_size, rules.via_drill)] + [tuple(a) for a in rules.alternates]
+    placed: list[NewVia] = []
+    unplaced: list[dict] = []
+    for s in sorted(sig, key=lambda s: -s["d"]):
+        at = tuple(s["at"])
+        near = [v for v in placed if math.dist(v.at, at) <= RETURN_VIA_MM and _joins(v, s)]
+        if near:  # an earlier new via already serves this one
+            v = min(near, key=lambda v: math.dist(v.at, at))
+            v.serves.append(s["uuid"])
+            v.reach = max(v.reach, math.dist(v.at, at))
+            continue
+        refs = sorted({r for l in s["layers"] for r in reference_layers(ctx.board, l)} | set(s["layers"]), key=placer.cu.index)
+        net = max(gnd_nets, key=lambda n: sum(placer.ground_fill(l, n).intersects(Point(at).buffer(3)) for l in refs))
+        best = None
+        mine = (spots or {}).get(s["uuid"])
+        if mine:
+            # you dragged this one: keep your spot while it stays legal
+            best = place_at(placer, tuple(mine), net, refs, sizes, placed + taken, rejected)
+            if best is not None:
+                best.serves, best.reach, best.note = [s["uuid"]], math.dist(best.at, at), "placed by you"
+        for reach in (RETURN_VIA_MM, REACH_MAX_MM) if best is None else ():
+            for give in (None, cutter) if cutter else (None,):  # other nets' pours give way only if they must
+                for size, drill in sizes:  # the board's usual ground via first, then its smaller ones
+                    v = _place_one(ctx, placer, s, net, refs, size, drill, placed + taken, rejected, reach, give)
+                    if v is not None:
+                        best = v
+                        break
+                if best is not None:
+                    break
+            if best is not None:
+                break
+        if best is None:
+            unplaced.append({"uuid": s["uuid"], "at": list(at), "reason": "no legal spot for a via within "
+                             f"{REACH_MAX_MM} mm (other nets' copper, pads or holes in the way, or no {net} copper there)"
+                             + ("; one fits if a pour gives way, but another proposed fix trims that pour: "
+                                "apply that fix first" if cutter and cutter.blocked else "")})
+            continue
+        if mine and best.note != "placed by you":
+            best.note = "your spot is no longer legal (the board changed or KiCad's DRC rejected it), so it went back to the nearest legal one"
+        elif best.reach > RETURN_VIA_MM:
+            best.note = (best.note + "; " if best.note else "") + f"{best.reach:.2f} mm away, beyond {RETURN_VIA_MM} mm"
+        if (best.size, best.drill) != sizes[0]:
+            best.note = (best.note + "; " if best.note else "") + f"smaller {best.size}/{best.drill} mm via, the usual one does not fit"
+        placed.append(best)
+    after = max(min([s["d"]] + [math.dist(v.at, s["at"]) for v in placed if _joins(v, s)]) for s in sig)
+    if not placed:
+        return FixPlan(f.id, "return_vias", "No legal spot for a ground via near these signal vias.", [], unplaced,
+                       f.metric_name, f.metric_value, f.metric_value, f.metric_unit)
+    n = len(placed)
+    summary = f"Add {n} {placed[0].net} via{'s' if n > 1 else ''}"
+    if unplaced:
+        summary += f"; {len(unplaced)} signal via(s) have no legal spot"
+    variants = []
+    edits = cutter.edits() if cutter else []
+    if edits:
+        nets = " and ".join(sorted({ctx.name(e.net) for e in edits}))
+        summary += f". The {nets} pour is cut back around it: refill zones in KiCad (B) after applying"
+        width = max(v.size for v in placed if cutter.cuts.get(v.key)) + 2 * rules.clearance
+        variants = [{"label": "Pour cut back", "width": round(width, 2), "edits": edits, "after": after,
+                     "saved": round(sum(e.old_area - e.new_area for e in edits), 2),
+                     "note": f"The {nets} pour gives way around the new via(s), as KiCad's own zone refill would. KiCad's DRC checks "
+                             "this cut fill, not a refilled board: refill zones (B) after applying, then run DRC"}]
+    return FixPlan(f.id, "return_vias", summary, placed, unplaced, f.metric_name, f.metric_value, after, f.metric_unit, variants=variants)
+
+
+
+# ---- edge fence (check 6) --------------------------------------------------------------------
+
+FENCE_PITCH_MM = 3.0  # rule of thumb for via fences on boards like this; not from a cited source
+
+
+def _pick(placer: Placer, xs, ys, score, net, size, drill, rejected, conn_layers, need: int = 1):
+    """Lowest-score candidate that lands in ``net`` copper on at least ``need`` of ``conn_layers``."""
+    conn = np.zeros((len(conn_layers), len(xs)), dtype=bool)
+    for i, l in enumerate(conn_layers):
+        conn[i] = shapely.contains_xy(placer.ground_fill(l, net), xs, ys)
+    n = conn.sum(axis=0)
+    score = np.where(n >= need, score, np.inf)
+    for i in np.argsort(score):
+        if not np.isfinite(score[i]):
+            return None
+        v = NewVia((float(xs[i]), float(ys[i])), size, drill, net, placer.span, connects=[l for j, l in enumerate(conn_layers) if conn[j, i]])
+        if v.key not in rejected:
+            return v
+    return None
+
+
+def _is_fenced(edge, s, pts, reach: float) -> bool:
+    """Is there a ground via close to the trace point ``s`` that is nearer the board edge than it?"""
+    if not len(pts):
+        return False
+    pts = np.asarray(pts)
+    d = np.hypot(pts[:, 0] - s.x, pts[:, 1] - s.y)
+    return bool(np.any((d <= reach) & (shapely.distance(edge, shapely.points(pts)) < edge.distance(s) + 0.2)))
+
+
+def _fence_samples(runs: list[dict]):
+    """(run, trace point, length it stands for) about every FENCE_PITCH_MM along the runs."""
+    for run in runs:
+        line = shapely.LineString(run["coords"])
+        if line.length < 0.2:
+            continue
+        n = max(1, int(round(line.length / FENCE_PITCH_MM)))
+        for k in range(n):
+            yield run, line.interpolate((k + 0.5) * line.length / n), line.length / n
+
+
+def fence_cover(ctx: Context, runs: list[dict]) -> tuple[float, float]:
+    """(length near the board edge, how much of it has a ground via between it and the edge). The
+    edge check states it and does not count it as a cure."""
+    if ctx.board.outline is None:
+        return 0.0, 0.0
+    edge = ctx.board.outline.boundary
+    parts = [(seg, _is_fenced(edge, s, ctx.return_via_pts, FENCE_PITCH_MM * 0.6)) for _, s, seg in _fence_samples(runs)]
+    return sum(p[0] for p in parts), sum(p[0] for p in parts if p[1])
+
+
+# ---- I/O ground vias (check 4) -----------------------------------------------------------------
+
+IO_GND_VIA_MM = 1.0  # via edge to pad edge; rule of thumb for a short path to the plane
+
+
+def plan_io_ground(ctx: Context, f: Finding, placer: Placer, rejected: set[str], taken: list[NewVia]) -> FixPlan | None:
+    targets = f.extra.get("pads") or []
+    pads = {p.uuid: p for p in ctx.board.pads}
+    rules = placer.rules
+    placed: list[NewVia] = []
+    tracks: list[NewTrack] = []
+    unplaced = []
+    after = []
+    for t in targets:
+        pad = pads.get(t["uuid"])
+        if pad is None:
+            continue
+        layer = t["layer"]
+        net = pad.net
+        others = [l for l in placer.cu if l != layer]
+        best = None
+        for size, drill in [(rules.via_size, rules.via_drill)] + [tuple(a) for a in rules.alternates]:
+            R = size / 2
+            x0, y0, x1, y1 = pad.poly.bounds
+            reach = math.hypot(x1 - x0, y1 - y0) / 2 + IO_GND_VIA_MM + R
+            reg = placer.region(pad.center, reach, net, size, drill, placed + taken)
+            if reg.is_empty:
+                continue
+            xs, ys, _ = _ring_points(pad.center, 0.2, reach, 0.06)
+            ok = shapely.contains_xy(reg, xs, ys)
+            if not ok.any():
+                continue
+            xs, ys = xs[ok], ys[ok]
+            dpad = shapely.distance(pad.poly, shapely.points(np.c_[xs, ys])) - R
+            near = dpad <= IO_GND_VIA_MM
+            if not near.any():
+                continue
+            xs, ys, dpad = xs[near], ys[near], dpad[near]
+            # linked to the pad through ground copper on the pad's layer, or needs a short track
+            fill = placer.ground_fill(layer, net)
+            pieces = [g for g in getattr(fill, "geoms", [fill]) if not g.is_empty and g.intersects(pad.poly)]
+            linked = np.zeros(len(xs), bool)
+            for g in pieces:
+                linked |= shapely.contains_xy(g, xs, ys)
+            score = dpad + np.where(linked, 0.0, 0.3)
+            order = np.argsort(score)
+            for i in order[:60]:
+                v = _pick(placer, xs[i : i + 1], ys[i : i + 1], np.array([0.0]), net, size, drill, rejected, others)
+                if v is None:
+                    continue
+                tr = None
+                if not linked[i]:
+                    w = round(min(0.4, (min(x1 - x0, y1 - y0))), 3)
+                    if not placer.track_ok(pad.center, v.at, w, layer, net):
+                        continue
+                    tr = NewTrack((round(pad.center[0], 3), round(pad.center[1], 3)), v.at, w, layer, net)
+                    if tr.key in rejected:
+                        continue
+                v.serves = [pad.uuid]
+                v.reach = float(dpad[i])
+                best = (v, tr)
+                break
+            if best is not None:
+                break
+        if best is None:
+            unplaced.append({"uuid": pad.uuid, "at": list(pad.center), "reason": f"no legal spot within {IO_GND_VIA_MM:g} mm of {pad.footprint}.{pad.number}"})
+            after.append(t["d"])
+            continue
+        placed.append(best[0])
+        if best[1] is not None:
+            tracks.append(best[1])
+        after.append(max(0.0, best[0].reach))
+    if not placed and not unplaced:
+        return None
+    # a via placed for one pad may serve its neighbour too, also one with no room of its own
+    served = [min([d] + [max(0.0, pads[t["uuid"]].poly.distance(Point(v.at)) - v.size / 2) for v in placed if v.net == pads[t["uuid"]].net])
+              for t, d in zip([t for t in targets if t["uuid"] in pads], after)]
+    after = served
+    n = len(placed)
+    summary = f"Add {n} ground via(s) next to the ground pad(s)" + (f", {len(tracks)} with a short track" if tracks else "")
+    if not placed:
+        summary = "No legal spot for a ground via next to these pads."
+    elif unplaced:
+        summary += f"; {len(unplaced)} pad(s) have no room"
+    return FixPlan(f.id, "io_ground", summary, placed, unplaced, f.metric_name, f.metric_value, max(after) if after else 0.0, "mm", tracks=tracks)
+
+
+# ---- ground stitching -------------------------------------------------------------------------
+
+STITCH_MAX_MM = 5.0  # rule of thumb: no point of overlapping ground farther than this from a via
+STITCH_MAX_VIAS = 80
+
+
+def stitch_overlap(ctx: Context, net: str):
+    """Area where ``net`` has fill on at least two copper layers, and the layers involved."""
+    fills = {l: ctx.fill(l, frozenset([net])) for l in ctx.board.copper_layers}
+    fills = {l: g for l, g in fills.items() if not g.is_empty and g.area > 20}
+    ls = list(fills)
+    parts = [fills[a].intersection(fills[b]) for i, a in enumerate(ls) for b in ls[i + 1 :]]
+    parts = [p for p in parts if not p.is_empty]
+    return (unary_union(parts) if parts else Point(0, 0).buffer(0)), ls
+
+
+def stitch_grid(ctx: Context, net: str, step: float = 1.0):
+    ov, layers = stitch_overlap(ctx, net)
+    if ov.is_empty or ov.area < 20:
+        return ov, layers, np.zeros((0, 2)), np.zeros(0)
+    x0, y0, x1, y1 = ov.bounds
+    X, Y = np.meshgrid(np.arange(x0 + step / 2, x1, step), np.arange(y0 + step / 2, y1, step))
+    xs, ys = X.ravel(), Y.ravel()
+    inside = shapely.contains_xy(ov, xs, ys)
+    pts = np.c_[xs[inside], ys[inside]]
+    holes = [v.at for v in ctx.board.vias if v.net == net and set(via_layers(ctx.board, v)) >= set(layers[:2])]
+    holes += [p.at for p in ctx.board.pads if p.net == net and p.kind == "thru_hole"]
+    if not holes or not len(pts):
+        return ov, layers, pts, np.full(len(pts), np.inf)
+    tree = shapely.STRtree(shapely.points(np.array(holes)))
+    _, d = tree.query_nearest(shapely.points(pts), return_distance=True, all_matches=False)
+    return ov, layers, pts, d
+
+
+def plan_stitching(ctx: Context, f: Finding, placer: Placer, rejected: set[str], taken: list[NewVia]) -> FixPlan | None:
+    net = f.extra.get("net")
+    if not net:
+        return None
+    ov, layers, pts, d = stitch_grid(ctx, net)
+    if not len(pts):
+        return None
+    rules = placer.rules
+    size, drill = rules.via_size, rules.via_drill
+    # every legal via centre in the overlap, on a 0.25 mm grid, landing in ground on 2+ layers
+    x0, y0, x1, y1 = ov.bounds
+    X, Y = np.meshgrid(np.arange(x0, x1, 0.3), np.arange(y0, y1, 0.3))
+    cx, cy = np.round(X.ravel(), 3), np.round(Y.ravel(), 3)
+    keep = shapely.contains_xy(ov, cx, cy)
+    cx, cy = cx[keep], cy[keep]
+    keep = placer.legal_points(cx, cy, net, size, drill)
+    cx, cy = cx[keep], cy[keep]
+    nconn = np.zeros(len(cx), int)
+    for l in layers:
+        nconn += shapely.contains_xy(placer.ground_fill(l, net), cx, cy)
+    keep = nconn >= 2
+    cx, cy = cx[keep], cy[keep]
+    alone = d.copy()  # with this fix only: that is what its preview states
+    for v in taken:  # other findings' fixes: no second via where one of them already puts one
+        if v.net == net and sum(placer.ground_fill(l, net).contains(Point(v.at)) for l in layers) >= 2:
+            d = np.minimum(d, np.hypot(pts[:, 0] - v.at[0], pts[:, 1] - v.at[1]))
+    if len(cx) and taken:
+        tv = np.array([v.at for v in taken])
+        clear = np.min(np.hypot(cx[:, None] - tv[:, 0], cy[:, None] - tv[:, 1]), axis=1) >= size + rules.hole_to_hole
+        cx, cy = cx[clear], cy[clear]
+    pick_d = d.copy()
+    placed: list[NewVia] = []
+    unplaced = 0
+    while len(placed) < STITCH_MAX_VIAS and len(pick_d) and pick_d.max() > STITCH_MAX_MM:
+        i = int(np.argmax(pick_d))
+        p = pts[i]
+        dc = np.hypot(cx - p[0], cy - p[1]) if len(cx) else np.zeros(0)
+        best = None
+        for j in np.argsort(dc)[:50]:
+            if dc[j] > 1.5:
+                break
+            conn = [l for l in layers if shapely.contains_xy(placer.ground_fill(l, net), cx[j], cy[j])]
+            v = NewVia((float(cx[j]), float(cy[j])), size, drill, net, placer.span, connects=conn)
+            if v.key not in rejected:
+                best = v
+                break
+        if best is None:
+            unplaced += 1
+            pick_d[np.hypot(pts[:, 0] - p[0], pts[:, 1] - p[1]) <= 1.5] = -1
+            continue
+        placed.append(best)
+        dd = np.hypot(pts[:, 0] - best.at[0], pts[:, 1] - best.at[1])
+        d, alone = np.minimum(d, dd), np.minimum(alone, dd)
+        pick_d = np.where(pick_d < 0, pick_d, np.minimum(pick_d, dd))
+        far_enough = np.hypot(cx - best.at[0], cy - best.at[1]) >= size + rules.hole_to_hole
+        cx, cy = cx[far_enough], cy[far_enough]
+    if not placed:
+        return FixPlan(f.id, "stitching", "No legal spot for stitching vias in the far areas.", [], [],
+                       f.metric_name, f.metric_value, f.metric_value, f.metric_unit)
+    left, own = float(d.max()), float(alone.max())
+    summary = f"Add {len(placed)} {net} stitching via(s)"
+    if left > STITCH_MAX_MM:
+        summary += (f"; some overlap stays up to {left:.1f} mm from a via, where a through via would hit another net "
+                    "(usually another pour on an inner layer or dense routing)")
+    else:
+        summary += f" so no overlapping ground is more than {STITCH_MAX_MM:g} mm from one"
+    if own > left + 0.05:
+        summary += f". That counts the ground vias of the other proposed fixes; without them up to {own:.1f} mm remains"
+    return FixPlan(f.id, "stitching", summary, placed, [], f.metric_name, f.metric_value, own, f.metric_unit)
+
+
+# ---- switch-node trim (check 5) -------------------------------------------------------------------
+
+
+def _inscribed_width(poly) -> float:
+    try:
+        return 2 * shapely.maximum_inscribed_circle(poly, 0.02).length
+    except Exception:
+        return 0.0
+
+
+def _mst(points: list[tuple[float, float]]) -> list[tuple[int, int]]:
+    n = len(points)
+    if n < 2:
+        return []
+    inside, edges = {0}, []
+    best = {j: (math.dist(points[0], points[j]), 0) for j in range(1, n)}
+    while best:
+        j = min(best, key=lambda k: best[k][0])
+        edges.append((best[j][1], j))
+        inside.add(j)
+        del best[j]
+        for k in best:
+            dk = math.dist(points[j], points[k])
+            if dk < best[k][0]:
+                best[k] = (dk, j)
+    return edges
+
+
+def _zone_terminals(ctx: Context, net: str, layer: str, fill):
+    """What the fill connects on its layer: pads, vias and track ends of the same net."""
+    out = []
+    for p in ctx.pads_by_net.get(net, []):
+        if layer in p.layers and p.poly.intersects(fill):
+            out.append(p.poly.intersection(fill))
+    for v in ctx.vias_by_net.get(net, []):
+        if layer in via_layers(ctx.board, v):
+            c = Point(v.at).buffer(v.size / 2, quad_segs=8)
+            if c.intersects(fill):
+                out.append(c.intersection(fill))
+    for t in ctx.tracks_by_net.get(net, []):
+        if t.layer != layer:
+            continue
+        for end in (t.pts[0], t.pts[-1]):
+            if fill.contains(Point(end)):
+                out.append(Point(end).buffer(t.width / 2, quad_segs=6).intersection(fill))
+    return [g for g in out if not g.is_empty and g.area > 1e-4]
+
+
+def _trim(fill, terms, width: float):
+    """Fill cut down to corridors of ``width`` joining the terminals, or None if that fails."""
+    reps = [g.representative_point().coords[0] for g in terms]
+    parts = [g for g in terms] + [g.buffer(0.25, quad_segs=4) for g in terms]
+    parts += [shapely.LineString([reps[a], reps[b]]).buffer(width / 2, quad_segs=6) for a, b in _mst(reps)]
+    new = unary_union(parts).intersection(fill)
+    new = shapely.make_valid(new)
+    if new.geom_type == "MultiPolygon" or new.geom_type == "GeometryCollection":
+        polys = [g for g in getattr(new, "geoms", []) if g.geom_type == "Polygon" and g.area > 1e-3]
+        if len(polys) != 1:
+            return None  # a corridor leaves the fill: this width cannot keep everything joined
+        new = polys[0]
+    if new.geom_type != "Polygon":
+        return None
+    for g in terms:  # every pad and via keeps all the copper that covered it
+        if g.difference(new).area > 1e-3:
+            return None
+    return new
+
+
+def plan_switch_trim(ctx: Context, f: Finding, placer: Placer, rejected: set[str], taken: list[NewVia]) -> FixPlan | None:
+    from .checks import net_copper
+
+    net = f.extra.get("net")
+    zones = [z for z in ctx.board.zones if z.net == net and not z.keepout and z.outline is not None]
+    cand = []
+    for z in zones:
+        for layer, polys in z.fills.items():
+            if len(polys) != 1 or len(z.layers) != 1:
+                continue
+            fill = polys[0]
+            terms = _zone_terminals(ctx, net, layer, fill)
+            if not terms:
+                continue
+            pads = [q.poly.intersection(fill) for q in ctx.pads_by_net.get(net, []) if layer in q.layers and q.poly.intersects(fill)]
+            pad_cover = sum(g.area for g in pads) / max(fill.area, 1e-6)
+            cand.append((z, layer, fill, terms, _inscribed_width(fill), pad_cover))
+    if not cand:
+        return None
+    # the narrowest copper the current already passes through (zones that are mostly a pad excluded)
+    path = [c[4] for c in cand if c[5] < 0.5 and c[4] > 0]
+    if not path:
+        return None
+    w_min = max(min(path), 0.5)
+    w_max = max(c[4] for c in cand)
+    widths = [w_min] + ([round((w_min + w_max) / 2, 2)] if w_max > w_min * 1.4 else [])
+    variants = []
+    for k, w in enumerate(widths):
+        edits, trimmed = [], {}
+        for z, layer, fill, terms, wz, _ in cand:
+            if wz <= w * 1.05:
+                continue  # already no wider than this
+            new = _trim(fill, terms, w)
+            if new is None or fill.area - new.area < max(1.0, 0.1 * fill.area):
+                continue
+            outline = new.buffer(0.15, quad_segs=4, join_style="mitre").intersection(z.outline)
+            outline = shapely.make_valid(outline)
+            if outline.geom_type != "Polygon":
+                outline = max(getattr(outline, "geoms", [new]), key=lambda g: g.area)
+            outline = outline.simplify(0.01, preserve_topology=True)
+            removed = fill.difference(new)
+            rings = [[(round(x, 3), round(y, 3)) for x, y in g.exterior.coords] for g in getattr(removed, "geoms", [removed]) if g.geom_type == "Polygon" and g.area > 0.01]
+            edits.append(ZoneEdit(z.uuid, layer, net, [(round(x, 6), round(y, 6)) for x, y in outline.exterior.coords],
+                                  rings, round(fill.area, 2), round(new.area, 2), round(w, 2),
+                                  keyhole(new)))
+            trimmed[z.uuid, layer] = new
+        if not edits or any(e.key in rejected for e in edits):
+            continue
+        # the check's own measure: a trace or pad under the trimmed copper still counts
+        after = sum(g.area for g in net_copper(ctx, net, trimmed).values())
+        saved = f.metric_value - after
+        label = "Narrowest" if k == 0 else "Halfway"
+        note = (f"{w:.2f} mm wide: no narrower than the narrowest copper the current already flows through"
+                if k == 0 else f"{w:.2f} mm wide: halfway between that and the widest part today")
+        variants.append({"label": label, "width": round(w, 2), "note": note, "edits": edits,
+                         "after": round(after, 1), "saved": round(saved, 1)})
+    if not variants:
+        return None
+    n = len({e.zone_uuid for v in variants for e in v["edits"]})
+    summary = (f"Trim {n} {ctx.name(net)} zone(s) to corridors between its pads and vias. "
+               "Nothing is added, and every pad and via keeps its copper")
+    best = variants[0]
+    return FixPlan(f.id, "switch_trim", summary, [], [], f.metric_name, f.metric_value, best["after"], f.metric_unit, variants=variants)
+
+
+# ---- all fixes ---------------------------------------------------------------------------------
+
+PLANNERS = {
+    "return_via": plan_return_vias,
+    "io_ground": plan_io_ground,
+    "stitching": plan_stitching,
+    "switch_node": plan_switch_trim,
+}
+
+
+VISIBLE_SHARE = 0.05  # own choice: a fix must improve its finding's measure by at least this share,
+VISIBLE_MIN = 0.1  # and by this much in its own unit (mm or mm²), or it is not worth writing to a board
+
+
+def _helps(before: float, after: float) -> bool:
+    return before - after >= max(VISIBLE_MIN, VISIBLE_SHARE * before) - 1e-9
+
+
+def _only_if_it_helps(f: Finding, plan: FixPlan) -> FixPlan | None:
+    """The plan, or None with a sentence in the finding when nothing in it visibly improves the
+    finding's own measure. That measure is the worst spot: mending only the others is no fix."""
+    if plan.empty:
+        return plan
+    best = min([v["after"] for v in plan.variants] or [plan.after])
+    plan.variants = [v for v in plan.variants if _helps(plan.before, v["after"])]
+    if _helps(plan.before, best):
+        return plan
+    why = "; ".join(sorted({u["reason"] for u in plan.unplaced if u.get("reason")}))
+    f.fix += (f" No automatic fix is offered: the best one found leaves the {f.metric_name} at {best:.2f} {f.metric_unit} (now {plan.before:.2f} {f.metric_unit})"
+              + (f"; {why}" if why else "") + ".")
+    return None
+
+
+def plan_fixes(ctx: Context, findings: list[Finding], rejected: set[str], choices: dict[str, int] | None = None,
+               spots: dict | None = None) -> dict[str, FixPlan]:
+    """Plans for every finding a fix exists for, best-ranked first so they get first pick of space.
+
+    Vias planned for one finding count as obstacles for the next, so any combination of
+    accepted plans is free of clashes between them.
+    """
+    choices = choices or {}
+    targets = [f for f in findings if f.check in PLANNERS]
+    if not targets:
+        return {}
+    placer = Placer(ctx, design_rules(ctx.board))
+    plans: dict[str, FixPlan] = {}
+    taken: list[NewVia] = []
+    prior: list = []
+    # a zone that a trim gives a new outline is not cut as well
+    busy = {z.uuid for f in targets if f.check == "switch_node" for z in ctx.board.zones if z.net == f.extra.get("net")}
+    for f in targets:
+        cuts = len(prior)
+        if f.check == "return_via":
+            plan = plan_return_vias(ctx, f, placer, rejected, taken, spots, busy, prior)
+        else:
+            plan = PLANNERS[f.check](ctx, f, placer, rejected, taken)
+        plan = plan and _only_if_it_helps(f, plan)
+        if plan is None:
+            del prior[cuts:]  # its pour cuts are not made either
+            continue
+        if plan.variants:
+            plan.chosen = min(max(0, choices.get(f.id, 0)), len(plan.variants) - 1)
+            var = plan.variants[plan.chosen]
+            plan.after = var["after"]
+        taken += plan.vias
+        plans[f.id] = plan
+    return plans

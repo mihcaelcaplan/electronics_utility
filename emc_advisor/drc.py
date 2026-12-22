@@ -1,0 +1,412 @@
+"""KiCad's own DRC as the gate for every proposed via.
+
+The proposals are written into a copy of the board in a temporary folder (with the project
+and rule files beside it, so the board's own constraints apply) and ``kicad-cli pcb drc`` runs
+on it. A violation that names one of our via uuids is caused by that via. Errors reject the
+via; warnings are kept as notes (a silkscreen line over a tented via, for instance).
+
+With a fab ``build`` the same copper must also pass that fab's published rules (``fab_rules.py``).
+
+**Never a false pass.** ``DrcUnavailable`` means the check did not run and nothing may be called
+passed. It is raised when KiCad did not use every one of the project's custom rules
+(``project_rules.py``), when a sentinel rule did not fire, and when KiCad reached the number of
+violations of one kind at which it stops listing them, since a new one could then go unseen.
+
+KiCad 9's CLI does not refill zones, so new ground vias are checked against the existing
+fills; refilling in KiCad after applying only pulls other nets' pours away from them. It does not
+compare pours with the board edge either: that is measured here.
+"""
+
+from __future__ import annotations
+
+import glob
+import json
+import re
+import os
+import shutil
+import subprocess
+import tempfile
+import threading
+import uuid
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
+from pathlib import Path
+
+import hashlib
+
+from .fixes import NewTrack, NewVia, ZoneEdit
+from .writer import apply_zone_edits, edit_segments, insert_vias
+
+CLI_GLOBS = [
+    "/Applications/KiCad*/KiCad*.app/Contents/MacOS/kicad-cli",
+    "/Applications/KiCad*/Contents/MacOS/kicad-cli",
+    "/Applications/KiCad*.app/Contents/MacOS/kicad-cli",
+]
+
+
+def kicad_cli() -> str | None:
+    env = os.environ.get("KICAD_CLI")
+    if env and Path(env).exists():
+        return env
+    found = shutil.which("kicad-cli")
+    if found:
+        return found
+    hits = sorted({h for g in CLI_GLOBS for h in glob.glob(g)}, reverse=True)
+    return hits[0] if hits else None
+
+
+@lru_cache(maxsize=4)
+def _major(cli: str, mtime: float) -> int | None:
+    try:
+        out = subprocess.run([cli, "version"], capture_output=True, text=True, timeout=20).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    m = re.match(r"\s*(\d+)\.", out)
+    return int(m.group(1)) if m else None
+
+
+def cli_major() -> int | None:
+    """The installed kicad-cli's major version; None if there is none or it does not say."""
+    cli = kicad_cli()
+    return _major(cli, os.path.getmtime(cli)) if cli else None
+
+
+def newer_than_cli(version: str) -> dict | None:
+    """A warning when a board's file format is newer than the installed KiCad reads."""
+    have = cli_major()
+    # the format of each release's final files; betas in between count as the later release
+    newest = {6: 20211014, 7: 20221018, 8: 20240108, 9: 20241229}.get(have)
+    if newest is None or not version.isdigit() or int(version) <= newest:
+        return None
+    return {
+        "code": "kicad_too_old", "severity": "warning",
+        "message": f"This board was saved by a newer KiCad than the one installed here (KiCad {have}), so KiCad's DRC cannot check any fix or move on it.",
+        "action": "Update KiCad on this computer, then analyse the board again. Until then, treat every proposed fix as unchecked.",
+    }
+
+
+class DrcUnavailable(RuntimeError):
+    pass
+
+
+def run_drc(pcb: Path, timeout: float = 120) -> dict:
+    cli = kicad_cli()
+    if not cli:
+        raise DrcUnavailable("kicad-cli was not found; set KICAD_CLI to its path")
+    out = pcb.with_suffix(".drc.json")
+    try:
+        proc = subprocess.run(
+            [cli, "pcb", "drc", "--format", "json", "--units", "mm", "--severity-all", "--all-track-errors", "-o", str(out), str(pcb)],
+            capture_output=True, text=True, timeout=timeout,
+        )
+    except subprocess.TimeoutExpired:
+        raise DrcUnavailable(f"kicad-cli DRC did not finish within {timeout:.0f} s")
+    if not out.exists():
+        raise DrcUnavailable(f"kicad-cli DRC failed: {(proc.stderr or proc.stdout).strip()[:300]}")
+    try:
+        return json.loads(out.read_text())
+    except ValueError as e:
+        raise DrcUnavailable(f"kicad-cli wrote a DRC report that could not be read ({e})")
+
+
+# KiCad stops listing violations of one kind at this many (seen in 9.0.1; it can overshoot a little)
+REPORT_CAP = 199
+REPORT_CAPS = {"clearance": 499}
+# kinds that added vias, short tracks and reshaped pours cannot cause: a full list of them hides nothing
+NOT_OURS = {"courtyards_overlap", "malformed_courtyard", "missing_courtyard", "npth_inside_courtyard", "pth_inside_courtyard", "duplicate_footprints",
+            "extra_footprint", "missing_footprint", "footprint", "footprint_filters_mismatch", "footprint_symbol_mismatch", "footprint_type_mismatch",
+            "lib_footprint_issues", "lib_footprint_mismatch", "net_conflict", "silk_overlap", "silk_edge_clearance", "text_height", "text_thickness",
+            "text_on_edge_cuts", "mirrored_text_on_front_layer", "nonmirrored_text_on_back_layer", "unresolved_variable", "through_hole_pad_without_hole"}
+
+SENTINEL_MIN_MM = 47.1123  # an impossible track width: only the sentinel rule asks for it
+SENTINEL_NET = "__emc_advisor_sentinel"
+
+
+def _with_sentinel(text: str) -> tuple[str, str]:
+    """The board with one short track far off it, on a net of its own, and that track's uuid."""
+    text = text.rstrip()
+    if not text.endswith(")"):
+        raise DrcUnavailable("the DRC check could not run: the board file is not complete, so nothing is marked as passed")
+    far = max((abs(float(v)) for m in re.finditer(r"\((?:at|start|mid|end|center|xy)\s+(-?[\d.]+)\s+(-?[\d.]+)", text) for v in m.groups()), default=0.0)
+    x = min(2 * far, 1500) + 50  # KiCad's own limit is about 2100 mm
+    nums = [int(n) for n in re.findall(r'\(net (\d+) "', text)]  # KiCad 10 names nets in place, without a table
+    uid = str(uuid.uuid4())
+    table = f'(net {max(nums) + 1} "{SENTINEL_NET}")\n' if nums else ""
+    net = f"(net {max(nums) + 1})" if nums else f'(net "{SENTINEL_NET}")'
+    return f'{text[:-1]}\n{table}(segment (start {x:.4f} 0) (end {x:.4f} 1) (width 0.2) (layer "F.Cu") {net} (uuid "{uid}"))\n)\n', uid
+
+
+def _rules_of(board_path: Path) -> str:
+    dru = board_path.with_suffix(".kicad_dru")
+    text = dru.read_text() if dru.exists() else ""
+    return text if any(ln.strip() and not ln.lstrip().startswith("#") for ln in text.splitlines()) else "(version 1)\n"
+
+
+def rules_key(board_path: Path) -> str:
+    """Changes whenever the project's own rules do: Board Setup, net classes, custom rules. The rest
+    of a ``.kicad_pro`` (open sheets, plot settings) does not count."""
+    pro, dru = (board_path.with_suffix(e) for e in (".kicad_pro", ".kicad_dru"))
+    raw = pro.read_bytes() if pro.exists() else b""
+    try:
+        d = json.loads(raw)
+        raw = json.dumps([d["board"]["design_settings"], d.get("net_settings")], sort_keys=True).encode()
+    except (ValueError, KeyError, TypeError):
+        pass
+    return hashlib.sha1(raw + b"|" + (dru.read_bytes() if dru.exists() else b"")).hexdigest()[:16]
+
+
+def _run_project(board_path: Path, text: str, allow_cut: bool, root: list | None = None) -> dict:
+    """KiCad's DRC on a temporary copy of the board, with the project's rules."""
+    from .project_rules import problem
+
+    rules = _rules_of(board_path)
+    if why := problem(rules, text):
+        raise DrcUnavailable(f"the check against the project's rules could not run: {why}. Nothing is marked as passed. Fix it in KiCad under Board Setup, Custom Rules.")
+    body, sentinel = _with_sentinel(text)
+    with tempfile.TemporaryDirectory(prefix="emc-drc-") as d:
+        dst = Path(d) / board_path.name
+        dst.write_text(body)
+        pro = board_path.with_suffix(".kicad_pro")
+        if pro.exists():
+            shutil.copy2(pro, dst.with_suffix(".kicad_pro"))
+        dst.with_suffix(".kicad_dru").write_text(
+            f'{rules}\n(rule "emc_advisor_sentinel"\n\t(severity error)\n\t(constraint track_width (min {SENTINEL_MIN_MM}mm))\n'
+            f'\t(condition "A.NetName == \'{SENTINEL_NET}\'"))\n')
+        report = run_drc(dst)
+    raw = {k: report.get(k, []) for k in ("violations", "unconnected_items")}
+    counts = Counter(v.get("type") for vs in raw.values() for v in vs)
+    cut = {t for t, n in counts.items() if n >= REPORT_CAPS.get(t, REPORT_CAP) and t not in NOT_OURS}
+    fired = any(v.get("type") == "track_width" and any(i.get("uuid") == sentinel for i in v.get("items", [])) for v in raw["violations"])
+    if not fired and "track_width" not in cut:
+        raise DrcUnavailable("KiCad did not apply the project's design rules (is the .kicad_dru valid?); "
+                             "the DRC result cannot be trusted, so nothing is marked as passed")
+    for k, vs in raw.items():
+        report[k] = [v for v in vs if not any(i.get("uuid") == sentinel for i in v.get("items", []))]
+    # a kind that is only ever a warning here cannot reject anything, listed or not
+    errors = {t for t in cut if "(severity error)" in rules or any(v.get("type") == t and v.get("severity") == "error" for vs in raw.values() for v in vs)}
+    if errors and not allow_cut:
+        raise DrcUnavailable("the check against the project's rules could not run: the board already breaks them in so many places that KiCad stops listing them "
+                             f"({', '.join(sorted(t.replace('_', ' ') for t in errors))}), so a new problem could go unseen. Nothing is marked as passed.")
+    report["cut"], report["cut_warnings"] = sorted(errors), sorted(cut - errors)
+    from .fab_rules import pours_at_edge
+
+    report["violations"] += pours_at_edge(board_path, text, root)
+    return report
+
+
+def _copy_and_run(board_path: Path, text: str, build=None, allow_cut: bool = False) -> dict:
+    """KiCad's report on this board text under the project's rules, with the fab's violations added
+    when there is a ``build``. Raises ``DrcUnavailable`` unless all of it ran. If only the fab's half
+    could not run, the exception carries the project's report as ``project_report``."""
+    if not build:
+        return _run_project(board_path, text, allow_cut)
+    from . import fab_rules
+
+    with ThreadPoolExecutor(1) as pool:
+        half = pool.submit(fab_rules.check, text, build, allow_cut=allow_cut)
+        report = _run_project(board_path, text, allow_cut)
+        try:
+            found = dict(half.result())
+        except fab_rules.FabCheckUnavailable as e:
+            e.project_report = report
+            raise
+    report["violations"] = [*report["violations"], *found.pop("violations")]
+    report["fab"] = found
+    return report
+
+
+_CACHE: dict[tuple, object] = {}  # what the board as saved already breaks
+_CACHE_LOCKS: dict[tuple, threading.Lock] = {}
+_CACHE_GUARD = threading.Lock()
+
+
+def _once(key: tuple, make):
+    """``make()`` the first time; a second caller waits for it. A failure is not kept."""
+    with _CACHE_GUARD:
+        lock = _CACHE_LOCKS.setdefault(key, threading.Lock())
+    with lock:
+        if key not in _CACHE:
+            value = make()
+            with _CACHE_GUARD:
+                while len(_CACHE) >= 6:
+                    old = next(iter(_CACHE))
+                    _CACHE.pop(old), _CACHE_LOCKS.pop(old, None)
+                _CACHE[key] = value
+            return value
+        return _CACHE[key]
+
+
+def fab_on_board(board_path: Path, build: str, text: str | None = None) -> dict:
+    """The fab check of the board as it is, for its summary and as a baseline. Counts may be cut short."""
+    from . import fab_rules
+
+    text = board_path.read_text() if text is None else text
+    return _once(("fab", hashlib.sha1(text.encode()).hexdigest(), build), lambda: fab_rules.check(text, build, timeout=300, allow_cut=True))
+
+
+def baseline(board_path: Path, build: str | None = None) -> list[dict]:
+    """Violations the board already has, so a reshape is only blamed for new or worse ones."""
+    text = board_path.read_text()
+    sha = hashlib.sha1(text.encode()).hexdigest()
+
+    def project() -> list[dict]:
+        rep = _run_project(board_path, text, allow_cut=True)
+        return [i for i in rep.get("violations", []) + rep.get("unconnected_items", []) if not i.get("excluded")]
+
+    own = _once(("project", str(board_path), sha, rules_key(board_path)), project)
+    return [*own, *fab_on_board(board_path, build, text)["violations"]] if build else own
+
+
+def _verdict(build) -> dict:
+    return {"ok": True, "errors": [], "warnings": [], "notes": [], "project": "passed", "fab": "passed" if build else None}
+
+
+def _add(r: dict, item: dict) -> None:
+    """Hold a violation against a verdict. ``notes`` says whose rule it is: see ``fab_rules.classify``."""
+    from .fab_rules import classify
+
+    kind, msg = classify(item), f"{item.get('type')}: {item.get('description')}"
+    if msg in r["errors"] or msg in r["warnings"]:
+        return
+    r["notes"].append({"kind": kind, "text": str(item.get("description"))})
+    if item.get("severity") == "error":
+        r["ok"] = False
+        r["errors"].append(msg)
+        r["fab" if kind == "fab_error" else "project"] = "failed"
+    else:
+        r["warnings"].append(msg)
+
+
+def verify(board_path: Path, vias: list[NewVia], tracks: list[NewTrack] | None = None, zones: list[ZoneEdit] | None = None,
+           moves: list | None = None, build: str | None = None) -> dict[str, dict]:
+    """DRC the board with these additions and reshapes, under the project's rules and, with a
+    ``build``, the fab's. Returns key -> {"ok", "errors", "warnings", "notes", "project", "fab"}.
+
+    Added items are blamed by uuid. A reshaped zone or a move is blamed for any violation that is new
+    or worse than on the board as it is, and that names it or sits on the copper it removed.
+
+    Raises ``DrcUnavailable`` when the check did not run. When only the fab's half did not, that is a
+    ``FabCheckUnavailable`` whose ``project_verdicts`` hold the project's half: not a pass, but worth showing."""
+    from .fab_rules import FabCheckUnavailable
+
+    tracks, zones, moves = tracks or [], zones or [], moves or []
+    if not (vias or tracks or zones or moves):
+        return {}
+    text = board_path.read_text()
+    owner: dict[str, set] = {}
+    if moves:  # moves first (a batch writes them first too), then the fixes on top
+        from .board import load_board
+
+        text, _, _, owner = apply_moves_text(text, load_board(board_path), moves, "drc check")
+    text, _ = insert_vias(text, vias, "drc check", tracks)
+    if zones:
+        text, _ = apply_zone_edits(text, zones)
+    try:
+        report = _copy_and_run(board_path, text, build)
+    except FabCheckUnavailable as e:
+        if (half := getattr(e, "project_report", None)) is not None:
+            e.project_verdicts = _judge(half, board_path, vias, tracks, zones, moves, owner, None)
+        raise
+    return _judge(report, board_path, vias, tracks, zones, moves, owner, build)
+
+
+def _judge(report: dict, board_path: Path, vias, tracks, zones, moves, owner: dict[str, set], build) -> dict[str, dict]:
+    from shapely.geometry import Point, Polygon
+
+    from .fab_rules import new_items
+
+    result = {x.key: _verdict(build) for x in [*vias, *tracks, *zones]}
+    result.update({m.id: _verdict(build) for m in moves})
+    by_uuid = {x.uuid: x for x in [*vias, *tracks]}
+    by_zone: dict[str, list] = {}  # several fixes may cut one zone
+    for z in zones:
+        by_zone.setdefault(z.zone_uuid, []).append(z)
+    removed = {z.key: [Polygon(r).buffer(0.5) for r in z.removed if len(r) >= 3] for z in zones}
+    items = [i for i in report.get("violations", []) + report.get("unconnected_items", []) if not i.get("excluded")]
+    new = {id(i) for i in new_items(items, baseline(board_path, build))} if zones or moves else set()
+    for item in items:
+        uu = [i.get("uuid") for i in item.get("items", [])]
+        hit = [by_uuid[u] for u in uu if u in by_uuid]
+        mids = _blame(item, owner, moves) if id(item) in new else set()
+        if zones and id(item) in new:
+            pos = [i.get("pos") for i in item.get("items", []) if i.get("pos")]
+            for u in uu:
+                own = by_zone.get(u, [])
+                # of several cuts in one zone, blame the one at the violation; all if none is
+                at = [z for z in own if any(g.contains(Point(p["x"], p["y"])) for p in pos for g in removed[z.key])]
+                hit += [z for z in at or own if z not in hit]
+            for z in zones:
+                if z not in hit and any(g.contains(Point(p["x"], p["y"])) for p in pos for g in removed[z.key]):
+                    hit.append(z)
+        for key in [*(x.key for x in hit), *mids]:
+            _add(result[key], item)
+    for r in result.values():
+        for t in report.get("cut_warnings", []):
+            r["warnings"].append(f"{t}: KiCad stopped listing these warnings at {REPORT_CAPS.get(t, REPORT_CAP)}, so there may be more")
+            r["notes"].append({"kind": "cut_note", "text": f"KiCad stopped listing {t.replace('_', ' ')} warnings at {REPORT_CAPS.get(t, REPORT_CAP)}, so there may be more"})
+        if build and not (report.get("fab") or {}).get("notes_ran", True):
+            r["notes"].append({"kind": "notes_missing", "text": "Cost notes, recommendations and unclear rules could not be checked; the fab's hard limits were."})
+    return result
+
+
+def verify_vias(board_path: Path, vias: list[NewVia], build: str | None = None) -> dict[str, dict]:
+    return verify(board_path, vias, build=build)
+
+
+def apply_moves_text(text: str, board, moves, label: str):
+    """The board text with these moves applied in order (a later move may edit an earlier one's
+    segments), and their pour edits merged. Returns (text, track records, zone record, owner),
+    where owner maps an edited or added item uuid to the ids of the moves that changed it."""
+    from .moves import merged_zone_edits
+
+    owner: dict[str, set] = {}
+    recs = []
+    for m in moves:
+        if m.kind in ("track", "via"):
+            vm = [(m.via_uuid, m.via_to)] if m.kind == "via" else []
+            text, rec = edit_segments(text, m.seg_edits, m.new_segs, label, vm, m.new_vias)
+            for u in rec.get("vias_moved", {}):
+                owner.setdefault(u, set()).add(m.id)
+            recs.append(rec)
+            for u in [*rec["segments"], *rec["added"]]:
+                owner.setdefault(u, set()).add(m.id)
+        else:
+            owner.setdefault(m.zone.zone_uuid, set()).add(m.id)
+        for c in m.fill_cuts:
+            owner.setdefault(c.zone_uuid, set()).add(m.id)
+    edits = merged_zone_edits(board, moves)
+    zone_rec = {}
+    if edits:
+        text, zone_rec = apply_zone_edits(text, edits)
+    return text, recs, zone_rec, owner
+
+
+def _blame(item: dict, owner: dict, moves) -> set:
+    """Moves to blame for a violation. A pour that several moves cut back belongs to all of them;
+    then only the moves whose copper or cut lies near the violation's other item(s) are blamed."""
+    from shapely.geometry import LineString, Point
+
+    named = [i for i in item.get("items", []) if i.get("uuid") in owner]
+    mids = {x for i in named for x in owner[i["uuid"]]}
+    if len(mids) <= 1:
+        return mids
+    sure = {x for i in named if len(owner[i["uuid"]]) == 1 for x in owner[i["uuid"]]}
+    if sure:
+        return sure
+    pts = [Point(i["pos"]["x"], i["pos"]["y"]) for i in item.get("items", []) if i.get("pos") and i.get("uuid") not in owner]
+    if not pts:
+        return mids
+    near = set()
+    for m in moves:
+        if m.id not in mids:
+            continue
+        geoms = [LineString(l) for l in m.after if len(l) > 1] + [c.geom() for c in m.fill_cuts]
+        if any(g.distance(p) < 1.0 for g in geoms for p in pts):
+            near.add(m.id)
+    return near or mids
+
+
+def verify_moves(board_path: Path, moves, build: str | None = None) -> dict[str, dict]:
+    """DRC the board with these moves applied. Returns move id -> verdict, as ``verify``."""
+    return verify(board_path, [], moves=moves, build=build)

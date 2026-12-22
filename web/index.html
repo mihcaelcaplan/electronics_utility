@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>EMC routing advisor</title>
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand">EMC advisor</div>
+      <button id="openBtn" class="btn">Open<span class="long"> board</span>…</button>
+      <div class="boardname" id="boardName">No board open</div>
+      <div class="spacer"></div>
+      <span class="pill" id="syncPill" hidden></span>
+      <span class="kicad-wrap"><button class="pill" id="kicadPill" title="KiCad connection"></button><div id="kicadPop" class="kicad-pop" hidden></div></span>
+    </header>
+    <main>
+      <section class="viewport">
+        <canvas id="board"></canvas>
+        <div class="topleft">
+          <div class="layerbar" id="layerbar"></div>
+          <div id="toolRail" class="toolrail"></div>
+        </div>
+        <div id="piecesBox" class="piecesbox" hidden></div>
+        <div id="pieceTip" class="piecetip" hidden></div>
+        <div id="hud" class="hud" hidden></div>
+        <div id="handoffBar" class="handoffbar" hidden></div>
+        <div class="legend">
+          <span class="forloop"><i class="sw loop"></i>loop path</span>
+          <span class="forloop"><i class="sw loopret"></i>ground return</span>
+          <span class="forloop"><i class="sw loopbig"></i>through the larger capacitor</span>
+          <span><i class="sw problem"></i>problem</span>
+          <span><i class="sw context"></i>involved copper</span>
+          <span><i class="sw fix"></i>target</span>
+          <span><i class="sw measure"></i>measurement</span>
+        </div>
+        <div class="cursor" id="cursor"></div>
+        <div class="empty" id="empty">
+          <div>
+            <h2>Open a KiCad board</h2>
+            <p>The advisor reads the saved <code>.kicad_pcb</code> on this Mac. It changes the board only when you write a batch, and keeps a restore point each time.</p>
+            <p id="emptyWhy" class="error-text" role="alert"></p>
+            <button class="btn primary" id="emptyOpen">Open board…</button>
+          </div>
+        </div>
+        <div class="busy" id="busy" hidden><div class="spinner"></div><span id="busyText">Analysing…</span></div>
+      </section>
+      <aside class="panel">
+        <div id="droppedBox" class="dropped" role="alert" hidden></div>
+        <div id="movesPanel" class="movespanel"></div>
+        <div id="setup" class="setup"></div>
+        <div id="setupView" class="setupview" hidden></div>
+        <section id="loopView" class="setupview loopview" aria-label="Hot loops" hidden></section>
+        <div id="batchView" class="setupview" hidden></div>
+        <div id="loopStrip" class="loopstrip"></div>
+        <section id="changes" class="changes" aria-label="What changed"></section>
+        <section id="ordering" class="ordering" aria-label="Before ordering"></section>
+        <div class="findings-head">
+          <h3>Findings</h3>
+          <span id="count" class="muted"></span>
+          <div id="coverage" class="coverage"></div>
+        </div>
+        <ol id="findings" class="findings"></ol>
+        <div id="dismissed"></div>
+        <div id="batchBar" class="batchbar" hidden></div>
+        <div id="foot" class="foot"></div>
+      </aside>
+      <div id="switched" class="switched blocking" role="alert" hidden></div>
+    </main>
+
+    <dialog id="openDlg">
+      <form method="dialog" class="dlg">
+        <h3>Open a KiCad board</h3>
+        <label class="muted" for="pathInput">Path to a .kicad_pcb, .kicad_pro or project folder</label>
+        <div class="row">
+          <input id="pathInput" type="text" spellcheck="false" placeholder="~/Documents/project/board.kicad_pcb" />
+          <button class="btn primary" id="pathGo" value="go">Open</button>
+        </div>
+        <div class="small error-text" id="openError" role="alert"></div>
+        <div class="muted small" id="projRoot"></div>
+        <ul id="projList" class="projlist"></ul>
+        <div class="row end"><button class="btn" value="cancel">Cancel</button></div>
+      </form>
+    </dialog>
+    <div id="toast" class="toast" role="status" hidden></div>
+    <script type="module" src="/src/main.ts"></script>
+    <dialog id="partsDialog" class="partsdlg"></dialog>
+  </body>
+</html>

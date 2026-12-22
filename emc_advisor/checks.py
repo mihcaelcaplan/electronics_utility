@@ -1,0 +1,1210 @@
+"""The six first EMC checks (product brief, "What it checks first").
+
+Each check takes the shared ``Context`` and returns ``Finding`` objects. Thresholds
+come from the technical report and are marked with their source.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+
+import shapely
+from shapely.geometry import LineString, Point, Polygon
+from shapely.ops import unary_union
+
+from .board import not_fitted, parse_ohms
+from .fixes import fence_cover
+from .findings import PIN_TO_INDUCTOR_MM, Context, Finding, Shape, line_shapes, poly_shapes, r3, saturate
+from .loops import _CONTROL_PIN, _SUPPLY_PIN, _local_returns, _own_ground, _supply_pads, asks_for_cap, check_hot_loop, find_loops, parse_farads
+from .roles import _GATE_HIGH_PIN, _GATE_LOW_PIN, _transistors, FAST_ROLES, OVERLAP_VICTIM_ROLES, PLANE_GAP_ROLES, SENSITIVE_ROLES, is_ic, part_kind, part_words, short_name
+from .stackup import PRIMARY_SHARE, reference_layers, reference_shares
+
+# thresholds ---------------------------------------------------------------------
+GAP_MIN_PIECE_MM = 0.2  # ignore slivers shorter than this (fill rounding)
+REF_CHANGE_PENALTY_MM = 2.0  # rank a reference change like a 2 mm gap
+STITCH_CAP_MM = 3.0  # a stitching cap this close to where the reference changes carries the return across
+RETURN_VIA_MM = 1.5  # Altium Return Path default; kistitch
+SW_AREA_WARN_MM2, SW_AREA_ERR_MM2 = 25.0, 100.0  # kicad-happy
+SW_PROXIMITY_MM = 1.0  # own choice; flagged as such in the finding
+FILTER_DIST_MM = 15.0  # kicad-happy TVS distance
+EDGE_MM = 2.0  # Hubing
+DECAP_WARN_MM, DECAP_ERR_MM = 5.0, 8.0  # kicad-happy
+
+
+
+def _plane_names(ctx: Context, layer: str, lines=None) -> str:
+    """'In2.Cu (-10v)': each reference layer with the plane nets under ``lines`` (the trace), or
+    with the layer's largest planes when no trace is given or none lies under it."""
+    out = []
+    for l in ctx.reference_planes(layer):
+        nets = []
+        if lines:
+            nets = [short_name(n) or n for n in sorted(ctx.return_nets)
+                    if any(ctx.fill(l, frozenset({n})).intersects(ln) for ln in lines)][:3]
+        if not nets:
+            nets = [short_name(n) or n for n, f in ctx.planes[l].nets.items() if f > 0.05 and n in ctx.return_nets][:2]
+        out.append(f"{l} ({', '.join(nets) if nets else 'no plane'})")
+    return " and ".join(out)
+
+
+def _uuids(items) -> list[str]:
+    return [i.uuid for i in items if getattr(i, "uuid", "")]
+
+
+def _pieces(geom) -> list[LineString]:
+    if geom is None or geom.is_empty:
+        return []
+    if isinstance(geom, LineString):
+        return [geom]
+    out = []
+    for g in getattr(geom, "geoms", []):
+        out.extend(_pieces(g))
+    return out
+
+
+def _two_pin_caps(ctx: Context):
+    for fp in ctx.board.footprints:
+        if part_kind(fp) == "C" and len(fp.pads) == 2 and not not_fitted(fp):
+            yield fp
+
+
+# ---- 1. trace over a gap in its reference plane -------------------------------------
+
+
+def check_return_gap(ctx: Context) -> list[Finding]:
+    """Fast traces not wholly over their reference copper (gaps, slots, plane edges, measured on
+    the trace's outline), and fast nets whose reference changes between two nets (GND to 5V)."""
+    out, bare = _missing_planes(ctx)
+    unknown_pours: dict[str, dict] = {}  # pour net -> {signal net: [(layer, piece), ...]}
+    for net, tracks in ctx.tracks_by_net.items():
+        role = ctx.role(net)
+        if role not in PLANE_GAP_ROLES:
+            continue
+        ignore = ctx.own_clearance_zone(net).union(ctx.antenna_conductor(net))
+        gap_pieces: dict[str, list[LineString]] = {}
+        involved = []
+        total = 0.0
+        for t in tracks:
+            total += t.line.length
+            if t.layer in bare or ctx.is_quiet(t):
+                continue
+            pcs = ctx.gap_pieces(t.line, t.layer, t.width, net, ignore=ignore)
+            for pour, g in ctx.other_pours(t.layer) if pcs else []:
+                on = [q for p in pcs for q in _pieces(p.intersection(g)) if q.length >= GAP_MIN_PIECE_MM]
+                if on and pour != net:
+                    unknown_pours.setdefault(pour, {}).setdefault(net, []).extend((t.layer, q) for q in on)
+                    pcs = [q for p in pcs for q in _pieces(p.difference(g)) if q.length >= GAP_MIN_PIECE_MM]
+            if pcs:
+                gap_pieces.setdefault(t.layer, []).extend(pcs)
+                involved.append(t)
+        change = ctx.reference_change(net, reported=lambda *c: _at_layer_change(ctx, net, *c))
+        if not gap_pieces and not change:
+            continue
+        stitch = None
+        if change:
+            a_n, b_n = (set(x) for x in change["pair"])
+            stitch = _stitch_cap(ctx, net, a_n, b_n, change["at"])
+            if stitch and stitch["near"] and not gap_pieces:
+                continue  # a stitching cap already sits where it changes: the return has its path
+        unc_len = sum(p.length for ps in gap_pieces.values() for p in ps)
+        layers = sorted(gap_pieces) or sorted({t.layer for t in tracks})
+        openings = sorted((mm for ps in gap_pieces.values() for mm in _openings(ps)), reverse=True)
+        crossings = len(openings)
+        name = ctx.name(net)
+        refs = "; ".join(_plane_names(ctx, l, [t.line for t in tracks if t.layer == l]) for l in layers)
+        parts = []
+        if gap_pieces:
+            parts.append(
+                f"{unc_len:.2f} mm of {name} run over no ground or power copper on the reference layer ({refs}), in {crossings} place{f's (the longest {openings[0]:.2f} mm)' if crossings != 1 else ''}, "
+                "counting where part of the trace's width hangs over a gap, slot or plane edge. "
+                "The return current must detour around each gap, which enlarges the loop that radiates."
+            )
+            pair = _between_cables(ctx, net)
+            if pair:
+                parts.append(f"{name} also runs between cable connectors {pair[0]} and {pair[1]}, so noise from the gap can drive one cable against the other.")
+        # an offset trace over a slot in its near plane, with copper in the far one behind it
+        eff_len = unc_len
+        unknown = False
+        for l, ps in gap_pieces.items():
+            shares = reference_shares(ctx.board, ctx.stackup, l)
+            near = ctx.reference_planes(l)
+            unknown |= ctx.stackup.assumed and len(shares) > 1
+            if len(near) == len(shares):
+                continue
+            far = next(x for x in shares if x not in near)
+            behind = sum(p.intersection(ctx.fill(far, frozenset(ctx.return_nets))).length for p in ps)
+            if behind >= GAP_MIN_PIECE_MM:
+                eff_len -= behind * shares[far]
+                h = ctx.stackup.gaps[l]
+                parts.append(f"{far} has copper behind {behind:.2f} mm of that, but at {h[far]:.2f} mm against {h[near[0]]:.2f} mm "
+                             f"it carries only about {100 * shares[far]:.0f}% of the return current.")
+        ref_names = None
+        if change:
+            a, b = change["pair"]
+            ref_names = (" + ".join(ctx.name(x) for x in a), " + ".join(ctx.name(x) for x in b))
+            la = sum(change["lengths"].get(x, 0) for x in a)
+            lb = sum(change["lengths"].get(x, 0) for x in b)
+            parts.append(
+                f"{name} changes reference: about {la:.2f} mm over {ref_names[0]} and {lb:.2f} mm over {ref_names[1]}. "
+                "Its return current has to jump between those planes, and can only do so through a part that joins them"
+                + (f" ({', '.join(stitch['tied'][:3])} does)." if stitch and stitch["tied"] else ", such as a capacitor.")
+            )
+            if stitch and stitch["near"]:
+                parts.append(f"{stitch['near'][1]} already bridges {ref_names[0]} and {ref_names[1]} {stitch['near'][0]:.1f} mm from where it changes.")
+            elif stitch:
+                far = f" (the nearest, {stitch['nearest'][1]}, is {stitch['nearest'][0]:.1f} mm away)" if stitch["nearest"] else ""
+                parts.append(f"Nothing bridges {ref_names[0]} and {ref_names[1]} within {STITCH_CAP_MM:g} mm of where it changes{far}.")
+        if gap_pieces:
+            title = f"{name} crosses a gap in its reference plane"
+            if change:
+                title += f" and changes reference ({ref_names[0]} → {ref_names[1]})"
+        else:
+            title = f"{name} changes reference plane ({ref_names[0]} → {ref_names[1]})"
+        # a reference change counts as a gap of REF_CHANGE_PENALTY_MM: what matters is that it is ranked
+        bridged = bool(stitch and stitch["near"])
+        metric = unc_len + (REF_CHANGE_PENALTY_MM if change and not bridged else 0.0)
+        shapes = []
+        for t in ctx.tracks_by_net[net]:
+            shapes += line_shapes(t.line, t.layer, "context", t.width)
+        for l, ps in gap_pieces.items():
+            for p in ps:
+                shapes += line_shapes(p, l, "problem", 0.3)
+        if change:
+            at = [r3(change["at"][0]), r3(change["at"][1])]
+            shapes.append(Shape("circle", None, at, "problem", width=0.8))
+            shapes.append(Shape("label", None, at, "measure", text=f"{ref_names[0]} → {ref_names[1]}"))
+            if stitch and not stitch["near"] and not stitch["withheld"]:
+                # where the stitching cap goes: within STITCH_CAP_MM of the layer-change via
+                shapes.append(Shape("circle", None, stitch["spot"], "fix", width=STITCH_CAP_MM))
+                shapes.append(Shape("label", None, stitch["spot"], "fix", text=f"stitching cap {ref_names[0]}–{ref_names[1]}"))
+        fixes = []
+        held = stitch is not None and stitch["withheld"]
+        if gap_pieces:
+            here = unary_union([p for ps in gap_pieces.values() for p in ps])
+            fixes.append(_gap_fix(ctx, net, here, gap_pieces))
+            held |= fixes[-1].startswith("reroute") and ctx.barrier(net).intersects(here)
+        if change and held:
+            fixes.append("keep it over one plane")
+        elif change and stitch and not stitch["near"]:
+            where = "the via where it changes layer" if stitch["via"] else "where it changes reference"
+            fixes.append(f"add a stitching capacitor ({_cap_label(ctx)}, short fat vias to both planes) between "
+                         f"{ref_names[0]} and {ref_names[1]} within {STITCH_CAP_MM:g} mm of {where} (the dashed circle), "
+                         "or keep it over one plane")
+        elif change and not bridged:
+            fixes.append(f"keep it over one plane, or add a stitching capacitor between {ref_names[0]} and {ref_names[1]} right where it changes")
+        f = Finding(
+            check="return_gap",
+            key=net,
+            title=title,
+            explanation=" ".join(parts),
+            metric_name="length over a gap" if not change or bridged else "length over a gap (+%g mm for a reference change)" % REF_CHANGE_PENALTY_MM,
+            metric_value=r3(metric),
+            metric_unit="mm",
+            threshold=0.0,
+            severity=saturate(metric - unc_len + eff_len, 4.0),
+            confidence=ctx.net_conf(net),
+            nets=[net],
+            layers=layers,
+            item_uuids=_uuids(involved) if involved else _uuids(tracks),
+            shapes=shapes,
+            fix=(lambda t: t[:1].upper() + t[1:])("; ".join(fixes) + ". Never cut a moat to fix it." + (f" {ctx.barrier_note()}." if held else "")),
+            aggressor=ctx.aggressor(net),
+            assumptions=([f"role '{role}' inferred: {ctx.roles[net].reason}"] if net in ctx.roles else [])
+            + (["heights are unknown, so either adjacent plane counts as the reference"] if unknown else [])
+            + ([f"the nearer plane alone is the reference when it carries at least {PRIMARY_SHARE:.0%} of the return current "
+                "(far height / sum of heights); this weighting is our own choice, not a cited limit"] if eff_len < unc_len else []),
+        )
+        f.subject = name
+        f.extra = {"total_length_mm": r3(total), "crossings": crossings, "gap_mm": r3(unc_len), "longest_mm": r3(openings[0]) if openings else 0.0,
+                   "returns_in": _returns_elsewhere(ctx, net, tracks) if role in ("switch_node", "gate_drive") else None,
+                   "known_cable": net in _known_cable_nets(ctx),
+                   "line": "clock" if role == "clock" else "line that leaves on a cable" if net in _cable_nets(ctx) else None,
+                   "reference_change": {"from": ref_names[0], "to": ref_names[1], "at": change["at"],
+                                        "grounds": set(change["pair"][0]) | set(change["pair"][1]) <= ctx.ground_nets,
+                                        "stitch_spot": stitch["spot"] if stitch else None,
+                                        "bridged_by": stitch["near"][1] if bridged else None} if change else None}
+        out.append(f)
+    if unknown_pours:
+        out.append(_unknown_pour_finding(ctx, unknown_pours))
+    return out
+
+
+BESIDE_MM, BESIDE_SHARE = 1.0, 0.5  # own choice: a source trace this close along this much of a gate trace carries its return
+
+
+def _returns_elsewhere(ctx: Context, net: str, tracks) -> str | None:
+    """Why the return current of a switch-node or gate trace is not in the plane below, or None if it is (derived):
+    a phase returns through its switching loop, a high-side gate through the switch node. A low-side gate returns in the
+    ground plane, unless a trace of its source runs beside it."""
+    if ctx.role(net) == "switch_node":
+        return "a switching output returns through its loop, not in the plane under it; the loop check covers that"
+    if ctx.gate_ends is None:
+        ctx.gate_ends = {}
+        for _, d, g, s in _transistors(ctx.board):
+            ctx.gate_ends.setdefault(g, []).append((d, s))
+    ends = ctx.gate_ends.get(net, [])
+    pins = [p.pinfunction or "" for p in ctx.pads_by_net.get(net, [])]
+    if any(ctx.role(s) == "switch_node" for _, s in ends) or any(_GATE_HIGH_PIN.match(f) for f in pins):
+        return "a high-side gate returns through the switch node, not in the plane under it"
+    low = {s for d, s in ends if ctx.role(d) == "switch_node" and s not in ctx.power_nets}
+    if not low and not any(_GATE_LOW_PIN.match(f) for f in pins):
+        return "a gate whose side of the bridge is not known; only a low-side gate returns in the plane"
+    total = beside = 0.0
+    for t in tracks:
+        total += t.line.length
+        near = [o.line for n in low for o in ctx.tracks_by_net.get(n, []) if o.layer == t.layer and o.line.distance(t.line) <= BESIDE_MM]
+        beside += t.line.intersection(unary_union(near).buffer(BESIDE_MM)).length if near else 0.0
+    return "a source trace runs beside this gate trace and carries its return" if total and beside >= BESIDE_SHARE * total else None
+
+
+def _openings(pieces) -> list[float]:
+    """The lengths of the separate openings: a trace drawn in several segments crosses one slot once."""
+    whole = unary_union(pieces)
+    spots = whole.buffer(0.02, quad_segs=2)  # neighbouring segments need not end on the very same point
+    return [whole.intersection(s).length for s in getattr(spots, "geoms", [spots])]
+
+
+def _gap_fix(ctx: Context, net: str, here, gap_pieces) -> str:
+    """How to close a gap: never by pouring towards an isolation barrier or into a drawn keepout."""
+    if ctx.isolation.status != "none" and (ctx.isolation.domain_of(net) is None or ctx.barrier(net).intersects(here)):
+        return "reroute the trace over copper of its own circuit"
+    drawn = [z for z in ctx.board.zones if z.keepout and z.outline is not None
+             and any(z.outline.intersects(p) for l, ps in gap_pieces.items() if set(z.layers) & set(ctx.reference_planes(l)) for p in ps)]
+    if drawn:
+        return "reroute the trace over solid copper: a drawn keepout leaves the void there on purpose, so check why before filling it"
+    return "fill the void on the reference layer under the trace, or reroute the trace over solid copper"
+
+
+BARE_SHARE = 0.5  # own choice: more than half the fast track on a layer has no plane next to it
+BARE_MIN_MM = 10.0  # own choice
+BARE_COVER = 0.25  # own choice, half of what counts as a plane (stackup.infer_planes): above it there is a plane, with slots
+
+
+def _board_area(board) -> float:
+    """The outline's area; without an outline, the box around all copper."""
+    if board.outline is not None:
+        return board.outline.area
+    cu = [t.line for t in board.tracks] + [p.poly for p in board.pads] + [g for z in board.zones for gs in z.fills.values() for g in gs]
+    return shapely.box(*shapely.total_bounds(cu)).area if cu else 0.0
+
+
+def _missing_planes(ctx: Context) -> tuple[list[Finding], set[str]]:
+    """Layers whose fast nets mostly have no ground or power copper next to them. That is one fault
+    of the board's stack, not one per net: at most one finding, and those layers are then left out
+    of the per-net gaps."""
+    bare: dict[str, dict] = {}
+    for layer in ctx.board.copper_layers:
+        ref = ctx.reference_copper(layer)
+        others = [g for _, g in ctx.other_pours(layer)]
+        known = unary_union([ref, *others]) if others else ref
+        shapely.prepare(known)
+        total, nets = 0.0, {}
+        for net, tracks in ctx.tracks_by_net.items():
+            if ctx.role(net) not in PLANE_GAP_ROLES:
+                continue
+            for t in tracks:
+                if t.layer == layer:
+                    total += t.line.length
+                    if known.covers(t.line):
+                        continue
+                    g = t.line.difference(known).difference(ctx.antenna_conductor(net))
+                    if g.length >= GAP_MIN_PIECE_MM:
+                        nets.setdefault(net, []).append((t, g))
+        open_mm = sum(g.length for ps in nets.values() for _, g in ps)
+        if known.area >= BARE_COVER * _board_area(ctx.board):
+            continue  # a plane with slots: which traces cross them is worth saying net by net
+        if open_mm > BARE_SHARE * total and (ref.is_empty or (open_mm >= BARE_MIN_MM and len(nets) > 1)):
+            bare[layer] = {"open": open_mm, "total": total, "nets": nets}
+    if not bare:
+        return [], set()
+    none_at_all = all(ctx.fill(l, frozenset(ctx.return_nets)).is_empty for l in ctx.board.copper_layers)
+    open_mm = sum(b["open"] for b in bare.values())
+    per_net: dict[str, float] = {}
+    for b in bare.values():
+        for n, ps in b["nets"].items():
+            per_net[n] = per_net.get(n, 0.0) + sum(g.length for _, g in ps)
+    # what each net adds to the problem: how long it is and how fast
+    nets = sorted(per_net, key=lambda n: -per_net[n] * ctx.aggressor(n))
+    listed = ", ".join(f"{ctx.name(n)} ({per_net[n]:.0f} mm)" for n in nets[:4]) + (f" and {len(nets) - 4} more" if len(nets) > 4 else "")
+    layers = sorted(bare, key=ctx.board.copper_layers.index)
+    where = " and ".join(layers)
+    title = "No ground or power pour on this board" if none_at_all else f"{where} {'have' if len(layers) > 1 else 'has'} almost no ground or power plane next to {'them' if len(layers) > 1 else 'it'}"
+    shapes = [s for b in bare.values() for ps in b["nets"].values() for t, g in ps for s in line_shapes(g, t.layer, "problem", t.width)]
+    weight = sum(per_net.values()) or 1.0
+    return [Finding(
+        check="return_gap", key="#plane", title=title,
+        explanation=(f"{open_mm:.0f} mm of {sum(b['total'] for b in bare.values()):.0f} mm of fast traces on {where} have no ground or power copper on the "
+                     f"next layer: {listed}. Without it the return current has no path close by, and the loop is as large as the board allows. "
+                     "This is one property of the board, so it is reported once instead of per net."),
+        metric_name="fast track with no plane next to it", metric_value=r3(open_mm), metric_unit="mm", threshold=0.0,
+        severity=saturate(open_mm, 20.0), confidence=sum(ctx.net_conf(n) * mm for n, mm in per_net.items()) / weight,
+        nets=nets, layers=layers, item_uuids=list(dict.fromkeys(_uuids([t for b in bare.values() for ps in b["nets"].values() for t, _ in ps]))),
+        shapes=shapes,
+        fix=("Pour ground on the layer next to these traces, as unbroken as the routing allows, and tie it to the ground net with vias; "
+             "or move the fastest nets to a layer that has a plane next to it."
+             + (f" {ctx.barrier_note()}, and keep each pour on its own side." if ctx.isolation.status != "none" else "")),
+        aggressor=max(ctx.aggressor(n) for n in per_net),
+        assumptions=[f"a layer counts as having no plane when more than {BARE_SHARE:.0%} of its fast track has none next to it and that copper covers less than {BARE_COVER:.0%} of the board (own choices)"],
+        extra={"lengths": {n: round(mm, 1) for n, mm in per_net.items()}},
+    )], set(bare)
+
+
+def _unknown_pour_finding(ctx: Context, pours: dict[str, dict]) -> Finding:
+    """Fast traces over a solid pour whose net has no known role: say so once, and ask."""
+    mm = {p: sum(q.length for ps in by.values() for _, q in ps) for p, by in pours.items()}
+    order = sorted(pours, key=lambda p: -mm[p])
+    names = [ctx.name(p) for p in order]
+    total = sum(mm.values())
+    signals = sorted({n for by in pours.values() for n in by})
+    some = ", ".join(f"{ctx.name(p)} ({mm[p]:.1f} mm; {ctx.unknown_pours.get(p, 'its role is not known')})" for p in order[:3]) + (f" and {len(order) - 3} more" if len(order) > 3 else "")
+    return Finding(
+        check="return_gap", key="#unknown-pour",
+        title=f"Fast traces run over {names[0]}, a pour that may not be a return plane" + (f" (and {len(order) - 1} more)" if len(order) > 1 else ""),
+        explanation=(f"The copper next to {', '.join(ctx.name(n) for n in signals[:4])}{' and others' if len(signals) > 4 else ''} is a pour of {some}. "
+                     "If that net is a ground, or a supply with capacitors to ground, the return current is fine there; if it is a signal, it is not."),
+        metric_name="length over an unidentified pour", metric_value=r3(total), metric_unit="mm", threshold=None,
+        severity=0.15,  # own choice: a question, not a fault
+        confidence=0.5, nets=signals + order, layers=sorted({l for by in pours.values() for ps in by.values() for l, _ in ps}),
+        shapes=[s for by in pours.values() for ps in by.values() for l, q in ps for s in line_shapes(q, l, "problem", 0.3)],
+        fix=f"Set the role of {', '.join(names[:3])} in setup.", aggressor=max(ctx.aggressor(n) for n in signals),
+    )
+
+
+def _cap_label(ctx: Context) -> str:
+    from .parts import cap_label
+    from .project import chosen_parts
+
+    try:
+        return cap_label(chosen_parts(ctx.board.path).get("stitch_cap"))
+    except Exception:
+        return cap_label(None)
+
+
+def _stitch_cap(ctx: Context, net: str, a_nets: set[str], b_nets: set[str], at) -> dict | None:
+    """For a reference change between different nets, two supplies included: where a stitching cap
+    goes (next to the via where the trace changes layer, else where the reference changes) and
+    whether one is already there. None when the sides share a net: a via joins those."""
+    if not a_nets or not b_nets or a_nets & b_nets:
+        return None
+    vias = ctx.vias_by_net.get(net, [])
+    spot = min((v.at for v in vias), key=lambda q: math.dist(q, at), default=None)
+    at_via = spot is not None and math.dist(spot, at) <= 0.05  # asked for at that very via
+    if not at_via:
+        spot = tuple(at)
+    caps = []
+    for fp in _two_pin_caps(ctx):
+        nets = {q.net for q in fp.pads}
+        if nets & a_nets and nets & b_nets:
+            caps.append((math.dist(fp.at, spot), fp.ref))
+    ties = {b.ref for b in ctx.ties(a_nets, b_nets)}
+    caps += [(math.dist(b.at, spot), b.ref) for b in ctx.ties(a_nets, b_nets)]
+    caps.sort()
+    return {"spot": [r3(spot[0]), r3(spot[1])], "via": at_via,
+            "tied": sorted(ties), "withheld": ctx.split(a_nets, b_nets),
+            "near": caps[0] if caps and caps[0][0] <= STITCH_CAP_MM else None,
+            "nearest": caps[0] if caps else None}
+
+
+# ---- 2. switching hot loop: see loops.py -------------------------------------------------
+
+
+def _pad_on(fp, nets):
+    return next((p for p in fp.pads if p.net in nets), None)
+
+
+_loops_of = find_loops
+
+
+# ---- 3. layer change without a return via -----------------------------------------------
+
+
+def ref_sides(ctx: Context, at, layers: list[str]) -> tuple[set, set]:
+    """The return nets under a layer change at ``at``: on the first layer's reference plane(s) and
+    on the last layer's."""
+    a, b = (ctx.return_planes(None, at, l) for l in (layers[0], layers[-1]))
+    return {n for _, n in a}, {n for _, n in b}
+
+
+def layer_change_needs(ctx: Context, at, layers: list[str], net: str | None = None) -> tuple[str, set, set]:
+    """What carries the return current across a layer change: "none" (both sides reference the same
+    plane: the current passes between its two faces through the via's antipad), "via" (the same net
+    on two planes, so a via of that net joins them) or "cap" (different nets, e.g. GND and 3v3: only
+    a capacitor between them can). Also the two sides' nets. ``net`` is the signal's: with it, a via
+    just off a plane takes the plane its trace runs over next."""
+    pa, pb = (ctx.return_planes(net, at, l) for l in (layers[0], layers[-1]))
+    a, b = {n for _, n in pa}, {n for _, n in pb}
+    if pa & pb:
+        return "none", a, b
+    if a and b and not (a & b):
+        return "cap", a, b
+    if not a or not b:
+        # no plane on one side (or either): a via there would join nothing. The fault is the missing
+        # plane, which the return-gap check reports
+        return "none", a, b
+    return "via", a, b
+
+
+def return_via_nets(ctx: Context, net: str, at, layers: list[str]) -> tuple[set, list]:
+    """For a layer change that needs a via: the nets whose via carries the return across, and what
+    it must join, as ``Context.joining_via`` takes it. The check and via moves share this."""
+    pa, pb = (ctx.return_planes(net, at, l) for l in (layers[0], layers[-1]))
+    nets = {n for _, n in pa} & {n for _, n in pb}
+    nets = (nets & ctx.ground_nets) or nets
+    return nets, [({x for x in planes if x[1] in nets}, set(reference_layers(ctx.board, l)))
+                  for planes, l in ((pa, layers[0]), (pb, layers[-1]))]
+
+
+def _change_layers(ctx: Context, v) -> list[str]:
+    """The layers a signal via joins: those with one of its net's traces or SMD pads on it."""
+    reach = v.size / 2 + 0.05
+    layers = {
+        t.layer
+        for t in ctx.tracks_by_net.get(v.net, [])
+        if not ctx.is_quiet(t) and min(math.dist(t.pts[0], v.at), math.dist(t.pts[-1], v.at)) <= reach
+    }
+    pt = Point(v.at)
+    layers |= {l for p in ctx.pads_by_net.get(v.net, []) if p.kind == "smd" and p.poly.distance(pt) < 0.01 and not ctx.is_quiet_pad(p) for l in p.layers}
+    return sorted(layers, key=ctx.board.copper_layers.index)
+
+
+def _at_layer_change(ctx: Context, net: str, a: set, b: set, at, layer: str | None) -> bool:
+    """Is a reference change from ``a`` to ``b`` near ``at`` the one a layer-change via makes? The
+    layer-change check then owns it: it asks for the stitching cap, or finds one already there.
+    With no ``layer`` the change is between two layers, so any via of the net that changes reference
+    owns it (without one, the net changes layer at a through-hole pad, which only this check sees)."""
+    for v in ctx.vias_by_net.get(net, []):
+        if layer and math.dist(v.at, at) > STITCH_CAP_MM:
+            continue
+        layers = _change_layers(ctx, v)
+        if len(layers) < 2:
+            continue
+        need, sa, sb = layer_change_needs(ctx, v.at, layers, net)
+        if need == "cap" and (not layer or (a & sa and b & sb) or (a & sb and b & sa)):
+            return True
+    return False
+
+
+def check_return_via(ctx: Context) -> list[Finding]:
+    by_net: dict[str, list] = {}
+    for v in ctx.board.vias:
+        role = ctx.role(v.net)
+        if role not in FAST_ROLES:
+            continue
+        layers = _change_layers(ctx, v)
+        if len(layers) < 2:
+            continue
+        need, a, b = layer_change_needs(ctx, v.at, layers, v.net)
+        if need == "none" or ctx.antenna_conductor(v.net).contains(Point(v.at)):
+            continue
+        if need == "cap":
+            # different planes on the two sides: a ground via cannot carry the return across;
+            # a stitching capacitor between them can (measured to the nearest one)
+            if ctx.split(a, b):
+                ctx.not_checked.append({"check": "return_via", "ref": ctx.name(v.net), "reason": ctx.barrier_note()})
+                continue
+            st = _stitch_cap(ctx, v.net, a, b, v.at) or {"nearest": None}
+            nearest = st["nearest"]
+            caps = [fp for fp in ctx.board.footprints if nearest and fp.ref == nearest[1]]
+            d = nearest[0] if nearest else math.inf
+            if d <= STITCH_CAP_MM:
+                continue
+            rv = tuple(caps[0].at) if caps else None
+            by_net.setdefault(v.net, []).append((v, rv, d, layers, ("cap", *sorted("+".join(sorted(x)) for x in (a, b))), (a, b)))
+            continue
+        # only a via that joins the planes the return moves between counts, by its net and its span
+        nets, sides = return_via_nets(ctx, v.net, v.at, layers)
+        rv, d = ctx.joining_via(v.at, nets, sides)
+        if d <= RETURN_VIA_MM:
+            continue
+        kind = "via" if nets <= ctx.ground_nets else " + ".join(ctx.name(n) for n in sorted(nets))
+        join = [sorted({pl for pl, _ in planes}) for planes, _ in sides]
+        by_net.setdefault(v.net, []).append((v, rv, d, layers, kind, (a, b), join, sorted(nets)))
+    out = []
+    # one finding per net and remedy: ground vias, vias of a power net, or caps between one pair of planes
+    groups: dict[tuple, list] = {}
+    for n, its in by_net.items():
+        for x in its:
+            groups.setdefault((n, x[4]), []).append(x)
+    first_pair = {n: min(k for m, k in groups if m == n and k[0] == "cap") for n, k in groups if k[0] == "cap"}
+    for (net, need), items in groups.items():
+        cap_key = ""
+        if need[0] == "cap":
+            cap_key = "#cap" if need == first_pair[net] else f"#cap:{need[1]}/{need[2]}"
+            need = "cap"
+        items.sort(key=lambda x: -x[2])
+        worst = items[0]
+        name = ctx.name(net)
+        limit = STITCH_CAP_MM if need == "cap" else RETURN_VIA_MM
+        shapes = []
+        for v, rv, d, layers, *_ in items:
+            shapes.append(Shape("circle", None, [r3(v.at[0]), r3(v.at[1])], "problem", width=r3(v.size / 2 + 0.15)))
+            if rv is not None and d < 20:
+                shapes.append(Shape("circle", None, [r3(rv[0]), r3(rv[1])], "context", width=0.4))
+                shapes.append(Shape("line", None, [[r3(v.at[0]), r3(v.at[1])], [r3(rv[0]), r3(rv[1])]], "measure", 0.08, text=f"{d:.2f} mm"))
+            shapes.append(Shape("circle", None, [r3(v.at[0]), r3(v.at[1])], "fix", width=limit))
+        for t in ctx.tracks_by_net.get(net, []):
+            shapes += line_shapes(t.line, t.layer, "context", t.width)
+        v, rv, d, layers, _, (sa, sb) = worst[:6]
+        at = [Point(v.at)]  # name the planes at the via itself, not the layer's biggest pours
+        ref_change = f"{_plane_names(ctx, layers[0], at)} to {_plane_names(ctx, layers[-1], at)}"
+        n_s = f"{len(items)} via{'s' if len(items) != 1 else ''} on {name} move{'' if len(items) != 1 else 's'} the signal from {layers[0]} to {layers[-1]}"
+        if need == "cap":
+            pa, pb = " + ".join(ctx.name(x) for x in sorted(sa)), " + ".join(ctx.name(x) for x in sorted(sb))
+            ties = ctx.ties(sa, sb)
+            nearest = _stitch_cap(ctx, net, sa, sb, v.at)["nearest"]
+            what = "" if not nearest else f"{nearest[1]}, a direct tie between them," if nearest[1] in {t.ref for t in ties} else f"{nearest[1]}, the nearest capacitor between them,"
+            far = f"{what} is {d:.2f} mm away" if nearest else "nothing on the board does"
+            out.append(Finding(
+                check="return_via", key=net + cap_key,
+                title=f"{name} changes layer between the {pa} and {pb} planes with no stitching cap within {STITCH_CAP_MM:g} mm",
+                explanation=(f"{n_s}, from over {pa} to over {pb}. A ground via cannot carry the return current across "
+                             f"two different planes; only a part that joins them can, such as a capacitor, and {far}."),
+                metric_name="distance to nearest stitching cap", metric_value=round(min(d, 99.0), 2), metric_unit="mm",
+                threshold=STITCH_CAP_MM,
+                severity=min(1.0, 0.3 + 0.7 * saturate(min(d, 20) - STITCH_CAP_MM, 5.0)) * min(1.0, 0.7 + 0.1 * len(items)),
+                confidence=ctx.net_conf(net), nets=[net], layers=layers, item_uuids=[x[0].uuid for x in items], shapes=shapes,
+                fix=(f"Add a stitching capacitor ({_cap_label(ctx)}, short vias to both planes) between {pa} and {pb} "
+                     f"within {STITCH_CAP_MM:g} mm of each via (dashed circle), or keep the signal over one plane."),
+                fix_kind="suggest",
+                extra={"need": "cap", "vias": [{"uuid": x[0].uuid, "at": [r3(x[0].at[0]), r3(x[0].at[1])], "size": x[0].size,
+                                               "d": round(min(x[2], 99.0), 3), "layers": x[3]} for x in items]},
+                aggressor=ctx.aggressor(net), assumptions=["straight-line distance, not through copper"], subject=name,
+            ))
+            continue
+        kind = "ground" if need == "via" else need  # both sides may be one power net: then a via of that net
+        near_txt = f"The nearest {kind} via that joins them is {d:.2f} mm away" if math.isfinite(d) else f"No {kind} via joins them"
+        short = ctx.nearest_return_via(v.at)[1] if need == "via" else math.inf
+        if short < d - 0.01:
+            near_txt += f" (one {short:.2f} mm away does not connect to both)"
+        out.append(
+            Finding(
+                check="return_via",
+                key=net if need == "via" else f"{net}#{need}",
+                title=f"{name} changes layer with no {kind} via within {RETURN_VIA_MM} mm",
+                explanation=(
+                    f"{n_s}, so its return current "
+                    f"has to move between reference planes ({ref_change}). {near_txt}; "
+                    f"without one close by, the return current spreads out and the loop grows."
+                ),
+                metric_name=f"distance to nearest {kind} via",
+                metric_value=round(min(d, 99.0), 2),
+                metric_unit="mm",
+                threshold=RETURN_VIA_MM,
+                severity=min(1.0, 0.3 + 0.7 * saturate(d - RETURN_VIA_MM, 3.0)) * min(1.0, 0.7 + 0.1 * len(items)),
+                confidence=ctx.net_conf(net),
+                nets=[net],
+                layers=layers,
+                item_uuids=[x[0].uuid for x in items],
+                shapes=shapes,
+                fix=f"Add a {kind} via within {RETURN_VIA_MM} mm of each signal via (dashed circle).",
+                fix_kind="suggest",
+                extra={
+                    "vias": [
+                        {"uuid": x[0].uuid, "at": [r3(x[0].at[0]), r3(x[0].at[1])], "size": x[0].size, "d": round(min(x[2], 99.0), 3), "layers": x[3],
+                         "join": x[6]}
+                        for x in items
+                    ],
+                    "need": "via",
+                    "nets": sorted({n for x in items for n in x[7]}),
+                },
+                aggressor=ctx.aggressor(net),
+                subject=name,
+                assumptions=["straight-line distance, not through copper"],
+            )
+        )
+    return out
+
+
+# ---- 4. connectors: protection and filtering distance ---------------------------------------
+
+
+def cable_connectors(ctx: Context):
+    """Footprints marked (or, until the user marks them, guessed) as carrying a cable."""
+    return [fp for fp in ctx.board.footprints if fp.ref in ctx.cable_refs]
+
+
+def _cable_conf(ctx: Context, ref: str, net: str) -> float:
+    if ref in ctx.confirmed_refs:
+        return ctx.net_conf(net)
+    return 0.5 * ctx.net_conf(net) + 0.25
+
+
+def _cable_note(ctx: Context, ref: str) -> list[str]:
+    if ref in ctx.confirmed_refs:
+        return []
+    return [f"{ref} assumed to carry a cable from its footprint name; mark it in setup"]
+
+
+def check_connector(ctx: Context) -> list[Finding]:
+    out = []
+    cables = cable_connectors(ctx)
+    fps = {fp.ref: fp for fp in ctx.board.footprints}
+    for con in cables:
+        said: dict[str, Finding] = {}  # by net: a USB-C receptacle has each line on two pads, but it is one line
+        for pad in con.pads:
+            net = pad.net
+            if not net or net in ctx.return_nets or net.startswith("unconnected"):
+                continue
+            role = ctx.role(net)
+            others = [p for p in ctx.pads_by_net.get(net, []) if p.footprint != con.ref]
+            filt = []
+            for p in others:
+                fp = fps.get(p.footprint)
+                if fp is None:
+                    continue
+                kind = None
+                if fp.prefix in ("L", "FB"):
+                    kind = "series inductor/ferrite"
+                elif fp.prefix == "C" and any(q.net in ctx.ground_nets for q in fp.pads):
+                    kind = "shunt capacitor"
+                elif fp.prefix in ("D", "TVS", "ESD") or re.search(r"tvs|esd|pesd|tpd|usblc|smaj|smbj|prtr", fp.value + fp.lib_id, re.I):
+                    kind = "TVS/ESD"
+                elif fp.prefix == "R" and _is_series_filter(ctx, fp, net):
+                    kind = "series resistor"
+                if kind:
+                    filt.append((pad.poly.distance(p.poly), fp, p, kind))
+            name = ctx.name(net)
+            if not filt and net in said:
+                continue
+            if not filt:
+                if _MAGJACK.search(f"{con.value} {con.lib_id}") and role in FAST_ROLES:
+                    continue  # the jack holds the isolation transformer and common-mode chokes
+                if role in FAST_ROLES or role == "analog":
+                    out.append(
+                        Finding(
+                            check="connector",
+                            key=f"{con.ref}:{net}",
+                            title=f"{name} leaves the board on {con.ref} with no filter or protection part",
+                            explanation=(
+                                f"{con.ref} ({con.value}) carries a cable. {name} reaches it with no series ferrite, "
+                                "shunt capacitor or TVS, so anything on this net is carried straight onto the cable."
+                            ),
+                            metric_name="filter parts on net",
+                            metric_value=0,
+                            metric_unit="",
+                            threshold=None,
+                            severity=0.6 if role in FAST_ROLES else 0.35,
+                            confidence=_cable_conf(ctx, con.ref, net),
+                            nets=[net],
+                            refs=[con.ref],
+                            layers=pad.layers[:1],
+                            item_uuids=[pad.uuid],
+                            shapes=poly_shapes(pad.poly, pad.layers[0], "problem"),
+                            fix=(f"Add a low-capacitance ESD part made for this interface on {name}, right at {con.ref}. "
+                                 "No ferrite or capacitor to ground: they would spoil a fast differential pair."
+                                 if _PAIR_NET.search(name) and role in FAST_ROLES and role != "switch_node" else
+                                 f"Add a filter (ferrite plus capacitor to ground) or TVS on {name}, placed right at {con.ref}."),
+                            aggressor=ctx.aggressor(net),
+                            subject=name,
+                            extra={"exposed": _exposed(ctx, con, role)},
+                            assumptions=_cable_note(ctx, con.ref),
+                        )
+                    )
+                    said[net] = out[-1]
+                continue
+            d, fp, p, kind = min(filt, key=lambda x: x[0])
+            if d <= FILTER_DIST_MM or net in said and said[net].metric_value >= round(d, 1):
+                continue
+            if net in said:
+                out.remove(said[net])  # the pad farther from the filter speaks for the line
+            shapes = poly_shapes(pad.poly, pad.layers[0], "problem") + poly_shapes(p.poly, p.layers[0], "problem")
+            shapes.append(Shape("line", None, [[r3(q) for q in pad.center], [r3(q) for q in p.center]], "measure", 0.1, text=f"{d:.1f} mm"))
+            for t in ctx.tracks_by_net.get(net, []):
+                shapes += line_shapes(t.line, t.layer, "context", t.width)
+            out.append(
+                Finding(
+                    check="connector",
+                    key=f"{con.ref}:{net}",
+                    title=f"{fp.ref} ({kind}) is {d:.1f} mm from {con.ref} on {name}",
+                    explanation=(
+                        f"The nearest filter or protection part on {name}, {fp.ref}, sits {d:.1f} mm from cable connector {con.ref}. "
+                        f"Copper between the connector and the filter is unfiltered and can couple noise onto the cable (guide: within {FILTER_DIST_MM:.0f} mm)."
+                    ),
+                    metric_name="connector to filter distance",
+                    metric_value=round(d, 1),
+                    metric_unit="mm",
+                    threshold=FILTER_DIST_MM,
+                    severity=min(1.0, 0.3 + 0.7 * saturate(d - FILTER_DIST_MM, 15.0)),
+                    confidence=_cable_conf(ctx, con.ref, net),
+                    nets=[net],
+                    refs=[con.ref, fp.ref],
+                    layers=pad.layers[:1],
+                    item_uuids=[pad.uuid, p.uuid],
+                    shapes=shapes,
+                    fix=f"Move {fp.ref} next to {con.ref}, so the filter is the first thing the net meets on the board.",
+                    fix_kind="suggest",
+                    aggressor=max(ctx.aggressor(net), 0.5),
+                    subject=name,
+                    assumptions=_cable_note(ctx, con.ref),
+                )
+            )
+            said[net] = out[-1]
+
+    return out
+
+
+FILTER_MAX_OHM = 1000.0  # own choice: a larger resistor feeds an input, it does not filter a cable
+
+
+def _is_series_filter(ctx: Context, fp, net: str) -> bool:
+    """Does this resistor stand in the line? Not one to a supply or ground (a pull-up, a bias), nor a large one."""
+    other = {p.net for p in fp.pads if p.net} - {net}
+    ohm = parse_ohms(fp.value)
+    return len(fp.pads) == 2 and len(other) == 1 and not other & (ctx.power_nets | ctx.ground_nets) and (ohm is None or ohm <= FILTER_MAX_OHM)
+
+
+def _data_connector(con) -> bool:
+    """A USB or Ethernet connector, by whole words."""
+    return con.prefix == "USB" or bool((set(part_words(con.value)) | set(part_words(con.lib_id))) & {"usb", "rj45", "rj", "ethernet"})
+
+
+def _known_cable_nets(ctx: Context) -> set[str]:
+    """The lines that surely leave on a cable: on a USB or Ethernet connector, or on one the user marked."""
+    if ctx.known_cable_nets is None:
+        ctx.known_cable_nets = {n for c in cable_connectors(ctx) if c.ref in ctx.confirmed_refs or _data_connector(c) for n in _connector_nets(ctx, c)}
+    return ctx.known_cable_nets
+
+
+def _exposed(ctx: Context, con, role: str) -> str | None:
+    """Why a line without any part on a connector is worth a place in the main list, or None."""
+    if role == "switch_node":
+        return "a switching output goes straight to a cable"
+    if role == "fast_digital" and _data_connector(con):
+        return "a USB or Ethernet line without a protection part"
+    return "an unprotected line on a connector you marked as a cable" if con.ref in ctx.confirmed_refs else None
+
+
+def _cable_nets(ctx: Context) -> set[str]:
+    """The nets that leave on a cable (marked, or guessed from the connector), one series part included."""
+    if ctx.cable_nets is None:
+        ctx.cable_nets = {n for c in cable_connectors(ctx) for n in _connector_nets(ctx, c)}
+    return ctx.cable_nets
+
+
+_PAIR_NET = re.compile(r"(?:[+\-]|[_.][PN])$|(?:^|[_.])D[PMN]\d?$", re.I)
+_MAGJACK = re.compile(r"mag_?jack|hr911105|hanrun|rj45\w*(?:mag|transformer|xfmr)", re.I)
+_SERIES_OR_CLAMP = {"R", "RN", "L", "FB", "FL", "D", "TVS", "ESD", "CMC"}
+
+
+def _connector_nets(ctx: Context, con) -> set[str]:
+    """The nets on a connector, and those one series part, choke or clamp behind them: its own bus."""
+    own = {p.net for p in con.pads if p.net} - ctx.return_nets
+    out = set(own)
+    for fp in ctx.board.footprints:
+        if fp.prefix in _SERIES_OR_CLAMP or TVS_HINT.search(f"{fp.value} {fp.lib_id}"):
+            nets = {p.net for p in fp.pads if p.net} - ctx.return_nets
+            if nets & own:
+                out |= nets
+    return out
+
+
+def _between_cables(ctx: Context, net: str) -> tuple | None:
+    """The two connectors ``net`` runs between (most of its length), of those the user confirmed as
+    cables; its own connectors do not count. Only used to add a sentence to the net's gap finding:
+    length between connectors alone proves nothing, and guessed cables say nothing here."""
+    cables = [c for c in cable_connectors(ctx) if c.ref in ctx.confirmed_refs and c.bbox and net not in _connector_nets(ctx, c)]
+    best = (1.0, None)  # mm: less than this is a trace that clips the area
+    for i, a in enumerate(cables):
+        for b in cables[i + 1 :]:
+            ba, bb = Polygon.from_bounds(*a.bbox), Polygon.from_bounds(*b.bbox)
+            region = unary_union([ba, bb]).convex_hull.difference(ba.buffer(0.5)).difference(bb.buffer(0.5))
+            mm = sum(t.line.intersection(region).length for t in ctx.tracks_by_net[net])
+            if mm > best[0]:
+                best = (mm, (a.ref, b.ref))
+    return best[1]
+
+
+# ---- 5. switch-node copper -----------------------------------------------------------------
+
+
+def net_copper(ctx: Context, net: str, fills: dict | None = None) -> dict[str, object]:
+    """All copper of a net per layer. ``fills``: {(zone id, layer): copper that replaces its fill}."""
+    fills = fills or {}
+    parts: dict[str, list] = {}
+    for t in ctx.tracks_by_net.get(net, []):
+        parts.setdefault(t.layer, []).append(t.line.buffer(t.width / 2, quad_segs=4))
+    for p in ctx.pads_by_net.get(net, []):
+        for l in p.layers:
+            parts.setdefault(l, []).append(p.poly)
+    for z in ctx.board.zones:
+        if z.net == net and not z.keepout:
+            for l, polys in z.fills.items():
+                parts.setdefault(l, []).extend([fills[z.uuid, l]] if (z.uuid, l) in fills else polys)
+    for v in ctx.vias_by_net.get(net, []):
+        for l in ctx.board.copper_layers:
+            parts.setdefault(l, []).append(Point(v.at).buffer(v.size / 2, quad_segs=4))
+    return {l: unary_union(ps) for l, ps in parts.items()}
+
+
+def _pin_to_inductor(ctx: Context, net: str) -> float:
+    """mm from the farthest-off switching part on ``net`` to its inductor, ferrite or transformer; 0 without one (a motor phase)."""
+    fps = {fp.ref: fp for fp in ctx.board.footprints}
+    pads: dict[str, list] = {}
+    for p in ctx.pads_by_net.get(net, []):
+        pads.setdefault(p.footprint, []).append(p.poly)
+    coils = [g for r, gs in pads.items() if part_kind(fps[r]) in ("L", "FB", "T") for g in gs]
+    drivers = [gs for r, gs in pads.items() if is_ic(fps[r]) or part_kind(fps[r]) == "Q"]
+    return max((min(g.distance(c) for g in gs for c in coils) for gs in drivers), default=0.0) if coils else 0.0
+
+
+def check_switch_node(ctx: Context) -> list[Finding]:
+    out = []
+    sw_nets = [n for n, r in ctx.roles.items() if r.role == "switch_node"]
+    victims = [n for n, r in ctx.roles.items() if r.role in OVERLAP_VICTIM_ROLES and r.role != "switch_node"]
+    for net in sw_nets:
+        cu = net_copper(ctx, net)
+        # pads alone are unavoidable; area counts copper on each layer
+        area = sum(g.area for g in cu.values())
+        near = []
+        for vnet in victims:
+            for t in ctx.tracks_by_net.get(vnet, []):
+                same = cu.get(t.layer)  # a gate trace beside its own phase is normal; one above or below it is not
+                if same is not None and not same.is_empty and ctx.role(vnet) in SENSITIVE_ROLES:
+                    d = same.distance(t.line) - t.width / 2
+                    if d < SW_PROXIMITY_MM:
+                        near.append((d, vnet, t, "same layer"))
+                for adj in reference_layers(ctx.board, t.layer):
+                    g = cu.get(adj)
+                    if g is not None and not g.is_empty:
+                        ov = t.line.intersection(g).length
+                        if ov > 0.5:
+                            near.append((-ov, vnet, t, f"over it on {adj}"))
+        if area <= SW_AREA_WARN_MM2 and not near:
+            continue
+        name = ctx.name(net)
+        sev_area = 0.0 if area <= SW_AREA_WARN_MM2 else 0.3 + 0.7 * saturate(area - SW_AREA_WARN_MM2, SW_AREA_ERR_MM2 - SW_AREA_WARN_MM2)
+        sev_near = 0.6 if near else 0.0
+        reach = _pin_to_inductor(ctx, net)
+        victim_names = sorted({ctx.name(v) for _, v, _, _ in near})
+        shapes = []
+        for l, g in cu.items():
+            shapes += poly_shapes(g, l, "problem")
+        for d, vnet, t, how in near:
+            shapes += line_shapes(t.line, t.layer, "context", t.width)
+        parts = [f"{name} has {area:.0f} mm² of copper (warning above {SW_AREA_WARN_MM2:.0f} mm²)."]
+        if near:
+            parts.append(f"Sensitive nets close to it: {', '.join(victim_names[:4])}" + (" and more." if len(victim_names) > 4 else "."))
+        if reach > PIN_TO_INDUCTOR_MM:
+            parts.append(f"Its inductor is {reach:.0f} mm from the switch pin, so this copper has to span that distance.")
+        parts.append("Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.")
+        out.append(
+            Finding(
+                check="switch_node",
+                key=net,
+                title=f"Switch node {name}: {area:.0f} mm²" + (f", inductor {reach:.0f} mm away" if reach > PIN_TO_INDUCTOR_MM else "") + (f", near {victim_names[0]}" if near else ""),
+                subject=name,
+                explanation=" ".join(parts),
+                metric_name="switch-node copper area",
+                metric_value=round(area, 1),
+                metric_unit="mm²",
+                threshold=SW_AREA_WARN_MM2,
+                severity=max(sev_area, sev_near),
+                confidence=ctx.net_conf(net),
+                nets=[net] + sorted({v for _, v, _, _ in near}),
+                layers=sorted(cu),
+                item_uuids=_uuids(ctx.tracks_by_net.get(net, [])),
+                shapes=shapes,
+                fix=("Move the inductor next to the switch pin. " if reach > PIN_TO_INDUCTOR_MM else "") + "Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground.",
+                aggressor=1.0,
+                extra={"net": net, "pin_to_inductor_mm": round(reach, 1)},
+                assumptions=[f"proximity threshold {SW_PROXIMITY_MM} mm is our own choice"] if near else [],
+            )
+        )
+    return out
+
+
+# ---- 6. edges and decoupling ---------------------------------------------------------------
+
+
+def check_edge_decap(ctx: Context) -> list[Finding]:
+    out = []
+    board_band = None
+    if ctx.board.outline is not None:
+        board_band = ctx.board.outline.boundary.buffer(EDGE_MM, quad_segs=4)
+        shapely.prepare(board_band)
+    plane_band: dict[str, object] = {}  # layer -> (reference copper, band along its edges)
+    for net, tracks in ctx.tracks_by_net.items():
+        role = ctx.role(net)
+        if role not in FAST_ROLES or role == "switch_node":
+            continue
+        radiator = ctx.antenna_conductor(net)  # an antenna belongs at the edge
+        ignore = ctx.own_clearance_zone(net, extra=1.0).union(radiator)
+        near_board, near_plane = [], []
+        for t in tracks:
+            if board_band is not None and board_band.intersects(t.line):
+                g = t.line.intersection(board_band).difference(radiator)
+                if g.length > 0.2:
+                    near_board.append((t, g))
+            ref = ctx.reference_copper(t.layer)
+            if ref.is_empty or ctx.stackup.assumed:
+                continue
+            if t.layer not in plane_band:
+                h = ctx.height_to_ref(t.layer) or 0.2
+                band = ref.boundary.buffer(max(3 * h, 0.5), quad_segs=4).intersection(ref)
+                shapely.prepare(band)
+                plane_band[t.layer] = band
+            band = plane_band[t.layer]
+            if not band.intersects(t.line):
+                continue
+            g = t.line.intersection(band)
+            if not ignore.is_empty:
+                g = g.difference(ignore)
+            if g.length > 0.5:
+                near_plane.append((t, g))
+        lb = sum(g.length for _, g in near_board)
+        lp = sum(g.length for _, g in near_plane)
+        if lb < 1.0 and lp < 2.0:
+            continue
+        name = ctx.name(net)
+        shapes = []
+        for t in tracks:
+            shapes += line_shapes(t.line, t.layer, "context", t.width)
+        for t, g in near_board + near_plane:
+            shapes += line_shapes(g, t.layer, "problem", max(t.width, 0.25))
+        bits = []
+        if lb >= 1.0:
+            bits.append(f"{lb:.1f} mm within {EDGE_MM:.0f} mm of the board edge")
+        if lp >= 2.0:
+            bits.append(f"{lp:.1f} mm along the edge of its reference plane")
+        runs = [
+            {"layer": t.layer, "width": t.width, "coords": [[r3(x), r3(y)] for x, y in line.coords]}
+            for t, g in near_board
+            for line in getattr(g, "geoms", [g])
+            if line.geom_type == "LineString" and line.length > 0.2
+        ]
+        fenced = fence_cover(ctx, runs)[1]
+        out.append(
+            Finding(
+                check="edge_decap",
+                key=f"edge:{net}",
+                title=f"{name} runs {' and '.join(bits)}",
+                explanation=(
+                    f"{name} runs {' and '.join(bits)}. Near an edge the return current cannot spread on both sides of the trace, "
+                    "so more field escapes and the net radiates more."
+                    + (f" {fenced:.1f} mm of it has ground vias between it and the board edge. That is not counted as a cure: a measured benefit is only "
+                       "known for traces between two ground planes." if fenced >= 1.0 else "")
+                ),
+                metric_name="length near an edge",
+                metric_value=round(lb + lp, 1),
+                metric_unit="mm",
+                threshold=None,
+                severity=saturate(lb, 6.0) * 0.8 + saturate(lp, 10.0) * 0.5,
+                confidence=ctx.net_conf(net),
+                nets=[net],
+                layers=sorted({t.layer for t, _ in near_board + near_plane}),
+                item_uuids=list(dict.fromkeys(_uuids([t for t, _ in near_board + near_plane]))),
+                shapes=shapes,
+                fix=f"Pull {name} at least {EDGE_MM:.0f} mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.",
+                aggressor=ctx.aggressor(net),
+                subject=name,
+                extra={"runs": runs, "fenced_mm": round(fenced, 1)},
+                assumptions=(
+                    ["plane-edge distance withheld: the stackup is a placeholder, so heights are unknown"]
+                    if ctx.stackup.assumed
+                    else ["plane edge band is 3 x height to the reference plane"]
+                ),
+            )
+        )
+        out[-1].severity = min(1.0, out[-1].severity)
+
+    return out + _check_decoupling(ctx)
+
+
+DECAP_MIN_F = 1e-9  # own choice: a smaller one is an RF bypass and does not serve a supply pin alone
+
+
+_STRAP_PIN = re.compile(r"^(?:CFG|STRAP|MODE|PUDC|BOOT)(?!.*V(?:DD|CC))", re.I)  # tied to a supply to set a level; draws nothing
+_VBUS_PIN = re.compile(r"^V?BUS(?:$|[^A-Z]|C$|SENSE|DET|MON)", re.I)
+
+
+def _served_pins(ctx: Context, fp) -> list:
+    """The supply pins that need a capacitor of their own. Not strap pins, not a supply net that reaches nothing
+    else, and not a VBUS pin beside another supply pin: that one senses the cable's voltage (measured on the
+    grades: five such findings, all wrong). In a converter VBUS is the input, so it stays."""
+    pads = [p for p in _supply_pads(ctx, fp) if not _STRAP_PIN.match(p.pinfunction or "")
+            and (len(ctx.pads_by_net.get(p.net, [])) > 1 or ctx.tracks_by_net.get(p.net))]
+    if any(ctx.role(p.net) == "switch_node" for p in fp.pads):
+        return pads
+    others = [p for p in fp.pads if p.net in ctx.power_nets and not _VBUS_PIN.match(p.pinfunction or "") and not _CONTROL_PIN.match(p.pinfunction or "")
+              and (_SUPPLY_PIN.match(p.pinfunction or "") or p.pintype == "power_in")]
+    return [p for p in pads if not (others and _VBUS_PIN.match(p.pinfunction or ""))]
+
+
+def _pin_returns(ctx: Context, fp, pin) -> set[str]:
+    """The nets that can be the return of one supply pin. A chip across an isolation gap has a ground on each
+    side, so this is asked per pin and not per chip. Where the pin's own circuit has no known ground (only
+    capacitors would tell), every ground of the chip will do."""
+    nets = ctx.ground_nets | _own_ground(ctx, fp)
+    d = ctx.isolation.domain_of(pin.net)
+    if d is None or not ctx.isolation.domains[d] & nets:
+        return nets
+    return {n for n in nets if not ctx.split({pin.net}, {n})}
+
+
+def _check_decoupling(ctx: Context) -> list[Finding]:
+    """Supply pins whose nearest capacitor is far away, or that have none at all. Any value counts (at
+    these distances the connection matters more), unless it is known to be an RF bypass."""
+    out = []
+    looped = asks_for_cap(ctx)
+    for fp in ctx.board.footprints:
+        if not is_ic(fp) or fp.prefix in ("RN", "RM", "VP", "ESD") or TVS_HINT.search(f"{fp.value} {fp.lib_id}") or not_fitted(fp):
+            continue  # arrays, terminals and clamps draw no switching current
+        named = any(p.pinfunction for p in fp.pads)
+        worst = None
+        for p in _served_pins(ctx, fp):
+            if (fp.ref, p.net) in looped:
+                continue  # the switching-loop check already asks for this capacitor
+            returns = _pin_returns(ctx, fp, p)
+            caps = [(p.poly.distance(cs.poly), c, cs) for c in _two_pin_caps(ctx)
+                    if (cs := _pad_on(c, {p.net})) and _pad_on(c, returns - {p.net}) and (parse_farads(c.value) or 1.0) >= DECAP_MIN_F]
+            if not caps and not named:
+                continue  # without pin names, a power net alone does not make this a supply pin
+            d, cap, cpad = min(caps, key=lambda x: x[0]) if caps else (math.inf, None, None)
+            if worst is None or d > worst[0]:
+                worst = (d, cap, cpad, p)
+        if worst is None or worst[0] <= DECAP_WARN_MM:
+            continue
+        d, cap, cpad, p = worst
+        pin = f"{fp.ref}.{p.pinfunction or p.number}"
+        shapes = poly_shapes(p.poly, p.layers[0], "problem")
+        if cap:
+            title = f"Nearest decoupling cap for {pin} is {d:.1f} mm away"
+            text = (f"The closest capacitor on {ctx.name(p.net)} to {pin} is {cap.ref} ({cap.value}), {d:.1f} mm away "
+                    f"(warning above {DECAP_WARN_MM:.0f} mm, error above {DECAP_ERR_MM:.0f} mm). ")
+            owner = next((o.ref for o in ctx.board.footprints if o.ref != fp.ref and is_ic(o)
+                          and any(q.net == p.net and q.poly.distance(cpad.poly) < d for q in o.pads)), None)
+            if owner:
+                text += f"{cap.ref} sits closer to {owner}: leave it there. "
+            shapes += poly_shapes(cpad.poly, cpad.layers[0], "context")
+            shapes.append(Shape("line", None, [[r3(q) for q in p.center], [r3(q) for q in cpad.center]], "measure", 0.1, text=f"{d:.1f} mm"))
+        else:
+            title = f"{pin} has no decoupling cap at all"
+            text = f"No capacitor on the board joins {ctx.name(p.net)}, the supply of {pin}, to its ground. "
+        out.append(Finding(
+            check="edge_decap", key=f"decap:{fp.ref}:{p.net}", title=title,
+            explanation=text + "The chip's switching current then runs through long supply copper, over a larger area.",
+            metric_name="pin to decoupling cap", metric_value=round(min(d, 99.0), 1), metric_unit="mm", threshold=DECAP_WARN_MM,
+            severity=min(1.0, 0.3 + 0.7 * saturate(min(d, 99.0) - DECAP_WARN_MM, DECAP_ERR_MM - DECAP_WARN_MM)),
+            confidence=0.7, nets=[p.net], refs=[fp.ref] + ([cap.ref] if cap else []), layers=p.layers[:1],
+            item_uuids=_uuids([p] + ([cpad] if cap else [])), shapes=shapes,
+            fix=(f"{ctx.barrier_note()}." if ctx.barrier(p.net).intersects(p.poly) else
+                 f"Place a 100 nF capacitor within a few mm of {pin}, with short vias to ground."),
+            fix_kind="suggest", aggressor=0.5, subject=pin,
+            assumptions=[f"{DECAP_WARN_MM:g} and {DECAP_ERR_MM:g} mm are project defaults, not cited limits", "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"]
+            + ([] if named else ["the board has no pin names, so any pin on a supply net counted as a supply pin"]),
+        ))
+    return out
+
+
+# ---- 7. ground pads of cable connectors and TVS/ESD parts --------------------------------------
+
+TVS_HINT = re.compile(r"TVS|ESD|PESD|SMAJ|SMBJ|SMF\d|USBLC|PRTR|TPD\d|ESDA|SP0\d|D_TVS", re.I)
+
+
+def check_io_ground(ctx: Context) -> list[Finding]:
+    from .fixes import IO_GND_VIA_MM
+
+    out = []
+    parts = {fp.ref: (fp, "cable connector") for fp in cable_connectors(ctx)}
+    for fp in ctx.board.footprints:
+        if TVS_HINT.search(f"{fp.value} {getattr(fp, 'lib_id', '')}") and fp.ref[:1] in "DU":
+            parts.setdefault(fp.ref, (fp, "TVS/ESD part"))
+    for ref, (fp, what) in parts.items():
+        far = []
+        for p in fp.pads:
+            if p.net not in ctx.ground_nets or p.kind != "smd":
+                continue
+            # pad edge to via edge, over every via of the pad's net: the planner's measure
+            d = min((max(0.0, p.poly.distance(Point(v.at)) - v.size / 2) for v in ctx.vias_by_net.get(p.net, [])), default=math.inf)
+            if d > IO_GND_VIA_MM:
+                far.append((p, d))
+        if not far:
+            continue
+        worst = max(d for _, d in far)
+        shapes = []
+        for p, d in far:
+            shapes += poly_shapes(p.poly, p.layers[0], "problem")
+            shapes.append(Shape("circle", None, [r3(q) for q in p.center], "fix", width=IO_GND_VIA_MM + 0.5))
+        conf = ctx.net_conf(far[0][0].net) * (1.0 if ref in ctx.confirmed_refs or what != "cable connector" else 0.8)
+        shown = min(worst, 99.0)
+        out.append(
+            Finding(
+                check="io_ground",
+                key=ref,
+                title=f"{ref} ({what}) ground pad{'s' if len(far) > 1 else ''} {shown:.1f} mm from a ground via",
+                explanation=(
+                    f"{len(far)} ground pad(s) of {ref} reach the ground plane only through {shown:.1f} mm or more of copper. "
+                    f"Whatever this {what} shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance."
+                ),
+                metric_name="ground pad to nearest ground via",
+                metric_value=round(shown, 2),
+                metric_unit="mm",
+                threshold=IO_GND_VIA_MM,
+                severity=min(1.0, 0.3 + 0.7 * saturate(worst - IO_GND_VIA_MM, 3.0)),
+                confidence=conf,
+                refs=[ref],
+                nets=sorted({p.net for p, _ in far}),
+                layers=sorted({p.layers[0] for p, _ in far}),
+                item_uuids=[p.uuid for p, _ in far],
+                shapes=shapes,
+                fix=f"Put a ground via within {IO_GND_VIA_MM:g} mm of each ground pad.",
+                fix_kind="suggest",
+                aggressor=0.6,
+                subject=ref,
+                assumptions=[f"{IO_GND_VIA_MM:g} mm is a rule of thumb, not a cited limit", "TVS/ESD parts recognised by value or library name"],
+                extra={"clamp": what != "cable connector", "pads": [{"uuid": p.uuid, "at": [r3(q) for q in p.center], "layer": p.layers[0], "d": round(min(d, 99.0), 2)} for p, d in far]},
+            )
+        )
+    return out
+
+
+# ---- 8. ground pours on several layers, sparsely stitched -----------------------------------------
+
+
+def check_stitching(ctx: Context) -> list[Finding]:
+    from .fixes import STITCH_MAX_MM, stitch_grid
+
+    out = []
+    for net in sorted(ctx.ground_nets):
+        ov, layers, pts, d = stitch_grid(ctx, net)
+        if not len(pts):
+            continue
+        far = d > STITCH_MAX_MM
+        if far.sum() < 10:  # 1 mm grid: under 10 mm² of poorly stitched ground is noise
+            continue
+        worst = float(min(d.max(), 99.0))
+        shapes = poly_shapes(ov, None, "context")
+        far_area = unary_union([Point(x, y).buffer(0.75, quad_segs=2) for x, y in pts[far]]).buffer(-0.2).simplify(0.2)
+        shapes += poly_shapes(far_area, None, "problem")
+        out.append(
+            Finding(
+                check="stitching",
+                key=net,
+                title=f"{ctx.name(net)} pours overlap on {len(layers)} layers, with {int(far.sum())} mm² more than {STITCH_MAX_MM:g} mm from a via",
+                explanation=(
+                    f"{ctx.name(net)} is poured on {', '.join(layers)}. Where these pours overlap, they act as one return plane only where vias tie them together. "
+                    f"{int(far.sum())} mm² of the overlap is more than {STITCH_MAX_MM:g} mm from any {ctx.name(net)} via (up to {worst:.1f} mm), "
+                    "so the pours there can resonate and radiate on their own."
+                ),
+                metric_name="overlapping ground farthest from a via",
+                metric_value=round(worst, 2),
+                metric_unit="mm",
+                threshold=STITCH_MAX_MM,
+                severity=min(1.0, 0.2 + 0.6 * saturate(worst - STITCH_MAX_MM, 10.0) + 0.2 * saturate(far.sum(), 200)),
+                confidence=ctx.net_conf(net),
+                nets=[net],
+                layers=layers,
+                shapes=shapes,
+                fix=f"Add {ctx.name(net)} stitching vias so no point of the overlap is more than {STITCH_MAX_MM:g} mm from one.",
+                fix_kind="suggest",
+                aggressor=0.4,
+                subject=ctx.name(net),
+                assumptions=[f"{STITCH_MAX_MM:g} mm is a rule of thumb, not a cited limit", "only pours over 20 mm² count"],
+                extra={"net": net},
+            )
+        )
+    return out
+
+
+ALL_CHECKS = [check_return_gap, check_hot_loop, check_return_via, check_connector, check_switch_node, check_edge_decap, check_io_ground, check_stitching]

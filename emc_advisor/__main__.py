@@ -1,0 +1,64 @@
+"""Command line: ``python -m emc_advisor report BOARD`` or ``python -m emc_advisor serve [BOARD]``."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="emc_advisor", description="Local EMC routing advisor for KiCad boards")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    rp = sub.add_parser("report", help="print ranked findings for a board")
+    rp.add_argument("board", help=".kicad_pcb, .kicad_pro or project directory")
+    rp.add_argument("--json", action="store_true", help="print the full JSON result")
+    rp.add_argument("--all", action="store_true", help="include the notes and the members of merged findings")
+    sp = sub.add_parser("serve", help="start the local web view")
+    sp.add_argument("board", nargs="?", help="board to open on start")
+    sp.add_argument("--port", type=int, default=8765)
+    sp.add_argument("--host", default="127.0.0.1")
+    args = ap.parse_args(argv)
+
+    if args.cmd == "report":
+        from .analysis import analyse
+
+        _, res = analyse(args.board)
+        if args.json:
+            json.dump(res, sys.stdout, indent=1)
+            return 0
+        b = res["board"]
+        print(f"{b['name']}  {len(b['copper_layers'])} layers  {b['counts']}")
+        print(f"stackup: {res['stackup']['status']} - {res['stackup']['message']}")
+        for w in res["warnings"]:
+            print(f"{w['severity']}: {w['message']}\n    do: {w['action']}")
+        print(f"cable connectors (assumed): {', '.join(res['cable_connectors']) or 'none'}")
+        print(f"timings: {res['timings']}")
+        for e in res["errors"]:
+            print(f"!! {e['check']}: {e['error']}\n{e['trace']}")
+        shown = [f for f in res["findings"] if args.all or not f["folded"]]
+        for i, f in enumerate(shown, 1):
+            fold = f" (note: {f['list_reason']})" if f["folded"] else ""
+            print(f"\n{i:2d}. [{f['check']}] score {f['score']:.3f}{fold}  {f['title'] if args.all else f['group']['title']}")
+            print(f"    {f['metric_name']}: {f['metric_value']} {f['metric_unit']}  sev {f['severity']:.2f} conf {f['confidence']:.2f}")
+            print(f"    {f['explanation']}")
+            print(f"    fix: {f['fix']}")
+        if empty := res["lists"]["empty"]:
+            print(f"\n{empty['text']}.")
+            for c in empty["not_checked"]:
+                print(f"    not fully checked: {c['name']} ({c['status']}): {'; '.join(c['why'])}")
+            print(f"    {empty['caveat']}")
+        if (n := res["lists"]["notes"])["count"] and not args.all:
+            print(f"\n{n['count']} notes ({', '.join(f'{t['count']} {t['title']}' for t in n['by_type'])}); --all to show them")
+        return 0
+
+    if args.cmd == "serve":
+        from .server import run
+
+        run(args.board, host=args.host, port=args.port)
+        return 0
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

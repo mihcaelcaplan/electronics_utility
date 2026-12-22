@@ -1,0 +1,301 @@
+"""Proof that KiCad uses every custom rule in a project's ``.kicad_dru``.
+
+kicad-cli says nothing about a rule it cannot use. Seen with KiCad 9.0.1:
+
+- a syntax error (unknown constraint, missing unit, unknown clause) drops the whole file;
+- an unknown function, or ``=`` for ``==``, drops that one rule and keeps the rest;
+- an unknown property (``A.NetNam``) keeps the rule, which then never matches;
+- a layer this board does not have keeps the rule, which then never matches.
+
+So KiCad is asked, once per rules file, on a small board of our own: every condition is repeated in a
+rule that must fire if the condition can be read, and every property is compared with itself on one item
+of each kind, which holds only if KiCad knows the name. Layer names are compared with the board's own.
+
+Not covered: a net, net class or text value that matches nothing. KiCad allows that on purpose.
+"""
+
+from __future__ import annotations
+
+import fnmatch
+import json
+import re
+import tempfile
+import threading
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from pathlib import Path
+
+from . import sexpr
+from .sexpr import child, children, value
+
+_STRINGS = re.compile(r"'[^']*'")
+_PROPERTY = re.compile(r"\b(?:A|B|AB)\.(\w+)\b(?!\s*\()", re.I)
+_LAYER_IN_CONDITION = re.compile(r"\bexistsOnLayer\(\s*'([^']*)'|\.Layer(?:_Top|_Bottom)?\s*==\s*'([^']*)'", re.I)
+_UNITS = {"mm": 1.0, "mil": 0.0254, "mils": 0.0254, "in": 25.4, "um": 0.001}
+RULES_PER_RUN, PROPERTIES_PER_RUN = 60, 8  # KiCad stops at 199 violations of one kind
+
+
+@dataclass
+class CustomRule:
+    name: str
+    text: str  # as written
+    conditions: tuple[str, ...]
+    layers: tuple[str, ...]
+    node: list
+
+
+def _strip_comments(text: str) -> str:
+    return "\n".join(ln for ln in text.splitlines() if not ln.lstrip().startswith("#"))
+
+
+def parse_rules(text: str) -> list[CustomRule] | None:
+    """The rules of a ``.kicad_dru``, or None if the file does not read as one."""
+    try:
+        text = _strip_comments(text)
+        top = sexpr.parse("(dru " + text + "\n)")
+        if not text.strip():
+            return []
+        if any(not isinstance(x, list) or not x or str(x[0]) not in ("version", "rule") for x in top[1:]) or not children(top, "version"):
+            return None
+        blocks = _blocks(text)
+        rules = [r for r in children(top, "rule")]
+        if len(blocks) != len(rules):
+            return None
+        return [CustomRule(str(r[1]) if len(r) > 1 and not isinstance(r[1], list) else "", b,
+                           tuple(str(c[1]) for c in children(r, "condition") if len(c) > 1), tuple(str(c[1]) for c in children(r, "layer") if len(c) > 1), r)
+                for r, b in zip(rules, blocks)]
+    except (ValueError, IndexError, TypeError):
+        return None
+
+
+def _blocks(text: str) -> list[str]:
+    """The source text of each top-level ``(rule ...)``."""
+    out, depth, start, quoted, i = [], 0, 0, False, 0
+    while i < len(text):
+        c = text[i]
+        if quoted:
+            if c == "\\":
+                i += 1
+            elif c == '"':
+                quoted = False
+        elif c == '"':
+            quoted = True
+        elif c == "(":
+            if depth == 0:
+                start = i
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth < 0:
+                raise ValueError("unbalanced")
+            if depth == 0 and re.match(r"\(\s*rule\b", text[start:i]):
+                out.append(text[start:i + 1])
+        i += 1
+    if depth or quoted:
+        raise ValueError("unbalanced")
+    return out
+
+
+def board_layers(board_text: str) -> set[str]:
+    """Every layer name of the board, with the names the user gave them."""
+    m = re.search(r"\(layers\s*\(", board_text)
+    if not m:
+        return set()
+    names: set[str] = set()
+    for a, b in re.findall(r'\(\d+\s+"?([^"\s()]+)"?\s+\w+(?:\s+"([^"]*)")?[^()]*\)', board_text[m.start():m.start() + 12000].split("(setup", 1)[0]):
+        names |= {a, b} - {""}
+    return names
+
+
+def _names_a_layer(name: str, have: set[str]) -> bool:
+    return name in ("outer", "inner") or any(fnmatch.fnmatchcase(x, name) for x in have)
+
+
+# ---- the small board ---------------------------------------------------------------------------
+
+
+class _Bench:
+    """A board of test items, and the rules that must fire on them."""
+
+    def __init__(self) -> None:
+        self.items: list[str] = []
+        self.nets: list[str] = ["emc"]
+        self.rules: list[str] = []
+        self.owner: dict[str, tuple] = {}  # item uuid -> what it proves
+
+    def _id(self, what) -> str:
+        u = str(uuid.uuid4())
+        self.owner[u] = what
+        return f'(uuid "{u}")'
+
+    def condition(self, key: tuple, condition: str | None) -> None:
+        """A track that breaks a rule of its own, whose condition repeats ``condition``."""
+        k = len(self.nets) + 1
+        net = f"__emc_rule_{k}"
+        self.nets.append(net)
+        test = f"A.NetName == '{net}'" + (f" && (({condition}) || 1 == 1)" if condition is not None else "")
+        y = 3.0 * k
+        self.items.append(f'(segment (start 10 {y}) (end 12 {y}) (width 0.2) (layer "F.Cu") (net {k}) {self._id(key)})')
+        self.rules.append(f'(rule "{net}" (severity error) (constraint track_width (min 47mm)) (condition "{_quote(test)}"))')
+
+    def prop(self, name: str, k: int) -> None:
+        """One item of each kind, forbidden if the property has a value there."""
+        x, y, key = 100 + 20 * k, 50, ("property", name)
+        i = lambda: self._id(key)  # noqa: E731
+        near = f"A.Position_X > {x}mm && A.Position_X < {x + 19}mm"
+        self.items += [
+            f'(segment (start {x + 1} {y}) (end {x + 1} {y + 1}) (width 0.3) (layer "F.Cu") (net 1) {i()})',
+            f'(via (at {x + 3} {y}) (size 0.6) (drill 0.3) (layers "F.Cu" "B.Cu") (net 1) {i()})',
+            f'(footprint "emc:p" (layer "F.Cu") {i()} (at {x + 5} {y}) (property "Reference" "R{k}" (at 0 -2) (layer "F.SilkS") {i()})'
+            f' (property "Value" "v" (at 0 2) (layer "F.Fab") {i()}) (path "/{uuid.uuid4()}") (sheetname "/a/") (sheetfile "a.kicad_sch") (attr smd)'
+            f' (fp_line (start -1 -1) (end 1 -1) (stroke (width 0.1) (type solid)) (layer "F.CrtYd") {i()})'
+            f' (pad "1" smd roundrect (at 0 0) (size 1 1) (layers "F.Cu") (roundrect_rratio 0.2) (net 1 "emc") {i()})'
+            f' (pad "2" thru_hole circle (at 2 0) (size 1.6 1.6) (drill 1) (layers "*.Cu") (net 1 "emc") {i()}))',
+            f'(gr_line (start {x + 10} {y}) (end {x + 10} {y + 1}) (stroke (width 0.2) (type solid)) (layer "F.Cu") {i()})',
+            f'(gr_text "t" (at {x + 12} {y}) (layer "F.Cu") {i()} (effects (font (size 1 1) (thickness 0.15))))',
+            f'(zone (net 1) (net_name "emc") (layer "F.Cu") {i()} (name "z") (priority 1) (hatch edge 0.5) (connect_pads (clearance 0.2)) (min_thickness 0.2)'
+            f' (filled_areas_thickness no) (fill yes (thermal_gap 0.5) (thermal_bridge_width 0.5)) (polygon (pts (xy {x + 14} {y}) (xy {x + 16} {y}) (xy {x + 16} {y + 2}) (xy {x + 14} {y + 2})))'
+            f' (filled_polygon (layer "F.Cu") (pts (xy {x + 14} {y}) (xy {x + 16} {y}) (xy {x + 16} {y + 2}) (xy {x + 14} {y + 2}))))',
+        ]
+        self.rules.append(f'(rule "__emc_property_{k}" (severity error) (constraint disallow track via hole pad zone graphic text footprint)'
+                          f' (condition "A.{name} == A.{name} && {near}"))')
+
+    def run(self, dru: str) -> set[tuple]:
+        """What fired, with the project's own rules in front."""
+        from . import drc
+
+        nets = "".join(f'(net {k} "{n}")\n' for k, n in enumerate(self.nets, 1))
+        text = ('(kicad_pcb (version 20241229) (generator "emc_advisor") (general (thickness 1.6))\n'
+                '(layers (0 "F.Cu" signal) (4 "In1.Cu" signal) (6 "In2.Cu" signal) (2 "B.Cu" signal) (1 "F.Mask" user) (3 "B.Mask" user) (5 "F.SilkS" user)'
+                ' (7 "B.SilkS" user) (25 "Edge.Cuts" user) (31 "F.CrtYd" user) (29 "B.CrtYd" user) (35 "F.Fab" user) (33 "B.Fab" user))\n'
+                f'(setup (pad_to_mask_clearance 0))\n(net 0 "")\n{nets}' + "\n".join(self.items) + "\n)\n")
+        from .fab_rules import _ALL_TYPES
+
+        with tempfile.TemporaryDirectory(prefix="emc-rules-") as d:
+            pcb = Path(d) / "rules.kicad_pcb"
+            pcb.write_text(text)
+            pcb.with_suffix(".kicad_dru").write_text(dru + "\n" + "\n".join(self.rules) + "\n")
+            pcb.with_suffix(".kicad_pro").write_text(json.dumps({"board": {"design_settings": {"rules": {}, "rule_severities": {
+                t: "error" if t in ("track_width", "items_not_allowed") else "ignore" for t in _ALL_TYPES}}}, "meta": {"version": 3}}))
+            found = drc.run_drc(pcb).get("violations", [])
+        return {self.owner[i["uuid"]] for v in found if v.get("type") in ("track_width", "items_not_allowed") for i in v.get("items", []) if i.get("uuid") in self.owner}
+
+
+def _quote(s: str) -> str:
+    return s.replace("\\", "\\\\").replace('"', '\\"')
+
+
+# ---- the proof ------------------------------------------------------------------------------------
+
+_LOCK = threading.Lock()
+_PROVEN: dict[str, str] = {}  # rules text -> "" if KiCad uses every rule, else what is wrong
+
+
+def _where(r: CustomRule) -> str:
+    return f'the project\'s custom rule "{r.name}"' if r.name else "one of the project's custom rules (it has no name)"
+
+
+def _ask_kicad(dru: str, rules: list[CustomRule]) -> str:
+    conditions = [(k, c) for k, r in enumerate(rules) for c in r.conditions if c.strip()]
+    props: dict[str, int] = {}  # name -> the first rule that uses it
+    for k, c in conditions:
+        for p in _PROPERTY.findall(_STRINGS.sub("''", c)):
+            if p.lower() not in {x.lower() for x in props}:  # KiCad does not mind the case
+                props[p] = k
+    names = list(props)
+    runs = max(-(-len(conditions) // RULES_PER_RUN), -(-len(names) // PROPERTIES_PER_RUN), 1)
+
+    def one(n: int) -> tuple[set, _Bench]:
+        b = _Bench()
+        b.condition(("file",), None)
+        for k, c in conditions[n * RULES_PER_RUN:(n + 1) * RULES_PER_RUN]:
+            b.condition(("rule", k, c), c)
+        for i, p in enumerate(names[n * PROPERTIES_PER_RUN:(n + 1) * PROPERTIES_PER_RUN]):
+            b.prop(p, i)
+        return b.run(dru), b
+
+    with ThreadPoolExecutor(3) as pool:
+        got = list(pool.map(one, range(runs)))
+    fired = set().union(*(f for f, _ in got))
+    if any(("file",) not in f for f, _ in got):
+        # a syntax error anywhere drops the whole file: find the rule by loading each on its own
+        head = "(version 1)\n"
+
+        def alone(r: CustomRule) -> bool:
+            b = _Bench()
+            b.condition(("file",), None)
+            return bool(b.run(head + r.text))
+
+        with ThreadPoolExecutor(4) as pool:
+            for r, ok in zip(rules, pool.map(alone, rules)):
+                if not ok:
+                    return f"KiCad cannot read {_where(r)}, and then drops every custom rule"
+        return "KiCad cannot read the project's custom rules file, and then drops every rule in it"
+    for k, c in conditions:
+        if ("rule", k, c) not in fired:
+            return f"KiCad cannot read the condition of {_where(rules[k])}, and drops the rule"
+    for p in names:
+        if ("property", p) not in fired:
+            return f'{_where(rules[props[p]])} uses a property KiCad does not know ("{p}"), so it never applies'
+    return ""
+
+
+def problem(dru: str, board_text: str) -> str:
+    """Why the project's custom rules cannot all be relied on, naming the rule; "" if they can."""
+    rules = parse_rules(dru)
+    if rules is None:
+        return "the project's custom rules file is not valid, and KiCad then drops every rule in it"
+    if not rules:
+        return ""
+    have = board_layers(board_text)
+    for r in rules:
+        for name in [*r.layers, *(a or b for c in r.conditions for a, b in _LAYER_IN_CONDITION.findall(c))]:
+            if not _names_a_layer(name, have):
+                return f'{_where(r)} is for a layer this board does not have ("{name}"), so it never applies'
+    with _LOCK:  # one proof at a time: the next caller finds the answer
+        if dru not in _PROVEN:
+            while len(_PROVEN) > 8:
+                _PROVEN.pop(next(iter(_PROVEN)))
+            _PROVEN[dru] = _ask_kicad(dru, rules)
+        return _PROVEN[dru]
+
+
+# ---- the project's own edge rule, for poured copper ---------------------------------------------------
+
+
+def _mm(text: str) -> float | None:
+    m = re.fullmatch(r"\s*(-?[\d.]+)\s*([a-z]+)\s*", str(text))
+    return float(m[1]) * _UNITS[m[2]] if m and m[2] in _UNITS else None
+
+
+KICAD_EDGE_DEFAULT = 0.5  # mm: Board Setup's own value when the project has none
+
+
+def edge_limits(board_path: Path, layer: str) -> list[tuple[float, str, str]]:
+    """What the project asks between a pour on ``layer`` and the board edge: ``[(mm, "error" |
+    "warning", whose rule)]``, the plain limit first.
+
+    A custom rule replaces the Board Setup value, as in KiCad. A rule with a condition cannot be
+    worked out here, so its limit is held against every pour it might mean."""
+    try:
+        ds = json.loads(board_path.with_suffix(".kicad_pro").read_text())["board"]["design_settings"]
+    except (OSError, ValueError, KeyError, TypeError):
+        ds = {}
+    raw = (ds.get("rules") or {}).get("min_copper_edge_clearance", KICAD_EDGE_DEFAULT)
+    severity = (ds.get("rule_severities") or {}).get("copper_edge_clearance", "error")
+    limit, who, maybe = float(raw) if isinstance(raw, (int, float)) else KICAD_EDGE_DEFAULT, "board setup constraints edge", []
+    dru = board_path.with_suffix(".kicad_dru")
+    for r in (parse_rules(dru.read_text()) or []) if dru.exists() else []:
+        mins = [_mm(m[1]) for c in children(r.node, "constraint") if str(c[1]) == "edge_clearance" for m in children(c, "min")]
+        if not mins or mins[-1] is None:
+            continue
+        on = lambda n: {"outer": layer in ("F.Cu", "B.Cu"), "inner": layer.startswith("In")}.get(n, fnmatch.fnmatchcase(layer, n))  # noqa: E731
+        if r.layers and not on(r.layers[-1]):
+            continue
+        own = str(value(r.node, "severity", "") or severity)
+        if any(c.strip() for c in r.conditions):
+            maybe.append((mins[-1], own, f"rule '{r.name}'"))
+        else:
+            limit, who, severity, maybe = mins[-1], f"rule '{r.name}'", own, []
+    return [(v, s, w) for v, s, w in [(limit, severity, who), *maybe] if v > 0 and s in ("error", "warning")]

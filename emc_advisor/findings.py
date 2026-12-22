@@ -1,0 +1,908 @@
+"""Finding model, shared analysis context and ranking."""
+
+from __future__ import annotations
+
+import hashlib
+import math
+import re
+from dataclasses import asdict, dataclass, field
+
+import shapely
+from shapely.geometry import LineString, MultiLineString, Point, Polygon
+from shapely.ops import unary_union
+
+from .board import Board, quiet_branches, via_layers
+from .roles import AGGRESSOR_WEIGHT, Isolation, NetRole, aggressor_weight, short_name
+from .stackup import PRIMARY_SHARE, PlaneInfo, StackupReport, reference_layers, reference_shares
+
+CHECKS = {
+    "return_gap": {"rank": 1, "weight": 1.0, "title": "Fast trace over a gap in its reference plane"},
+    "hot_loop": {"rank": 2, "weight": 0.92, "title": "Switching loop larger than it needs to be"},
+    "return_via": {"rank": 3, "weight": 0.85, "title": "Layer change with no ground via nearby"},
+    "connector": {"rank": 4, "weight": 0.75, "title": "Connector and I/O placement"},
+    "switch_node": {"rank": 5, "weight": 0.65, "title": "Switch-node copper"},
+    "edge_decap": {"rank": 6, "weight": 0.55, "title": "Edge proximity and decoupling"},
+    "io_ground": {"rank": 7, "weight": 0.5, "title": "I/O ground pad far from a ground via"},
+    "stitching": {"rank": 8, "weight": 0.4, "title": "Ground pours stitched too sparsely"},
+}
+MAIN_MAX = 5  # own choice: the owner wants a handful; the list is never filled up to it
+
+
+@dataclass
+class Shape:
+    """A piece of geometry to draw on the board view."""
+
+    type: str  # "line" | "polygon" | "circle" | "label"
+    layer: str | None
+    coords: list  # line: [[x,y]...]; polygon: [exterior, *holes]; circle: [x,y]
+    style: str = "problem"  # "problem" | "context" | "fix" | "measure"
+    width: float = 0.0  # line width or circle radius, mm
+    text: str = ""
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+@dataclass
+class Finding:
+    check: str
+    key: str  # stable identity within the check (net, ref, ...)
+    title: str
+    explanation: str
+    metric_name: str
+    metric_value: float
+    metric_unit: str
+    threshold: float | None
+    severity: float  # 0..1 magnitude of the problem
+    confidence: float  # 0..1 how sure we are about inputs (roles, stackup)
+    nets: list[str] = field(default_factory=list)
+    refs: list[str] = field(default_factory=list)
+    layers: list[str] = field(default_factory=list)
+    item_uuids: list[str] = field(default_factory=list)
+    shapes: list[Shape] = field(default_factory=list)
+    fix: str = ""
+    fix_kind: str = "flag"  # "flag" | "suggest" | later: "preview"
+    aggressor: float = 0.5
+    score: float = 0.0
+    rank_note: str = ""
+    folded: bool = False  # not a row of the main list: a note, or a member of another finding's group
+    assumptions: list[str] = field(default_factory=list)
+    extra: dict = field(default_factory=dict)
+    subject: str = ""  # readable name of what it is about (net, pin, part)
+    # set by ``rank``
+    list_reason: str = ""  # why it is in its list, for the user
+    group: dict = field(default_factory=dict)  # one fault, one place: see ``_merge``
+    merged_into: str | None = None  # id of the finding that stands for this one
+    place: int = 0  # position in the result: main list, its merged members, notes, theirs
+    list: str = "notes"  # "main" | "notes". Last: the name hides the builtin in what follows
+
+    @property
+    def id(self) -> str:
+        return hashlib.sha1(f"{self.check}:{self.key}".encode()).hexdigest()[:12]
+
+    @property
+    def bbox(self) -> list[float] | None:
+        xs, ys = [], []
+        for s in self.shapes:
+            pts = []
+            if s.type == "line":
+                pts = s.coords
+            elif s.type == "polygon":
+                pts = s.coords[0] if s.coords else []
+            elif s.type in ("circle", "label"):
+                pts = [s.coords]
+            for x, y in pts:
+                xs.append(x)
+                ys.append(y)
+        if not xs:
+            return None
+        return [min(xs), min(ys), max(xs), max(ys)]
+
+    def to_dict(self) -> dict:
+        d = asdict(self)
+        d["id"] = self.id
+        d["bbox"] = self.bbox
+        d["check_rank"] = CHECKS[self.check]["rank"]
+        d["check_title"] = CHECKS[self.check]["title"]
+        return d
+
+
+# ---- shape helpers -----------------------------------------------------------
+
+
+def r3(v: float) -> float:
+    return round(v, 3)
+
+
+def line_shapes(geom, layer: str | None, style: str, width: float) -> list[Shape]:
+    out = []
+    if geom is None or geom.is_empty:
+        return out
+    geoms = getattr(geom, "geoms", [geom])
+    for g in geoms:
+        if isinstance(g, LineString) and g.length > 0:
+            out.append(Shape("line", layer, [[r3(x), r3(y)] for x, y in g.coords], style, width))
+        elif hasattr(g, "geoms"):
+            out.extend(line_shapes(g, layer, style, width))
+    return out
+
+
+def poly_shapes(geom, layer: str | None, style: str) -> list[Shape]:
+    out = []
+    if geom is None or geom.is_empty:
+        return out
+    geoms = getattr(geom, "geoms", [geom])
+    for g in geoms:
+        if isinstance(g, Polygon):
+            rings = [g.exterior] + list(g.interiors)
+            out.append(Shape("polygon", layer, [[[r3(x), r3(y)] for x, y in r.coords] for r in rings], style))
+        elif hasattr(g, "geoms"):
+            out.extend(poly_shapes(g, layer, style))
+    return out
+
+
+SMALL_VOID_MM2 = 4.0
+SMALL_VOID_SPAN_MM = 1.5  # a hole is "small" only if it is also compact: an antipad, not a slot
+GAP_MIN_PIECE_MM = 0.2  # ignore gap pieces shorter than this (fill rounding)
+COVER_TOL_MM = 0.02  # fill outlines are approximated to about this; overhangs within it are rounding
+REF_CHANGE_MIN_MM = 1.0  # a net must run this far over each of two reference nets to "change" reference
+
+
+OTHER_POUR_MIN_MM2 = 20.0  # own choice: a smaller patch is no plane
+
+
+def _small_hole(ring) -> bool:
+    """A via antipad or a thermal cut-out: under SMALL_VOID_MM2 and no longer than
+    SMALL_VOID_SPAN_MM. A thin slot or a row of merged antipads is long, so it stays a gap."""
+    h = Polygon(ring)
+    if h.area >= SMALL_VOID_MM2:
+        return False
+    r = h.minimum_rotated_rectangle
+    xs, ys = r.exterior.coords.xy if r.geom_type == "Polygon" else ([0], [0])
+    pts = list(zip(xs, ys))
+    span = max((math.dist(pts[i], pts[i + 1]) for i in range(len(pts) - 1)), default=0.0)
+    return span <= SMALL_VOID_SPAN_MM
+
+
+def fill_small_holes(geom, min_hole_mm2: float = SMALL_VOID_MM2):
+    """Fill antipad-sized holes (small and compact) so only real voids, slots and plane edges remain."""
+    polys = []
+    for g in getattr(geom, "geoms", [geom]):
+        if isinstance(g, Polygon) and not g.is_empty:
+            keep = [h for h in g.interiors if not (Polygon(h).area < min_hole_mm2 and _small_hole(h))]
+            polys.append(Polygon(g.exterior, keep))
+    return unary_union(polys) if polys else Polygon()
+
+
+def _line_pieces(g) -> list:
+    if g is None or g.is_empty:
+        return []
+    if g.geom_type == "LineString":
+        return [g]
+    return [p for x in getattr(g, "geoms", []) for p in _line_pieces(x)]
+
+
+# ---- analysis context ------------------------------------------------------------
+
+
+_EVERYWHERE = shapely.box(-1e4, -1e4, 1e4, 1e4)  # mm
+
+
+class Context:
+    """Precomputed, shared geometry for all checks on one board."""
+
+    def __init__(
+        self,
+        board: Board,
+        roles: dict[str, NetRole],
+        stackup: StackupReport,
+        planes: dict[str, PlaneInfo],
+        connectors: list[dict] | None = None,
+        enclosure: str = "unknown",
+    ):
+        self.board = board
+        # connectors: candidates with "kind" (user mark or guess) and "confirmed"
+        self.connectors = connectors or []
+        self.cable_refs = {c["ref"] for c in self.connectors if c.get("kind") == "cable"}
+        self.confirmed_refs = {c["ref"] for c in self.connectors if c.get("confirmed")}
+        self.enclosure = enclosure
+        self.roles = roles
+        self.stackup = stackup
+        self.planes = planes
+        self.ground_nets = {n for n, r in roles.items() if r.role == "ground"}
+        self.power_nets = {n for n, r in roles.items() if r.role == "power"}
+        self.return_nets = self.ground_nets | self.power_nets
+        self._ref_cache: dict[str, object] = {}
+        self._refnet_cache: dict[str, list] = {}
+        self._fill_cache: dict[tuple, object] = {}
+        self._names: dict[str, str] = {}
+        self._same_name: set[str] | None = None
+
+        self.tracks_by_net: dict[str, list] = {}
+        for t in board.tracks:
+            self.tracks_by_net.setdefault(t.net, []).append(t)
+        self._all_tracks = dict(self.tracks_by_net)  # printed antennas are taken out of the other one later
+        self.vias_by_net: dict[str, list] = {}
+        for v in board.vias:
+            self.vias_by_net.setdefault(v.net, []).append(v)
+        self.pads_by_net: dict[str, list] = {}
+        for p in board.pads:
+            self.pads_by_net.setdefault(p.net, []).append(p)
+
+        # return vias: ground vias plus plated through-hole ground pads
+        pts = [v.at for v in board.vias if v.net in self.ground_nets]
+        pts += [p.at for p in board.pads if p.net in self.ground_nets and p.kind == "thru_hole"]
+        self.return_via_pts = pts
+        self.return_via_tree = shapely.STRtree([Point(p) for p in pts]) if pts else None
+        self._joiners: list | None = None  # see joining_via
+        self._region_cache: dict[str, list] = {}
+        self._closed_cache: dict[tuple, object] = {}
+        # filled in by analysis.build_context, which knows the setup
+        self.unknown_pours: dict[str, str] = {}  # {poured net: why it does not count as a return plane}
+        self.bridges: list = []
+        self.isolation = Isolation()
+        self.antennas: dict[str, list] = {}
+        self._antennas: dict | None = None
+        self._iso_copper: list | None = None
+        self._iso_gap: float | None = None
+        self._barriers: dict = {}
+        self._other_cache: dict[str, list] = {}
+        self.hot_loops: dict | None = None  # worked out once by the hot-loop check
+        self.cable_nets: set[str] | None = None  # see checks._cable_nets
+        self.known_cable_nets: set[str] | None = None  # see checks._known_cable_nets
+        self.gate_ends: dict | None = None  # gate net -> [(drain net, source net)]
+        self._quiet: dict[str, tuple] = {}  # net -> (ids of tracks, ids of pads) that carry no signal
+        self.not_checked: list[dict] = []  # {"check", "ref", "reason"}: what a check had to leave out
+
+    def role(self, net: str) -> str:
+        r = self.roles.get(net)
+        return r.role if r else "other"
+
+    def aggressor(self, net: str) -> float:
+        r = self.roles.get(net)
+        return aggressor_weight(r.role, r.edge_ns) if r else AGGRESSOR_WEIGHT["other"]
+
+    def net_conf(self, net: str) -> float:
+        r = self.roles.get(net)
+        return r.confidence if r else 0.3
+
+    def fill(self, layer: str, nets: frozenset | None = None):
+        key = (layer, nets)
+        if key not in self._fill_cache:
+            self._fill_cache[key] = self.board.zone_fill(layer, set(nets) if nets is not None else None)
+        return self._fill_cache[key]
+
+    def near_reference(self, layer: str) -> str | None:
+        """The adjacent layer that carries most of the return current (PRIMARY_SHARE or more), when
+        ``layer`` lies between two and the heights are known. None when neither one dominates."""
+        shares = reference_shares(self.board, self.stackup, layer)
+        if len(shares) < 2:
+            return None
+        l = max(shares, key=shares.get)
+        return l if shares[l] >= PRIMARY_SHARE else None
+
+    def reference_planes(self, layer: str) -> list[str]:
+        """The layers whose copper counts as ``layer``'s reference: the near one alone if it is a
+        plane and dominates, else every adjacent layer (a few pours on the near layer do not
+        replace the plane behind them)."""
+        near = self.near_reference(layer)
+        if near and self.planes.get(near) and self.planes[near].is_plane:
+            return [near]
+        return reference_layers(self.board, layer)
+
+    def reference_copper(self, layer: str):
+        """Return-path copper for a signal on ``layer``: ground/power fills on its reference planes.
+
+        Holes smaller than ``SMALL_VOID_MM2`` (antipads of other nets' vias, thermal
+        reliefs) are filled in: they barely disturb the return current and would
+        otherwise drown the real gaps.
+        """
+        if layer not in self._ref_cache:
+            nets = frozenset(self.return_nets)
+            parts = [self.fill(l, nets) for l in self.reference_planes(layer)]
+            parts = [p for p in parts if not p.is_empty]
+            self._ref_cache[layer] = fill_small_holes(unary_union(parts)) if parts else Polygon()
+            shapely.prepare(self._ref_cache[layer])
+        return self._ref_cache[layer]
+
+    def gap_pieces(self, line, layer: str, width: float, net: str, ref=None, ignore=None) -> list:
+        """The stretches of ``line`` (a trace of ``width`` on ``layer``) not wholly over reference
+        copper: the return-gap measure, shared by the check, live moves and the hand-off.
+
+        The trace's centreline and both its edges are tested; an uncovered stretch of any of them
+        counts, projected onto the centreline. A trace crossing a slot counts the slot's width; one
+        whose edge hangs over a plane edge or a slot counts the overhanging length. Stretches inside
+        the net's own antipads are not gaps; pieces under GAP_MIN_PIECE_MM are rounding."""
+        from shapely.ops import substring
+
+        if ref is None:
+            ref = self.reference_copper(layer)
+        if ignore is None:
+            ignore = self.own_clearance_zone(net)
+        if ref.is_empty:
+            unc = line if ignore.is_empty else line.difference(ignore)
+            return [p for p in _line_pieces(unc) if p.length >= GAP_MIN_PIECE_MM]
+        lines = [line]
+        off = width / 2 - COVER_TOL_MM
+        if off > 0:
+            for d in (off, -off):
+                try:
+                    e = line.offset_curve(d, quad_segs=2, join_style="mitre", mitre_limit=2.0)
+                except Exception:
+                    continue
+                if not e.is_empty:
+                    lines.append(e)
+        spans = []
+        for ln in lines:
+            if ref.covers(ln):  # prepared: by far the most common case
+                continue
+            unc = ln.difference(ref)
+            if not ignore.is_empty and not unc.is_empty:
+                unc = unc.difference(ignore)
+            for q in _line_pieces(unc):
+                a0, b0 = line.project(Point(q.coords[0])), line.project(Point(q.coords[-1]))
+                spans.append((min(a0, b0), max(a0, b0)))
+        if not spans:
+            return []
+        spans.sort()
+        merged = [list(spans[0])]
+        for a0, b0 in spans[1:]:
+            if a0 <= merged[-1][1] + 1e-6:
+                merged[-1][1] = max(merged[-1][1], b0)
+            else:
+                merged.append([a0, b0])
+        out = []
+        for a0, b0 in merged:
+            if b0 - a0 >= GAP_MIN_PIECE_MM:
+                g = substring(line, a0, b0)
+                if g.geom_type == "LineString":
+                    out.append(g)
+        return out
+
+    def reference_nets_under(self, layer: str) -> list:
+        """[(net, prepared area)]: where each ground and power net is the reference of ``layer``."""
+        if layer not in self._refnet_cache:
+            self._refnet_cache[layer] = [(n, g) for _, n, g in self.reference_regions(layer)]
+        return self._refnet_cache[layer]
+
+    def reference_regions(self, layer: str) -> list:
+        """[(plane layer, net, prepared area)]: where that net on that plane carries the return of a
+        trace on ``layer``. Where a dominant near plane has copper, the far one does not count."""
+        if layer not in self._region_cache:
+            out = []
+            near = self.near_reference(layer)
+            cover = None
+            for rl in sorted(reference_layers(self.board, layer), key=lambda l: l != near):
+                mine = []
+                for n in sorted(self.return_nets):
+                    g = self.fill(rl, frozenset({n}))
+                    if g.is_empty:
+                        continue
+                    g = fill_small_holes(g)
+                    mine.append(g)
+                    if cover is not None:
+                        g = g.difference(cover)
+                        if g.is_empty:
+                            continue
+                    shapely.prepare(g)
+                    out.append((rl, n, g))
+                if rl == near and mine:
+                    cover = unary_union(mine)
+            self._region_cache[layer] = out
+        return self._region_cache[layer]
+
+    def return_planes(self, net: str | None, at, layer: str, reach: float = 3.0) -> set:
+        """{(plane layer, net)} carrying the return of ``net``'s trace on ``layer`` at the point
+        ``at``; if there is no plane right there, the first one under the trace within ``reach``."""
+        pt = Point(at)
+        regions = self.reference_regions(layer)
+        here = {(rl, n) for rl, n, g in regions if g.contains(pt)}
+        if here or net is None:
+            return here
+        win = pt.buffer(reach, quad_segs=8)
+        lines = [t.line.intersection(win) for t in self.tracks_by_net.get(net, []) if t.layer == layer and t.line.distance(pt) < reach]
+        best: dict = {}
+        for rl, n, g in regions:
+            for ln in lines:
+                hit = ln.intersection(g)
+                if not hit.is_empty:
+                    best[(rl, n)] = min(best.get((rl, n), math.inf), hit.distance(pt))
+        if not best:
+            return self._planes_beyond(pt, layer)
+        first = min(best.values(), default=0.0)
+        return {k for k, d in best.items() if d <= first + 0.05}
+
+    def _planes_beyond(self, pt, layer: str) -> set:
+        """With no copper on the neighbouring layers at ``pt``, the return is on the next plane in
+        the stack (inference: the field reaches the first conductor it meets)."""
+        cu = self.board.copper_layers
+        i = cu.index(layer)
+        for k in range(2, len(cu)):
+            found = set()
+            for j in (i - k, i + k):
+                if 0 <= j < len(cu):
+                    for n in self.return_nets:
+                        key = (cu[j], n)
+                        if key not in self._closed_cache:
+                            g = fill_small_holes(self.fill(cu[j], frozenset({n})))
+                            shapely.prepare(g)
+                            self._closed_cache[key] = g
+                        if self._closed_cache[key].contains(pt):
+                            found.add(key)
+            if found:
+                return found
+        return set()
+
+    def antenna_conductor(self, net: str):
+        """The part of ``net`` that is a printed antenna (``roles.antenna_tracks``). A radiator needs the
+        area without copper around it, so that is not a gap; the feed line stays checked."""
+        if self._antennas is None:
+            self._antennas = {n: unary_union([t.line.buffer(t.width / 2 + 0.05) for t in ts])
+                              for n, ts in self.antennas.items()}
+        return self._antennas.get(net, Polygon())
+
+    def _quiet_of(self, net: str) -> tuple:
+        if net not in self._quiet:
+            self._quiet[net] = quiet_branches(self.board, net, self._all_tracks.get(net, []), self.vias_by_net.get(net, []),
+                                              self.pads_by_net.get(net, []), self.power_nets | self.ground_nets)
+        return self._quiet[net]
+
+    def is_quiet(self, track) -> bool:
+        """Does this track only lead to a test point, a strap resistor or a part that is not fitted? Then it carries
+        no signal, and neither a gap under it nor a layer change on it matters."""
+        return id(track) in self._quiet_of(track.net)[0]
+
+    def is_quiet_pad(self, pad) -> bool:
+        return id(pad) in self._quiet_of(pad.net)[1]
+
+    def ties(self, a_nets: set[str], b_nets: set[str]) -> list:
+        """Parts that join a net of ``a_nets`` to one of ``b_nets`` at DC on purpose: 0R, net ties, closed jumpers."""
+        return [b for b in self.bridges if set(b.nets) & a_nets and set(b.nets) & b_nets]
+
+    # ---- isolation: nothing is added across a barrier, or towards it ----------------------------
+
+    def split(self, *net_sets) -> bool:
+        """Do these nets lie in circuits with no conductive path between them?"""
+        return self.isolation.crosses([n for s in net_sets for n in s])
+
+    def _domain_copper(self) -> list:
+        """The copper of each domain, per layer."""
+        if self._iso_copper is None:
+            b = self.board
+            parts: list[dict] = [{l: [] for l in b.copper_layers} for _ in self.isolation.domains]
+            where = {n: i for i, d in enumerate(self.isolation.domains) for n in d}
+            for t in b.tracks:
+                if t.net in where:
+                    parts[where[t.net]][t.layer].append(t.line.buffer(t.width / 2, quad_segs=4))
+            for v in b.vias:
+                if v.net in where:
+                    for l in via_layers(b, v):
+                        parts[where[v.net]][l].append(Point(v.at).buffer(v.size / 2, quad_segs=4))
+            for p in b.pads:
+                if p.net in where:
+                    for l in p.layers:
+                        parts[where[p.net]].setdefault(l, []).append(p.poly)
+            for z in b.zones:
+                if z.net in where and not z.keepout:
+                    for l, polys in z.fills.items():
+                        parts[where[z.net]].setdefault(l, []).extend(polys)
+            self._iso_copper = [{l: unary_union(g) for l, g in d.items() if g} for d in parts]
+        return self._iso_copper
+
+    def barrier_gap(self) -> float:
+        """The smallest distance between copper of two domains on one layer, as the board is now."""
+        if self._iso_gap is None:
+            cu = self._domain_copper()
+            self._iso_gap = min((cu[i][l].distance(cu[j][l]) for i in range(len(cu)) for j in range(i) for l in cu[i] if l in cu[j]), default=0.0)
+        return self._iso_gap
+
+    def barrier(self, net: str):
+        """Where no copper of ``net`` may be added: closer to another domain than any copper is today
+        (seen from above, on any layer), or under a part that straddles two domains. That needs no
+        isolation distance of our own: it never makes the smallest gap smaller. Everywhere, for a net whose
+        circuit is unknown or has no recognised ground: when unsure, withhold. Empty without isolation."""
+        if self.isolation.status == "none":
+            return Polygon()
+        mine = self.isolation.domain_of(net)
+        if mine is None or not self.isolation.domains[mine] & self.ground_nets:
+            return _EVERYWHERE
+        if mine not in self._barriers:
+            away = [g for i, d in enumerate(self._domain_copper()) if i != mine for g in d.values()]
+            zone = [unary_union(away).buffer(self.barrier_gap(), quad_segs=8)] if away else []
+            under = {s.ref for s in self.isolation.straddlers}
+            zone += [shapely.box(*fp.bbox) for fp in self.board.footprints if fp.ref in under and fp.bbox and len(fp.pads) > 2]
+            self._barriers[mine] = unary_union(zone) if zone else Polygon()
+        return self._barriers[mine]
+
+    def barrier_note(self) -> str:
+        names = [" / ".join(self.name(n) for n in r) or "an unnamed circuit" for r in self.isolation.returns]
+        return (f"Possible isolation between {' and '.join(names[:3])}. Fixes that would add copper, vias or capacitors towards it are withheld: "
+                "please check whether these circuits are meant to be isolated")
+
+    def other_pours(self, layer: str) -> list:
+        """[(net, area)]: pours on ``layer``'s reference planes that may or may not carry return current
+        (``unknown_pours`` says why). They are neither a plane nor a gap."""
+        if layer not in self._other_cache:
+            out = []
+            for l in self.reference_planes(layer):
+                for n in sorted({z.net for z in self.board.zones if z.net and not z.keepout and z.fills.get(l)}):
+                    if n in self.unknown_pours:
+                        g = fill_small_holes(self.fill(l, frozenset({n})))
+                        if g.area >= OTHER_POUR_MIN_MM2:
+                            out.append((n, g))
+            self._other_cache[layer] = out
+        return self._other_cache[layer]
+
+    def reference_change(self, net: str, step: float = 0.25, reported=None):
+        """Does ``net`` run over two different reference nets (e.g. GND then 5V) with no net
+        common to both? Returns {pair: (nets a, nets b), lengths: {ref net: mm}, at: [x, y]} or None.
+        Its return current must then jump between planes, which it can only do through a
+        capacitor: a reference change, even where no gap is crossed. Changes along one layer come
+        first; one between two layers has ``layer`` None. ``reported(a, b, at, layer)`` says a change
+        is already covered by the layer-change check; the next one is then returned."""
+        import numpy as np
+
+        samples = []  # (frozenset of ref nets under the sample, length it stands for, xy, layer)
+        for t in self.tracks_by_net.get(net, []):
+            ln = t.line
+            n = max(2, int(ln.length / step) + 1)
+            pts = [ln.interpolate(i / (n - 1), normalized=True) for i in range(n)]
+            xs = np.array([p.x for p in pts])
+            ys = np.array([p.y for p in pts])
+            under = [set() for _ in pts]
+            for rn, g in self.reference_nets_under(t.layer):
+                hit = shapely.contains_xy(g, xs, ys)
+                for i in np.nonzero(hit)[0]:
+                    under[i].add(rn)
+            seg = ln.length / n
+            samples += [(frozenset(u), seg, (pts[i].x, pts[i].y), t.layer) for i, u in enumerate(under) if u]
+        pairs = []  # (layer or None, length over the shorter one, a, b), a the longer one
+        for lay in [*sorted({s[3] for s in samples}), None]:
+            lengths: dict[frozenset, float] = {}
+            for u, l, _, sl in samples:
+                if lay is None or sl == lay:
+                    lengths[u] = lengths.get(u, 0.0) + l
+            big = sorted((u for u, l in lengths.items() if l >= REF_CHANGE_MIN_MM), key=lambda u: -lengths[u])
+            known = {frozenset((a, b)) for _, _, a, b in pairs}
+            pairs += [(lay, lengths[b], a, b) for i, a in enumerate(big) for b in big[i + 1:]
+                      if not a & b and (lay or frozenset((a, b)) not in known)]
+        for lay, _, a, b in sorted(pairs, key=lambda p: (p[0] is None, -p[1])):
+            # where it changes: the first b-sample nearest any a-sample
+            a_pts = [xy for u, _, xy, sl in samples if u == a and lay in (None, sl)]
+            b_pts = [xy for u, _, xy, sl in samples if u == b and lay in (None, sl)]
+            at = min(b_pts, key=lambda q: min(math.dist(q, p) for p in a_pts[:: max(1, len(a_pts) // 200)]))
+            if reported is None or not reported(a, b, at, lay):
+                break
+        else:
+            return None
+        per_net: dict[str, float] = {}  # exact length over each reference net
+        for t in self.tracks_by_net.get(net, []):
+            if lay not in (None, t.layer):
+                continue
+            for rn, g in self.reference_nets_under(t.layer):
+                lg = t.line.intersection(g).length
+                if lg > 0:
+                    per_net[rn] = per_net.get(rn, 0.0) + lg
+        return {"pair": (sorted(a), sorted(b)), "lengths": per_net, "at": [at[0], at[1]]}
+
+    def name(self, net: str) -> str:
+        """Readable net name; auto names like Net-(C62-Pad2) become the IC pin they reach."""
+        if net in self._names:
+            return self._names[net]
+        n = short_name(net)
+        m = re.match(r"^Net-\(([A-Za-z]+\d+)-([^)]+)\)$", net.replace("{slash}", "/"))
+        if n and m and m.group(1)[:1] != "U":
+            # Net-(D3-K) names a diode pin; "K" alone says nothing. Prefer the IC pin it reaches, else D3.K.
+            ic = [p for p in self.pads_by_net.get(net, []) if p.pinfunction and p.footprint[:1] == "U"]
+            n = f"{ic[0].footprint}.{ic[0].pinfunction}" if ic else f"{m.group(1)}.{m.group(2)}"
+        if not n or n.startswith("Pad"):
+            ic = [p for p in self.pads_by_net.get(net, []) if p.pinfunction and p.footprint[:1] == "U"]
+            if ic:
+                n = f"{ic[0].footprint}.{ic[0].pinfunction}"
+            else:
+                m = re.match(r"^Net-\((\w+)-Pad(\w+)\)$", net)
+                n = f"{m.group(1)} pad {m.group(2)}" if m else net
+        if self._same_name is None:
+            leaf = [short_name(x) for x in {t.net for t in self.board.tracks} | {p.net for p in self.board.pads} if x.count("/") > 1]
+            self._same_name = {x for x in leaf if leaf.count(x) > 1}
+        if n in self._same_name and net.count("/") > 1:
+            n = f"{net.rsplit('/', 2)[-2]}/{n}"  # the same name on several sheets: say which
+        self._names[net] = n
+        return n
+
+    def height_to_ref(self, layer: str) -> float | None:
+        gaps = self.stackup.gaps.get(layer, {})
+        refs = [l for l in reference_layers(self.board, layer) if self.planes.get(l) and self.planes[l].is_plane]
+        hs = [gaps[l] for l in refs if l in gaps]
+        return min(hs) if hs else (min(gaps.values()) if gaps else None)
+
+    def own_clearance_zone(self, net: str, extra: float = 0.5):
+        """Antipad areas around a net's own vias and through-hole pads (ignored as gaps)."""
+        parts = [Point(v.at).buffer(v.size / 2 + extra, quad_segs=6) for v in self.vias_by_net.get(net, [])]
+        parts += [p.poly.buffer(extra, quad_segs=4) for p in self.pads_by_net.get(net, []) if p.kind == "thru_hole"]
+        return unary_union(parts) if parts else Polygon()
+
+    def nearest_return_via(self, at: tuple[float, float]):
+        if self.return_via_tree is None:
+            return None, math.inf
+        idx = self.return_via_tree.nearest(Point(at))
+        p = self.return_via_pts[int(idx)]
+        return p, math.dist(p, at)
+
+    def joining_via(self, at: tuple[float, float], nets: set[str], sides: list[tuple[set, set]], skip: set[str] = frozenset()):
+        """The nearest via or plated pad of ``nets`` that joins the planes on both sides of a layer
+        change: (point, straight-line distance), or (None, inf). Each side is (planes, layers):
+        ``planes`` is {(layer, net)} carrying the return there, and the via must touch its own net's
+        copper on one of them. With no plane on a side, reaching one of ``layers`` is enough. Vias whose
+        uuid is in ``skip`` (moved elsewhere) do not count."""
+        if self._joiners is None:
+            self._joiners = [(v.at, v.net, frozenset(via_layers(self.board, v)), Point(v.at).buffer(v.size / 2 + 0.01), v.uuid)
+                             for v in self.board.vias if v.net in self.return_nets]
+            self._joiners += [(p.at, p.net, frozenset(self.board.copper_layers), p.poly.buffer(0.01), p.uuid)
+                              for p in self.board.pads if p.net in self.return_nets and p.kind == "thru_hole"]
+            self._touch: dict[tuple, bool] = {}
+
+        def touches(i, layer):
+            if (i, layer) not in self._touch:
+                self._touch[(i, layer)] = self.fill(layer, frozenset({self._joiners[i][1]})).intersects(self._joiners[i][3])
+            return self._touch[(i, layer)]
+
+        near = sorted((math.dist(j[0], at), i) for i, j in enumerate(self._joiners) if j[1] in nets)
+        for d, i in near:
+            p, net, span, _, uid = self._joiners[i]
+            if uid in skip:
+                continue
+            if all(any(l in span and n == net and touches(i, l) for l, n in planes) if planes else span & layers
+                   for planes, layers in sides):
+                return p, d
+        return None, math.inf
+
+
+# ---- ranking ---------------------------------------------------------------------
+
+
+ENCLOSURE_WEIGHT = {
+    # in a metal box the board itself is shielded and cables are the escape route
+    "metal": {"connector": 1.2, "default": 0.85},
+}
+
+
+RETURN_PATH = {"return_gap": "return path", "return_via": "return path"}  # two signs of one fault: the net's return path
+
+# Limits for a place in the main list. Evidence: grades of 240 findings on 54 boards (runs 1 and 2).
+GAP_OPENING_MM = 3.0  # own choice, measured on the grades: longest opening below it, 0 of 13 worth acting on
+PIN_TO_INDUCTOR_MM = 10.0  # own choice, two graded cases (both about 35 mm)
+CLAMP_VIA_MM = 5.0  # own choice, two graded cases (5.5 and 8.6 mm); all at 4.1 mm or less were minor
+
+# Order of the main list (own choice, from the owner's priority: switching loops matter most)
+SUPPLY_LOOP, RETURN_PATH_GROUP, DECOUPLING, REST = 0, 1, 2, 3
+
+
+def _main_group(f: Finding) -> tuple[int | None, str]:
+    """(group in the main list, why), or (None, why it is only a note). Which types may enter is measured on
+    the grades; the finding itself is true either way."""
+    x = f.extra
+    if f.check == "hot_loop":
+        kind = x.get("loop") or ("capacitor" if f.metric_name.startswith("pin to") else "estimate")
+        return {"capacitor": (SUPPLY_LOOP, "a switching stage without a capacitor close by"),
+                "confirmed": (SUPPLY_LOOP, "a switching loop you confirmed"),
+                "note": (None, "a loop that is not worth a change by itself")}.get(kind, (REST, "a switching loop the tool guessed; confirm it"))
+    if f.check == "return_gap":
+        if f.key == "#plane":
+            return RETURN_PATH_GROUP, "a missing plane under fast traces"
+        if f.key.startswith("#"):
+            return None, "a question about a pour, not a fault"
+        if x.get("returns_in"):
+            return None, x["returns_in"]
+        change = x.get("reference_change") or {}
+        opening = x.get("longest_mm", f.metric_value)
+        # a supply plane usually has capacitors to ground somewhere; two separate grounds may have no joint at all
+        # (background). Measured on the grades: a small opening between a supply and another plane, 0 of 5 worth acting on
+        apart = change and not change.get("bridged_by") and (change.get("grounds") or x.get("known_cable"))
+        if opening < GAP_OPENING_MM and not apart:
+            return None, f"its longest opening is {opening:.1f} mm; under {GAP_OPENING_MM:g} mm none was worth a change so far"
+        line = x.get("line")
+        return (RETURN_PATH_GROUP, f"a gap under a {line}") if line else (REST, "a gap in the return path")
+    if f.check == "edge_decap" and f.key.startswith("decap:"):
+        return DECOUPLING, "a supply pin without a capacitor close by"
+    if f.check == "connector" and x.get("exposed"):
+        return REST, x["exposed"]
+    if f.check == "switch_node" and x.get("pin_to_inductor_mm", 0.0) > PIN_TO_INDUCTOR_MM:
+        return REST, f"the inductor is more than {PIN_TO_INDUCTOR_MM:g} mm from the switch pin"
+    if f.check == "io_ground" and x.get("clamp") and f.metric_value > CLAMP_VIA_MM:
+        return REST, f"a clamp more than {CLAMP_VIA_MM:g} mm from a ground via"
+    return None, {
+        "return_via": "layer changes are rarely worth a board change by themselves",
+        "switch_node": "the area alone is rarely worth a change; it also carries heat away",
+        "edge_decap": "runs near an edge are rarely worth a change by themselves",
+        "io_ground": "the ground via is close enough that moving it is rarely worth it",
+        "stitching": "more stitching is good practice, but was never worth a change by itself so far",
+        "connector": "not a line known to need protection or a filter on a cable",
+    }.get(f.check, "minor")
+
+
+_POLARITY = re.compile(r"[PNM+-](?=(?:_?\d+)?$)", re.I)
+_PHASE = re.compile(r"(?:(?<![A-Z])|(?<=[a-z])|(?<=OUT)|(?<=SW)|(?<=SH)|(?<=O[AB])|(?<=PHASE))(?:[A-CU-Z]|\d+)$")
+
+
+def fault_key(f: Finding) -> tuple[str, ...]:
+    """What a finding is about, the same for: the halves of a pair, the phases of one bridge, copies of a
+    block (sheets /ESC1/, /ESC2/ or /Bridge A/, /Bridge B/), a gap and a layer change of one net, and chips on one supply net
+    without any capacitor. It does not depend on which of them are present."""
+    if f.key.startswith("decap:"):
+        _, ref, net = f.key.split(":", 2)
+        return ("decap", net) if f.metric_value >= 99.0 else ("decap", ref, net)
+    part, key = "", f.key.removeprefix("edge:")
+    if f.check == "connector":
+        part, _, key = key.partition(":")
+    net = next((n for n in f.nets if key == n or key.startswith(n + "#")), None)
+    if net is None:
+        return f.check, f.key
+    sheet, _, leaf = net.rpartition("/")
+    leaf = re.sub(r"-Pad\w+(?=\)$)", "", leaf)
+    auto = leaf.startswith("Net-(")
+    leaf = _POLARITY.sub("±", leaf.rstrip(")") if auto else leaf)
+    if f.aggressor >= 1.0:  # a switching net
+        leaf = _PHASE.sub("#", leaf)
+    return RETURN_PATH.get(f.check, f.check), part, re.sub(r"\d+|\b[A-Za-z]\b", "#", sheet), leaf
+
+
+SAME_PLACE_MM = 5.0  # own choice: gaps of lines that differ only in a number are one fault this close to the worst of them
+
+
+def _bundles(findings: list[Finding]) -> dict[int, tuple]:
+    """{id(finding): key} for gap findings: lines that differ only in a number (ENET_TRD0 to TRD3) and have their gaps
+    at one place are one fault. Every gap gets a key, so that it stays the same when others disappear."""
+    rows: dict[tuple, list[Finding]] = {}
+    for f in findings:
+        if f.check == "return_gap" and f.nets and f.key == f.nets[0]:
+            name = re.sub(r"\d+", "#", re.sub(r"[PNM+-](?=(?:_?\d+)?(?:-Pad\w+)?\)?$)", "±", f.key, flags=re.I))
+            c = f.extra.get("reference_change")
+            rows.setdefault((name, tuple(sorted((c["from"], c["to"]))) if c else (), f.aggressor), []).append(f)
+
+    def spots(f: Finding) -> dict:
+        out: dict = {}
+        for s in f.shapes:
+            if s.style == "problem" and s.type in ("line", "circle"):
+                out.setdefault(s.layer, []).append(LineString(s.coords) if s.type == "line" else Point(s.coords))
+        return {l: unary_union(g) for l, g in out.items()}
+
+    out = {}
+    for key, fs in rows.items():
+        left = sorted(fs, key=lambda f: (-f.metric_value, f.key))
+        at = {id(f): spots(f) for f in left} if len(left) > 1 else {}
+        groups = []
+        while left:
+            worst, *left = left
+            near = [f for f in left if any(at[id(worst)][l].distance(g) <= SAME_PLACE_MM for l, g in at[id(f)].items() if l in at[id(worst)])]
+            left = [f for f in left if all(f is not n for n in near)]
+            groups.append([worst, *near])
+        for i, g in enumerate(sorted(groups, key=lambda g: min(f.key for f in g))):
+            out |= {id(f): ("gaps", key[0], *key[1], str(i)) for f in g}
+    return out
+
+
+def _about(f: Finding) -> str:
+    if f.check == "hot_loop":
+        return f.key
+    return f.subject or (short_name(f.nets[0]) if f.nets else "") or (f.refs[0] if f.refs else f.key)
+
+
+def _merge(key: tuple, fs: list[Finding], groups: dict[int, int | None]) -> Finding:
+    """One fault takes one place. The finding with the worst number stands for the others and names them; all
+    keep their own ids, numbers and fixes. ``group["id"]`` stays the same whichever members remain."""
+    order = lambda f: (REST + 1 if groups[id(f)] is None else groups[id(f)], -f.score, f.id)  # noqa: E731
+    best = min(fs, key=order)
+    alike = [f for f in fs if f.check == best.check and groups[id(f)] == groups[id(best)] and f.metric_name.split(" (")[0] == best.metric_name.split(" (")[0]]
+    lead = max(alike, key=lambda f: (f.metric_value, f.score, f.id))
+    rest = sorted((f for f in fs if f is not lead), key=order)
+
+    def number(f: Finding) -> str:
+        if not f.metric_unit:
+            return ""
+        return "none" if f.metric_value >= 99.0 and f.metric_unit == "mm" else f"{f.metric_value:.4g} {f.metric_unit}"
+
+    also = ", ".join(_about(f) + (f": {n}" if (n := number(f)) else "") + (f" ({f.metric_name})" if f.check != lead.check else "") for f in rest)
+    others = dict.fromkeys(_about(f) + (f": {number(f)}" if f.check == lead.check and number(f) else "") for f in rest if _about(f) != _about(lead))
+    others = [n for n in others if ":" in n or not any(m.startswith(n + ":") for m in others)]  # with its number, if it has one
+    lead.group = {
+        "id": hashlib.sha1("|".join(["group", *key]).encode()).hexdigest()[:12],
+        "title": lead.title + (f" (also {', '.join(others)})" if others else ""),
+        "note": f"The same fault: {also}. One look at the layout covers all {len(fs)}." if rest else "",
+        "members": [{"id": f.id, "name": _about(f), "title": f.title, "metric_name": f.metric_name, "metric_value": f.metric_value,
+                     "metric_unit": f.metric_unit} for f in [lead, *rest]],
+    }
+    for f in rest:
+        f.merged_into, f.folded = lead.id, True
+        f.group = {"id": lead.group["id"]}
+        f.rank_note += f"; folded: the same problem as \"{lead.title}\""
+    return lead
+
+
+def rank(findings: list[Finding], enclosure: str = "unknown") -> list[Finding]:
+    """Score the findings, merge those about one fault, and split them into a main list of at most
+    MAIN_MAX, by group and then score, and notes. Sorts ``findings`` into that order; removes nothing."""
+    adj = ENCLOSURE_WEIGHT.get(enclosure, {})
+    groups: dict[int, int | None] = {}
+    faults: dict[tuple, list[Finding]] = {}
+    for f in findings:
+        meta = CHECKS[f.check]
+        enc = adj.get(f.check, adj.get("default", 1.0))
+        agg = 0.4 + 0.6 * AGGRESSOR_WEIGHT.get("other", 0.3) if f.aggressor is None else 0.4 + 0.6 * f.aggressor
+        conf = 0.5 + 0.5 * f.confidence
+        f.score = round(meta["weight"] * f.severity * agg * conf * enc, 4)
+        f.rank_note = (
+            f"check #{meta['rank']} (weight {meta['weight']:.2f}) x severity {f.severity:.2f} "
+            f"x aggressor {agg:.2f} x confidence {conf:.2f}" + (f" x {enclosure} enclosure {enc:.2f}" if enc != 1.0 else "")
+        )
+        f.folded, f.merged_into, f.group = False, None, {}
+        groups[id(f)], f.list_reason = _main_group(f)
+        faults.setdefault(fault_key(f), []).append(f)
+    bundle = _bundles(findings)
+    joined: dict[tuple, tuple] = {}  # key of a fault -> key of the one it is part of
+
+    def top(k: tuple) -> tuple:
+        while joined.get(k, k) != k:
+            k = joined[k]
+        return k
+
+    for key, fs in faults.items():
+        for b in sorted({bundle[id(f)] for f in fs if id(f) in bundle}):
+            if top(key) != top(b):
+                joined[max(top(key), top(b), key=lambda k: (k[0] != "gaps", k))] = min(top(key), top(b), key=lambda k: (k[0] != "gaps", k))
+    whole: dict[tuple, list[Finding]] = {}
+    for key, fs in faults.items():
+        whole.setdefault(top(key), []).extend(fs)
+    leads = [_merge(key, fs, groups) for key, fs in whole.items()]
+    leads.sort(key=lambda f: (groups[id(f)] is None, groups[id(f)] or 0, -f.score, f.id))
+    main = [f for f in leads if groups[id(f)] is not None]
+    for i, f in enumerate(leads):
+        f.list = "main" if i < min(len(main), MAIN_MAX) else "notes"
+        f.folded = f.list != "main"
+        if f.folded and groups[id(f)] is not None:
+            f.list_reason = f"{f.list_reason}; {MAIN_MAX} others rank higher"
+    by_id = {f.id: f for f in leads}
+    for f in findings:
+        if f.merged_into:
+            f.list, f.list_reason = by_id[f.merged_into].list, f"the same fault as \"{by_id[f.merged_into].title}\""
+    at = {f.id: i for i, f in enumerate(leads)}
+    findings.sort(key=lambda f: (f.list != "main", f.merged_into is not None, at[f.merged_into or f.id], -f.score, f.id))
+    for i, f in enumerate(findings):
+        f.place = i
+    return findings
+
+
+EMPTY_MAIN = "Nothing worth changing found by these checks"
+
+
+def list_summary(findings: list[dict], checks: list[dict]) -> dict:
+    """What the view needs around the two lists. ``findings``: dicts as ``analyse`` returns them;
+    ``checks``: the rows of ``coverage``. With an empty main list ``empty`` holds the sentence to show and what
+    was not checked, always together: an empty list approves nothing."""
+    rows = [f for f in findings if not f["merged_into"] and f["decision"] != "waived"]
+    main, notes = ([f for f in rows if f["list"] == k] for k in ("main", "notes"))
+    by_type: dict[str, dict] = {}
+    for f in notes:
+        t = "decap" if f["key"].startswith("decap:") else "edge" if f["check"] == "edge_decap" else f["check"]
+        title = {"decap": "Decoupling", "edge": "Runs near an edge"}.get(t, f["check_title"])
+        by_type.setdefault(t, {"type": t, "title": title, "count": 0, "ids": []})
+        by_type[t]["count"] += 1
+        by_type[t]["ids"].append(f["id"])
+    skipped = [{"check": c["check"], "name": c["name"], "status": c["status"], "why": c["why"]} for c in checks if c["status"] != "ran"]
+    waived = sum(f["decision"] == "waived" for f in findings)
+    empty = None
+    if not main:
+        empty = {"text": EMPTY_MAIN, "not_checked": skipped, "waived": waived,
+                 "caveat": "This is not an approval. The checks see the layout only: not the schematic's choices, the cables, the enclosure or the firmware."}
+    return {"main": [f["id"] for f in main], "main_max": MAIN_MAX,
+            "notes": {"count": len(notes), "by_type": sorted(by_type.values(), key=lambda t: -t["count"])},
+            "not_checked": skipped, "empty": empty}
+
+
+def saturate(x: float, scale: float) -> float:
+    """0 at 0, 0.63 at ``scale``, approaching 1."""
+    return 1 - math.exp(-max(0.0, x) / scale) if scale > 0 else 1.0
+
+
+def multiline(lines: list[LineString]):
+    return MultiLineString([list(l.coords) for l in lines if l.length > 0]) if lines else MultiLineString()
