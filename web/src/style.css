@@ -702,6 +702,8 @@ button.qtext[aria-expanded="false"]:hover { text-decoration: underline; }
 .fix.waits .label { color: #f1cf8a; }
 .qway { margin-top: 4px; overflow-wrap: anywhere; }
 .quntil { color: #f1cf8a; margin: 3px 0; }
+.qrefused { color: #f1cf8a; margin: 5px 0; overflow-wrap: anywhere; }
+.rrow .refused { grid-column: 2 / 5; color: #f1cf8a; overflow-wrap: anywhere; }
 .agentline.claude { border-color: #4a5668; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45); font-size: 13px; }
 .agentline [hidden], .followbox[hidden] { display: none; }
 .agentline [aria-pressed="true"] { border-color: #7b8794; background: #232c38; }

@@ -1,0 +1,140 @@
+"""Real-KiCad check of the public boards in boards.tsv, one after another (or -j N at a time).
+
+    python cloud/check_boards.py OUT PART [-j N] [slug ...]      PART: 1, 2, 3 or all
+
+For each board, in a copy of its own: fetch it with its project and rules files, open it in the running advisor, wait until
+KiCad has checked every fix offered, accept all that passed, write them to the board, let kicad-cli check the board as it
+was and as it is now, and roll back. One JSON file per board in OUT, and one line on the screen. A board that fails or runs
+out of time is reported as such, never as passed. What is done already is skipped, so it can be started again."""
+import collections, concurrent.futures, csv, hashlib, json, os, pathlib, shutil, signal, socket, subprocess, sys, tempfile, time, traceback, urllib.error, urllib.request
+
+HERE = pathlib.Path(__file__).resolve().parent
+LIMIT = 25 * 60  # seconds for the advisor's own check of one board
+
+
+def fetch(url, path):
+    for n in range(4):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "board-check"}), timeout=60) as r:
+                path.write_bytes(r.read())
+                return True
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return False
+            err = e
+        except OSError as e:
+            err = e
+        time.sleep(2 ** n)
+    raise RuntimeError(f"could not fetch {url}: {err}")
+
+
+def kicad(pcb, out):
+    p = subprocess.run(["kicad-cli", "pcb", "drc", "--format", "json", "--units", "mm", "--severity-all", "--all-track-errors", "-o", str(out), str(pcb)],
+                       capture_output=True, text=True, timeout=1200)
+    if p.returncode or not out.exists():
+        raise RuntimeError(f"kicad-cli failed on {pcb.name}: {(p.stderr or p.stdout)[-300:]}")
+    d = json.loads(out.read_text())
+    c = collections.Counter(f"{v['severity']}:{v['type']}" for v in d["violations"])
+    c["error:unconnected"] = len(d["unconnected_items"])
+    return c
+
+
+def check(row, out):
+    t0, r = time.time(), {"slug": row["slug"], "state": "failed", "why": ""}
+    work = pathlib.Path(tempfile.mkdtemp(prefix=f"b-{row['slug']}-"))
+    server = None
+    try:
+        board = work / "board"
+        board.mkdir()
+        pcb = board / urllib.request.unquote(row["url"].split("?")[0].rsplit("/", 1)[1])
+        if not fetch(row["url"], pcb):
+            raise RuntimeError("the board is no longer at its address")
+        if hashlib.sha256(pcb.read_bytes()).hexdigest() != row["sha256"]:
+            raise RuntimeError("the file is not the one we know (sha256 differs)")
+        r["project_files"] = [e for e in (".kicad_pro", ".kicad_dru") if fetch(row["url"].split("?")[0][:-10] + e, pcb.with_suffix(e))]
+        before = pcb.read_bytes()
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        log = open(work / "server.log", "w")
+        server = subprocess.Popen([sys.executable, "-m", "emc_advisor", "serve", str(pcb), "--port", str(port)], stdout=log, stderr=log, cwd=work, start_new_session=True)
+
+        def call(path, body=None, timeout=1800):
+            q = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=None if body is None else json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+            try:
+                return json.loads(urllib.request.urlopen(q, timeout=timeout).read())
+            except urllib.error.HTTPError as e:
+                raise RuntimeError(f"{path}: {e.code} {e.read().decode()[:400]}")
+
+        st, end, calm = {}, time.time() + LIMIT, 0
+        while calm < 3:  # done, and still done two looks later
+            if time.time() > end:
+                raise RuntimeError(f"the advisor's check did not end in {LIMIT // 60} minutes: {st.get('check')}")
+            if server.poll() is not None:
+                raise RuntimeError("the server ended: " + (work / "server.log").read_text()[-600:])
+            time.sleep(1)
+            try:
+                st = call("/api/status", timeout=30)
+            except OSError:
+                continue
+            calm = calm + 1 if st.get("open") and st["check"]["state"] != "running" and not st["writing"] else 0
+        r["check"], r["check_s"] = st["check"], round(time.time() - t0, 1)
+        a = call("/api/analysis")
+        fixes = [f for f in a["findings"] if f.get("preview")]
+        r["errors"] = a.get("errors")
+        r["findings"], r["main"] = len(a["findings"]), sum(f.get("list") == "main" for f in a["findings"])
+        r["fixes"] = dict(collections.Counter(f["preview"]["drc"] for f in fixes))
+        r["not_passed"] = [{"title": f["title"], "drc": f["preview"]["drc"], "why": str((f["preview"].get("rules") or {}).get("reason", ""))[:300]} for f in fixes if f["preview"]["drc"] != "passed"]
+        good = [f for f in fixes if f["preview"]["drc"] == "passed"]
+        if st["check"]["state"] not in ("done", "error"):
+            r["state"], r["why"] = "not checked", st["check"]["message"]
+            return r
+        if not good:
+            r["state"] = "nothing to write"
+            return r
+        for f in good:
+            call("/api/decide", {"id": f["id"], "action": "accept"})
+        rec = call("/api/batch/apply", {"target": "board"})["record"]
+        r["written"], r["held_back"] = rec["counts"], [h["reason"][:200] for h in rec["held_back"]]
+        after = work / "after"
+        shutil.copytree(board, after)
+        call("/api/batch/rollback", {"batch_id": rec["id"]})
+        r["undo_exact"] = pcb.read_bytes() == before
+        a0, a1 = kicad(pcb, work / "a0.json"), kicad(after / pcb.name, work / "a1.json")
+        r["kicad"] = {k: [a0[k], a1[k]] for k in sorted(a0 | a1) if a0[k] != a1[k]}
+        more = [k for k, (x, y) in r["kicad"].items() if k.startswith("error:") and y > x]
+        r["state"] = "passed" if not more and r["undo_exact"] else "look at this"
+        r["why"] = ", ".join(more) + ("" if r["undo_exact"] else " undo is not exact")
+        return r
+    except Exception as e:
+        r["why"] = f"{type(e).__name__}: {e}"
+        r["trace"] = traceback.format_exc()[-1500:]
+        return r
+    finally:
+        if server and server.poll() is None:
+            os.killpg(server.pid, signal.SIGTERM)
+            try:
+                server.wait(20)
+            except subprocess.TimeoutExpired:
+                os.killpg(server.pid, signal.SIGKILL)
+        r["seconds"] = round(time.time() - t0, 1)
+        (out / f"{row['slug']}.json").write_text(json.dumps(r, indent=1))
+        if r["state"] in ("passed", "nothing to write"):
+            shutil.rmtree(work, ignore_errors=True)
+        print(f"{r['state']:17} {row['slug']:34} {r['seconds']:6.0f} s  fixes {r.get('fixes')}  written {r.get('written')}  {r['why'][:200]}", flush=True)
+
+
+if __name__ == "__main__":
+    args, jobs = sys.argv[1:], 1
+    if "-j" in args:
+        i = args.index("-j")
+        jobs = int(args[i + 1])
+        del args[i:i + 2]
+    out = pathlib.Path(args[0]).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    rows = [x for x in csv.DictReader(open(HERE / "boards.tsv"), delimiter="\t") if args[1] in ("all", x["part"]) and (not args[2:] or x["slug"] in args[2:])]
+    todo = [x for x in rows if not (out / f"{x['slug']}.json").exists()]
+    with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
+        list(pool.map(lambda x: check(x, out), todo))
+    done = [json.loads((out / f"{x['slug']}.json").read_text()) for x in rows]
+    print(len(done), "boards:", dict(collections.Counter(d["state"] for d in done)))

@@ -32,6 +32,7 @@ import shapely
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
+from . import barrier
 from .board import Track, via_layers
 from .findings import Context
 from .fixes import REACH_MAX_MM, RETURN_VIA_MM, NewVia, Placer, ZoneEdit, _ring_points, _zone_terminals, keyhole
@@ -342,8 +343,7 @@ class Mover:
             return "it would enter an area where the board allows no traces"
         if pl.outline is not None and pl.outline.boundary.distance(g) < pl.rules.edge:  # g is bare copper
             return "too close to the board edge"
-        wall = self.ctx.barrier(net)
-        if not wall.is_empty and wall.intersects(g.difference(old_copper.buffer(1e-3))):
+        if barrier.into_gap(self.ctx, net, g.difference(old_copper.buffer(1e-3)), old_copper):
             return "would come closer to a circuit that may be isolated"
         # no new connection: the new copper may only touch the same-net items it touched before
         for pd in self.ctx.pads_by_net.get(net, []):

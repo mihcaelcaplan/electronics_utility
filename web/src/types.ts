@@ -244,6 +244,7 @@ export interface SetupState {
   sidecar: string;
   saved: boolean;
   guesses: Record<string, { role: string; confidence: number; reason: string }>;
+  refused: Record<string, { role: string; why: string }>; // what you said, and why the pins rule it out: it is not used
   presets: Preset[];
   connectors: ConnectorCand[];
   enclosure: string;

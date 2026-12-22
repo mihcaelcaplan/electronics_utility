@@ -13,13 +13,14 @@ from shapely.geometry import LineString, Point
 from shapely.ops import unary_union
 
 from .board import Board, format_warning, load_board, net_bridges, via_layers
+from . import barrier
 from .checks import ALL_CHECKS, cable_connectors
 from .drc import newer_than_cli
 from .fixes import Rejected, plan_fixes
 from .findings import Context, Finding, list_summary, rank
 from .presets import presets_for
-from .project import Setup, answered_facts, load_setup, says_joined, sidecar_path
-from .roles import (FAST_ROLES, Isolation, antenna_tracks, apply_user_roles, connector_candidates, infer_roles, is_ic, isolation_domains, part_kind,
+from .project import Setup, load_setup, refused_roles, settle, sidecar_path
+from .roles import (FAST_ROLES, antenna_tracks, apply_user_roles, connector_candidates, infer_roles, is_ic, part_kind,
                     reference_nets)
 from .slots import refine
 from .stackup import analyse_stackup, infer_planes, reference_layers
@@ -53,16 +54,17 @@ def resolve_board_path(path: str | Path) -> Path:
     return p
 
 
-def _setup_summary(board: Board, setup: Setup, roles: dict, guesses: dict, stack, connectors: list[dict]) -> dict:
+def _setup_summary(board: Board, setup: Setup, roles: dict, guesses: dict, stack, connectors: list[dict], refused: dict[str, str]) -> dict:
     """What the setup flow shows: guesses, user choices and how much is left to review."""
     review = [n for n, r in roles.items() if r.role != "ground" or r.source != "name"]
-    roles_left = sum(1 for n in review if n not in setup.roles)
+    roles_left = sum(1 for n in review if n not in setup.roles or n in refused)
     conn_left = sum(1 for c in connectors if not c["confirmed"])
     stack_needs = stack.status != "confirmed"
     return {
         "sidecar": str(sidecar_path(board.path)),
         "saved": sidecar_path(board.path).exists(),
         "guesses": guesses,
+        "refused": {n: {"role": setup.roles[n], "why": why} for n, why in refused.items()},  # you said it, the pins rule it out: not used
         "presets": presets_for(len(board.copper_layers)),
         "connectors": connectors,
         "enclosure": setup.enclosure,
@@ -81,10 +83,10 @@ def _setup_summary(board: Board, setup: Setup, roles: dict, guesses: dict, stack
     }
 
 
-def _finding_out(f: Finding, plans: dict, setup: Setup, skipped: set[str], held: set[str] = frozenset()) -> dict:
+def _finding_out(f: Finding, plans: dict, setup: Setup, skipped: set[str], held: set[str] = frozenset(), overruled: str = "") -> dict:
     d = f.to_dict()
     if f.id in held:
-        d["fix"] += " Possible isolation here: no automatic fix is offered, and nothing should be added across the gap until you have confirmed it."
+        d["fix"] += " Possible isolation here: no automatic fix is offered, and nothing should be added across the gap" + ("." if overruled else " until you have confirmed it.")
     plan = plans.get(f.id)
     d["preview"] = plan.to_dict() if plan is not None and not plan.empty else None
     if plan is not None and not plan.empty:
@@ -133,7 +135,11 @@ def build_context(board: Board, setup: Setup):
     """The analysis context for a board and its confirmed setup."""
     roles = infer_roles(board)
     guesses = {n: {"role": r.role, "confidence": r.confidence, "reason": r.reason} for n, r in roles.items()}
-    apply_user_roles(roles, setup.roles, setup.edge_ns)
+    refused = refused_roles(board, setup.roles)  # {net: reason}: the pins rule out what you said
+    apply_user_roles(roles, {n: r for n, r in setup.roles.items() if n not in refused}, setup.edge_ns)
+    for n, why in refused.items():
+        if n in roles:
+            roles[n].reason = f"{roles[n].reason}. You said {setup.roles[n].replace('_', ' ')}, but {why}"
     stack = analyse_stackup(board, setup.stackup or None)
     planes = infer_planes(board, roles)
     connectors = []
@@ -141,14 +147,12 @@ def build_context(board: Board, setup: Setup):
         mark = setup.connectors.get(c["ref"])
         connectors.append({**c, "kind": mark or c["guess"], "confirmed": mark is not None})
     ctx = Context(board, roles, stack, planes, connectors, setup.enclosure)
+    ctx.refused_roles = refused
     # what counts as return copper, and what the checks and fixes should know about the board's wiring
     ctx.return_nets, ctx.unknown_pours = reference_nets(board, roles)
     ctx.bridges = net_bridges(board)
-    ctx.isolation = isolation_domains(board, roles)
-    if ctx.isolation.status != "none" and says_joined(setup, ctx.isolation.returns):
-        ctx.isolation = Isolation()
-    said = answered_facts(setup)
-    ctx.joined_grounds, ctx.apart_grounds, ctx.loads = said["joined"], said["apart"], said["loads"]
+    ctx.isolation = barrier.find_gap(board, roles, {n: g["role"] for n, g in guesses.items()})
+    settle(ctx, setup)
     ctx.antennas = antenna_tracks(board, roles)
     if getattr(setup, "loops", None):  # switching loops the user confirmed, corrected or drew
         from .loops import load_loops
@@ -415,47 +419,11 @@ def coverage(ctx: Context, no_planes: bool, missing: dict, failed: set[str]) -> 
         ends = [" / ".join(ctx.name(n) for n in r) for r in iso.returns]
         parts = [s.ref for s in iso.straddlers]
         across = f" ({_some(parts)} {'sit' if len(parts) > 1 else 'sits'} across it)" if parts else ""
-        warn("possible_isolation", "warning", f"Possible isolation between {' and '.join(ends)}{across}. Automatic fixes near it are withheld; please confirm.",
+        warn("possible_isolation", "warning", f"Possible isolation between {' and '.join(ends)}{across}. Automatic fixes near it are withheld{f'. {iso.overruled}' if iso.overruled else '; please confirm'}.",
              "Treat every suggestion near this gap with care: add no copper, via or capacitor across it unless you know the circuits may be joined.")
     out = {"complete": all(c["status"] == "ran" for c in checks.values()),
            "checks": [{"check": k, "name": _CHECK_NAMES[k], **c} for k, c in checks.items()]}
     return out, warnings
-
-
-ISOLATION_KEEP_MM = 8.0  # own choice, not a creepage figure: new copper this close to another domain is not proposed
-
-
-def _hold_isolated_fixes(ctx: Context, findings: list[Finding], plans: dict) -> set[str]:
-    """Drop automatic fixes that would work across or near a possible isolation gap. Returns the ids of
-    the findings affected, those that name nets of two domains included."""
-    iso = ctx.isolation
-    if iso.status == "none":
-        return set()
-    copper: list[list] = [[] for _ in iso.domains]
-    where = {n: i for i, d in enumerate(iso.domains) for n in d}
-    for p in ctx.board.pads:
-        if p.net in where:
-            copper[where[p.net]].append(p.poly)
-    for t in ctx.board.tracks:
-        if t.net in where:
-            copper[where[t.net]].append(t.line)
-    for z in ctx.board.zones:
-        if z.net in where:
-            copper[where[z.net]] += [g for ps in z.fills.values() for g in ps]
-    trees = [STRtree(c) if c else None for c in copper]
-    held = set()
-    for f in findings:
-        nets, spots = set(f.nets), []
-        plan = plans.get(f.id)
-        if plan is not None:
-            nets |= {v.net for v in plan.vias} | {t.net for t in plan.tracks}
-            spots = [(v.net, Point(v.at)) for v in plan.vias] + [(t.net, LineString([t.start, t.end])) for t in plan.tracks]
-        near = any(tree is not None and i != where.get(n) and tree.query(g, predicate="dwithin", distance=ISOLATION_KEEP_MM).size
-                   for n, g in spots for i, tree in enumerate(trees))
-        if near or iso.crosses(nets):
-            held.add(f.id)
-            plans.pop(f.id, None)
-    return held
 
 
 def analyse(
@@ -529,7 +497,7 @@ def analyse(
         plans = plan_fixes(ctx, [f for f in findings if f.id not in waived], rejected, setup.choices, setup.via_spots)
     except Exception as e:
         errors.append({"check": "plan_fixes", "error": f"{type(e).__name__}: {e}", "trace": traceback.format_exc(limit=4)})
-    held = _hold_isolated_fixes(ctx, findings, plans)
+    held = barrier.withhold(ctx, findings, plans)
     for plan in plans.values():
         for k, var in enumerate(plan.variants):
             vv = [drc.get(key) for key in plan.keys(k)]
@@ -564,9 +532,9 @@ def analyse(
         },
         "roles": {n: {**r.to_dict(), "display": ctx.name(n)} for n, r in roles.items()},
         "cable_connectors": [c.ref for c in cable_connectors(ctx)],
-        "setup": _setup_summary(board, setup, roles, guesses, stack, connectors),
+        "setup": _setup_summary(board, setup, roles, guesses, stack, connectors, ctx.refused_roles),
         "provisional": stack.assumed,
-        "findings": [_finding_out(f, plans, setup, skipped, held) for f in findings],
+        "findings": [_finding_out(f, plans, setup, skipped, held, getattr(ctx.isolation, "overruled", "")) for f in findings],
         "warnings": warnings,
         "coverage": cover,
         "errors": errors,

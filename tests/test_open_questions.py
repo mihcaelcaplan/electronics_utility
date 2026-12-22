@@ -9,7 +9,8 @@ import pytest
 from emc_advisor import questions as Q
 from emc_advisor.analysis import analyse
 from emc_advisor.board import load_board
-from emc_advisor.project import Setup, answered_facts, load_setup, save_setup
+from emc_advisor.findings import Finding, rank
+from emc_advisor.project import Setup, answered_facts, load_setup, refused_roles, save_setup
 
 from .test_loop_question import BUCK, board, far_cap
 from .test_return_path import C4, FAR, SCK, make
@@ -135,18 +136,18 @@ def split(tmp_path, tie=False):
     return make(tmp_path, C4, SPLIT, [trace(SCK, 20), *r9, FAR, ("via", "GNDA", (57, 3))])
 
 
-def test_two_grounds_that_nothing_joins_are_asked_about_and_the_answer_frees_the_fix(tmp_path):
+def test_two_grounds_that_nothing_joins_are_asked_about_and_only_keeping_them_apart_frees_the_fix(tmp_path):
     path = split(tmp_path)
     gap = lambda r: next(f for f in r["findings"] if f["key"] == SCK and f["check"] == "return_gap")  # noqa: E731
     assert gap(analyse(path)[1])["extra"]["fix_waits_for"]["kind"] == "grounds"
     o = ask(path)
     q, = [q for q in o.questions if q.kind == "grounds"]
     assert q.text == "Are GND and GNDA kept apart on purpose?" and q.waiting and "waits for this" in q.why
-    assert {a.id: a.changes["fixes"] for a in q.answers} == {"apart": 1, "joined": 1}
+    assert {a.id: a.changes["fixes"] for a in q.answers} == {"apart": 1, "joined": 0}
+    with pytest.raises(ValueError, match="join them in the schematic first"):  # the file shows no joint: a capacitor across would undo that
+        o.answer(q.id, "joined")
     apart = gap(after(path, o.answer(q.id, "apart")))
     assert "fix_waits_for" not in apart["extra"] and "Add no via" in apart["fix"]
-    joined = gap(after(path, o.answer(q.id, "joined")))
-    assert "fix_waits_for" not in joined["extra"] and "stitching capacitor" in joined["fix"]
     assert not [q for q in ask(path, load_setup(path)).questions if q.kind == "grounds"]
 
 
@@ -176,8 +177,11 @@ def test_what_a_connector_feeds_is_asked_and_kept(tmp_path):
 # ---- isolation ----------------------------------------------------------------------------------------------------------------
 
 
+HINTED = [*ISOLATED[:2], ("U2", "XY12", [("P1", "/A"), ("P2", "GND"), ("P3", "GND_ISO"), ("P4", "/C")])]  # nobody knows what U2 is
+
+
 def test_only_an_answer_about_these_circuits_lifts_the_isolation(tmp_path):
-    b = board_of(tmp_path, ISOLATED)
+    b = board_of(tmp_path, HINTED)
     c = Q._Collector(Q.Engine(b).run(Setup()), Setup())
     q = next(q for q in c.questions() if q.kind == "isolation")
     said = Q.answer(c.ctx, Setup(), q, "joined")
@@ -186,6 +190,144 @@ def test_only_an_answer_about_these_circuits_lifts_the_isolation(tmp_path):
     assert kept.asked == said.asked and Q.Engine(b).context(kept).isolation.status == "none"
     kept.asked[q.id]["set"]["isolation"]["returns"] = [["GND"], ["OTHER"]]
     assert Q.Engine(b).context(kept).isolation.status != "none"
+
+
+def test_joined_ends_the_question_but_unlocks_nothing_across_an_isolating_part(tmp_path):
+    b = board_of(tmp_path, ISOLATED)
+    eng = Q.Engine(b)
+    c = Q._Collector(eng.run(Setup()), Setup())
+    q = next(q for q in c.questions() if q.kind == "isolation")
+    said = Q.answer(c.ctx, Setup(), q, "joined")
+    run = eng.run(said)
+    assert not run.ctx.barrier("GND").is_empty and run.ctx.isolation.crosses(["GND", "GND_ISO"])
+    assert not any(run.ctx.isolation.crosses(g) for g in run.ctx.joined_grounds)  # no via or capacitor may join them either
+    assert "U2" in run.ctx.isolation.overruled and "nothing across or near the gap" in run.ctx.isolation.overruled
+    assert not [x for x in Q._Collector(run, said).questions() if x.kind == "isolation"]
+    assert not [f for f in run.findings if f.check == "isolation"]
+
+
+def test_nets_of_two_separated_circuits_are_never_one_question(tmp_path):
+    parts = [*ISOLATED[:2], ("U2", "PC817", [("ANODE", "/A"), ("CATHODE", "GND"), ("EMITTER", "GND_ISO"), ("COLLECTOR", "/C"), ("NC1", "/SIG1"), ("NC2", "/SIG2")])]
+    parts[0] = ("U1", "MCU", [*parts[0][2], ("PB1", "/SIG1")])
+    parts[1] = ("U3", "AFE", [*parts[1][2], ("PB2", "/SIG2")])
+    c = Q._Collector(Q.Engine(board_of(tmp_path, parts)).run(Setup()), Setup())
+    assert c.ctx.isolation.crosses(["/SIG1", "/SIG2"])
+    assert not any(c.ctx.isolation.crosses(ns) for _, _, ns in c.group({n: "finding" for n in ("/SIG1", "/SIG2", "/A", "/C", "/B", "/D")}))
+
+
+def test_isolation_is_asked_for_one_pair_at_a_time(tmp_path):
+    third = [("U4", "AFE", [("VDD", "+5V_X"), ("GND", "GND_X"), ("IN", "/E"), ("OUT", "/F")]),
+             ("U5", "PC817", [("ANODE", "/B"), ("CATHODE", "GND"), ("EMITTER", "GND_X"), ("COLLECTOR", "/E")])]
+    eng, setup, seen = Q.Engine(board_of(tmp_path, ISOLATED + third)), Setup(), []
+    for _ in range(3):
+        c = Q._Collector(eng.run(setup), setup)
+        qs = [q for q in c.questions() if q.kind == "isolation"]
+        assert len(qs) <= 1
+        if qs:
+            assert len(qs[0].answers[0].patch["isolation"]["returns"]) == 2
+            seen.append(tuple(qs[0].nets))
+            setup = Q.answer(c.ctx, setup, qs[0], "isolated")
+    assert sorted(seen) == [("GND", "GND_ISO"), ("GND", "GND_X")]
+
+
+def test_two_grounds_the_file_joins_nowhere_are_not_one_ground_whatever_the_answer(tmp_path):
+    from .test_roles_inference import two
+    parts = [("U1", "MCU", [("VDD", "+3V3"), ("GND", "GND"), ("PA0", "/X")]), ("U2", "PHY", [("VDD", "+3V3"), ("CGND", "CGND"), ("P1", "/X")])]
+    for value, joined in (("10M", False), ("0R", True)):
+        (tmp_path / value).mkdir()
+        b = board_of(tmp_path / value, [*parts, two("R1", "GND", "CGND", value)])
+        ctx = Q.Engine(b).context(Setup())
+        q = Q.Question("grounds", "x", "?", [Q.Answer("joined", "", {"grounds": {"joined": True, "nets": ["CGND", "GND"]}}, 1.0)], [], nets=["CGND", "GND"])
+        if joined:
+            said = Q.answer(ctx, Setup(), q, "joined")
+            assert Q.Engine(b).context(said).joined_grounds == {frozenset({"GND", "CGND"})}
+        else:
+            with pytest.raises(ValueError, match="joins CGND and GND nowhere"):
+                Q.answer(ctx, Setup(), q, "joined")
+            assert not Q.Engine(b).context(Q.patched(Setup(), q.answers[0].patch)).joined_grounds
+
+
+def test_a_loop_question_displaces_no_finding_with_a_clear_fix_unless_the_loop_itself_is_bad():
+    def f(key, check="edge_decap", **extra):
+        return Finding(check=check, key=key, title=key, explanation="", metric_name="pin to decoupling cap", metric_value=9.0, metric_unit="mm", threshold=5.0, severity=0.5,
+                       confidence=1.0, nets=[key], refs=[key], layers=["F.Cu"], extra=extra)
+
+    def listed(n, held=False, **loop):
+        caps = [f(f"decap:U{i}:1", **({"fix_waits_for": {"kind": "net", "nets": []}} if held else {})) for i in range(n)]
+        fs = rank([*caps, f("Q1", "hot_loop", loop="question", length=40.0, **loop)])
+        assert len(fs) == n + 1  # nothing is lost
+        return next(x for x in fs if x.key == "Q1")
+
+    assert listed(4, outside=20.0).list == "main" and listed(5, held=True, outside=20.0).list == "main"
+    q = listed(5, outside=20.0)
+    assert q.list == "notes" and "clear fix" in q.list_reason
+    assert listed(5, outside=40.0).list == "main" and listed(5, outside=20.0, reported={"unit": "mm²", "value": 60.0}).list == "main"
+
+
+# ---- what an answer may not do ------------------------------------------------------------------------------------------------------
+
+
+def test_an_answer_the_pins_rule_out_is_refused_with_the_reason_and_the_question_stays(tmp_path):
+    usb = ("J1", "USB_C_Receptacle", [("VBUS", "VBUS"), ("D+", "/UP"), ("D-", "/UN"), ("GND", "GND")])
+    chips = [(f"U{i}", "MCU", [("VDD", "/RAIL"), ("GND", "GND"), ("DP", "/UP"), ("DM", "/UN")]) for i in (1, 2, 3)]
+    b = board_of(tmp_path, [usb, *chips])
+    ctx = Q.Engine(b).context(Setup())
+    for net, role, word in (("/RAIL", "switch_node", "3 supply pins"), ("/UP", "analog", "USB connector J1"), ("GND", "power", "ground pins")):
+        q = Q.Question("roles", "x", "?", [Q.Answer(role, role, {"roles": {net: role}}, 1.0)], [], nets=[net])
+        with pytest.raises(ValueError, match=word):
+            Q.answer(ctx, Setup(), q, role)
+        # the same said on the roles screen changes nothing, and the reason stands beside the net
+        hand = Q.Engine(b).context(Setup(roles={net: role}))
+        assert hand.role(net) == ctx.role(net) != role and word in hand.roles[net].reason
+    assert Q.Engine(b).context(Setup(roles={"/RAIL": "power"})).refused_roles == {}
+
+
+def test_a_card_socket_is_not_asked_about_and_a_usb_socket_gets_fitting_answers(tmp_path):
+    card = ("J1", "104031-0811", [("DAT0", "/D0"), ("CMD", "/CMD"), ("CLK", "/CLK"), ("VDD", "+3V3"), ("VSS", "GND")], "Connector_Card:microSD_HC")
+    usb = ("J2", "USB_C_Receptacle", [("VBUS", "VBUS"), ("D+", "/UP"), ("D-", "/UN"), ("GND", "GND")], "Connector_USB:USB_C")
+    head = ("J3", "Conn", [("1", "/D0"), ("2", "GND")], "Connector_PinHeader_2.54mm:PinHeader_1x02")
+    c = Q._Collector(Q.Engine(board_of(tmp_path, [card, usb, head])).run(Setup()), Setup())
+    asked = {q.refs[0]: [a.id for a in q.answers] for q in c.connector_questions()}
+    assert asked == {"J2": ["cable", "none"], "J3": ["cable", "board_to_board", "none"]}
+    assert "programming" in next(a.label for q in c.connector_questions() for a in q.answers if a.id == "none")
+
+
+def test_the_isolation_finding_comes_first_in_the_main_list_only_when_the_gap_is_small():
+    def iso(worth):
+        return Finding(check="isolation", key="#barrier:U2", title="t", explanation="", metric_name="gap", metric_value=0.2, metric_unit="mm", threshold=None, severity=0.1,
+                       confidence=0.5, nets=["GND"], refs=["U2"], layers=["F.Cu"], extra={"barrier": {"worth": worth, "sure": True}})
+
+    cap_ = Finding(check="edge_decap", key="decap:U1:1", title="d", explanation="", metric_name="pin to decoupling cap", metric_value=9.0, metric_unit="mm", threshold=5.0,
+                   severity=1.0, confidence=1.0, nets=["+3V3"], refs=["U1"], layers=["F.Cu"])
+    assert [f.check for f in rank([cap_, iso(True)]) if f.list == "main"] == ["isolation", "edge_decap"]
+    assert [f.check for f in rank([cap_, iso(False)]) if f.list == "main"] == ["edge_decap"]
+
+
+def test_a_transistor_on_a_coil_is_no_signal(tmp_path):
+    for i, (coil, rf_ok) in enumerate((("T1", False), ("L1", True))):
+        (tmp_path / coil).mkdir()
+        b = board_of(tmp_path / coil, [("Q1", "FET", [("G", "/G"), ("D", "/PL"), ("S", "GND")]), (coil, "COIL", [("1", "/PL"), ("2", "+12V")]),
+                                       ("U1", "MCU", [("VDD", "+3V3"), ("GND", "GND"), ("PA0", "/G")])])
+        assert set(refused_roles(b, {"/PL": "clock"})) == {"/PL"} and not refused_roles(b, {"/PL": "switch_node"}) and not refused_roles(b, {"/G": "clock"})
+        assert bool(refused_roles(b, {"/PL": "rf"})) != rf_ok
+
+
+def test_a_line_that_nothing_can_drive_does_not_switch_and_an_audio_jack_carries_audio(tmp_path):
+    b = board_of(tmp_path, [("J1", "AudioJack3", [("T", "/IN"), ("S", "GND")], "Connector_Audio:Jack_3.5mm"), ("R1", "10k", [("1", "/IN"), ("2", "/AMP")], "x:R_0402"),
+                            ("U1", "AMP", [("VDD", "+5V"), ("GND", "GND"), ("IN", "/AMP")])])
+    no = lambda net, role: refused_roles(b, {net: role}).get(net, "")  # noqa: E731
+    assert "audio jack J1" in no("/IN", "clock") and "can switch it" in no("/IN", "switch_node") and not no("/IN", "analog")
+    assert not no("/AMP", "switch_node") and not no("/AMP", "clock")
+
+
+def test_every_role_is_offered_and_pins_that_settle_a_net_are_not_asked_about(tmp_path):
+    b = board_of(tmp_path, [("U1", "MCU", [("VDD", "+3V3"), ("GND", "GND"), ("PA0", "/X"), ("SCK", "/SPI_SCK")]),
+                            ("U2", "DAC", [("VDD", "+3V3"), ("GND", "GND"), ("P1", "/X"), ("SCK", "/SPI_SCK")])])
+    c = Q._Collector(Q.Engine(b).run(Setup()), Setup())
+    q = c.role_question("roles", "x", ["/X"])
+    assert [a.id for a in q.answers] == [r for r in Q._ORDER if r != "fast_bus"]
+    assert 0 < q.to_try <= Q.MAX_ANSWERS and not next(a for a in q.answers if a.id == "rf").plausible
+    assert c.facts.settled("/SPI_SCK") and c.facts.settled("+3V3") and not c.facts.settled("/X")
 
 
 def test_the_runner_agrees_with_the_analysis_on_slots_and_joints(tmp_path):

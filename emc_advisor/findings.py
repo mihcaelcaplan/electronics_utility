@@ -16,6 +16,7 @@ from .roles import AGGRESSOR_WEIGHT, Isolation, NetRole, aggressor_weight, short
 from .stackup import PRIMARY_SHARE, PlaneInfo, StackupReport, reference_layers, reference_shares
 
 CHECKS = {
+    "isolation": {"rank": 0, "weight": 1.0, "title": "Copper of two separated circuits close together"},
     "return_gap": {"rank": 1, "weight": 1.0, "title": "Fast trace over a gap in its reference plane"},
     "hot_loop": {"rank": 2, "weight": 0.92, "title": "Switching loop larger than it needs to be"},
     "return_via": {"rank": 3, "weight": 0.85, "title": "Layer change with no ground via nearby"},
@@ -185,7 +186,6 @@ def _line_pieces(g) -> list:
 # ---- analysis context ------------------------------------------------------------
 
 
-_EVERYWHERE = shapely.box(-1e4, -1e4, 1e4, 1e4)  # mm
 
 
 class Context:
@@ -465,54 +465,17 @@ class Context:
         """Do these nets lie in circuits with no conductive path between them?"""
         return self.isolation.crosses([n for s in net_sets for n in s])
 
-    def _domain_copper(self) -> list:
-        """The copper of each domain, per layer."""
-        if self._iso_copper is None:
-            b = self.board
-            parts: list[dict] = [{l: [] for l in b.copper_layers} for _ in self.isolation.domains]
-            where = {n: i for i, d in enumerate(self.isolation.domains) for n in d}
-            for t in b.tracks:
-                if t.net in where:
-                    parts[where[t.net]][t.layer].append(t.line.buffer(t.width / 2, quad_segs=4))
-            for v in b.vias:
-                if v.net in where:
-                    for l in via_layers(b, v):
-                        parts[where[v.net]][l].append(Point(v.at).buffer(v.size / 2, quad_segs=4))
-            for p in b.pads:
-                if p.net in where:
-                    for l in p.layers:
-                        parts[where[p.net]].setdefault(l, []).append(p.poly)
-            for z in b.zones:
-                if z.net in where and not z.keepout:
-                    for l, polys in z.fills.items():
-                        parts[where[z.net]].setdefault(l, []).extend(polys)
-            self._iso_copper = [{l: unary_union(g) for l, g in d.items() if g} for d in parts]
-        return self._iso_copper
-
     def barrier_gap(self) -> float:
         """The smallest distance between copper of two domains on one layer, as the board is now."""
-        if self._iso_gap is None:
-            cu = self._domain_copper()
-            self._iso_gap = min((cu[i][l].distance(cu[j][l]) for i in range(len(cu)) for j in range(i) for l in cu[i] if l in cu[j]), default=0.0)
-        return self._iso_gap
+        from .barrier import smallest_gap
+
+        return smallest_gap(self)
 
     def barrier(self, net: str):
-        """Where no copper of ``net`` may be added: closer to another domain than any copper is today
-        (seen from above, on any layer), or under a part that straddles two domains. That needs no
-        isolation distance of our own: it never makes the smallest gap smaller. Everywhere, for a net whose
-        circuit is unknown or has no recognised ground: when unsure, withhold. Empty without isolation."""
-        if self.isolation.status == "none":
-            return Polygon()
-        mine = self.isolation.domain_of(net)
-        if mine is None or not self.isolation.domains[mine] & self.ground_nets:
-            return _EVERYWHERE
-        if mine not in self._barriers:
-            away = [g for i, d in enumerate(self._domain_copper()) if i != mine for g in d.values()]
-            zone = [unary_union(away).buffer(self.barrier_gap(), quad_segs=8)] if away else []
-            under = {s.ref for s in self.isolation.straddlers}
-            zone += [shapely.box(*fp.bbox) for fp in self.board.footprints if fp.ref in under and fp.bbox and len(fp.pads) > 2]
-            self._barriers[mine] = unary_union(zone) if zone else Polygon()
-        return self._barriers[mine]
+        """Where no copper of ``net`` may be added, see ``barrier.wall``. Empty without isolation."""
+        from .barrier import wall
+
+        return wall(self, net)
 
     def barrier_note(self) -> str:
         names = [" / ".join(self.name(n) for n in r) or "an unnamed circuit" for r in self.isolation.returns]
@@ -675,13 +638,20 @@ PIN_TO_INDUCTOR_MM = 10.0  # own choice, two graded cases (both about 35 mm)
 CLAMP_VIA_MM = 5.0  # own choice, two graded cases (5.5 and 8.6 mm); all at 4.1 mm or less were minor
 
 # Order of the main list (own choice, from the owner's priority: switching loops matter most)
-SUPPLY_LOOP, RETURN_PATH_GROUP, DECOUPLING, REST = 0, 1, 2, 3
+ISOLATION, SUPPLY_LOOP, RETURN_PATH_GROUP, DECOUPLING, REST = -1, 0, 1, 2, 3
 
 
 def _main_group(f: Finding) -> tuple[int | None, str]:
     """(group in the main list, why), or (None, why it is only a note). Which types may enter is measured on
     the grades; the finding itself is true either way."""
     x = f.extra
+    if f.check == "isolation":  # barrier.py; it comes first, as the other fixes are held back near the gap
+        close = x.get("barrier", {})
+        if close.get("worth") and close.get("sure"):
+            return ISOLATION, "two circuits come much closer than the part that separates them; a question, not a fault"
+        if close.get("may_join"):
+            return None, "a relay or switch may join these circuits, so whether they are separate at all is a question"
+        return None, "the copper keeps about the distance of the part that separates the circuits" if close.get("sure") else "only the wiring suggests that these circuits are isolated"
     if f.check == "hot_loop":
         kind = x.get("loop") or ("capacitor" if f.metric_name.startswith("pin to") else "estimate")
         return {"capacitor": (SUPPLY_LOOP, "a switching stage without a capacitor close by"),
@@ -692,7 +662,7 @@ def _main_group(f: Finding) -> tuple[int | None, str]:
         if f.key == "#plane":
             return RETURN_PATH_GROUP, "a missing plane under fast traces"
         if f.key.startswith("#slot:"):  # slots.py
-            kinds = {"clock": "clock", "switching": "switching net", "cable": "line that leaves on a cable"}
+            kinds = {"clock": "clock", "switching": "switching net", "cable": "line that leads to a cable"}
             over = " and a ".join(kinds[k] for k in x.get("serious", []))
             if not over:
                 return None, "no clock, switching or cable net crosses this slot"
@@ -796,6 +766,7 @@ def _bundles(findings: list[Finding]) -> dict[int, tuple]:
 
 # Own choice, set on 15 graded questions: with less of its length outside the parts, a loop is about as short as its parts allow
 ASK_OUTSIDE_MM = 16.0
+WORST_OUTSIDE_MM = 32.0  # own choice, twice the above, see ``_worst_loop``
 HOLE_REACH_MM = 10.0  # own choice: one opening can span the board; nets that cross it this close to the worst one share the fix
 
 
@@ -912,6 +883,12 @@ def rank(findings: list[Finding], enclosure: str = "unknown") -> list[Finding]:
     return _rank(findings, enclosure, idle) if idle else findings
 
 
+def _worst_loop(f: Finding) -> bool:
+    """May the question about this loop take the place of a finding with a clear fix? Only if the loop is bad in itself: the
+    area it encloses is over the limit, or a very long way of it lies outside the parts."""
+    return (f.extra.get("reported") or {}).get("unit") == "mm²" or (f.extra.get("outside") or 0.0) >= WORST_OUTSIDE_MM
+
+
 def _rank(findings: list[Finding], enclosure: str, idle: set[str] = frozenset()) -> list[Finding]:
     """``idle``: ids of slots that stay notes, because they take no place over."""
     adj = ENCLOSURE_WEIGHT.get(enclosure, {})
@@ -958,6 +935,12 @@ def _rank(findings: list[Finding], enclosure: str, idle: set[str] = frozenset())
     leads = [_merge(key, fs, groups) for key, fs in whole.items()]
     leads.sort(key=lambda f: (groups[id(f)] is None, groups[id(f)] or 0, -f.score, f.id))
     main = [f for f in leads if groups[id(f)] is not None]
+    if ask := next((f for f in main[:MAIN_MAX] if f.check == "hot_loop" and f.extra.get("loop") == "question"), None):
+        out = main[MAIN_MAX:MAIN_MAX + 1]
+        if out and not out[0].extra.get("fix_waits_for") and not _worst_loop(ask):
+            groups[id(ask)], ask.list_reason = None, "a question about a loop takes no place that a finding with a clear fix needs; you can still check it on the loop screen"
+            main.remove(ask)
+            leads.sort(key=lambda f: (groups[id(f)] is None, groups[id(f)] or 0, -f.score, f.id))
     for i, f in enumerate(leads):
         f.list = "main" if i < min(len(main), MAIN_MAX) else "notes"
         f.folded = f.list != "main"

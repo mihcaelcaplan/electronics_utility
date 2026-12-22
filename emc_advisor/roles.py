@@ -153,9 +153,30 @@ def _part_text_words(fp: Footprint) -> set[str]:
 _TRANSFORMER_WORDS = {"transformer", "trafo", "xfmr"}
 
 
+_FET_LETTERS = re.compile(r"^(?:MOSFET|FET|Q)(?:_|$)")  # MOSFET1, FET2, Q_CHG1
+_SHUNT_LETTERS = re.compile(r"^(?:RS|RSH|RSENSE|SHUNT|R_\w+)$")  # RS1, R_CS1
+_TRANSISTOR_WORDS = {"transistor", "transistors", "mosfet", "mosfets"}
+
+
+def _unusual_kind(fp: Footprint) -> str:
+    """The kind of a part whose reference letters say nothing by themselves (MOSFET1, Q_CHG1, RS1), or "": from its pins
+    (gate, drain and source, or base, collector and emitter, and nothing else), its library, or letters backed by its pads."""
+    if is_connector(fp):
+        return ""
+    names, pads = _pin_names(fp), len({p.number for p in fp.pads if p.number})
+    ends = {f[:1].upper() for f in names if _TRANSISTOR_PIN.match(f)}
+    if (ends >= set("GDS") or ends >= set("BCE")) and all(_TRANSISTOR_PIN.match(f) or re.match(r"^(?:NC|EP|\d+)$", f, re.I) for f in names if f):
+        return "Q"
+    if 3 <= pads <= 9 and not any(names) and (_FET_LETTERS.match(fp.prefix) or set(part_words(fp.lib_id.split(":")[0])) & _TRANSISTOR_WORDS):
+        return "Q"
+    if pads == 2 and _SHUNT_LETTERS.match(fp.prefix) and parse_ohms(fp.value) is not None:
+        return "R"
+    return fp.prefix[0] if pads == 2 and re.match(r"^[CDL]_", fp.prefix) else ""
+
+
 def part_kind(fp: Footprint) -> str:
     """'R', 'C', 'L', 'FB', 'D', 'Q', 'T' (transformer), 'U' or the plain prefix. The library name decides
-    for parts with an unusual prefix (CL32 from Capacitor_SMD, NB1 from Resistor_SMD)."""
+    for parts with an unusual prefix (CL32 from Capacitor_SMD, NB1 from Resistor_SMD), then the pins (_unusual_kind)."""
     p = "U" if fp.prefix == "IC" else fp.prefix
     if p in ("T", "TR", "XFMR"):  # T1 is a transistor only with all three of its pins: windings are called S1, B or C too
         ends = {f[:1].upper() for f in _pin_names(fp) if _TRANSISTOR_PIN.match(f)}
@@ -164,7 +185,7 @@ def part_kind(fp: Footprint) -> str:
         return "T"
     if p in ("R", "C", "L", "FB", "D", "Q", "U", "Y"):
         return p
-    return next((_KIND_OF_LIBRARY[w] for w in part_words(fp.lib_id.split(":")[0]) if w in _KIND_OF_LIBRARY), p)
+    return next((_KIND_OF_LIBRARY[w] for w in part_words(fp.lib_id.split(":")[0]) if w in _KIND_OF_LIBRARY), "") or _unusual_kind(fp) or p
 
 
 def is_ic(fp: Footprint) -> bool:
@@ -1327,7 +1348,7 @@ class Straddler:
 
 @dataclass
 class Isolation:
-    """What ``isolation_domains`` found. ``status`` is "none", "possible" (only the wiring suggests it) or
+    """What ``barrier.find_gap`` found. ``status`` is "none", "possible" (only the wiring suggests it) or
     "likely" (a known isolating part straddles two domains). Neither says that the board is isolated or safe."""
 
     status: str = "none"
@@ -1379,81 +1400,6 @@ def _isolator_kind(fp: Footprint) -> str | None:
     return None
 
 
-def isolation_domains(board: Board, roles: dict[str, NetRole]) -> Isolation:
-    """Circuits that share no conductive path, and the parts between them.
-
-    Nets are joined through every part except: known isolators, capacitors, resistors of 100 k and up,
-    connectors, parts that are not fitted, and parts with pins on two grounds that have no DC tie (such a
-    part may be an isolator this code does not know). Ties are 0R, net ties, closed solder jumpers,
-    ferrites, inductors and low-value resistors. Every group with a ground net, or with its own supply, is a domain.
-
-    Errs towards reporting: use the result to hold back copper, vias, capacitors and moves between
-    domains and to ask the user, never to state that a board is isolated or safe."""
-    grounds = {n for n, r in roles.items() if r.role == "ground"}
-    supplies = {n for n, r in roles.items() if r.role == "power"}
-    parent: dict[str, str] = {}
-
-    def find(n):
-        while parent.setdefault(n, n) != n:
-            parent[n] = parent[parent[n]]
-            n = parent[n]
-        return n
-
-    def join(nets):
-        nets = list(nets)
-        for n in nets[1:]:
-            parent[find(n)] = find(nets[0])
-
-    pins = {fp.ref: sorted({p.net for p in fp.pads if p.net in roles}) for fp in board.footprints}
-    for b in net_bridges(board):
-        join(n for n in b.nets if n in roles)
-    for fp, a, b in _two_pin_links(board, {"R", "L", "FB"}):
-        ohm = parse_ohms(fp.value) if part_kind(fp) == "R" else 0
-        if not not_fitted(fp) and ohm is not None and ohm <= 10:
-            join((a, b))
-    tie = {n: find(n) for n in grounds}
-
-    held: list[tuple[Footprint, str]] = []
-    for fp in board.footprints:
-        nets, kind = pins[fp.ref], part_kind(fp)
-        if len(nets) < 2 or is_connector(fp) or fp.prefix in ("TP", "H", "MH"):
-            continue
-        if re.search(r"jumper", fp.lib_id, re.I) or (not_fitted(fp) and not is_ic(fp) and len(nets) == 2):
-            continue  # an open jumper or an empty place; closed ones are ties, joined above
-        iso = _isolator_kind(fp)
-        if iso:
-            held.append((fp, iso))
-        elif kind == "C":
-            held.append((fp, "capacitor"))
-        elif kind == "R" and len(nets) == 2 and (parse_ohms(fp.value) or 0) >= OPEN_OHM:
-            continue
-        elif len({tie[n] for n in nets if n in grounds}) > 1 or (len(nets) > 2 and fp.prefix in ("SW", "S", "K", "RN", "RA")):
-            # also switches, relays and resistor networks: their poles are separate, and which pins pair up is not known
-            held.append((fp, "unknown"))
-        else:
-            join(nets)
-
-    groups: dict[str, set[str]] = defaultdict(set)
-    for n in roles:
-        groups[find(n)].add(n)
-    # a transformer's secondary may have no net that any rule calls ground or power; an isolator's far side still counts
-    far = {find(n) for fp, k in held if k not in ("capacitor", "unknown") for n in pins[fp.ref]}
-    live = {find(n) for fp in board.footprints if is_ic(fp) or part_kind(fp) in ("Q", "D") for n in pins[fp.ref]}
-    chosen = [g for root, g in groups.items() if root in live and ((g & grounds) or (g & supplies and root in far))]
-    if len(chosen) < 2:
-        return Isolation()
-    chosen.sort(key=lambda g: (-len(g), sorted(g)))
-    out = Isolation("possible", chosen, [sorted(g & grounds)[:3] or sorted(g & supplies)[:3] for g in chosen])
-    where = {n: i for i, g in enumerate(chosen) for n in g}
-    for fp, kind in held:
-        ds = tuple(sorted({where[n] for n in pins[fp.ref] if n in where}))
-        if len(ds) > 1:
-            out.straddlers.append(Straddler(fp.ref, kind, ds, fp.at))
-    if any(s.kind not in ("capacitor", "unknown") for s in out.straddlers):
-        out.status = "likely"
-    return out
-
-
 def role_of(roles: dict[str, NetRole], net: str) -> str:
     r = roles.get(net)
     return r.role if r else "other"
@@ -1477,6 +1423,10 @@ BOARD_TO_BOARD_HINT = re.compile(r"pin_?header|pin_?socket|header|socket|mezzani
 _NOT_CONNECTOR_PREFIXES = {"R", "C", "L", "FB", "U", "IC", "Q", "D", "Y", "H", "MH", "TP", "SW", "F", "LED"}
 
 
+def _may_be_wire_pad(fp: Footprint) -> bool:
+    return fp.prefix not in _NOT_CONNECTOR_PREFIXES and part_kind(fp) not in _NOT_CONNECTOR_PREFIXES and not is_ic(fp)
+
+
 def _filtered_exits(board: Board, driven: set[str]) -> tuple[set[str], set[str]]:
     """(switching outputs that go on through an inductor or ferrite to a connector or wire pad, the nets of those exits).
     A bare pad on the first kind is a measuring point; the cable is on the second. A supply made from the output is no exit."""
@@ -1489,7 +1439,7 @@ def _filtered_exits(board: Board, driven: set[str]) -> tuple[set[str], set[str]]
                 a, b = nets
                 links.setdefault(a, set()).add(b)
                 links.setdefault(b, set()).add(a)
-        elif is_connector(fp) or (any(p.kind == "thru_hole" for p in fp.pads) and fp.prefix not in _NOT_CONNECTOR_PREFIXES and not is_ic(fp)):
+        elif is_connector(fp) or (any(p.kind == "thru_hole" for p in fp.pads) and _may_be_wire_pad(fp)):
             ends |= nets
     ahead, behind = set(), set()
     for net in driven:
@@ -1517,7 +1467,7 @@ def connector_candidates(board: Board) -> list[dict]:
     for fp in board.footprints:
         th = [p for p in fp.pads if p.kind == "thru_hole"]
         conn = is_connector(fp)
-        if not conn and not (th and fp.prefix not in _NOT_CONNECTOR_PREFIXES and not is_ic(fp)):
+        if not conn and not (th and _may_be_wire_pad(fp)):
             continue
         text = fp.lib_id + " " + fp.value
         if _cable_hint(fp):

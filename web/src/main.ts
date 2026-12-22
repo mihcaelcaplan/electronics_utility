@@ -248,6 +248,7 @@ async function showBoard(a: Analysis): Promise<void> {
   view.setGhosts([]);
   moves.clear();
   analysis = null;
+  asking.refused = null;
   conn.board = a.board.path;
   await adopt(a);
   localStorage.setItem("emc.lastBoard", a.board.path);
@@ -735,14 +736,20 @@ function renderQuestions() {
 async function answerQuestion(id: string, answer: string | null) {
   if (answering) return;
   answering = true;
+  const changing = asking.changing;
   asking.changing = "";
+  asking.refused = null;
   renderQuestions();
   renderFindings();
   try {
     await adopt(answer == null ? await api.unanswer(id) : await api.answer(id, answer));
     if (analysis?.questions?.effect) toast(`${answer == null ? "Answer taken back" : "Answer kept"}. ${analysis.questions.effect.text}`);
   } catch (e) {
-    toast(`Your answer was not kept: ${(e as Error).message}`, "error");
+    const why = (e as Error).message;
+    // said where you answered, and the choices stay open there; a toast alone is gone before you look again
+    asking.refused = { id, text: why.startsWith("This answer was not taken over") ? why : `Your answer was not kept: ${why}` };
+    asking.changing = changing;
+    if (answer == null || why.startsWith("your answer is saved")) (asking.refused = null), toast(why[0].toUpperCase() + why.slice(1), "error");
   }
   answering = false;
   renderAll();

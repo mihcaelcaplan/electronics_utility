@@ -28,7 +28,11 @@ def path(tmp_path: Path) -> Path:
 
 
 @pytest.fixture()
-def board(path):
+def board(path, monkeypatch):
+    """Its one doubtful net is a crystal's, which the pin names settle. These tests are about what happens with a question,
+    not about which nets deserve one, so here it counts as open."""
+    settled = Q.Facts.settled
+    monkeypatch.setattr(Q.Facts, "settled", lambda self, net: net != XTAL and settled(self, net))
     return load_board(path)
 
 
@@ -130,7 +134,7 @@ def test_one_chips_outputs_are_one_question(tmp_path):
     assert len(out) == 1 and out[0].nets == ["/SPA", "/SPB"]
     q = out[0]
     assert "U1" in q.text and "J1" in q.text and any("U1.OUTX1" in e for e in q.evidence)
-    assert "switch_node" in {a.id for a in q.answers} and "ground" not in {a.id for a in q.answers}
+    assert {"switch_node", "ground"} <= {a.id for a in q.answers} and "ground" not in {a.id for a in q.answers if a.plausible}
 
 
 def test_no_question_says_what_an_answer_would_do(board):
@@ -157,10 +161,11 @@ def test_isolation_is_asked_without_a_harmless_default(tmp_path):
     q = next(q for q in c.questions() if q.kind == "isolation")
     assert q.safety and q.answers[0].id == "isolated" and "treated as isolated" in " ".join(q.evidence)
     assert "not isolated" not in json.dumps(q.to_dict()).lower()
-    # only the explicit answer lifts it; "Not sure" does not
+    # no answer lifts it here: a part made to separate circuits lies between them
     eng = Q.Engine(b)
-    for a, status in (("isolated", c.ctx.isolation.status), ("unsure", c.ctx.isolation.status), ("joined", "none")):
-        assert eng.context(Q.answer(c.ctx, Setup(), q, a)).isolation.status == status
+    for a in ("isolated", "unsure", "joined"):
+        iso = eng.context(Q.answer(c.ctx, Setup(), q, a)).isolation
+        assert iso.status == c.ctx.isolation.status and bool(iso.overruled) == (a == "joined")
 
 
 # ---- stopping --------------------------------------------------------------------------------------------

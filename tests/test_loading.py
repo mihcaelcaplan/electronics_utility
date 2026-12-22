@@ -304,12 +304,12 @@ def test_fixes_near_a_possible_isolation_gap_are_withheld(tmp_path):
                       part("U3", "ISO7721", [("VCC1", *V), ("GND1", *G), ("VCC2", 5, "+5V_ISO"), ("GND2", 4, "GND_ISO")], (x, 5))]
     planes = [zone(1, "GND", "In1.Cu", "z1", box=(1, 1, 30, 39)), zone(1, "GND", "In2.Cu", "z2", box=(1, 1, 30, 39)), GND_VIA]
     far = analyse(write(tmp_path, clk, *planes, *side(50)))[1]
-    near = analyse(write(tmp_path, clk, *planes, *side(20)))[1]
+    near = analyse(write(tmp_path, clk, *planes, *side(15)))[1]
     for r in (far, near):
         w = next(w for w in r["warnings"] if w["code"] == "possible_isolation")
         assert "please confirm" in w["message"] and "safe" not in w["message"]
     via = lambda r: next(f for f in r["findings"] if f["check"] == "return_via")  # noqa: E731
-    assert via(far)["preview"] and not via(near)["preview"] and "confirmed" in via(near)["fix"]
+    assert via(far)["preview"] and not via(near)["preview"] and "may be isolated" in via(near)["fix"]
 
 
 @pytest.mark.parametrize("installed,version,warned", [(9, 20260206, True), (9, 20241229, False), (10, 20260206, False), (8, 20241229, True), (None, 20260206, False)])

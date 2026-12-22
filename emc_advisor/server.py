@@ -1274,10 +1274,16 @@ class AnswerReq(BaseModel):
     answer: str = ""  # one of its choices, or "unsure"
 
 
-def _answered(path: Path, res: dict, setup, qid: str, note: str = "", loop: str = "") -> JSONResponse:
-    """Save, analyse again, and say what that did to the main list. ``loop``: the one the answer was about."""
+def _answered(path: Path, res: dict, setup, qid: str, note: str = "", loop: str = "", joined: list[str] | None = None) -> JSONResponse:
+    """Save, analyse again, and say what that did to the main list. ``loop``: the one the answer was about. ``joined``: the
+    grounds of circuits that you said may be connected."""
     _save_answers(path, setup)
     out = _reopen(path)
+    if joined:
+        with state.geo:
+            iso = state.mover().ctx.isolation if state.path == path else None
+        if iso and getattr(iso, "overruled", "") and iso.crosses(joined):
+            note = f"{iso.overruled}."  # otherwise you would not be told that your answer changed nothing
     with state.lock:
         now = state.result if state.path == path else None
         if now is None:
@@ -1308,7 +1314,8 @@ def question_answer(req: AnswerReq):
                 setup = questions.undo(setup, req.id)
                 loops.refresh(ctx, loops.load_loops(setup.loops))  # the loop is again as it was before that answer
             new = questions.answer(ctx, setup, q, req.answer)
-        return _answered(path, res, new, req.id, LOOP_NOTE.get(req.answer, "") if q.kind == "loop" else "", (new.asked.get(req.id, {}).get("set", {}).get("loop") or {}).get("id", ""))
+        return _answered(path, res, new, req.id, LOOP_NOTE.get(req.answer, "") if q.kind == "loop" else "", (new.asked.get(req.id, {}).get("set", {}).get("loop") or {}).get("id", ""),
+                         q.nets if q.kind == "isolation" and req.answer == "joined" else None)
 
 
 @app.post("/api/questions/undo")

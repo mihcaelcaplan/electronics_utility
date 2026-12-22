@@ -27,6 +27,7 @@ export class QuestionBlock {
   openAnswers = false;
   opened = ""; // the question whose choices are shown
   changing = ""; // the answered question whose choices are open
+  refused: { id: string; text: string } | null = null; // the last answer was not taken over, and why
   constructor(private host: Host) {}
 
   private get q(): Questions | null { return this.host.questions(); }
@@ -45,7 +46,8 @@ export class QuestionBlock {
   private choices(id: string, answers: { id: string; label: string }[], off: boolean, now = "", more = ""): string {
     const { esc } = this.host;
     const one = (a: { id: string; label: string }) => `<button class="btn sm" data-answer="${esc(a.id)}" data-q="${id}" ${off || a.id === now ? "disabled" : ""} ${a.id === now ? 'aria-pressed="true"' : ""}>${esc(a.label)}</button>`;
-    return `<div class="qacts" role="group">${answers.filter((a) => a.id !== "unsure").map(one).join("")}${more}${answers.filter((a) => a.id === "unsure").map(one).join("")}</div>`;
+    const no = this.refused?.id === id ? `<div class="qrefused small" role="alert">${esc(this.refused.text)}</div>` : "";
+    return `${no}<div class="qacts" role="group">${answers.filter((a) => a.id !== "unsure").map(one).join("")}${more}${answers.filter((a) => a.id === "unsure").map(one).join("")}</div>`;
   }
 
   private open(q: OpenQuestion): string {

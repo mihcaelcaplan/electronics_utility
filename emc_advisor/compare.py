@@ -73,6 +73,8 @@ def worse_sign(f: dict) -> int:
 
     A finding exists because its value is on the wrong side of its limit, so the side it is on gives
     the direction. Without a limit (or exactly on it) the metric's name decides."""
+    if f["check"] == "isolation":
+        return -1  # a distance to keep, not one to shorten
     v, limit = f["metric_value"], f.get("threshold")
     if limit is not None and v != limit:
         return 1 if v > limit else -1

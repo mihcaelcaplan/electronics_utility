@@ -28,18 +28,18 @@ from collections import defaultdict
 from dataclasses import dataclass, field, replace
 
 from . import analysis, checks, loops
+from .barrier import joining_words
 from .board import Board, not_fitted
 from .findings import Context, Finding, rank
 from .presets import presets_for
-from .project import Setup, apply_patch, isolation_answer  # noqa: F401  isolation_answer: for callers
+from .project import GROUND_PIN, RAIL_PINS, SUPPLY_PIN, Setup, apply_patch, isolation_answer, no_joint, refused_roles  # noqa: F401  isolation_answer: for callers
 from .slots import refine
 from .stackup import reference_layers
-from .roles import _SLOW_DIGITAL, FAST_ROLES, connector_candidates, is_antenna, is_connector, is_crystal, is_ic, part_kind, short_name
+from .roles import _SLOW_DIGITAL, FAST_ROLES, connector_candidates, is_antenna, is_connector, is_crystal, is_ic, part_kind, part_words, short_name
 
 TOP = 5  # "the top five": the main list, without waived findings
 MAX_OPEN = 3  # questions open at one time, the one about a loop included (own choice, agreed with the owner)
-WORTH = 0.25  # own choice: below one entry changed in four askings, a question is not worth your time
-DOUBT = 0.5  # own choice: untried, a question about a net is only shown if the guess is as likely wrong as right
+WORTH = 0.5  # own choice: below one entry changed in two askings, a question is not worth your time
 TOUCH_TOP = 10  # guesses behind this many findings are candidates
 SHORTLIST = 8  # tried first; the others only when none of these changes the top five
 TIME_LIMIT_S = 30.0
@@ -57,6 +57,11 @@ class Answer:
     patch: dict  # {"roles": {...}} | {"connectors": {...}} | {"stackup": {...}} | {"enclosure": ...} | {"isolation": {...}}
     likelihood: float = 0.0  # private: never shown
     changes: dict | None = None  # what it would do to the main list, see ``_changes``; None: not tried
+
+    @property
+    def plausible(self) -> bool:
+        """Is it worth trying? A role that nothing on the net's pins supports is offered, but not tried."""
+        return self.likelihood > 0
 
     def to_dict(self) -> dict:
         return {"id": self.id, "label": self.label}
@@ -81,6 +86,10 @@ class Question:
     tried: int = 0
     waiting: list[str] = field(default_factory=list)  # ids of entries of the main list that wait for this answer
     doubt: float = 1.0  # how likely the present guess is wrong
+
+    @property
+    def to_try(self) -> int:
+        return sum(a.plausible for a in self.answers)
 
     @property
     def id(self) -> str:
@@ -344,8 +353,6 @@ class Engine:
 # ---- what is known about a net ------------------------------------------------------------------
 
 _GROUND_NAME = re.compile(r"(?:^|_)[A-Z]?(?:GND|VSS)(?:$|[A-Z0-9_])|^(?:GROUND|EARTH|0V)$", re.I)
-_GROUND_PIN = re.compile(r"^(?:[A-Z]{0,2}GND\w*|GROUND|VSS\w*|EP|EPAD)$", re.I)
-_SUPPLY_PIN = re.compile(r"^(?:[A-Z]{0,4}V(?:DD|CC|IN|BAT|BUS|SYS)\w*|VS|VM\d?|V\+|IOVDD\w*)$", re.I)
 _RAIL_NAME = re.compile(r"^[+-]\d|^\d+V\d*|(?:^|_)(?:V(?:CC|DD|BUS|BAT|IN|SYS)\w*|[+-]?\d+V\d*)(?:$|_)", re.I)
 _STAGE_PIN = re.compile(  # outputs of amplifiers, motor drivers, converters and half-bridges
     r"^(?:V?OUT_?[A-Z0-9]{0,3}[+-]?|O[AB]\d?|SPK\w*[+-]?|SW\d?|LX\w?\d?|PH(?:ASE)?_?[A-CU-W]?|(?:VS|SH|HS)_?[A-CU-W1-3]?)$", re.I)
@@ -354,6 +361,8 @@ _RF_WORD = re.compile(r"(?:^|_)(?:RF|ANT)", re.I)
 RAIL_PADS = 12  # own choice: a net on this many pads is a rail, not a signal
 
 
+_CARD_PINS = {"CMD", "CLK", "DAT0"}
+_PLUG_WORDS = {"usb", "jack", "rj", "barrel", "xlr", "trs", "trrs", "bnc", "audio"}
 _DEBUG_WORD = re.compile(r"(?:^|_)(?:SW(?:D|C|DIO|CLK|DCLK|O)|TCK|TMS|TDI|TDO|JTAG)(?:$|_)", re.I)
 _SPI_WORD = re.compile(r"^N?(?:MOSI|MISO|SCK|SCLK|SDI|SDO|CS)\d*$", re.I)
 
@@ -396,8 +405,8 @@ class Facts:
             pads = self.ctx.pads_by_net.get(net, [])
             on = [p for p in pads if p.footprint in self.ics]
             refs = {p.footprint for p in pads}
-            supply = [p for p in on if p.pintype == "power_in" and not _GROUND_PIN.match(_pin(p)) or _SUPPLY_PIN.match(_pin(p))]
-            ground = [p for p in on if _GROUND_PIN.match(_pin(p))]
+            supply = [p for p in on if p.pintype == "power_in" and not GROUND_PIN.match(_pin(p)) or SUPPLY_PIN.match(_pin(p))]
+            ground = [p for p in on if GROUND_PIN.match(_pin(p))]
             name = short_name(net)
             self._of[net] = {
                 "pads": pads, "ic": on, "chips": sorted({p.footprint for p in on}), "supply": supply, "ground": ground,
@@ -426,7 +435,7 @@ class Facts:
         if n_sup or f["rail_name"] or f["rail"] or f["poured"] or n_cap >= 2:
             out["power"] = 0.3 if n_gnd > n_sup else max(0.5, min(n_sup, 4) + 2.0 * f["rail_name"] + f["poured"] + (n_cap >= 2))
         if f["stage"] or f["coils"] or len(f["valves"]) >= 2:
-            fits = 2.0 * bool(f["stage"]) + bool(f["coils"]) + (len(f["valves"]) >= 2)
+            fits = 2.0 * bool(f["stage"]) + bool(f["stage"] and f["connectors"]) + bool(f["coils"]) + (len(f["valves"]) >= 2)
             out["switch_node"] = fits if n_cap < 2 else 0.3 * fits  # a switching net carries no large capacitors to ground
         if (f["ic"] or f["connectors"] or f["valves"]) and not f["rail"]:
             out["slow_digital"] = 3.0 if f["slow_name"] else 1.0
@@ -439,6 +448,23 @@ class Facts:
             out.setdefault(now, 0.1)  # nothing wired to the net supports it
         return {r: w for r, w in out.items() if w > 0}
 
+    def settled(self, net: str) -> bool:
+        """Do the pins say what this net is, so that asking would only waste your time and invite a wrong answer?
+        A pin's own function does; so does a bus or rail name that the chip at its end bears out."""
+        f, r = self.of(net), self.ctx.roles.get(net)
+        if r is None:
+            return False
+        if r.role == "ground":
+            return f["ground_name"] or len(f["ground"]) >= RAIL_PINS
+        if r.role == "power":  # a supply pin on it, and no switching output, coil or pair of transistors that could make it switch
+            switches = f["coils"] or len(f["valves"]) > 1 or any(_STAGE_PIN.match(_pin(p)) and p.pintype != "power_in" for p in f["stage"])
+            return f["rail_name"] or len(f["supply"]) >= RAIL_PINS or bool(f["supply"]) and not switches
+        if r.source in ("pin", "topology", "netclass") and r.confidence >= 0.7:
+            return True
+        if r.role in ("clock", "fast_digital", "slow_digital"):  # by its name: a chip or card at one end, and nothing on it that switches power
+            return bool(f["ic"]) and not (f["coils"] or f["valves"] or f["stage"])
+        return False
+
 
 # ---- candidates --------------------------------------------------------------------------------------
 
@@ -447,8 +473,8 @@ _LABEL = {
     "fast_digital": ("Fast data", "Fast data"),
     "fast_bus": ("Fast data with its clock", "Fast data with its clock"),
     "slow_digital": ("Slow or static: enable, strap, chip select, debug, UART", "Slow or static: enables, straps, chip selects, debug, UART"),
-    "analog": ("An analog or audio signal", "Analog or audio signals"),
-    "switch_node": ("A switching output or switch node", "Switching outputs (class-D, motor or converter)"),
+    "analog": ("An analog signal: sensor, microphone, audio at line level", "Analog signals: sensors, microphones, audio at line level"),
+    "switch_node": ("A switching output: converter, motor or class-D loudspeaker", "Switching outputs: converter, motor or class-D loudspeaker"),
     "gate_drive": ("A transistor gate drive", "Transistor gate drives"),
     "rf": ("A radio signal or antenna", "Radio signals or antennas"),
     "power": ("A supply", "Supplies"),
@@ -526,8 +552,8 @@ class _Collector:
             for n in sorted(idle, key=lambda n: -sum(t.length for t in ctx.tracks_by_net.get(n, [])))[:12]:
                 out.setdefault(n, "fast")
         # a ground or supply that is taken as one and named as one is no doubt
-        sure = lambda n: ctx.role(n) == "ground" and self.facts.of(n)["ground_name"] or ctx.role(n) == "power" and self.facts.of(n)["rail_name"]  # noqa: E731
-        return {n: why for n, why in out.items() if self.open_net(n) and not sure(n)}
+        waits = {n for f in self.main() if (w := f.extra.get("fix_waits_for") or {}).get("kind") == "net" for n in w.get("nets", [])}  # your word frees the fix
+        return {n: why for n, why in out.items() if self.open_net(n) and (n in waits or not self.facts.settled(n))}
 
     def _word(self, net: str) -> str:
         if xtal := self.facts.of(net)["crystals"]:
@@ -540,7 +566,7 @@ class _Collector:
 
     def _mate(self, net: str, ends: tuple, cls: str) -> bool:
         f = self.facts.of(net)
-        return self._class(net) == cls and tuple(f["chips"] or f["connectors"]) == ends and not f["rail"] and not f["stage"] and self.open_net(net)
+        return not self.facts.settled(net) and self._class(net) == cls and tuple(f["chips"] or f["connectors"]) == ends and not f["rail"] and not f["stage"] and self.open_net(net)
 
     def group(self, nets: dict[str, str]) -> list[tuple[str, str, list[str]]]:
         """[(kind, subject, nets)]"""
@@ -553,26 +579,26 @@ class _Collector:
             elif f["stage"] and not f["rail"]:
                 # all outputs of that chip, also those no finding names
                 chip = f["stage"][0].footprint
-                mates = {p.net for p in self.facts.fps[chip].pads if p.net and self.open_net(p.net) and self.ctx.role(p.net) == role
+                mates = {p.net for p in self.facts.fps[chip].pads if p.net and self.open_net(p.net) and self.ctx.role(p.net) == role and not self.facts.settled(p.net)
                          and any(q.footprint == chip for q in self.facts.of(p.net)["stage"]) and not self.facts.of(p.net)["rail"]}
                 out[("roles", f"outputs:{chip}:{role}")] = sorted(mates | {n})
             elif f["rail"] or role == "power" or not (f["ic"] or f["connectors"]):
                 out[("roles", f"net:{n}")] = [n]
             else:
                 ends = tuple(f["chips"] or f["connectors"])
-                loose[(ends, self._class(n))].append(n)
-        for (ends, cls), members in loose.items():
+                loose[(ends, self._class(n), self.ctx.isolation.domain_of(n))].append(n)  # nets of two separated circuits are never one question
+        for (ends, cls, side), members in loose.items():
             if ends[0] in self.facts.connectors:  # no chip on them: that connector's lines
                 more = {self.ctx.roles[n].diff_partner for n in members} - {None}
-                out[("roles", f"lines:{'+'.join(ends)}:{cls}")] = sorted(set(members) | {n for n in more if self._mate(n, ends, cls)})
+                out[("roles", f"lines:{'+'.join(ends)}:{cls}" + (f"@{side}" if side is not None else ""))] = sorted(set(members) | {n for n in more if self._mate(n, ends, cls)})
                 continue
             # one bus: the same chips at its ends and names that begin with the same word; also its lines no finding names
             for word in dict.fromkeys(self._word(n) for n in members):
-                mine = {n for n in self.ctx.roles if self._word(n) == word and (n in members or self._mate(n, ends, cls))}
+                mine = {n for n in self.ctx.roles if self._word(n) == word and (n in members or self._mate(n, ends, cls)) and not self.ctx.isolation.crosses([n, members[0]])}
                 mine |= {p for n in mine if (p := self.ctx.roles[n].diff_partner) and self._mate(p, ends, cls)}
                 if any(set(mine) & set(ns) for (k, s), ns in out.items() if s.startswith("bus:")):
                     continue  # the other half of a pair already there
-                out[("roles", f"bus:{'+'.join(ends)}:{word}:{cls}")] = sorted(mine)
+                out[("roles", f"bus:{'+'.join(ends)}:{word}:{cls}" + (f"@{side}" if side is not None else ""))] = sorted(mine)
         return [(k, s, ns) for (k, s), ns in out.items()]
 
     # ---- wording ---------------------------------------------------------------------------
@@ -617,11 +643,13 @@ class _Collector:
         like = _likelihoods("fast_bus" if mixed else now[0], conf, options)
         if len(like) < 2:
             return None
-        chosen = sorted(like, key=lambda r: (-like[r], _ORDER.index(r)))[:MAX_ANSWERS]
-        answers = []
-        for r in sorted(chosen, key=_ORDER.index):
+        tried = sorted(like, key=lambda r: (-like[r], _ORDER.index(r)))[:MAX_ANSWERS]
+        answers = []  # always every role: the right one may be the one the pins do not suggest
+        for r in _ORDER:
+            if r == "fast_bus" and not mixed or r in ("clock", "fast_digital") and mixed:
+                continue
             patch = {n: (ctx.role(n) if r == "fast_bus" else r) for n in nets}
-            answers.append(Answer(r, _LABEL[r][len(nets) > 1], {"roles": patch}, like[r]))
+            answers.append(Answer(r, _LABEL[r][len(nets) > 1], {"roles": patch}, like.get(r, 0.0) if r in tried else 0.0))
         names = _some([ctx.name(n) for n in nets])
         many = len(nets) > 1
         chips = sorted({c for n in nets for c in self.facts.of(n)["chips"]})
@@ -647,19 +675,46 @@ class _Collector:
             if c["confirmed"] or c["guess"] not in ("cable", "board_to_board") or not self.open_ref(ref):
                 continue
             fp = self.facts.fps[ref]
+            if _CARD_PINS <= {re.sub(r"\W.*", "", _pin(p)).upper().replace("DATA", "DAT") for p in fp.pads}:
+                continue  # a socket for a memory card: neither a cable nor a board, and what lies in it is no secret
             signals = [n for n in c["nets"] if self.ctx.role(n) not in ("ground", "power")]
             names = _some([self.ctx.name(n) for n in signals], 5) if signals else "only supplies and grounds"
             like = _likelihoods(c["guess"], 0.6, {"cable": 1.0, "board_to_board": 1.0, "none": 1.0})  # 0.6: own choice, a guess from the footprint name
             what = f"{ref} ({fp.value})" if fp.value not in ("", "~") else ref
+            plug = c["guess"] == "cable" and _PLUG_WORDS & {*part_words(fp.value), *part_words(fp.lib_id)}  # made for a plug on a cable
+            answers = [Answer("cable", "A cable or loose wires", {"connectors": {ref: "cable"}}, like["cable"]),
+                       Answer("board_to_board", "Another circuit board, directly", {"connectors": {ref: "board_to_board"}}, like["board_to_board"]),
+                       Answer("none", "Nothing: it is only for programming, service or tests", {"connectors": {ref: "none"}}, like["none"])]
             out.append(Question(
                 "connector", f"connector:{ref}", f"What is plugged into {what} when the product is in use?",
-                [Answer("cable", "A cable or loose wires", {"connectors": {ref: "cable"}}, like["cable"]),
-                 Answer("board_to_board", "Another circuit board, directly", {"connectors": {ref: "board_to_board"}}, like["board_to_board"]),
-                 Answer("none", "Nothing", {"connectors": {ref: "none"}}, like["none"])],
+                [a for a in answers if a.id != "board_to_board" or not plug],
                 [f"Footprint: {fp.lib_id.split(':')[-1] or 'no name'}.", f"It carries {names}.",
                  f"Taken as {'a cable connector' if c['guess'] == 'cable' else 'a board-to-board connector'} for now: {c['why']}."],
                 refs=[ref], doubt=0.4))
         return out
+
+    def pair(self) -> tuple[list[list[str]], list[str], str] | None:
+        """The one pair of circuits to ask about: ([returns of one, returns of the other], parts across the gap in words, what else may join them).
+        The pair of the isolation finding, else the first one with an isolating part, else the first two that a part links."""
+        iso, ctx = self.ctx.isolation, self.ctx
+        if iso.status == "none" or len(iso.returns) < 2:
+            return None
+        kind = {s.ref: s.kind for s in iso.straddlers}
+        words = lambda refs: [f"{r} ({kind.get(r, 'unknown')})" for r in refs]  # noqa: E731
+        pairs = [(b["sides"], words(b["parts"]), b.get("hint", "")) for f in self.main() if f.check == "isolation" and (b := f.extra.get("barrier"))]
+        pairs += [(k["sides"], words(k["parts"]), joining_words(k)) for k in getattr(iso, "known", ())]
+        if not pairs:
+            across: dict[tuple, list[str]] = defaultdict(list)
+            for s in iso.straddlers:
+                for i, a in enumerate(s.domains):
+                    for b in s.domains[i + 1:]:
+                        across[a, b].append(s.ref)
+            pairs = [([iso.returns[a], iso.returns[b]], words(rs), "") for (a, b), rs in sorted(across.items())] or [(iso.returns[:2], [], "")]
+        for sides, parts, hint in pairs:
+            nets = {n: signature(ctx, net=n) for r in sides for n in r}
+            if not any(e.get("kind") == "isolation" and e.get("nets") == nets for e in self.asked.values()):
+                return [list(r) for r in sides], parts, hint
+        return None
 
     def board_questions(self) -> list[Question]:
         ctx, out = self.ctx, []
@@ -676,18 +731,18 @@ class _Collector:
             out.append(Question("enclosure", "enclosure", "What will the board sit in?",
                                 [Answer(k, label, {"enclosure": k}, 1 / 3) for k, label in (("none", "No box"), ("plastic", "A plastic box"), ("metal", "A metal box"))],
                                 ["The board file does not say."]))
-        iso = ctx.isolation
-        about = sorted(n for r in iso.returns for n in r)
-        if iso.status != "none" and not any(e.get("kind") == "isolation" and sorted(e.get("nets", {})) == about for e in self.asked.values()):
-            ends = [" / ".join(ctx.name(n) for n in r) or "an unnamed circuit" for r in iso.returns]
-            parts = [f"{s.ref} ({s.kind})" for s in iso.straddlers]
+        if pair := self.pair():
+            iso, (sides, parts, hint) = ctx.isolation, pair
+            ends = [" / ".join(ctx.name(n) for n in r) or "an unnamed circuit" for r in sides]
+            refs = [p.split(" ")[0] for p in parts]
             out.append(Question(
-                "isolation", "isolation:" + "|".join(sorted("+".join(sorted(r)) for r in iso.returns)), f"Must {_some(ends, 3)} stay electrically isolated from each other, for safety or to keep noise apart?",
-                [Answer("isolated", "Yes, they must stay isolated", {"isolation": {"joined": False, "returns": iso.returns}}, 0.8),
-                 Answer("joined", "No, I have checked: they may be connected", {"isolation": {"joined": True, "returns": iso.returns}}, 0.2)],
-                [f"No conductive path was found between {_some(ends, 3)}.", f"Parts across the gap: {_some(parts)}." if parts else "No part was found across the gap.",
-                 "Until you answer, and if you are not sure, they are treated as isolated."],
-                nets=sorted(n for r in iso.returns for n in r), refs=[s.ref for s in iso.straddlers], safety=True))
+                "isolation", "isolation:" + "|".join(sorted("+".join(sorted(r)) for r in sides)), f"Must {_some(ends)} stay electrically isolated from each other, for safety or to keep noise apart?",
+                [Answer("isolated", "Yes, they must stay isolated", {"isolation": {"joined": False, "returns": sides}}, 0.8),
+                 Answer("joined", "No, I have checked: they may be connected", {"isolation": {"joined": True, "returns": sides}}, 0.2)],
+                [f"No conductive path was found between {_some(ends)}.", f"Parts across the gap: {_some(parts)}." if parts else "No part was found across the gap.",
+                 "Until you answer, and if you are not sure, they are treated as isolated."]
+                + ([hint] if hint else []) + ([f"{refs[0]} is made to separate circuits: whatever you answer, nothing is added across or near the gap."] if getattr(iso, "known", None) else []),
+                nets=sorted(n for r in sides for n in r), refs=refs, safety=True))
         return out
 
     def loop_questions(self) -> list[Question]:
@@ -714,8 +769,25 @@ class _Collector:
                 answers.append(Answer(i, label, {"loop": {"id": loop_id, "say": act.__name__}}, p))
             except ValueError:  # the loop cannot take this answer
                 continue
-        text = f.title if f.title.endswith("?") else f"{f.title.removesuffix(' (to be confirmed)')}. Is this a switching loop, read right?"
+        text = f.title
+        if longest is None:
+            if not (path := self._path(loop_id)):
+                return []  # nothing to look at, so nothing to confirm
+            text = f"{f.title.removesuffix(' (to be confirmed)')}. {path}"
         return [Question("loop", f"loop:{said}", text, answers, [f.explanation], nets=list(f.nets), refs=list(f.refs), doubt=0.4)] if answers else []
+
+    def _path(self, loop_id: str) -> str:
+        """The question about a loop whose finding is not itself one: which way the current runs, as the tool reads it."""
+        try:
+            loop = loops.get_loop(self.ctx, loop_id)
+        except KeyError:
+            return ""
+        ring = [p for p in loop.ring if not (loop.missing and loop.cap is not None and p.footprint == loop.cap.ref)]  # without one nearby, it is not part of the path
+        steps = list(dict.fromkeys(f"{p.footprint}.{_pin(p) or p.number}" for p in ring))
+        if len(steps) < 2:
+            return ""
+        owner = loops._stage(self.ctx, loop, loops.find_loops(self.ctx).loops)
+        return f"The tool reads the switched current of {owner} as running {' to '.join(steps)}{'' if loop.missing else ' and back'}. Is this the path?"
 
     def main(self) -> list[Finding]:
         """What the main list shows, the entries inside another one included."""
@@ -809,7 +881,7 @@ class _Collector:
 
 def _why(q: Question, touched: int) -> str:
     if q.kind == "loop":
-        if q.text.endswith("read right?"):  # asked because a fix waits, not for its length
+        if "The tool reads the switched current" in q.text:  # asked because a fix waits, not for its length
             return "The fix for this finding waits for this."
         return "Every fix for this loop depends on the path being right."
     if q.waiting and q.kind in ("grounds", "load"):
@@ -872,7 +944,7 @@ def next_question(board: Board | Engine, setup: Setup, later: set[str] = frozens
             tried.append(q)
         if late:
             break
-    untried = [q for q in todo if q.tried < len(q.answers)] if late else []
+    untried = [q for q in todo if q.tried < q.to_try] if late else []
     # as long as some answer changes the top five, a question that only switches checks on may come first
     ranked = sorted([q for q in tried if q.score], key=lambda q: (-q.score, -q.cheap)) if any(q.change or q.waiting for q in tried) else []
     n = _unconfirmed(base, setup)
@@ -903,7 +975,7 @@ def _try(eng: Engine, base: Run, setup: Setup, q: Question, deadline: float, sto
             a.changes = changes.get(a.id)
         return
     score = float(len(q.waiting))  # any answer settles these
-    for a in sorted(q.answers, key=lambda a: -a.likelihood):
+    for a in sorted((a for a in q.answers if a.plausible), key=lambda a: -a.likelihood):
         run = eng.run(patched(setup, a.patch, base.ctx), base, deadline, stop)
         change, on = _change(base, run), _checks_on(base, run)
         q.change, q.switched_on = max(q.change, change), max(q.switched_on, on)
@@ -952,14 +1024,14 @@ def open_questions(board: Board | Engine, setup: Setup, later: set[str] = frozen
                    budget: int = MAX_OPEN) -> Open:
     """The questions to show now, ``budget`` at most. Arguments as for ``next_question``. With ``limit_s=0`` no answer is
     tried and the order is a rough count, which takes no time. A question whose answers leave the main list as it is
-    is not shown, nor one there was no time to try, unless an entry of the main list rests on it."""
+    is not shown, nor one there was no time to try, unless an entry of the main list waits for it."""
     r = next_question(board, setup, later, limit_s, stop, base)
     look = _Collector(r.base, setup)
 
     def worth(q: Question) -> float:
-        return len(q.waiting) + sum(a.likelihood * (len(a.changes["enter"]) + len(a.changes["leave"])) for a in q.answers if a.changes)
+        return len(q.waiting) + sum(a.likelihood * max(len(a.changes["enter"]), len(a.changes["leave"])) for a in q.answers if a.changes)  # in a full list, one entry for another is one change
 
-    rows = [q for q in r.candidates if worth(q) >= WORTH or q.tried < len(q.answers) and q.doubt >= DOUBT and look.touched(q, TOP)]
+    rows = [q for q in r.candidates if worth(q) >= WORTH - 1e-9]
     rows.sort(key=lambda q: (-worth(q), -(q.score or 0.0), -q.cheap))
     # a question about a loop takes a place in the main list, so it is always one of the few
     first = [q for q in rows if q.kind == "loop"][:1]
@@ -1031,6 +1103,10 @@ def answer(ctx: Context, setup: Setup, q: Question, answer_id: str, at: float | 
     if a is None and answer_id != UNSURE:
         raise ValueError(f"unknown answer {answer_id!r}")
     patch = a.patch if a else {}
+    if no := refused_roles(ctx.board, patch.get("roles", {})):  # the question stays open
+        raise ValueError(f"This answer was not taken over: {next(iter(no.values()))}. Please look again and choose another answer.")
+    if (g := patch.get("grounds")) and g["joined"] and (no := no_joint(ctx.board, g["nets"])):
+        raise ValueError(f"This answer was not taken over: {no}.")
     before: dict = {f: {k: getattr(setup, f).get(k) for k in patch[f]} for f in _FIELDS if f in patch}
     before |= {f: copy.deepcopy(getattr(setup, f)) for f in _WHOLE if f in patch}
     new = _apply(copy.deepcopy(setup), patch, ctx)

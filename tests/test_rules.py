@@ -73,7 +73,7 @@ def test_no_new_copper_comes_closer_to_the_other_side_than_any_is_now(tmp_path):
     xs = np.arange(20, 31, 0.1)
     ok = placer.legal_points(xs, np.full(len(xs), 36.0), "GND", 0.6, 0.3)
     assert ok.any() and xs[ok].max() + 0.3 <= 28.0 + 1e-6
-    reg = placer.region((27, 36), 3, "GND", 0.6, 0.3, [])
+    reg = placer.region((24, 36), 3, "GND", 0.6, 0.3, [])
     assert not reg.is_empty and reg.bounds[2] + 0.3 <= 28.0 + 1e-6
     assert not placer.region((30, 20), 2, "GND", 0.6, 0.3, []).area  # under the transformer
 

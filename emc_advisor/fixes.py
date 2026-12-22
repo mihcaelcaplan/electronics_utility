@@ -36,6 +36,7 @@ import numpy as np
 from shapely.geometry import Point
 from shapely.ops import unary_union
 
+from . import barrier
 from .board import Board, via_layers
 from .findings import Context, Finding
 from .stackup import reference_layers
@@ -480,7 +481,7 @@ class Placer:
             forbidden.append(Point(v.at).buffer(v.size / 2 + R + (self.rules.clearance if v.net != net else 0.0), quad_segs=8))
         if not self.keepouts.is_empty:
             forbidden.append(self.keepouts.buffer(R))
-        wall = self.ctx.barrier(net)
+        wall = barrier.keep_out(self.ctx, net)
         if not wall.is_empty:
             forbidden.append(wall.buffer(R))
         if forbidden:
@@ -514,8 +515,8 @@ class Placer:
             ok &= shapely.contains_xy(inner, xs, ys)
         if not self.keepouts.is_empty:
             ok &= ~shapely.contains_xy(self.keepouts.buffer(R), xs, ys)
-        if not self.ctx.barrier(net).is_empty:
-            ok &= ~shapely.contains_xy(self.ctx.barrier(net).buffer(R), xs, ys)
+        if not (wall := barrier.keep_out(self.ctx, net)).is_empty:
+            ok &= ~shapely.contains_xy(wall.buffer(R), xs, ys)
         for v in extra:
             keep = max(v.drill / 2 + hd + self.rules.hole_to_hole, v.size / 2 + R + (self.rules.clearance if v.net != net else 0.0))
             ok &= np.hypot(xs - v.at[0], ys - v.at[1]) >= keep
@@ -560,7 +561,7 @@ class Placer:
             return False
         if not self.no_tracks[layer].is_empty and self.no_tracks[layer].distance(line) < width / 2:
             return False
-        if self.ctx.barrier(net).distance(line) < width / 2:
+        if barrier.keep_out(self.ctx, net).distance(line) < width / 2:
             return False
         g = line.buffer(width / 2 + self.rules.clearance - 1e-4, quad_segs=4)
         if self.outline is not None and self.outline.boundary.distance(g) < self.rules.edge - self.rules.clearance:
@@ -597,8 +598,8 @@ class Placer:
         if self.outline is not None:
             edge = self.outline.boundary.distance(here)
             add("edge", R + self.rules.edge - (edge if self.outline.contains(here) else -edge))
-        if not self.ctx.barrier(net).is_empty:
-            add("isolation", R - self.ctx.barrier(net).distance(here))
+        if not (wall := barrier.keep_out(self.ctx, net)).is_empty:
+            add("isolation", R - wall.distance(here))
         seen: dict[tuple, dict] = {}
         for b in sorted(out, key=lambda b: -b["missing_mm"]):
             seen.setdefault((b["kind"], b["layer"], b["net"], b["part"]), b)  # one line per trace, not per segment
@@ -806,7 +807,7 @@ def blocked_words(ctx: Context, blocked: list[dict], most: int = 3) -> str:
     for b in blocked[:most]:
         name = ctx.name(b["net"]) if b["net"] else ""
         what = {"pour": f"the {name} pour", "trace": f"the trace {name}", "via": f"a via of {name}", "pad": f"pad {b['part']}", "hole": "a hole", "keepout": "a keep-out area",
-                "edge": "the board edge", "isolation": "an isolation gap"}[b["kind"]]
+                "edge": "the board edge", "isolation": "a gap that may be there for isolation"}[b["kind"]]
         said.append(what + (f" on {b['layer']}" if b["layer"] else "") + ("" if b["kind"] == "pour" else f", {b['missing_mm']:.2f} mm too close"))
     return "; ".join(said) + (f"; and {len(blocked) - most} more" if len(blocked) > most else "")
 
@@ -869,6 +870,8 @@ def _plan_return_vias(ctx: Context, f: Finding, placer: Placer, rejected: set[st
             barred = _barred_near(rejected, at, REACH_MAX_MM)
             blocked = placer.best_try(*_around(at, s["size"] / 2 + sizes[-1][0] / 2 + rules.clearance + 0.002, REACH_MAX_MM), net, *sizes[-1])[1]
             unplaced.append({"uuid": s["uuid"], "at": list(at), "reason": f"left out: {barred}" if barred else
+                             "no via is proposed this close to a circuit that may be isolated or carry a high voltage"
+                             if any(b["kind"] == "isolation" for b in blocked) else
                              f"no via fits within {REACH_MAX_MM} mm {without_cutting(ctx, blocked)}, and no cut was found that keeps the pour's "
                              f"connections and lets the via reach {ctx.name(net)} copper" if only_pours(blocked) and not (cutter and cutter.blocked) else "no legal spot for a via within "
                              f"{REACH_MAX_MM} mm (other nets' copper, pads or holes in the way, or no {net} copper there)"

@@ -8,12 +8,13 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from emc_advisor import checks
 from emc_advisor.analysis import analyse, build_context
 from emc_advisor.board import load_board
 from emc_advisor.checks import ALL_CHECKS, _high_side_gate, _plug_in_board, check_return_via
 from emc_advisor.fixes import Placer, design_rules, plan_fixes
 from emc_advisor.project import Setup
-from emc_advisor.roles import connector_candidates
+from emc_advisor.roles import connector_candidates, part_kind
 
 from .test_return_path import C4, FAR, GND, P3, SCK, change, make
 from .test_roles_inference import board_of, roles_of, two
@@ -256,7 +257,7 @@ def test_a_far_capacitor_at_a_quiet_part_is_a_note(tmp_path):
     vdd, gnd = ("+5V", "VDD", "power_in"), ("GND", "GND", "power_in")
     ldo = chip(("+5V", "VI", "power_in"), ("+3V3", "VO", "power_out"), gnd)
     f, = [f for f in bare(tmp_path, ldo, far) if "U1.VI" in f["title"]]
-    assert f["list"] == "notes" and "linear regulator" in f["extra"]["quiet"] and "The chip's switching current" not in f["explanation"]
+    assert f["list"] == "notes" and "linear regulator" in f["extra"]["quiet"] and "Fast changes" not in f["explanation"]
     f, = bare(tmp_path, chip(vdd, gnd, ("SDA", "SDA", "bidirectional"), ("SCL", "SCL", "input"), ("GND", "WP", "input")), far)
     assert f["list"] == "notes" and "memory" in f["extra"]["quiet"]
     led = part("D1", (30, 30), (0, 0, "LAMP", "A"), (0, 1, "GND", "K"), value="LED", lib="LED_SMD:LED_0603")
@@ -484,3 +485,283 @@ def test_drawn_copper_is_fixed_copper_for_a_new_via(tmp_path, net, lands):
         assert list(ok) == [lands, lands, True]
         reg = placer.region((25, 20), 0.5, "GND", 0.6, 0.3, [], fills_give_way=give_way)
         assert reg.is_empty is not lands
+
+
+# ---- round four: the kind of a part from its pins and library ----------------------------------------------------
+
+
+def kind(tmp_path, ref, pins, value="X", lib="x:SOT23"):
+    p = part(ref, (20, 20), *((0, i, f"N{i}", n) for i, n in enumerate(pins)), value=value, lib=lib)
+    return part_kind(next(f for f in load_board(make(tmp_path, C4, SOLID, [p])).footprints if f.ref == ref))
+
+
+@pytest.mark.parametrize("ref, pins, value, lib, is_a", [
+    ("MOSFET1", "GDS", "X", "x:TO-220", "Q"), ("PASS1", "GDS", "X", "x:SOT23", "Q"), ("AMPLI1", "BCE", "X", "x:SOT23", "Q"),
+    ("Q_CHG1", ["", "", ""], "X", "x:SOT23", "Q"), ("FET1", ["", "", ""], "X", "My_Transistors:SOT23", "Q"),
+    ("RS1", ["1", "2"], "0.010/1W", "x:R2512", "R"), ("R_CS1", ["", ""], "50m", "x:1206", "R"),
+    # near misses: other pins beside G, a colour LED, a connector, letters without a value, a switch, a chip
+    ("RGB1", "ABGR", "X", "x:LED4", "RGB"), ("MOD1", ["G", "D", "S", "VIN", "FB"], "X", "x:SOT23", "MOD"), ("J1", "GDS", "X", "x:Conn", "J"),
+    ("RS1", ["1", "2"], "MAX485", "x:SOT23", "RS"), ("SW1", ["", "", ""], "X", "x:SW", "SW"), ("U1", "GDS", "X", "x:SOT23", "U")])
+def test_a_part_is_read_by_its_pins_where_its_letters_say_nothing(tmp_path, ref, pins, value, lib, is_a):
+    assert kind(tmp_path, ref, pins, value, lib) == is_a
+
+
+def test_a_transistor_with_unusual_letters_is_no_wire_pad(tmp_path):
+    fet = part("MOSFET1", (20, 20), (0, 0, "VM", "D", "passive", THT), (0, 2, "GX", "G", "passive", THT), (0, 4, "PH", "S", "passive", THT), lib="x:TO-220")
+    pad = part("OUTPUT1", (40, 20), (0, 0, "PH", "1", "passive", THT), lib="x:WirePad")
+    assert {c["ref"] for c in connector_candidates(load_board(make(tmp_path, C4, SOLID, [fet, pad])))} == {"OUTPUT1"}
+
+
+# ---- round four: a supply pin needs evidence --------------------------------------------------------------------
+
+
+def res(ref, at, a, b, value="100k"):
+    return part(ref, at, (-0.5, 0, a), (0.5, 0, b), value=value, lib="x:R_0402")
+
+
+def decap_on(path, setup, net):
+    return [f for f in decaps_of(path, setup) if net in f["nets"]]
+
+
+def decaps_of(path, setup=None):
+    return [f for f in findings(path, "edge_decap", setup) if f["metric_name"].startswith("pin to")]
+
+
+P = {"AUX": "power"}  # the user, or a net name, says that this net is a supply
+VDD, VSS = ("+3V3", "VDD", "power_in"), ("GND", "GND", "power_in")
+
+
+def test_a_part_without_pin_names_needs_a_ground_pin_to_have_a_supply(tmp_path):
+    far = cap("C1", (45, 30), "+3V3", "GND")
+    assert not bare(tmp_path, chip(("+3V3", "", ""), ("OUT1", "", ""), ("A1", "", ""), ("A2", "", "")), far)  # an optocoupler's collector
+    assert bare(tmp_path, chip(("+3V3", "", ""), ("GND", "", ""), ("A1", "", ""), ("A2", "", "")), far)
+
+
+def test_a_divider_is_a_measurement_and_a_filter_resistor_is_none(tmp_path):
+    near = cap("C1", (18.5, 20), "+3V3", "GND")
+    sense = [chip(("+3V3", "", ""), ("GND", "", ""), ("AUX", "", "")), near, res("R7", (45, 20), "+12V", "AUX"), res("R8", (45, 22), "AUX", "GND"), cap("C2", (45, 24), "AUX", "GND")]
+    assert not decap_on(make(tmp_path, C4, SOLID, sense), Setup(roles=P), "AUX")
+    fed = [sense[0], near, res("R7", (45, 20), "+12V", "AUX", "10"), cap("C2", (45, 24), "AUX", "GND")]
+    assert decap_on(make(tmp_path, C4, SOLID, fed), Setup(roles=P), "AUX")  # a supply behind a filter resistor
+    named = [chip(VDD, VSS, ("AUX", "VDDA", "power_in")), *sense[1:]]
+    assert decap_on(make(tmp_path, C4, SOLID, named), Setup(roles=P), "AUX")  # the pin says that it is a supply
+
+
+def test_a_charge_pump_pin_needs_no_capacitor_to_ground_but_a_named_supply_does(tmp_path):
+    fly = cap("C2", (22, 22), "AUX", "CPH")
+    pump = lambda name: [chip(VDD, VSS, ("AUX", name, "power_in"), ("CPH", "CPH", "power_in")), cap("C1", (18.5, 20), "+3V3", "GND"), fly]  # noqa: E731
+    assert not decap_on(make(tmp_path, C4, SOLID, pump("CPL")), Setup(roles=P), "AUX")
+    for name in ("VS", "VBAT"):  # nothing but capacitors to the chip's own pins: a supply that lacks its own
+        f, = decap_on(make(tmp_path, C4, SOLID, pump(name)), Setup(roles=P), "AUX")
+        assert "no decoupling cap at all" in f["title"]
+    elsewhere = [*pump("CPL")[:2], cap("C2", (22, 22), "AUX", "OTHER"), res("R7", (45, 22), "OTHER", "+12V")]
+    assert decap_on(make(tmp_path, C4, SOLID, elsewhere), Setup(roles=P), "AUX")
+
+
+def test_a_converters_output_pin_is_no_supply_but_its_input_behind_a_choke_is(tmp_path):
+    path = lambda name: make(tmp_path, C4, SOLID, [chip(VDD, VSS, ("AUX", name, "power_in")), cap("C1", (18.5, 20), "+3V3", "GND"), coil("L1", (26, 22), "AUX", "CORE"), cap("C3", (30, 22), "CORE", "GND")])  # noqa: E731
+    assert not decap_on(path("DCC"), Setup(roles=P), "AUX")
+    assert decap_on(path("VDDA"), Setup(roles=P), "AUX")
+
+
+def test_a_small_chip_without_pin_names_is_judged_at_its_best_served_pin(tmp_path):
+    near = cap("C1", (18.5, 20), "+3V3", "GND")
+    pins = [("+3V3", "", ""), ("GND", "", ""), *[(f"S{i}", "", "") for i in range(9)], ("+3V3", "", "")]
+    assert not bare(tmp_path, chip(*pins), near)
+    assert not bare(tmp_path, chip(VDD, VSS, *[(f"S{i}", f"IO{i}") for i in range(9)], VDD), near)  # the same name twice: one supply
+    f, = bare(tmp_path, chip(VDD, VSS, *[(f"S{i}", f"IO{i}") for i in range(9)], ("+3V3", "VDDIO", "power_in")), near)
+    assert "VDDIO" in f["title"]  # another name: a supply of its own
+    f, = bare(tmp_path, chip(VDD, VSS, *[(f"S{i}", f"IO{i}") for i in range(30)], VDD), near)
+    assert "U1.VDD" in f["title"]  # a large chip needs a capacitor near each of its supply pins
+
+
+def test_a_capacitor_to_a_blocks_own_ground_pin_counts(tmp_path):
+    pll = chip(VDD, VSS, ("AUX", "VCCPLL", "power_in"), ("PLLG", "GNDPLL", "power_in"))
+    near = [cap("C1", (18.5, 20), "+3V3", "GND"), res("R7", (45, 20), "+3V3", "AUX", "100")]
+    assert not decap_on(make(tmp_path, C4, SOLID, [pll, *near, cap("C2", (18.5, 22), "AUX", "PLLG")]), Setup(roles=P), "AUX")
+    assert decap_on(make(tmp_path, C4, SOLID, [pll, *near, cap("C2", (18.5, 22), "AUX", "X7")]), Setup(roles=P), "AUX")
+
+
+def test_nothing_is_called_missing_on_a_chip_without_a_ground_pin(tmp_path):
+    assert not bare(tmp_path, chip(VDD, ("A1", "A"), ("A2", "B")))
+    assert bare(tmp_path, chip(VDD, VSS, ("A2", "B")))
+
+
+def test_a_power_module_gets_an_input_capacitor_and_a_chip_its_100_nf(tmp_path):
+    module = chip(("+12V", "VIN+", "power_in"), ("RTN", "VIN-", "power_in"), ("VOUT", "VOUT+", "power_out"), ("GND", "VOUT-", "power_out"), value="XC-12S05")
+    f, = [f for f in bare(tmp_path, module, cap("C1", (44, 20), "+12V", "RTN", "22uF")) if "VIN+" in f["title"]]
+    assert f["title"].startswith("Nearest input capacitor for U1.VIN+") and "data sheet" in f["fix"] and "100 nF" not in f["fix"] and "RTN" in f["fix"] and "to ground" not in f["fix"]
+    f, = bare(tmp_path, chip(("+12V", "VIN", "power_in"), VSS), cap("C1", (44, 20), "+12V", "GND"))
+    assert f["title"].startswith("Nearest decoupling cap") and "100 nF" in f["fix"]
+
+
+# ---- round four: what a gate, a clamp and a jack refer to ----------------------------------------------------------
+
+
+def test_a_gate_and_its_bootstrap_stay_with_their_switch_node(tmp_path):
+    more = [cap("C5", (12, 26), "BST", "SWN", "100nF"), ("seg", "F.Cu", "HG", (12, 28.2), (38, 28.2)), ("seg", "F.Cu", "BST", (12, 16.6), (38, 16.6))]
+
+    def swn(name, extra=()):
+        q = [part("Q1", (15, 12), (0, 0, "+12V", "D"), (0, 1, "HG", "G"), (0, 2, "SWN", "S")), part("Q2", (15, 32), (0, 0, "SWN", "D"), (0, 1, "LG", "G"), (0, 2, "GND", "S"))]
+        u = part("U1", (10, 20), (0, 0, "+12V", "VCC", "power_in"), (0, 1, "GND", "GND", "power_in"), (0, 2, "SWN", "SW"), (0, 3, "HG", "HO"), (0, 4, "LG", "LO"), (0, 5, "BST", "BST"))
+        area = [("seg", "F.Cu", "SWN", (10, y), (45, y)) for y in np.arange(17, 28, 0.15).round(2)]
+        path = make(tmp_path, C4, SOLID, [u, *q, coil("L1", (45, 20), "SWN", "+5V"), *area, *more, *extra], name=name)
+        return next(f for f in checked(path, "check_switch_node", Setup(roles={"HG": "gate_drive", "CLKX": "clock"})) if f.key == "SWN")
+    f = swn("own")
+    assert "near" not in f.title and "closer together" in f.fix and "Keep BST and HG close to it" in f.fix and "without ground between" in f.fix
+    f = swn("clock", [("seg", "F.Cu", "CLKX", (12, 28.2), (38, 28.2))])
+    assert "near CLKX" in f.title and "route sensitive nets away" in f.fix  # the neighbour: a clock is disturbed
+
+
+def test_a_missing_plane_names_only_nets_that_return_in_it(tmp_path):
+    def bridge(name, low):
+        q = [part("Q1", (40, 12), (0, 0, "+12V", "D"), (0, 1, "HX", "G"), (0, 2, "MIDX", "S")), part("Q2", (40, 28), (0, 0, "MIDX", "D"), (0, 1, "LX1", "G"), (0, 2, low, "S"))]
+        runs = [("seg", "F.Cu", n, (8, y), (39, y)) for n, y in (("HX", 13), ("LX1", 29), ("CLKX", 35))]
+        path = make(tmp_path, ["F.Cu", "B.Cu"], {}, [*q, *runs, ("seg", "F.Cu", "DAT", (8, 37), (39, 37))], name=name)
+        f, = [f for f in checked(path, "check_return_gap", Setup(roles={"HX": "gate_drive", "LX1": "gate_drive", "CLKX": "clock", "DAT": "fast_digital"})) if f.key == "#plane"]
+        return set(f.nets)
+    assert bridge("negative", "NEG55") == {"CLKX", "DAT"}
+    assert bridge("ground", "GND") == {"CLKX", "DAT", "LX1"}  # the neighbour: a low side on the ground
+
+
+def test_a_clamp_between_two_supplies_gets_no_ground_via(tmp_path):
+    d = part("D3", (20, 20), (0, 0, "+12V", "K"), (0, 2, "PVSS", "A"), value="SMAJ58A", lib="Diode_SMD:D_SMA")
+    setup = Setup(roles={"PVSS": "ground"})
+    use = [chip(VDD, VSS, ("GND", "GND"), ref="U2")]
+    assert not checked(make(tmp_path, C4, SOLID, [d, *use]), "check_io_ground", setup)
+    f, = checked(make(tmp_path, C4, {"In1.Cu": [("PVSS", [(1, 1, 59, 39)])]}, [d, *use], name="plane"), "check_io_ground", setup)
+    assert "D3" in f.refs  # the neighbour: that net has a plane to reach
+    assert checked(make(tmp_path, C4, SOLID, [esd((20, 20)), *use], name="esd"), "check_io_ground")
+
+
+PAIRS = [(f"MD{i}_{s}", f"D{i}{t}") for i in range(4) for s, t in (("P", "+"), ("N", "-"))]
+
+
+def jack(*more, names=None):
+    pins = [(n, f if names is None else str(i + 1)) for i, (n, f) in enumerate(PAIRS)] + list(more)
+    return part("J2", (5, 5), *((0, 1.5 * i, n, f) for i, (n, f) in enumerate(pins)), value="Bus_RJ45_1234", lib="conn:RJ45_1234")
+
+
+@pytest.mark.parametrize("more, leaves", [
+    ([("CT1", "VCC"), ("GND", "GND"), ("L1K", "LED1_K")], False), ([("CT1", "CT"), ("CT2", "VC1"), ("GND", "SHIELD")], False),
+    ([("L1K", "LED1_K"), ("L1A", "LED1_A"), ("GND", "SHIELD")], True), ([("L1K", "9"), ("L1A", "10"), ("GND", "SH")], True)])
+def test_the_pairs_of_a_jack_with_its_transformer_inside_do_not_leave(tmp_path, more, leaves):
+    setup = Setup(roles={n: "fast_digital" for n, _ in PAIRS}, connectors={"J2": "cable"})
+    path = make(tmp_path, C4, SOLID, [jack(*more), part("U1", (40, 5), *((0, 1.5 * i, n, f"IO{i}") for i, (n, _) in enumerate(PAIRS)))])
+    fs = [f for f in checked(path, "check_connector", setup) if f.nets[0].startswith("MD")]
+    assert bool(fs) == leaves
+
+
+def test_a_gate_drivers_common_pin_is_a_return_and_not_a_supply(tmp_path):
+    drv = lambda out: chip(VDD, VSS, ("AUX", "COM", "power_in"), ("LG", out, "output"))  # noqa: E731
+    more = [cap("C1", (18.5, 20), "+3V3", "GND"), res("R7", (45, 20), "AUX", "X7")]
+    assert not decap_on(make(tmp_path, C4, SOLID, [drv("LO"), *more]), Setup(roles=P), "AUX")
+    assert decap_on(make(tmp_path, C4, SOLID, [drv("SEG1"), *more]), Setup(roles=P), "AUX")  # COM of another kind of chip
+
+
+def test_a_driver_of_several_phases_does_not_say_which_gate_belongs_to_a_phase(tmp_path):
+    from emc_advisor.checks import _rides_on
+    drv = lambda *gates: part("U1", (10, 20), (0, 0, "+12V", "VCC", "power_in"), (0, 1, "GND", "GND", "power_in"), (0, 2, "SWN", "SHA"), *((0, 3 + i, n, f) for i, (n, f) in enumerate(gates)))  # noqa: E731
+    got = lambda *g: _rides_on(context(make(tmp_path, C4, SOLID, [drv(*g)]), Setup(roles={"SWN": "switch_node", **{n: "gate_drive" for n, _ in g}})), "SWN")  # noqa: E731
+    assert got(("HA", "GHA"), ("LA", "GLA")) == {"HA"} and got(("HA", "GHA"), ("HB1", "GHB")) == set()
+
+
+def test_a_floating_drivers_far_capacitor_names_the_net_it_goes_to(tmp_path):
+    iso = chip(("+3V3", "VCC1", "power_in"), ("GND", "GND1", "power_in"), ("AUX", "VDD", "power_in"), ("COMX", "GND", "power_in"), value="ADUM4120")
+    items = [iso, cap("C1", (18.5, 20), "+3V3", "GND"), cap("C2", (45, 24), "AUX", "COMX", "22uF"), part("U7", (50, 10), *((0, i, "GND", "GND") for i in range(4))), part("Q1", (46, 28), (0, 0, "AUX", "D"), (0, 1, "G9", "G"), (0, 2, "COMX", "S"))]
+    f, = decap_on(make(tmp_path, C4, SOLID, items), Setup(roles={"AUX": "power", "COMX": "ground"}), "AUX")
+    assert "COMX, the return of that supply, not to the board's ground" in f["fix"] and "short vias" not in f["fix"]
+
+
+def test_the_low_side_supply_of_a_gate_driver_returns_to_its_common_pin(tmp_path):
+    drv = lambda gate: chip(("+3V3", "VAA", "power_in"), VSS, ("AUX", "VCC", "power_in"), ("NEG", "COM", "power_in"), ("LG", gate, "output"))  # noqa: E731
+    more = [cap("C1", (18.5, 20), "+3V3", "GND"), res("R7", (45, 20), "AUX", "X7"), res("R8", (45, 23), "NEG", "X8")]
+    f, = decap_on(make(tmp_path, C4, SOLID, [drv("LO"), *more]), Setup(roles=P), "AUX")
+    assert "NEG, the return of that supply" in f["fix"] and "short vias" not in f["fix"]
+    assert not decap_on(make(tmp_path, C4, SOLID, [drv("LO"), *more, cap("C2", (18.5, 22), "AUX", "NEG")]), Setup(roles=P), "AUX")
+
+
+def test_a_ground_tied_to_the_boards_ground_is_simply_ground(tmp_path):
+    adc = chip(("+3V3", "VDDA", "power_in"), ("AGND", "AGND", "power_in"))
+    far = [cap("C1", (45, 20), "+3V3", "AGND"), part("U7", (50, 10), *((0, i, "GND", "GND") for i in range(4)))]
+    f, = bare(tmp_path, adc, *far, part("R1", (30, 30), (-0.5, 0, "AGND"), (0.5, 0, "GND"), value="0R", lib="x:R_0402"))
+    assert "short vias to ground" in f["fix"]
+    f, = bare(tmp_path, adc, *far)
+    assert "AGND, the return of that supply" in f["fix"]
+
+
+def test_the_return_of_a_bootstrap_supply_gets_no_capacitor_to_ground(tmp_path):
+    drv = lambda boot: chip(VDD, VSS, ("AUX", "VS", "passive"), ("BSTX", boot, "power_in"))  # noqa: E731
+    more = [cap("C1", (18.5, 20), "+3V3", "GND"), cap("C2", (18.5, 22), "BSTX", "AUX"), coil("L1", (45, 20), "AUX", "OUTX")]
+    assert not decap_on(make(tmp_path, C4, SOLID, [drv("VB"), *more]), Setup(roles=P), "AUX")
+    assert decap_on(make(tmp_path, C4, SOLID, [drv("FILT"), *more]), Setup(roles=P), "AUX")  # a supply called VS
+
+
+def test_a_low_side_gate_on_a_negative_rail_is_not_judged_against_the_ground(tmp_path):
+    from emc_advisor.checks import _low_side_elsewhere
+    got = lambda com: _low_side_elsewhere(context(make(tmp_path, C4, SOLID, [chip(VDD, VSS, (com, "COM", "power_in"), ("LG", "LO", "output"))]), Setup(roles={"LG": "gate_drive"})), "LG")  # noqa: E731
+    assert got("NEG55") and not got("GND")
+
+
+# ---- round four, second pass: the right pin ------------------------------------------------------------------------
+
+
+def test_an_analog_input_called_vin_is_no_supply(tmp_path):
+    adc = chip(("+3V3", "VA", "passive"), VSS, ("AUX", "VIN", "input"), ("DAT", "SDATA", "output"))
+    probe = part("U5", (45, 20), (0, 0, "AUX", "TEMP", "output"), (0, 1, "GND", "GND"), (0, 2, "X1", "A"), (0, 3, "X2", "B"))
+    near = cap("C1", (18.5, 20), "+3V3", "GND")
+    on = lambda *more, u=adc: decap_on(make(tmp_path, C4, SOLID, [u, near, *more]), Setup(roles=P), "AUX")  # noqa: E731
+    assert not on(probe)
+    assert on(res("R7", (45, 20), "+12V", "AUX", "10"), cap("C5", (55, 30), "AUX", "GND"))  # fed from a supply, with a capacitor
+    assert on(part("U5", (45, 20), (0, 0, "AUX", "VOUT", "power_out"), (0, 1, "GND", "GND")))  # a regulator feeds it
+    assert on(probe, u=chip(VSS, ("AUX", "VIN", "input"), ("DAT", "SDATA", "output")))  # its only supply
+
+
+def test_a_switch_in_a_supply_line_is_judged_at_its_better_side(tmp_path):
+    def on(a, b, *more, extra=("NC1", "", "")):
+        far = [cap("C1", (18.5, 20), a, "GND"), cap("C2", (45, 20), b, "GND"), *more]
+        return decaps_of(make(tmp_path, C4, SOLID, [chip((a, "", ""), ("GND", "", ""), extra, (b, "", "")), *far]), Setup(roles={a: "power", b: "power"}))
+    assert not on("+5V", "+5V_SW") and not on("V_IN_A", "V_IN_B")
+    assert on("+5V", "+3V3") and on("VDD", "VDD_1V8") and on("5V", "5V_3V3")  # regulators: the output needs its capacitor
+    assert on("+5V", "+5V_SW", part("U9", (30, 30), (0, 0, "SIG", "A"), (0, 1, "X", "B"), (0, 2, "Y", "C")), extra=("SIG", "", ""))  # it has a signal
+
+
+def test_the_supply_pin_is_named_where_the_order_of_the_pins_shows_it(tmp_path):
+    far = cap("C1", (45, 20), "+3V3", "GND")
+    logic = lambda gnd: chip(*[({gnd: "GND", 9: "+3V3", 14: "+3V3"}.get(i, f"S{i}"), "", "") for i in range(1, 15)])  # noqa: E731
+    f, = bare(tmp_path, logic(7), far)
+    assert "U1.14 " in f["title"] and "U1.14," in f["fix"] and "no pin names" not in f["explanation"]
+    f, = bare(tmp_path, logic(3), far)
+    assert "U1.9/14 " in f["title"] and "is not known" in f["explanation"]  # another order: both are named
+
+
+def test_a_step_up_converter_gets_an_input_capacitor(tmp_path):
+    u = chip(("SWX", "", ""), ("GND", "", ""), ("FBX", "", ""), ("+5V", "", ""), ("+5V", "", ""))
+    diode = lambda a, k: part("D1", (30, 26), (0, 0, k, "K"), (0, 2, a, "A"), value="SS34", lib="x:D_SMA")  # noqa: E731
+    far = [cap("C1", (45, 20), "+5V", "GND"), coil("L1", (28, 20), "+5V", "SWX")]
+    f, = [f for f in bare(tmp_path, u, *far, diode("SWX", "OUTX")) if "+5V" in f["nets"]]
+    assert "input capacitor for U1.4/5" in f["title"] and "data sheet" in f["fix"] and "100 nF" not in f["fix"]
+    f, = [f for f in bare(tmp_path, u, *far, diode("GND", "SWX")) if "+5V" in f["nets"]]
+    assert "decoupling cap" in f["title"]  # a diode to ground: here +5V is the output of a step-down converter
+
+
+def test_the_text_claims_no_switching_and_knows_a_via_into_the_plane(tmp_path):
+    from emc_advisor.checks import _check_decoupling
+    far = [chip(VDD, VSS, ("A1", "IN+"), ("A2", "OUT")), cap("C1", (45, 20), "+3V3", "GND")]
+    def said(name, planes, *more):
+        f, = [f for f in _check_decoupling(context(make(tmp_path, C4, planes, [*far, *more], name=name))) if f.refs[0] == "U1"]
+        assert "switching" not in f.explanation
+        return f.explanation
+    planes = {"In1.Cu": [GND], "In2.Cu": [P3]}
+    assert "through the plane" in said("via", planes, ("via", "+3V3", (19, 20))) and "long supply copper" in said("none", planes)
+
+
+def test_the_gap_is_mentioned_only_where_an_isolating_part_is_known(tmp_path):
+    def fix(value, lib):
+        iso = part("U8", (20, 23), (0, 0, "S1", "A"), (0, 1, "GND", "G1"), (0, 2, "RTN", "G2"), (0, 3, "S2", "B"), value=value, lib=lib)
+        far = [chip(("+12V", "VIN+", "power_in"), ("RTN", "VIN-", "power_in"), ("VOUT", "VOUT+", "power_out"), ("GND", "VOUT-", "power_out"), value="XC"), cap("C1", (44, 20), "+12V", "RTN")]
+        ctx = context(make(tmp_path, C4, SOLID, [iso, *far, res("R1", (50, 30), "+12V", "RTN", "1k")], name=value), Setup(roles={"RTN": "ground"}))
+        ctx.isolation.status = "likely" if value == "ISO7721" else "possible"
+        return next(f.fix for f in checks._check_decoupling(ctx) if "VIN+" in f.title)
+    assert "between +12V and RTN" in fix("ISO7721", "x:SOIC") and "own side of the gap" in fix("ISO7721", "x:SOIC")
+    assert "between +12V and RTN" in fix("XYZ1", "x:SOIC") and "own side of the gap" not in fix("XYZ1", "x:SOIC")

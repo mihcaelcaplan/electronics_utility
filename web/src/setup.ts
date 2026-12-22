@@ -278,13 +278,17 @@ export class SetupFlow {
             ${g.rows.some((x) => !x.answered) ? `<button class="btn tiny" data-confirm-group="${g.role}">Keep all ${g.rows.filter((x) => !x.answered).length} guesses</button>` : ""}</div>
           ${g.rows
             .map(
-              (x) => `<div class="rrow ${x.answered ? "done" : ""} ${x.changed ? "changed" : ""} ${x.pending ? "pending" : ""} ${x.r.net === this.focusNet ? "focus" : ""}" data-row="${esc(x.r.net)}">
+              (x) => {
+              const refused = x.pending ? undefined : a.setup.refused[x.r.net];
+              return `<div class="rrow ${x.answered ? "done" : ""} ${x.changed ? "changed" : ""} ${x.pending ? "pending" : ""} ${x.r.net === this.focusNet ? "focus" : ""}" data-row="${esc(x.r.net)}">
               <span class="tick">${x.changed ? "●" : x.answered ? "✓" : ""}</span>
               <button class="netname" data-net="${esc(x.r.net)}" title="${esc(x.r.net)}">${esc(x.r.display || shortNet(x.r.net))}</button>
               <select data-role-net="${esc(x.r.net)}">${opts(x.role)}</select>
               <span class="conf ${x.r.confidence < 0.6 ? "low" : ""}">${x.r.source === "user" ? "you" : Math.round(x.r.confidence * 100) + "%"}</span>
-              <div class="why muted small">${x.changed ? `guess was ${esc(ROLE_LABEL[x.guess])} · ` : ""}${esc(x.r.reason)}${x.r.io_connectors.length ? ` · reaches ${esc(x.r.io_connectors.join(", "))}` : ""}</div>
-            </div>`,
+              <div class="why muted small">${x.changed ? `guess was ${esc(ROLE_LABEL[x.guess])} · ` : ""}${esc(refused ? (a.setup.guesses[x.r.net]?.reason ?? "") : x.r.reason)}${x.r.io_connectors.length ? ` · reaches ${esc(x.r.io_connectors.join(", "))}` : ""}</div>
+              ${refused ? `<div class="refused small">You said ${esc(ROLE_LABEL[refused.role as keyof typeof ROLE_LABEL] ?? refused.role)}, which is not used: ${esc(refused.why)}.</div>` : ""}
+            </div>`;
+              },
             )
             .join("")}
         </div>`,

@@ -8,9 +8,10 @@ from pathlib import Path
 
 import pytest
 
+from emc_advisor.barrier import find_gap
 from emc_advisor.board import load_board, net_bridges, parse_ohms
 from emc_advisor.roles import (AGGRESSOR_WEIGHT, FAST_ROLES, PLANE_GAP_ROLES, _netclass_role, connector_candidates, infer_roles, is_connector, is_crystal,
-                               is_ic, isolation_domains, reference_nets)
+                               is_ic, reference_nets)
 
 
 def board_of(tmp_path: Path, parts: list[tuple], classes: dict | None = None):
@@ -383,7 +384,7 @@ def test_isolation_with_a_known_part(tmp_path):
     parts = isolated([("U3", "ISO6721", [("VCC1", "+3V3"), ("GND1", "GND"), ("INA", "/TXR"), ("VCC2", "+5V_ISO"), ("GND2", "GND_ISO"), ("OUTA", "/TX_ISO")]),
                       two("C1", "GND", "GND_ISO", "1nF"), two("R1", "GND", "GND_ISO", "1M")])
     b = board_of(tmp_path, parts)
-    iso = isolation_domains(b, infer_roles(b))
+    iso = find_gap(b, infer_roles(b))
     assert iso.status == "likely" and sorted(iso.returns) == [["GND"], ["GND_ISO"]]
     assert {(s.ref, s.kind) for s in iso.straddlers} == {("U3", "digital isolator"), ("C1", "capacitor")}
     assert iso.domain_of("/TX") == iso.domain_of("GND") != iso.domain_of("/TX_ISO")
@@ -393,7 +394,7 @@ def test_isolation_with_a_known_part(tmp_path):
 def test_unknown_part_across_two_grounds_is_only_possible(tmp_path):
     dcdc = [("U4", "XYZ-0505", [("", "+3V3"), ("", "GND"), ("", "+5V_ISO"), ("", "GND_ISO")])]
     b = board_of(tmp_path, isolated(dcdc))
-    assert isolation_domains(b, infer_roles(b)).status == "possible"
+    assert find_gap(b, infer_roles(b)).status == "possible"
     for tie in (two("R5", "GND", "GND_ISO", "0R"), two("FB5", "GND", "GND_ISO", "600R@100MHz"), two("NT5", "GND", "GND_ISO", "NetTie")):
         b = board_of(tmp_path, isolated([*dcdc, tie]))
-        assert isolation_domains(b, infer_roles(b)).status == "none"
+        assert find_gap(b, infer_roles(b)).status == "none"

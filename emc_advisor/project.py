@@ -7,11 +7,13 @@ build whose published rules fixes must pass. The board file itself is never writ
 
 from __future__ import annotations
 
+import copy
 import json
 import os
+import re
 import tempfile
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 SIDECAR_SUFFIX = ".emc-advisor.json"
@@ -147,8 +149,145 @@ def isolation_answer(setup: Setup) -> dict | None:
 
 def says_joined(setup: Setup, returns: list[list[str]]) -> bool:
     """Did you say that just these circuits may be connected? An answer about other grounds does not count."""
-    said = isolation_answer(setup)
-    return bool(said and said.get("joined") is True and _circuits(said.get("returns")) == _circuits(returns))
+    return any(_circuits(one.get("returns")) == _circuits(returns) for one in _joined(setup))
+
+
+def _joined(setup: Setup) -> list[dict]:
+    """Your answers that circuits may be connected."""
+    said = (e.get("set") for e in setup.asked.values())
+    return [s["isolation"] for s in said if isinstance(s, dict) and isinstance(s.get("isolation"), dict) and s["isolation"].get("joined") is True]
+
+
+def _known_between(iso, a: int, b: int) -> dict | None:
+    """The entry of ``iso.known`` for a part made to separate these two circuits."""
+    for k in getattr(iso, "known", ()):
+        x, y = (set(g) for g in k["domains"])
+        if a in x and b in y or b in x and a in y:
+            return k
+    return None
+
+
+def settle(ctx, setup: Setup) -> None:
+    """Take your answers about circuits, grounds and connectors into the context. An answer may take a finding away or make a
+    fix stricter; it never unlocks a fix that the board file itself speaks against. "They may be connected" joins two circuits
+    only where nothing but the wiring hinted at a gap. With a part between them that is made to separate circuits they stay
+    apart for every fix, and ``ctx.isolation.overruled`` says so."""
+    iso, said = ctx.isolation, answered_facts(setup)
+    group, against = list(range(len(iso.domains))), []
+    for one in _joined(setup):
+        ends = [{iso.domain_of(n) for n in r} - {None} for r in _circuits(one.get("returns"))]
+        if len(ends) < 2 or not all(ends):
+            continue  # the circuits have changed since: the answer was about others
+        for i, x in enumerate(ends):
+            for y in ends[i + 1:]:
+                for a, b in ((a, b) for a in x for b in y if a != b):
+                    if k := _known_between(iso, a, b):
+                        k["joined"] = True
+                        against += k["parts"][:1]
+                    elif not any(_known_between(iso, c, d) for c in range(len(group)) if group[c] == group[a] for d in range(len(group)) if group[d] == group[b]):
+                        group = [group[a] if g == group[b] else g for g in group]
+    keep = sorted(set(group))
+    if len(group) and len(keep) < 2:
+        iso = type(iso)()
+    elif len(keep) < len(group):
+        iso = copy.copy(iso)
+        at = lambda ds: tuple(sorted({keep.index(group[d]) for d in ds}))  # noqa: E731
+        iso.domains = [set().union(*(d for d, g in zip(ctx.isolation.domains, group) if g == k)) for k in keep]
+        iso.returns = [sorted({n for r, g in zip(ctx.isolation.returns, group) if g == k for n in r})[:3] for k in keep]
+        iso.straddlers = [replace(x, domains=at(x.domains)) for x in iso.straddlers if len(at(x.domains)) > 1]
+        if getattr(iso, "known", None):
+            iso.known = [{**k, "domains": [list(at(g)) for g in k["domains"]]} for k in iso.known]
+    if against:
+        parts = " and ".join(dict.fromkeys(against))
+        iso.overruled = (f"You said these circuits may be connected. {parts} {'are parts' if ' and ' in parts else 'is a part'} made to separate circuits, "
+                         "so the tool still adds nothing across or near the gap")
+    ctx.isolation = iso
+    ctx.joined_grounds = {g for g in said["joined"] if not iso.crosses(g) and not no_joint(ctx.board, g)}
+    ctx.apart_grounds, ctx.loads = said["apart"], said["loads"]
+
+
+JOINT_OHM = 10.0  # own choice, as for circuits: up to here a resistor joins two grounds; one of 10 M only bleeds charge
+
+
+def no_joint(board, nets) -> str:
+    """Why these nets cannot be one ground, or "": the board file shows no direct joint between them. A capacitor or a
+    large resistor between two grounds is there because they are apart."""
+    from .board import net_bridges, not_fitted, parse_ohms
+    from .roles import part_kind
+
+    nets = sorted(nets)
+    group = {n: n for n in nets}
+
+    def join(ns):
+        ns = [n for n in ns if n in group]
+        for n in ns[1:]:
+            old, new = group[n], group[ns[0]]
+            for k in group:
+                group[k] = new if group[k] == old else group[k]
+
+    for b in net_bridges(board):
+        join(b.nets)
+    for fp in board.footprints:
+        ends, kind = sorted({p.net for p in fp.pads if p.net in group}), part_kind(fp)
+        if len(ends) == 2 and not not_fitted(fp) and (kind in ("L", "FB") or kind == "R" and (ohm := parse_ohms(fp.value)) is not None and ohm <= JOINT_OHM):
+            join(ends)
+    if len(set(group.values())) < 2:
+        return ""
+    names = " and ".join(n.rsplit("/", 1)[-1] for n in nets)
+    return f"the board file joins {names} nowhere. If they are one ground, join them in the schematic first. Until then the tool adds nothing between them"
+
+
+SUPPLY_PIN = re.compile(r"^(?:[A-Z]{0,4}V(?:DD|CC|IN|BAT|BUS|SYS)\w*|VS|VM\d?|V\+|IOVDD\w*)$", re.I)
+GROUND_PIN = re.compile(r"^(?:[A-Z]{0,2}GND\w*|GROUND|VSS\w*|EP|EPAD)$", re.I)
+RAIL_PINS = 3  # own choice: a net on this many supply (or ground) pins of chips is that supply (or ground)
+
+
+_VALVE_END = re.compile(r"^(?:D|DRAIN|S|SOURCE|C|COLLECTOR|E|EMITTER)\d*$", re.I)
+
+
+def _switched(pads, fps: dict, part_kind, role: str) -> tuple[str, str] | None:
+    """(transistor, winding or inductor) where a net joins a transistor's main current to a coil. A radio stage has a choke
+    too, so with an inductor "radio" stays possible; with a transformer it does not."""
+    ends = [p for p in pads if p.footprint in fps]
+    valve = next((p.footprint for p in ends if part_kind(fps[p.footprint]) == "Q" and _VALVE_END.match(p.pinfunction or "")), None)
+    coil = next((p.footprint for p in ends if part_kind(fps[p.footprint]) in (("T",) if role == "rf" else ("T", "L"))), None)
+    return (valve, coil) if valve and coil else None
+
+
+def refused_roles(board, user: dict[str, str]) -> dict[str, str]:
+    """{net: why the board file rules out what you said it is}. Only what the pins leave no doubt about."""
+    from .roles import _usb_pin, is_connector, is_ic, part_kind, part_words
+
+    fps, out = {fp.ref: fp for fp in board.footprints}, {}
+    chips, plugs = {r for r, fp in fps.items() if is_ic(fp)}, {r: {*part_words(fp.value), *part_words(fp.lib_id)} for r, fp in fps.items() if is_connector(fp)}
+    usb, audio = {r: fps[r] for r, words in plugs.items() if "usb" in words}, {r for r, words in plugs.items() if words & {"audio", "trs", "trrs", "xlr"}}
+    pads: dict[str, list] = {n: [] for n in user}
+    for p in board.pads:
+        if p.net in pads:
+            pads[p.net].append(p)
+    pin = lambda p: re.sub(r"~\{([^}]*)\}", r"\1", p.pinfunction or "")  # noqa: E731
+    listed = lambda ps: ", ".join(f"{p.footprint}.{pin(p) or p.number}" for p in ps[:3])  # noqa: E731
+    for net, role in user.items():
+        on = [p for p in pads[net] if p.footprint in chips]
+        ground = {(p.footprint, p.number): p for p in on if GROUND_PIN.match(pin(p))}
+        supply = {(p.footprint, p.number): p for p in on if (p.footprint, p.number) not in ground and (p.pintype == "power_in" or SUPPLY_PIN.match(pin(p)))}
+        name = net.rsplit("/", 1)[-1]
+        feeds = RAIL_PINS if role == "switch_node" else 2  # the high side of a gate driver has supply pins that swing with the switch node
+        if len(supply) >= feeds and len(supply) > len(ground) and role != "power":
+            out[net] = f"{name} feeds {len(supply)} supply pins ({listed(list(supply.values()))}), so it is a supply"
+        elif len(ground) >= RAIL_PINS and len(ground) > len(supply) and role != "ground":
+            out[net] = f"{name} is on {len(ground)} ground pins ({listed(list(ground.values()))}), so it is a ground"
+        elif role != "fast_digital" and _usb_pin([p for p in pads[net] if p.footprint in usb], usb):
+            out[net] = f"{name} is a data line of the USB connector {next(p.footprint for p in pads[net] if p.footprint in usb)}, so the advice for USB lines stays"
+        elif role not in ("switch_node", "power", "ground") and (coil := _switched(pads[net], fps, part_kind, role)):
+            out[net] = f"{name} joins the transistor {coil[0]} to {coil[1]}, so it carries switched current and is no signal"
+        elif role in ("clock", "fast_digital", "rf") and (jack := next((p.footprint for p in pads[net] if p.footprint in audio), None)):
+            out[net] = f"{name} is on the audio jack {jack}, so it is an audio line"
+        elif role in ("switch_node", "gate_drive") and pads[net] and all(p.footprint not in fps or p.footprint in plugs or part_kind(fps[p.footprint]) in ("R", "C", "FB", "TP") for p in pads[net]):
+            out[net] = f"nothing on {name} can switch it: only connectors, resistors and capacitors are on it"
+        elif role == "ground" and supply and not ground:
+            out[net] = f"{name} is on the supply pin {listed(list(supply.values()))}, so it is not a ground"
+    return out
 
 
 def answered_facts(setup: Setup) -> dict:
