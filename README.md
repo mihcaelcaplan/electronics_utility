@@ -1,6 +1,8 @@
 # EMC routing advisor
 
-A local web view that opens a KiCad board and shows a short, ranked list of EMC layout problems on the board itself. It runs only on this Mac and binds to `127.0.0.1`; design files never leave the machine.
+A local web view that opens a KiCad board and shows a short, ranked list of EMC layout problems on the board itself. It runs only on this Mac and binds to `127.0.0.1`; design files never leave the machine. The one exception to know about: if you connect an agent (below), the text its tools return, exact coordinates and net names included, goes to that agent's model provider.
+
+> **Not a safety check.** The tool does not check creepage or clearance between mains or high voltage and the parts people can touch, and it does not reliably notice when two circuits must stay isolated. In our own tests it missed an isolation gap of 0.5 mm on a mains flyback board and suggested ground vias in that copper. On boards with mains, high voltage or an isolation barrier, check the spacing yourself against the standard that applies, and accept no fix near the barrier without doing so.
 
 It reviews a board, lets you correct what it assumed, and offers fixes. Reviewing never touches the board. Only applying a batch writes to it, and only additively, with a restore point.
 
@@ -18,7 +20,7 @@ Then open http://127.0.0.1:8765. A text report without the web view:
 .venv/bin/python -m emc_advisor report path/to/your/board --all
 ```
 
-For frontend work, run `npm run dev` in `web/` (Vite on :5173, which proxies `/api` to :8765).
+For frontend work, run `npm run dev` in `web/` (Vite on :5173, which proxies `/api` to :8765). The server answers only as `127.0.0.1`, `localhost` or `[::1]` on its own port, and refuses changes asked for by any other web page. Scripts that send no `Origin` work as they are.
 
 ## What it does
 
@@ -43,20 +45,29 @@ For frontend work, run `npm run dev` in `web/` (Vite on :5173, which proxies `/a
 - **Staying in sync.** The page checks the file every 2 s. When KiCad saves, it re-analyses automatically, or flags the change if "auto" is off. Unsaved edits in KiCad are not visible. The pill at the top is green only while the server confirms that the page matches the file. It says so when the file has changed, when it cannot be read (what you see is then the last version that could), and when the server does not answer.
 - **Queued moves survive a save.** Each one is checked against the new board. If its trace, via or pour is still as it was, the move is kept and goes through KiCad's DRC again; otherwise it is dropped, and a notice names it and says why. Queued moves are kept in the server's memory: restarting it loses them.
 - **Two windows.** The server has one board open at a time. If another window opens a different board, this one stops and asks which board to show. Moves and skips wait for their board.
-- **Show in KiCad.** Selects the finding's items in the running PCB editor over the IPC API (kicad-python). This needs Preferences › Plugins › *Enable KiCad API* and the same board open. Selecting and zooming were confirmed on KiCad 9.0.1. That version has no lookup-by-id call, so the advisor lists the board's items and matches their ids instead (about 0.6 s on a 4-layer test board).
+- **Show in KiCad.** Selects the finding's items in the running PCB editor over the IPC API (kicad-python). This needs Preferences › Plugins › *Enable KiCad API* and the same board open. Selecting and zooming were confirmed on KiCad 9.0.1. That version has no lookup-by-id call, so the advisor lists the board's items and matches their ids instead (about 0.6 s on a mid-size board).
+
+## Questions
+
+At most three questions stand above the findings, or on the finding they are about (the loop question). Each says what depends on it, and always takes "Not sure". They are looked for in the background after each analysis (up to 15 s), and nothing waits for them except a fix that would be wrong without the answer: that fix names its question. After an answer the page says what changed; every answer can be taken back under "Your answers". Answers are in `<board>.emc-advisor.json` (`asked`). The agent's tools cannot answer. While a question is shown, the warning or guess it is about is not repeated above it; after "Not sure" the warning is back. The search stops as soon as the board is saved again.
+
+## Claude on the page
+
+An agent connected over MCP can show things here: a finding, loop, part, net, point or area, layers, the drawn fix, what the last save changed. The view goes there by itself, with a line that says what and why, and **Back** returns to the view you had. It never does while you are busy (moved, zoomed, clicked or typed in the last 4 seconds, or a move, the loop screen, setup, the batch or a dialog is open): then only the line with **Show** appears. **Follow Claude** at the top turns the following off. For 1.2 seconds after the view moved by itself, shortcuts and clicks in the panel do nothing, so a key meant for one finding never lands on another. With several tabs, the one you used last follows. While nobody can see the page (hidden or covered), the newest command waits up to 10 minutes and is shown when the page is back in view. All of it is showing only: nothing is accepted, answered, moved or written.
 
 ## Hot loops
 
-The **Hot loops** line above the findings (`l`) lists the loop of every power stage the advisor recognises, the small ones too. What needs you comes first: a loop that changed since your answer, one the tool is unsure about, a part whose loop it cannot tell, then the rest.
+The **Hot loops** line above the findings (`l`) lists the loop of every power stage the advisor recognises, the small ones too. What needs you comes first: a loop that changed since your answer, one the tool is unsure about, one over the limit, then the rest. Switching parts whose loop the tool cannot tell are counted at the top, because the list does not cover them: draw their loop, or say that they have none.
 
 - **Confirm** (`Enter`) says that the drawn path is the one the switched current takes. It says nothing about whether the loop is small enough. The next loop opens by itself; the findings are worked out again in the background, once for several answers.
 - **Correct** it: click a step, on the board or in the panel, then one of the offered parts, any pad, or type a pad (`C12.1`). Where the tool sees a second reading of the whole loop, it is a button beside Confirm. A change is measured at once and saved only when you say so.
 - **Draw** it (`d`): click the pads in order. A pad that does not join is refused with the reason. `u` undoes the last pad, `Esc` leaves without saving.
 - **Not a hot loop** (`x`) sets it aside, where you can bring it back.
+- **Its length is fine, leave it**: nothing is asked about the loop, and it leaves the main list, until it is more than 0.5 mm longer. This is not a check result.
 - On the board: the path is solid blue, its ground return dashed violet, the same loop through the next larger capacitor dotted white. If no capacitor is near, the way to the nearest is drawn as a gap.
-- **Try a move** (`m`): drag a part, or use the arrow keys (0.1 mm, `Shift` 0.5 mm) and `r` to turn it. Path length follows at once; area, overlaps and the choice of capacitor when the server has answered. Nothing is written. `n` keeps the result as a line of text on the loop.
+- **Try a move** (`m`): drag a part, or use the arrow keys (0.1 mm, `Shift` 0.5 mm) and `r` to turn it. Path length follows at once; area, overlaps the choice of capacitor, and whether the loop got smaller, larger or mixed (one number up, the other down) when the server has answered. Nothing is written. `n` keeps the result as a line of text on the loop.
 
-Lengths and areas are of straight lines between pad centres. A path that crosses itself has a small area for its length, and the table says so.
+Lengths and areas are of straight lines between pad centres. For a path that crosses itself the area is that of its outer outline, and the table says so.
 
 Your answers are in `<board>.emc-advisor.json` (`loops`, `loop_notes`, `loops_left`). If a part of a confirmed loop is moved to another net, marked as not fitted or removed, the loop asks for another look.
 
@@ -84,10 +95,13 @@ Four kinds of fix are offered (more in the next section); the first is **ground 
 
   It uses the board's own usual ground via size, falling back to a smaller size the board already uses. Clearances come from the `.kicad_pro` design rules, never below 0.2 mm. With a fab picked, each limit is the stricter of the project's and the fab's.
 - **The rules as the gate.** In the background, every proposal is written into a temporary copy of the board and run through `kicad-cli pcb drc` with the project's rules, and, with a fab picked, against that fab's published rules (see "Fab rules"). A proposal that breaks one is moved to its next-best spot, or dropped; the card can list what the earlier spots broke. A fix can only be accepted once it has passed everything it was held against.
+  - **Passed means passed together.** All the fixes on offer are checked on one board. When one is replaced, dragged, taken back from a waiver or gets another variant, they are all checked again, since a new via can break a rule only next to a fix that had passed. After four rounds in which something breaks a rule, what still fails is set aside and the rest is checked without it. A variant that is not chosen has not been checked; choosing it starts its check.
+  - **Nothing is blamed from afar.** KiCad's new error may name none of the new copper: a pad loses a spoke because a via joined up the pour around it. The addition within 3 mm of it is replaced. If there is none, or the same error comes back, parts of the set are tried until the cause is found (at most 30 more KiCad runs per check). If the replacement causes the same error again, the piece of copper it sat in is left alone (or 1.5 mm around it); when no spot is left, that one via is left out, the fix says so, and the rest is checked together. If the runs are used up, nothing is passed.
+  - **Stop** beside the check line ends KiCad's run, also while a batch is being checked before it is written (nothing is written then). The line shows the time so far and roughly how long it takes. A save, another fab or another board ends a running check by itself. So does closing the advisor (Ctrl+C, SIGTERM, a closed terminal tab). After a crash, the next start ends the KiCad checks that were left behind, and only those.
 - **"Could not be checked" is not a pass.** It has its own look (dashed), says why, and offers *Check again*. Such a fix cannot be accepted, and such a move keeps the batch from being written. It happens when:
-  - a custom rule of the project cannot be relied on: KiCad drops it or never applies it, without a word, if it names a property, function or layer that does not exist. The rule is named. One bad rule is enough, because nobody can tell what it was meant to catch;
+  - a custom rule of the project cannot be relied on: KiCad drops it or never applies it, without a word, if it names a property, function or layer that does not exist, or has no constraint, or a clearance without a `min`. The rule is named. One bad rule is enough, because nobody can tell what it was meant to catch;
   - the board already breaks a rule in so many places that KiCad stops listing them (199 of a kind, 499 for clearance), so a new one could go unseen;
-  - KiCad is missing, too old for the file, or did not finish.
+  - KiCad is missing, too old for the file, crashed, or did not finish: you stopped it, or it reached its time limit (10 minutes for a small board, up to 2 hours for a very large one). Most boards take under 20 s; some take KiCad minutes, and the file does not tell which.
 - **What else it sees.** An old violation that a move or a pour cut makes worse counts as new. A pour's distance to the board edge is measured here, because KiCad 9.0.1 does not check it. An edge rule with a condition is held against every pour, whatever the condition says.
 - **Decide.**
   - **Accept** (`a`) adds the fix to the batch; accepted vias stay drawn on the board.
@@ -108,7 +122,7 @@ Four kinds of fix are offered (more in the next section); the first is **ground 
 | Fix | Check | What it does |
 |---|---|---|
 | I/O ground vias | 7, TVS/ESD part with a far ground | a GND via within 1 mm of each protection ground pad, with a short track when no pour joins them |
-| Ground stitching | 8, overlapping GND pours with no via nearby | up to 80 vias, placed greedily where the overlap is farthest from one (5 mm target) |
+| Ground stitching | 8, overlapping GND pours with no via nearby | up to 80 vias, placed greedily where the overlap is farthest from one (5 mm target). Other nets' pours are not cut for it. If no via fits near the farthest spot that way, the vias that mend the most ground beyond 5 mm instead: at least 5 mm² each, and together at least 25 mm² and 5 % of it (our own choice). Places that stay blocked are listed with what is in the way (`preview.unplaced`, or `extra.blocked` without a fix); `only_pours` marks those where a via is possible if you let the pour give way |
 | Switch-node trim | 5, oversized switch-node copper | pulls the pour in toward the copper that joins its pads; pick **Narrowest** or **Halfway** with `v` |
 
 The rule for every fix: no change of topology. Vias and short ground tracks are added; a zone may shrink, but never so that a pad or via of its net loses copper, and only if it stays one piece. Previews show added copper in green and removed copper hatched red; a zone whose outline changes gets its new outline in green too. Where a pour only makes room for a new via, its outline stays, and KiCad cuts it the same way at the next refill. Mounting holes (NPTH) count as holes for clearance.
@@ -145,6 +159,43 @@ The pill at the top right shows what KiCad has open. Click it to bring this boar
 - **Open in a separate window** opens the board in a standalone PCB editor instead.
 
 **Show in KiCad** on a finding selects and zooms to its items in the open editor.
+
+## Tools for an agent (MCP)
+
+`emc_advisor mcp` gives an agent, such as Claude, a few tools on top of the running advisor. It sees the board you have open, names the few concerns that matter, and within about 2 s of a save gets the edits you made, item by item, if they are significant.
+
+**What leaves this Mac:** the board file does not, but **everything these tools return goes to the agent's model provider: the exact coordinates of the traces, vias and parts you edit, net names, part names and values, and measurements.** Over a session that can add up to a good part of the layout. Don't connect an agent to a board that must stay private.
+
+```bash
+.venv/bin/pip install -e '.[mcp]'
+# Claude Code, for the folder you are in only; "claude mcp remove --scope local emc-advisor" takes it away again
+claude mcp add --scope local emc-advisor -- "$PWD/.venv/bin/python" -m emc_advisor mcp
+```
+
+The desktop app's chat reads `claude_desktop_config.json` (Settings > Developer), which its Code tab loads too:
+
+```json
+{"mcpServers": {"emc-advisor": {"command": "/full/path/to/this/folder/.venv/bin/python", "args": ["-m", "emc_advisor", "mcp"]}}}
+```
+
+| Tool | What it does |
+|---|---|
+| `session` | Says what is loaded (KiCad, its open board, the file, zone fills, queue, custom rules, fab) and gives a short map of the board. Attaches to the advisor on port 8765 (or `EMC_ADVISOR_URL`) and its board. Never restarts one that runs; if none does, starts one that keeps running after the agent has gone. Asks before it changes the board in the advisor |
+| `concerns` | The main list, the notes or the loops, always with what was not checked |
+| `detail` | One finding, loop or block in full (`b:3`), or what is on the board: `net:NAME`, `part:REF`, `at:X,Y,RADIUS`, `area:LAYER,X0,Y0,X1,Y1` |
+| `wait_for_changes` | Waits for the next significant save, or a change of what KiCad has open. While it waits, the agent cannot hear you, so at most 50 s; in Claude Code the agent runs the `wait command` from `session` in the background instead |
+| `reanalyse` | `diff` (every edit since the last full answer), `local` (the quick checks, provisional) or `full` |
+| `point` | Shows one line on the page, "Agent points at ...", and leaves the view alone |
+| `view` | Takes you to a finding, part, net, point or area, on the page or in KiCad; sets layers; shows before and after on the page; puts your view back (in KiCad not the zoom). Changes no board, and does nothing in KiCad while you route or drag. Says whether it was really shown |
+| `kicad` | Only when you asked for it or said yes: opens the advisor's board in KiCad, saves it there, refills the zones and saves, or reloads it from the disk. Switching boards and reloading say first what would happen and which unsaved edits would be lost, or that this cannot be told; they act only on a second call. Nothing happens while a tool is active in KiCad |
+
+- **Saving is the trigger.** The first answer comes from the file itself: which segments, vias, parts, zones and settings were added, removed or changed, old -> new, grouped by part, net and place. It is marked provisional. The full analysis takes longer (about 10 s on a 3 MB board); what it adds comes later for the same block, only if it matters.
+- Small edits are counted and add up. An undone edit is reported once as undone. Unsaved edits are not seen.
+- What KiCad rewrites without an edit is left out: ids, order, number formats. Refilled zones are only counted.
+- **Outdated fills:** the edits are sent, plane results are held until you refill (B) and save.
+- While an agent waits, it has new saves analysed even if the page's "auto" is off. A full analysis stops when you save again, and starts over on the newer file.
+- No tool can accept, waive or confirm anything, or write to a board. Names from the board file are cut, quoted and marked as data, since anyone can write a board file.
+- None of it is a sign that a board passes EMC tests, least of all an empty answer.
 
 ## Moves
 
@@ -184,19 +235,28 @@ Some fixes are a new path, not a small push; for slots and reference-plane probl
 | `emc_advisor/findings.py` | Finding model, shared geometry context, ranking |
 | `emc_advisor/checks.py` | The eight checks, with thresholds and their sources at the top |
 | `emc_advisor/loops.py` | Hot loops: recognised, checked against your answers, measured, with parts moved |
+| `emc_advisor/questions.py`, `asking.py` | Which open questions would change the main list, and what an answer did; the background search and the text for the page |
 | `emc_advisor/analysis.py` | One full run, packaged for the web view |
-| `emc_advisor/server.py` | FastAPI: `/api/open`, `/api/analysis`, `/api/board`, `/api/status`, `/api/planes/pieces`, `/api/setup`, `/api/check/retry`, `/api/loops*`, `/api/decide`, `/api/batch/*`, `/api/kicad/*` |
+| `emc_advisor/server.py` | FastAPI: `/api/open`, `/api/analysis`, `/api/board`, `/api/status`, `/api/planes/pieces`, `/api/setup`, `/api/check/retry`, `/api/check/cancel`, `/api/loops*`, `/api/questions/*`, `/api/decide`, `/api/batch/*`, `/api/kicad/*` |
+| `emc_advisor/feed.py` | What changed since an agent last looked, in blocks: `/api/feed`, `/api/feed/local`, `/api/pointer` |
+| `emc_advisor/items.py`, `pace.py` | The edits of a saved file item by item; how a full analysis gives way to a newer save |
+| `emc_advisor/view.py` | Showing things for an agent, on the page and in KiCad |
+| `emc_advisor/act.py` | Save and reload in KiCad for an agent; a reload names the unsaved edits first |
+| `emc_advisor/orient.py`, `facts.py` | The board map and what is loaded, for `session`; where an edit belongs, and looking things up |
+| `emc_advisor/mcp.py`, `quoting.py` | The agent's tools over stdio, and how names from a board file are quoted |
 | `emc_advisor/kicad_bridge.py` | KiCad IPC: what is open, select and zoom, save and reload |
 | `emc_advisor/project.py` | Sidecar setup file: load, patch, atomic save |
 | `emc_advisor/presets.py` | Fab stackup presets, each with its source URL |
 | `emc_advisor/fixes.py` | Fix planners (return vias, I/O ground, stitching, switch-node trim): legal-region geometry, board design rules |
 | `emc_advisor/moves.py` | Release 5: picking, trace moves with jogs, plane pull-backs |
 | `emc_advisor/drc.py` | `kicad-cli pcb drc` on a temporary copy; verdict per via, track, zone edit or move, against a baseline |
+| `emc_advisor/kicad_run.py` | Running `kicad-cli`: time limits by board size, progress, stopping it with its children |
 | `emc_advisor/project_rules.py` | Proof that KiCad loaded every custom rule of the project; the project's own edge limits |
 | `emc_advisor/fab_rules.py`, `emc_advisor/fab/` | A fab's published limits, held against a fix, a move or the whole board |
 | `emc_advisor/writer.py` | Text edits by uuid (insert, remove, zone reshape, segment edit), restore points, KiCad lock check |
+| `emc_advisor/view.py`, `web/src/cowork.ts` | What an agent shows on the page or in KiCad; the page's side of it: when to follow, how to come back |
 | `web/` | Vite + TypeScript, Canvas2D renderer, no framework |
-| `tests/` | Synthetic-board unit tests; `test_server_state.py` covers saves, windows and writes, `test_drc_gate.py` and `test_fab_rules.py` run the real `kicad-cli` (`.venv/bin/python -m pytest`) |
+| `tests/` | Synthetic-board unit tests; `test_server_state.py` covers saves, windows and writes, `test_check_loop.py` what may count as passed, `test_drc_gate.py` and `test_fab_rules.py` run the real `kicad-cli` (`.venv/bin/python -m pytest`) |
 
 ## Known limits
 
@@ -213,6 +273,6 @@ Some fixes are a new path, not a small push; for slots and reference-plane probl
 
 ## State of the tool
 
-Early and under test. It has been tried on public KiCad boards, and its findings are heuristics: a short list, or an empty one, is not an approval. In particular, hot-loop recognition still misses many switching loops on boards it has not seen before, so check the power stages yourself. Apply changes to a copy of your board first.
+Early and under test. It has been tried on public KiCad boards, and its findings are heuristics: a short list, or an empty one, is not an approval. On 30 public boards it had not seen before, three reviewers judged 44 of 85 main findings worth acting on, 24 true but minor and 17 wrong; 6 came with advice that would have done harm. It found 49 of 83 switching loops. So check every suggestion, and the power stages, yourself. Apply changes to a copy of your board first.
 
 No licence has been chosen yet.
