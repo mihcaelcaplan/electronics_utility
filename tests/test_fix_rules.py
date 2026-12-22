@@ -164,7 +164,81 @@ def test_a_new_error_that_names_nothing_added_is_held_against_the_nearest(monkey
     a, b = (("unconnected_items", "error", [("Pad 1 [X] of R1", x, 1), ("Pad 2 [X] of R2", 5, 5)]) for x in (1, 2))
     rename = lambda v: (v[0], v[1], [("Pad 9 [X] of R9", 3, 3)])  # noqa: E731
     assert judge([a], rename(b)) == [True] * 3
-    assert judge([a], a, rename(b)).count(False) == 1
+    monkeypatch.setattr(drc, "baseline", lambda *_: _report(a)["violations"])
+    loose: list = []
+    drc._judge(_report(a, rename(b)), None, vias, [], [], [], {}, None, orphans=loose)
+    assert len(loose) == 1  # and nothing is near it: its cause is searched for
+    with pytest.raises(drc.DrcUnavailable):  # who does not ask for those gets no verdict
+        drc._judge(_report(a, rename(b)), None, vias, [], [], [], {}, None)
+
+
+@pytest.fixture()
+def lost_spoke(write, monkeypatch):
+    """A KiCad whose pad at (10, 10) loses a spoke whenever ``world.when(vias on the board)`` says so. It names no via."""
+    from types import SimpleNamespace
+
+    w = SimpleNamespace(vias=[gnd(14 + 0.4 * k, 4) for k in range(40)], runs=[], when=lambda have: False)
+    starved = _report(("starved_thermal", "error", [("Zone [GND] on F.Cu", 40, 40), ("PTH pad 2 [GND] of C2", 10, 10)]))
+
+    def kicad_here(path, text, build=None, allow_cut=False):
+        have = [k for k, v in enumerate(w.vias) if v.uuid in text]
+        w.runs.append(have)
+        return starved if w.when(have) else _report()
+
+    monkeypatch.setattr(drc, "_copy_and_run", kicad_here)
+    monkeypatch.setattr(drc, "baseline", lambda *_: [])
+    p = write()
+    w.check = lambda **k: drc.verify(p, w.vias, **k)
+    w.blamed = lambda r: [k for k, v in enumerate(w.vias) if not r[v.key]["ok"]]
+    return w
+
+
+@pytest.mark.parametrize("cause, when", [([23], lambda h: 23 in h), ([31], lambda h: {7, 31} <= set(h)), ([5, 30], lambda h: 5 in h or 30 in h)])
+def test_the_cause_of_an_error_far_from_every_change_is_found(lost_spoke, cause, when):
+    lost_spoke.when = when
+    r = lost_spoke.check()
+    assert lost_spoke.blamed(r) == cause and len(lost_spoke.runs) <= 1 + 8 * len(cause)
+    assert not when([k for k in range(40) if k not in cause])  # what is left is free of it
+
+
+def test_the_same_error_after_a_replacement_costs_two_runs_and_keeps_the_place_clear(lost_spoke):
+    lost_spoke.when = lambda h: 23 in h
+    r = lost_spoke.check()
+    (what, spot), = r[lost_spoke.vias[23].key]["caused"]
+    assert spot == lost_spoke.vias[23].at and "avoid" not in r[lost_spoke.vias[23].key]
+    lost_spoke.runs.clear()
+    r = lost_spoke.check(again={what: [spot]})
+    assert lost_spoke.blamed(r) == [23] and len(lost_spoke.runs) == 3 and r[lost_spoke.vias[23].key]["avoid"][:2] == spot
+
+
+def test_a_cause_that_is_not_found_in_time_is_no_verdict(lost_spoke):
+    from emc_advisor import kicad_run
+
+    lost_spoke.when = lambda h: 23 in h
+    with kicad_run.Run() as run:
+        run.spare = 3
+        with pytest.raises(drc.DrcUnavailable, match="cause was not found.*Nothing is marked as passed"):
+            lost_spoke.check()
+    assert len(lost_spoke.runs) == 4
+
+
+def test_a_near_change_is_replaced_first_and_not_blamed_twice(lost_spoke):
+    lost_spoke.vias[0] = gnd(12, 10)
+    lost_spoke.when = lambda h: 23 in h
+    r = lost_spoke.check()
+    assert lost_spoke.blamed(r) == [0] and len(lost_spoke.runs) == 1
+    what, = r[lost_spoke.vias[0].key]["guessed"]
+    assert lost_spoke.blamed(lost_spoke.check(again={what: []})) == [23]
+
+
+def test_a_place_to_keep_clear_rejects_every_via_there():
+    from emc_advisor.fixes import Rejected
+
+    r = Rejected({"k"}, [(10, 10, 1.5)])
+    for s in (r, r | {"x"}):
+        assert "k" in s and gnd(10.9, 10.9).key in s and gnd(11.2, 11.2).key not in s and gnd(-10, 10).key not in s
+        assert NewTrack((10, 10), (11, 10), 0.3, "F.Cu", "GND").key not in s and "zone:u:F.Cu:abc" not in s
+    assert "x" in (r | {"x"})
 
 
 @cli

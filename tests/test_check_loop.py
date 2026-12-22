@@ -224,17 +224,52 @@ def test_a_fix_that_comes_out_of_a_waiver_is_checked_with_the_rest(tmp_path, mon
     assert passed(a) == {"a0", "b1", "c0"}
 
 
+def test_a_pass_of_two_halves_is_no_pass_of_the_whole():
+    """The old fault: each item had been clean in some run, the three never together."""
+    s = server.State()
+    s.clean = [frozenset("ab"), frozenset("bc")]
+    assert s.is_clean(frozenset("ab")) and s.is_clean(frozenset("c")) and not s.is_clean(frozenset("abc"))
+
+
 def test_each_choice_of_variants_is_checked_as_it_would_be_written(tmp_path, monkeypatch, world):
     world.trims = {"a": 2, "b": 2}
     world.rules = lambda have: {"b~0"} if {"a~1", "b~0"} <= have else set()  # this mix only
     c = start(tmp_path, monkeypatch)
     a = settled(c)
-    assert passed(a) == {"a~0", "b~0", "c0"} and all(len({n[0] for n in have}) == len(have) for have, _ in world.runs)
+    assert passed(a) == {"a~0", "b~0", "c0"} and len(world.runs) == 1
+    shown = lambda a, n: [v["drc"] for f in a["findings"] if f["id"] == f"id-{n}" for v in f["preview"]["variants"]]  # noqa: E731
+    assert shown(a, "a") == shown(a, "b") == ["passed", "when_chosen"]  # nothing "pending" with no check running
+    decide(c, "a", "accept")
+    go = threading.Event()
+    world.before = lambda have: go.wait(20)
     a = decide(c, "a", "choose", variant=1)
-    honest(world, a)
+    assert next(f for f in a["findings"] if f["id"] == "id-a")["preview"]["drc"] == "pending" and passed(a) == frozenset()
+    assert c.get("/api/status").json()["check"]["state"] == "running"  # choosing it starts its check
+    before = c.board.read_bytes()
+    assert c.post("/api/batch/apply", json={"target": "copy"}).status_code == 409 and c.board.read_bytes() == before  # it is in the batch, unchecked
+    go.set()
     a = settled(c)
     honest(world, a)
-    assert "b~0" not in passed(a)
+    assert "a~1" in passed(a) and "b~0" not in passed(a)
+
+
+def test_an_error_nobody_was_named_for_is_known_in_the_next_round(tmp_path, monkeypatch, world):
+    """The first replacement did not help: the next round is told about the error and where it was thought to come from."""
+    told, what = [], ("starved_thermal", ())
+    real = world.verify
+
+    def verify(*a, again=None, **k):
+        told.append(copy.deepcopy(again))
+        out = real(*a, **k)
+        for r in out.values():
+            if not r["ok"]:
+                r |= {"guessed": [what]} if len(told) == 1 else {"caused": [(what, (1.0, 3.0))]}
+        return out
+
+    monkeypatch.setattr(server, "verify", verify)
+    world.rules = lambda have: {"a0"} if "a0" in have else {"a1"}
+    a = settled(start(tmp_path, monkeypatch))
+    assert told == [None, {what: []}, {what: [(1.0, 3.0)]}] and passed(a) == {"a2", "b0", "c0"}
 
 
 def test_a_dragged_via_is_checked_with_the_fixes_that_passed(tmp_path, monkeypatch, world):

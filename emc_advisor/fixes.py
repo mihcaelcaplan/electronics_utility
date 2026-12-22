@@ -26,6 +26,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 from collections import Counter
 from functools import cached_property
 from dataclasses import asdict, dataclass, field
@@ -619,6 +620,26 @@ def _place_one(ctx, placer: Placer, s: dict, net: str, refs: list[str], size, dr
         if v.key not in rejected and (cutter is None or cutter.cut(v)):
             return v
     return None
+
+
+class Rejected(set):
+    """Keys that KiCad rejected, and places to keep clear: a via there broke a rule, and so did its replacement."""
+
+    def __init__(self, keys=(), areas=()):
+        super().__init__(keys)
+        self.areas = list(areas)  # [(x, y, radius)]
+
+    def __contains__(self, key) -> bool:
+        if super().__contains__(key):
+            return True
+        m = _VIA_KEY.search(key) if self.areas else None
+        return bool(m) and any(math.dist((float(m[1]), float(m[2])), (x, y)) < r for x, y, r in self.areas)
+
+    def __or__(self, other):
+        return Rejected(set.union(self, other), self.areas)
+
+
+_VIA_KEY = re.compile(r"@(-?[\d.]+),(-?[\d.]+)/[\d.]+$")  # NewVia.key
 
 
 class PourCuts:

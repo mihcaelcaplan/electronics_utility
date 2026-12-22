@@ -15,7 +15,7 @@ from shapely.ops import unary_union
 from .board import Board, format_warning, load_board, net_bridges, via_layers
 from .checks import ALL_CHECKS, cable_connectors
 from .drc import newer_than_cli
-from .fixes import plan_fixes
+from .fixes import Rejected, plan_fixes
 from .findings import Context, Finding, list_summary, rank
 from .presets import presets_for
 from .project import Setup, answered_facts, load_setup, says_joined, sidecar_path
@@ -523,7 +523,7 @@ def analyse(
     t = time.perf_counter()
     plans: dict = {}
     try:
-        rejected = {k for k, r in drc.items() if not r["ok"]}
+        rejected = Rejected((k for k, r in drc.items() if not r["ok"]), (r["avoid"] for r in drc.values() if r.get("avoid")))
         plans = plan_fixes(ctx, [f for f in findings if f.id not in waived], rejected, setup.choices, setup.via_spots)
     except Exception as e:
         errors.append({"check": "plan_fixes", "error": f"{type(e).__name__}: {e}", "trace": traceback.format_exc(limit=4)})

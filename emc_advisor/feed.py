@@ -28,17 +28,19 @@ from .board import Board, load_board
 from .checks import _check_decoupling, check_connector, check_io_ground, check_return_via, check_switch_node
 from .compare import NEAR_MM, STITCH_NOISE_MM2, TINY_SHARE, Baseline, _by_uuid, compare, match_names, stale_fills
 from .drc import rules_key
+from .facts import Facts, about, look
 from .items import SETTINGS, Edit, Items, Reader, atoms, edits, net_of, points, prop
 from .items import lines as item_lines
 from .loops import check_hot_loop, loop_view
+from .orient import board_map, file_format, fills, kicad_runs, rules
 from .project import load_setup
 from .quoting import prose, q, ref
-from .roles import FAST_ROLES, is_ic
+from .roles import is_ic
 
 MAX_WAIT_S, GRACE_S = 25.0, 2.5  # one request waits this long at most; one that does not wait still sees out a look under way
 ANSWER_S = 1.2  # after the save: the first answer goes out then, with or without the quick checks
-MOVE_MM, LENGTH_MM, LENGTH_SHARE = 0.5, 1.0, 0.05  # own choices (spec): what counts for parts and for traces
-MAX_NETS, MAX_ROWS, MAX_CHARS, KEEP, MAX_DETAIL = 8, 5, 2500, 60, 8000  # rows and characters of a block, events and blocks kept, characters of one part of a detail
+MOVE_MM, FAR_MM, LENGTH_MM, LENGTH_SHARE = 0.5, 2.0, 1.0, 0.05  # own choices: what counts. MOVE_MM for a part that matters to a check and for a trace pushed aside, FAR_MM for any part
+MAX_NETS, MAX_ROWS, MAX_CHARS, KEEP, MAX_DETAIL, MAX_ABOUT = 8, 5, 4500, 60, 8000, 8  # rows and characters of a block, events and blocks kept, characters of one part of a detail
 LABELS = {"worse": "WORSE", "new": "NEW", "no_longer_checked": "NOT CHECKED ANY MORE", "better": "BETTER", "gone": "NO LONGER REPORTED"}
 LOCAL = [check_hot_loop, check_connector, check_io_ground, check_switch_node, check_return_via, _check_decoupling]
 
@@ -52,6 +54,7 @@ class Change:
     refs: list = field(default_factory=list)
     uuids: list = field(default_factory=list)
     big: bool = False
+    aside: float = 0.0  # how far a trace was pushed aside, in mm, whatever its length
     group: tuple = ()  # parts with the same one share a block
 
 
@@ -72,10 +75,10 @@ def _parts(before: Board, after: Board, net, watched: set[str]) -> list[Change]:
     pairs += [(b, again[b.ref]) for b in left_b if b.ref in again]
     out = []
 
-    def add(fp, texts, real: bool, group: tuple, old=None) -> None:
+    def add(fp, texts, real: bool, group: tuple, old=None, plain: bool = False) -> None:  # plain: worth telling for any part
         shape = unary_union([box(*x.bbox) if x.bbox else Point(x.at) for x in (fp, old) if x])
         out.append(Change("part", ", ".join(texts), shape, {p.net for p in fp.pads if p.net}, [fp.ref], [fp.uuid],
-                          real and (fp.ref in watched or is_ic(fp) or fp.prefix in ("J", "P", "CN", "X")), group))
+                          real and (plain or fp.ref in watched or is_ic(fp) or fp.prefix in ("J", "P", "CN", "X")), group=group))
 
     for b, a in pairs:
         dx, dy, turn = a.at[0] - b.at[0], a.at[1] - b.at[1], round((a.angle - b.angle) % 360, 1) % 360
@@ -94,13 +97,14 @@ def _parts(before: Board, after: Board, net, watched: set[str]) -> list[Change]:
         if (n := len(wired(a, str) - wired(b, net))) or len(a.pads) != len(b.pads):
             texts.append(f"{n} pads on another net" if n else "its footprint has other pads")
         if moved or texts:
-            add(a, moved + texts, far >= MOVE_MM or bool(texts), ("moved", round(dx, 1), round(dy, 1), *texts) if moved else ("same", *texts), b)
+            add(a, moved + texts, far >= MOVE_MM or bool(texts), ("moved", round(dx, 1), round(dy, 1), *texts) if moved else ("same", *texts), b,
+                far >= FAR_MM or a.side != b.side)
     for b in left_b:
         if b.ref not in again:
-            add(b, ["removed"], True, ("removed",))
+            add(b, ["removed"], True, ("removed",), plain=True)
     for a in left_a:
         if a.ref not in again:
-            add(a, ["added"], True, ("added",))
+            add(a, ["added"], True, ("added",), plain=True)
     return out
 
 
@@ -139,7 +143,7 @@ def _routes(before: Board, after: Board, net, roles: dict) -> list[Change]:
         if role == "ground":
             out += [Change("gnd_via", f"ground via {word}", Point(v.at), {n}, [], [v.uuid]) for vs, word in ((v_in, "added"), (v_out, "removed")) for v in vs]
             v_in = v_out = []
-        texts, big, total = [], False, sum(was[n, l] for l in before.copper_layers)
+        texts, big, aside, total = [], False, 0.0, sum(was[n, l] for l in before.copper_layers)
         for l in after.copper_layers:
             old, new = [t for t in t_out if t.layer == l], [t for t in t_in if t.layer == l]
             if not old and not new or _same_copper(old, new):
@@ -147,6 +151,8 @@ def _routes(before: Board, after: Board, net, roles: dict) -> list[Change]:
             b, a = was[n, l], now[n, l]
             texts.append(f"{ref(l)} " + (f"+{a:.1f} mm" if b < 0.05 else f"{b:.1f} -> {a:.1f} mm" if abs(a - b) >= 0.05 else f"redrawn, still {a:.1f} mm")
                          + (", other width" if old and new and {t.width for t in old} != {t.width for t in new} else ""))
+            if old and new and (d := unary_union([t.line for t in new]).hausdorff_distance(unary_union([t.line for t in old]))) >= MOVE_MM - 1e-3:
+                aside = max(aside, d)
             big |= abs(a - b) >= max(LENGTH_MM, LENGTH_SHARE * total) or (b < 0.05) != (a < 0.05)
         moved = ({v.uuid for v in v_out} & {v.uuid for v in v_in}) - {""}
         for k, word in ((len(v_in) - len(moved), "added"), (len(v_out) - len(moved), "removed"), (len(moved), "moved or resized")):
@@ -156,7 +162,7 @@ def _routes(before: Board, after: Board, net, roles: dict) -> list[Change]:
             items = [*t_out, *t_in, *v_out, *v_in]
             where = GeometryCollection([LineString(x.pts) if hasattr(x, "pts") else Point(x.at) for x in items])
             out.append(Change("route", f"{q(n)} ({role.replace('_', ' ')}): {', '.join(texts)}", where, {n}, [], [x.uuid for x in items],
-                              (big or len(v_in) != len(v_out)) and role in FAST_ROLES))
+                              big or bool(aside) or len(v_in) != len(v_out), aside))
     return out
 
 
@@ -250,7 +256,8 @@ def group(changes: list[Change]) -> list[Block]:
         near = [(p.where.distance(c.where), i) for i, b in enumerate(blocks) for p in b.of("part") if p.nets & c.nets]
         if near and min(near)[0] <= NEAR_MM:
             blocks[min(near)[1]].changes.append(c)
-        elif to := next((m for m in merged if len(m.changes) < MAX_NETS and any(x.where.distance(c.where) <= NEAR_MM for x in m.changes)), None):
+        elif to := next((m for m in merged if any(c.aside and x.aside and abs(c.aside - x.aside) < 0.1 for x in m.changes)  # pushed by the same amount
+                         or len(m.changes) < MAX_NETS and any(x.where.distance(c.where) <= NEAR_MM for x in m.changes)), None):
             to.changes.append(c)
         else:
             merged.append(Block([c]))
@@ -340,16 +347,22 @@ def _some(xs: list[str], n: int = 4) -> str:
 def _head(b: Block, values: dict[str, str]) -> str:
     """The one line above the edits of a block."""
     parts, routes, zones, vias = (b.of(k) for k in ("part", "route", "zone", "gnd_via"))
-    at = lambda cs: " near ({0.x:.1f},{0.y:.1f})".format(unary_union([c.where for c in cs]).centroid)  # noqa: E731
+    def at(cs) -> str:
+        u = unary_union([c.where for c in cs])
+        x0, y0, x1, y1 = u.bounds
+        return f" between ({x0:.1f},{y0:.1f}) and ({x1:.1f},{y1:.1f})" if max(x1 - x0, y1 - y0) > 30 else f" near ({u.centroid.x:.1f},{u.centroid.y:.1f})"
+
     more = f"; {len(vias)} ground vias" if len(vias) > 1 else f"; {vias[0].what}" if vias else ""
     if parts:
-        one, nets = parts[0], f"; traces of {_some([c.what.partition(' (')[0] for c in routes])} changed" if routes else "; no trace changed"
+        one, nets = parts[0], f"; traces of {_some([c.what.partition(' (')[0] for c in routes])} changed" if routes else "; no trace of its nets near it changed"
         return (f"PART {ref(one.refs[0])} {q(values.get(one.refs[0], ''))} {one.what}" if len(parts) == 1 else
                 f"{len(parts)} PARTS {_some([ref(c.refs[0]) for c in parts], 8)}: {one.what.split(', to (')[0]}") + nets + more
     if len(routes) == 1:
         return f"ROUTING {routes[0].what}{at(routes)}{more}"
     if routes:
-        return f"ROUTING of {len(routes)} nets{at(routes)}: {_some([c.what.partition(':')[0] for c in routes], MAX_NETS)}{more}"
+        by = [c.aside for c in routes]
+        push = f" pushed {max(by):.1f} mm aside" if min(by) and max(by) - min(by) < 0.1 else ""
+        return f"ROUTING of {len(routes)} nets{push}{at(routes)}: {_some([c.what.partition(':')[0] for c in routes], MAX_NETS)}{more}"
     if zones:
         return f"OUTLINE {zones[0].what}{at(zones)}"
     return "GROUND VIAS" + at(vias) if vias else b.title
@@ -375,15 +388,15 @@ def render(b: Block, n: int, values: dict[str, str], full: bool = True, note: st
         end.append(f"  A change, not a concern: no {'result that could be compared' if b.held else 'checked result'} changed with it.")
     if b.held:
         end.append(f"  HELD: {b.held} plane result{'s' if b.held > 1 else ''}. Zone fills are older than this copper.")
-    about = [f"  @ {x}" for x in b.about]
+    about = [f"  @ {x}" for x in b.about[:MAX_ABOUT]] + [f"  @ {len(b.about) - MAX_ABOUT} more nets or parts: detail b:{n}"] * (len(b.about) > MAX_ABOUT)
     lines = [first, *_items(b, MAX_CHARS - sum(len(x) + 1 for x in [first, *about, *end]), n), *about, *end]
     while sum(map(len, lines)) + len(lines) > MAX_CHARS and len(lines) > 2:  # names are cut already, so this is rare
         lines = [*lines[:-2], f"  Cut short: detail b:{n}"]
-    return lines, [first, *(f"  {x}" for x, _ in item_lines(b.edits, True)), *about, *(f"  {r.full}" for r in b.rows)]
+    return lines, [first, *(f"  {x}" for x, _ in item_lines(b.edits, True)), *(f"  @ {x}" for x in b.about), *(f"  {r.full}" for r in b.rows)]
 
 
-def page(lines: list[str], n: int, k: int = 1) -> list[str]:
-    """Part ``k`` of everything in block ``n``; a line too long for one part goes on in the next."""
+def page(lines: list[str], what: str, k: int = 1) -> list[str]:
+    """Part ``k`` of a long answer about ``what``; a line too long for one part goes on in the next."""
     parts, room = [[]], 0
     for x in lines:
         for i in range(0, max(len(x), 1), MAX_DETAIL):
@@ -395,14 +408,16 @@ def page(lines: list[str], n: int, k: int = 1) -> list[str]:
             room += len(piece) + 1
     parts = [p for p in parts if p] or [[]]
     if not 1 <= k <= len(parts):
-        raise HTTPException(404, f"b:{n} has {len(parts)} part{'s' if len(parts) > 1 else ''}")
-    return [*parts[k - 1], *[f"Part {k} of {len(parts)}; the next: detail b:{n}.{k + 1}"] * (k < len(parts))]
+        raise HTTPException(404, f"{what} has {len(parts)} part{'s' if len(parts) > 1 else ''}")
+    return [*parts[k - 1], *[f"Part {k} of {len(parts)}; the next: detail {what} with part={k + 1}"] * (k < len(parts))]
 
 
 def _counted(blocks: list[Block], filled: int, unchanged: int | None, held: int) -> str:
-    n, k = Counter(c.kind for b in blocks for c in b.changes), Counter(e.kind for b in blocks if not b.changes for e in b.edits)
+    named = sum(len(b.edits) for b in blocks if b.title == "NETS RENAMED")
+    n, k = Counter(c.kind for b in blocks for c in b.changes), Counter(e.kind for b in blocks if not b.changes and b.title != "NETS RENAMED" for e in b.edits)
     words = {"part": ("part change", "part changes"), "route": ("net rerouted a little", "nets rerouted a little"), "gnd_via": ("ground via", "ground vias"), "zone": ("outline change", "outline changes")}
     out = [f"{n[x]} {w[n[x] > 1]}" for x, w in words.items() if n[x]] + [f"{v} {re.sub('[^a-z_]', '', x)[:24]} edit{'s' if v > 1 else ''}" for x, v in k.items()]
+    out += [f"{named} item{'s' if named > 1 else ''} on renamed nets"] * bool(named)
     out += [f"{filled} zone{'s' if filled > 1 else ''} refilled"] * bool(filled)
     out += [f"{held} plane results held until the zones are refilled"] * bool(held)
     return ", ".join(out + [f"{unchanged} findings unchanged"] * (unchanged is not None))
@@ -428,6 +443,7 @@ class Told:
     refs: set
     nets: set
     rows: dict  # key -> text
+    about: list
 
 
 @dataclass
@@ -458,7 +474,19 @@ def _watched(loops: list[dict], *results: dict) -> set[str]:
 def blocks_of(before: Version, after: Version, roles: dict, watched: set[str]) -> tuple[list[Block], int]:
     """(every edit from one version to the other, in groups; how many zones were only filled again)."""
     es, filled = edits(before.items, after.items)
-    return (_assign(group(diff(before.board, after.board, roles, watched)), es) if es else []), filled
+    if not es:
+        return [], filled
+    name, still = match_names(before.board, after.board).net, set(after.board.nets)
+    renamed = Block([], title="NETS RENAMED", edits=[e for e in es if _only_renamed(e, name, still)])
+    if renamed.edits:
+        skip = {id(e) for e in renamed.edits}
+        es = [e for e in es if id(e) not in skip]
+    return _assign(group(diff(before.board, after.board, roles, watched)), es) + [renamed] * bool(renamed.edits), filled
+
+
+def _only_renamed(e: Edit, name, still: set[str]) -> bool:
+    """The item has the same net under a new name, and nothing else changed in it."""
+    return e.op == "~" and all(p and isinstance(p[-1], tuple) and p[-1][0] in ("net", "net_name") and "".join(a) not in still and name("".join(a)) == "".join(b) for p, a, b in e.fields)
 
 
 def _assign(blocks: list[Block], es: list[Edit]) -> list[Block]:
@@ -555,6 +583,8 @@ def quick_rows(m: Mark, d: dict, loops: dict) -> list[Row]:
         if kind == "better":
             rows += [replace(r, short=f"QUICK {r.short}", full=f"QUICK {r.full}") for r in loop_rows(m.loops, loops)]
         for r in d[kind]:
+            if _plane(r) and m.good is not m.base:
+                continue  # the mark's fills were outdated: only the full analysis compares with an older version
             short = "QUICK " + _row_text(kind, r, ranks=False).replace(LABELS["gone"], "NOT SEEN ANY MORE", 1)
             rows.append(Row(short, short, set(r["refs"]), set(r["nets"]), (r["id"] or r["before_id"], kind)))
     return rows
@@ -575,6 +605,9 @@ def local_run(path, last: Baseline) -> tuple[list[str], list[dict]]:
 # ---- the feed -----------------------------------------------------------------------------------
 
 
+REFILLED = "The zone fills are current again. Results that waited for them come with the full analysis."
+
+
 class Feed:
     """What the agent has been told. One mark per board: agents on the same board share it.
 
@@ -588,6 +621,7 @@ class Feed:
         self.events: deque = deque(maxlen=KEEP)  # {"e", "path", "sha", "at", "lines"}: what since= counts
         self.blocks: dict[int, dict] = {}  # n -> {"n", "path", "at", "lines", "full", "uuids", "bbox"}
         self.e = self.n = 0
+        self.newest: dict = {}  # path -> the last version that was read
         self.past: dict = {}  # path -> the last versions, to know one again
         self.state: dict = {}  # path -> {"counted", "note", "saves", "stage", "fills_stale", "unreadable"}
         self.reader = Reader()
@@ -626,6 +660,7 @@ class Feed:
             rows = {r.key: r.short for r in b.rows}
             if ident in m.open:
                 t = m.open[ident]
+                b.about = b.about or t.about
                 _, everything = render(b, t.n, values, full)
                 news = [r.short for r in b.rows if _bare(t.rows.get(r.key, "")) != _bare(r.short)]
                 off = [f"NOT CONFIRMED by the full analysis: {x}" for k, x in t.rows.items() if k not in rows] if full else []
@@ -638,10 +673,12 @@ class Feed:
                 n = self._number()
                 old = f", replaces {', '.join(f'b:{x}' for x in b.replaces)}" if b.replaces else ""
                 lines, everything = render(b, n, values, full, old)
-                lines, everything = ([f"b:{n} {note}{old}", f"  {sum(1 for _ in b.edits)} items: detail b:{n}"], [f"b:{n} {note}{old}", *everything[1:]]) if note else (lines, everything)
+                if note:
+                    first = f"b:{n} {note}{old}"
+                    lines, everything = [first, f"  {len(b.edits)} items changed back: detail b:{n}"] if len(b.edits) > 3 else [first, *lines[1:]], [first, *everything[1:]]
                 self._keep(path, v, b, lines, everything, n)
                 self._event(path, v, lines)
-                m.open[ident] = Told(n, b.refs, b.nets, rows)
+                m.open[ident] = Told(n, b.refs, b.nets, rows, b.about)
 
     @staticmethod
     def _rename(m: Mark, blocks: list[Block], quiet: set) -> None:
@@ -662,7 +699,7 @@ class Feed:
         return f"{counted} (detail b:{n})"
 
     def _was(self, path, v: Version) -> Version | None:
-        return next((p for p in reversed(self.past.get(path, ())) if p.sha != v.sha and edits(p.items, v.items)[0] == []), None)
+        return next((p for p in reversed(self.past.get(path, ())) if edits(p.items, v.items)[0] == []), None)
 
     def _remember(self, path, v: Version) -> None:
         self.past.setdefault(path, deque(maxlen=8)).append(v)
@@ -686,6 +723,7 @@ class Feed:
             s["saves"] += 1
             roles, watched = _roles(m.base.result), _watched([m.loops], m.base.result)
         blocks, filled = blocks_of(m.now, v, roles, watched)
+        self.newest[path] = v
         values, quiet = _values(m.now.board, v.board), {n for n, r in roles.items() if r == "ground"}
         big, small = [b for b in blocks if b.big], [b for b in blocks if not b.big]
         since = blocks_of(m.last, v, roles, watched)[0] if m.last else blocks
@@ -696,24 +734,24 @@ class Feed:
             if self.marks.get(path) is not m:
                 return None  # a full analysis came first
             s["counted"], s["note"], s["stage"] = self._small(path, v, small, values, _counted(small, filled, None, 0)), "", "quick"
-            if s["fills_stale"] and not stale:
-                self._event(path, v, ["The zone fills are current again. Results that waited for them come with the full analysis."])
-            s["fills_stale"] = stale
-            if same and m.last:
+            refilled, s["fills_stale"] = s["fills_stale"] and not stale, stale
+            if same and m.last or not big and not m.open:
                 self._rename(m, big, quiet)
-                return None
-            if not big and not m.open:
+                if refilled:
+                    self._event(path, v, [REFILLED])
                 return None
             note = f"BACK to how the whole board was at {_clock(back.at)} (version {back.sha})" if back and back is not m.now else ""
-            self._ready = (path, m, v, big, values, quiet, note)
-        return m, big, values, quiet
+            self._ready = (path, m, v, big, values, quiet, note, refilled)
+        return m, big, values, quiet, v
 
     def answer(self) -> None:
         """Send the first answer: with the quick checks in it if they were done in time."""
         with self.lock:
             if (r := self.__dict__.pop("_ready", None)) and self.marks.get(r[0]) is r[1]:
-                path, m, v, big, values, quiet, note = r
+                path, m, v, big, values, quiet, note, refilled = r
                 self._tell(path, m, v, big, values, quiet, False, note)
+                if refilled:
+                    self._event(path, v, [REFILLED])
                 m.last = v
                 self._remember(path, v)
 
@@ -728,6 +766,14 @@ class Feed:
             elif m.last is v:
                 self._tell(path, m, v, big, values, quiet, False)
 
+    def look(self, path, what: str) -> tuple[Version, list[str]]:
+        """What is there now, in the notation of the edits."""
+        with self.lock:
+            v = self.newest.get(path)
+            m = self.marks.get(path)
+            v = v or m.now
+        return v, look(v.items, Facts(build_context(v.board, load_setup(path))[0], m.loops if m else {"loops": []}, bool(stale_fills(v.board, 1))), what)
+
     def full(self, path, now: Baseline, key: str, loops) -> None:
         """The whole analysis of the saved file is there. ``loops()``: the loop list of ``now``."""
         with self.lock:
@@ -737,6 +783,7 @@ class Feed:
         if m and now is m.base:
             return
         v, view = self.of(now), loops()
+        self.newest[path] = v
         if m is None or now.data == m.base.data and key != m.key:
             with self.lock:
                 s["note"] = "Watching starts here." if m is None else "Setup or loop answers changed: a new mark, nothing to compare."
@@ -745,6 +792,8 @@ class Feed:
             return
         same = key == m.key
         blocks, small, counted, values = evaluate(m, v, view, same)
+        if any(b.changes and b.ident() not in m.open for b in blocks):
+            place(blocks, Facts(build_context(now.board, load_setup(path))[0], view, now.stale, m.now.board))
         quiet = {n for n, r in _roles(now.result).items() if r == "ground"}
         with self.lock:
             s["note"] = "" if same else "Setup or loop answers changed as well: findings and loops were not compared across that."
@@ -760,6 +809,13 @@ class Feed:
                 held = now.stale and (m.held or any(b.held for b in blocks))
                 self.marks[path] = Mark(v, now if not now.stale else m.good if same else None, view, key, held=held)
                 self._remember(path, v)
+
+
+def place(blocks: list[Block], facts: Facts) -> None:
+    """Say of each block where it belongs. Facts are an extra: without them the edits still go out."""
+    for b in blocks:
+        with suppress(Exception):
+            b.about = about(facts, b.changes)
 
 
 def _bare(row: str) -> str:
@@ -851,7 +907,8 @@ class Watch:
             feed.full(path, now, json.dumps([now.setup_key, load_setup(path).loops], sort_keys=True), self.loops_now)
         self.turn += 1
         pace.idle.clear()
-        v = got = None
+        v = got = ctx = None
+        was = feed.marks[path].now.board
         try:
             for _ in range(25):  # until it is whole: KiCad may still be writing it
                 stamp = self.stamp(path)
@@ -868,21 +925,24 @@ class Watch:
             with feed.lock:
                 feed.state[path]["unreadable"] = ""
             got = feed.save(path, v)
+            if got:
+                with suppress(Exception):  # the edits go out without facts then
+                    ctx = build_context(v.board, load_setup(path))[0]
+                    place(got[1], Facts(ctx, got[0].loops, feed.state[path]["fills_stale"], was))
         finally:  # the full analysis follows in any case
-            rest = threading.Thread(target=self.rest, args=(path, stamp, v, got, self.turn), daemon=True)
+            rest = threading.Thread(target=self.rest, args=(path, stamp, got, ctx, self.turn), daemon=True)
             rest.start()
         if got:
             rest.join(max(0.05, min(max(v.at, t0 - 0.5) + ANSWER_S - time.time(), ANSWER_S)))
             feed.answer()  # the edits alone, unless the checks have sent them
 
-    def rest(self, path, stamp, v, got, turn) -> None:
+    def rest(self, path, stamp, got, ctx, turn) -> None:
         """The quick checks, then the full analysis; both only while the file is still the one they are about."""
         state = self.the_state()
         go = lambda: self.stamp(path) == stamp  # noqa: E731
         try:
-            if got:
-                m, big, values, quiet = got
-                ctx = build_context(v.board, load_setup(path))[0]
+            if got and ctx:
+                m, big, values, quiet, v = got
                 view = loop_view(ctx)
                 d = quick_checks(ctx, m.base, go)[0]
                 if go():
@@ -919,7 +979,7 @@ def add_routes(app, the_state, _require, _loop_ctx, _loop_list, reanalyse) -> No
     watch = Watch(the_state, loops_now, reanalyse)
 
     @app.get("/api/feed")
-    def feed(since: int = -1, detail: int = 0, part: int = 1, wait: float = 0):
+    def feed(since: int = -1, detail: int = 0, part: int = 1, wait: float = 0, about: bool = False, look: str = ""):
         """What is new after event ``since``; waits up to ``wait`` seconds for it. A save is answered in here (``Watch``)."""
         path, _ = _require()
         state = the_state()
@@ -928,7 +988,23 @@ def add_routes(app, the_state, _require, _loop_ctx, _loop_list, reanalyse) -> No
             b = f.blocks.get(detail)
             if b is None:
                 raise HTTPException(404, f"there is no block b:{detail}: the last {KEEP} are kept, and none after a restart of the advisor")
-            return {"lines": page(b["full"], detail, part)}
+            return {"lines": page(b["full"], f"b:{detail}", part)}
+        if look:
+            now = state.history.current
+            if path not in f.marks:
+                watch.tick(path)
+            try:
+                if path not in f.marks and path not in f.newest:
+                    f.newest[path] = f.of(now)
+                v, lines = f.look(path, look[:200])
+            except ValueError as e:
+                raise HTTPException(422, str(e))
+            return {"lines": page(lines, q(look[:60]), part), "sha": v.sha, "saved_at": v.at, "path": str(path)}
+        if about:  # once, when an agent arrives
+            with state.lock:
+                now, fab, asked = state.history.current, state.result.get("fab") or {}, (state.result.get("questions") or {}).get("open") or []
+            return {"map": board_map(now.board, now.result, loops_now(), f.of(now).items), "fills": fills(now.board, now.stale_fills), "rules": rules(path), "format": file_format(now.board.version),
+                    "fab": fab.get("name") or "", "questions": [str(x["text"]) for x in asked if x.get("text")], "kicad_runs": kicad_runs()}
         t0 = time.monotonic()
         while True:
             busy = watch.tick(path)

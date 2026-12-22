@@ -83,11 +83,11 @@ def _zones_of(preview: dict, variant: int | None = None) -> list[ZoneEdit]:
     return [ZoneEdit(**{k: x for k, x in e.items() if k != "key"}) for e in vs[v]["edits"]]
 
 
-def _items(previews: list[dict], pick: dict[int, int] | None = None) -> Items:
-    """All these fixes put on the board, each thing once. ``pick``: another variant for some, by ``id(preview)``."""
+def _items(previews: list[dict]) -> Items:
+    """All these fixes put on the board, each thing once."""
     out: dict = {}
     for p in previews:
-        for x in [*_vias_of(p), *_tracks_of(p), *_zones_of(p, (pick or {}).get(id(p)))]:
+        for x in [*_vias_of(p), *_tracks_of(p), *_zones_of(p)]:
             out.setdefault(_sign(x), x)
     return list(out.values())
 
@@ -440,20 +440,11 @@ class State:
         was in that run is fine (you may accept any part of it); anything more or anything else is not."""
         return any(what <= c for c in self.clean)
 
-    def to_check(self, result: dict) -> list[tuple[Items, set[str]]]:
-        """The runs still needed: first everything offered, as one board, unless just that was clean before.
-        Then the variants not chosen, each in place of the chosen one (one zone cannot have two shapes at
-        once): (what is on the board, the keys of the variants that are being tried)."""
-        ps = self.offered(result)
-        runs: list[tuple[Items, set[str]]] = []
-        if ps and not self.is_clean(_signs(_items(ps))):
-            runs.append((_items(ps), set()))
-        for k in range(1, max((len(p.get("variants") or []) for p in ps), default=0)):
-            pick = {id(p): (p.get("chosen", 0) + k) % len(p["variants"]) for p in ps if len(p.get("variants") or []) > k}
-            tried = {e.key for p in ps if id(p) in pick for e in _zones_of(p, pick[id(p)])} - {e.key for p in ps for e in _zones_of(p)}
-            if any(x not in self.drc and x not in self.unchecked for x in tried):
-                runs.append((_items(ps, pick), tried))
-        return runs
+    def to_check(self, result: dict) -> Items:
+        """Everything offered, as one board, unless just that was clean before. A variant that is not chosen is
+        not offered: it is checked when it is chosen."""
+        items = _items(self.offered(result))
+        return [] if self.is_clean(_signs(items)) or not items else items
 
     def _at(self) -> tuple:
         """What a verdict made now is for."""
@@ -487,9 +478,8 @@ class State:
         return next((w["message"] for w in (self.result or {}).get("warnings", []) if w["code"] == "kicad_too_old"), "")
 
     def pending_keys(self, result: dict) -> list[str]:
-        """What has no verdict that counts: everything offered, or only the variants not chosen."""
-        runs = self.to_check(result)
-        return [k for items, tried in runs[:1] if not tried for x in items for k in [x.key]] + [k for _, tried in runs for k in tried if k not in self.drc]
+        """What has no verdict that counts."""
+        return [x.key for x in self.to_check(result)]
 
     def _could_not(self, at: tuple, keys: list[str], why: str, project: dict[str, dict]) -> None:
         """These proposals were not checked. That is no verdict: they are neither passed nor rejected."""
@@ -512,6 +502,7 @@ class State:
         rules = _rules_text(build)
         seen: set[str] = set()
         broke: set[str] = set()
+        again: dict[tuple, list] = {}  # errors that named nothing of ours -> where their causes were
         rounds = 0  # runs in which something failed
         gave_up = False
 
@@ -528,35 +519,37 @@ class State:
                         if not current():
                             return
                         result = self.result
-                        runs = self.to_check(result)
-                        if not runs:
+                        items = self.to_check(result)
+                        if not items:
                             n, left = len(seen), [p for f in result["findings"] if (p := f.get("preview")) and p["drc"] == "unavailable"]
                             msg = f"{n} proposed change{'s' if n != 1 else ''} checked against {rules}" + (f"; moved or dropped {len(broke)} that broke one" if broke else "")
                             self.check = {"state": "error" if gave_up else "done", "since": started,
                                           "message": f"{len(left)} proposed fix{'es' if len(left) != 1 else ''} not passed: every version tried so far broke a rule" if gave_up else msg}
                             self._thread = None
                             return
-                        items, tried = runs[0]
                     run.check()
                     n = len(items)
                     started = time.time()
                     text = path.read_text()
                     run.stage(self.took.get((path, build)) or kicad_run.seconds(text) * (1.5 if build else 1))
                     say("running", f"Checking {n} proposed change{'s' if n != 1 else ''} together against {rules}"
-                        + (", another variant" if tried else "") + (f", round {rounds + 1}" if rounds else ""))
-                    verdicts = verify(path, *_by_kind(items), build=build)
+                        + (f", round {rounds + 1}" if rounds else ""))
+                    verdicts = verify(path, *_by_kind(items), build=build, **({"again": again} if again else {}))
                     if not current() or file_fingerprint(path)["sha1"] != sha1 or rules_key(path) != at[2][1]:
                         return  # the board, the build or the rules changed under us: these verdicts are for neither version
                     bad = {k for k, r in verdicts.items() if not r["ok"]}
-                    if tried and bad:  # held against the variants, not against what passed without them
-                        hit = bad & tried or tried
-                        why = next(r for k, r in verdicts.items() if k in bad)
-                        verdicts = {k: verdicts[k] if k in bad else {**why, "ok": False} if k in hit else r for k, r in verdicts.items() if k in tried}
-                        bad = hit
+                    searched = False
+                    for r in verdicts.values():
+                        for what in r.get("guessed", []):
+                            again.setdefault(what, [])
+                        for what, spot in r.get("caused", []):
+                            searched = True
+                            again.setdefault(what, []).extend([spot] if spot else [])
                     with self.lock:
                         if not current():
                             return
-                        self.took[(path, build)] = time.time() - started
+                        if not searched:
+                            self.took[(path, build)] = time.time() - started
                         self.drc.update(verdicts)
                         if not bad:
                             self.clean = [*self.clean[-30:], _signs(items)]
@@ -679,7 +672,8 @@ class State:
         for k, var in enumerate(p.get("variants") or []):
             zs = _zones_of(p, k)
             var["drc"] = ("unavailable" if lost or any(z.key in self.unchecked for z in zs)
-                          else "passed" if self.is_clean((offered - mine) | _signs([*_vias_of(p), *_tracks_of(p), *zs])) else "pending")
+                          else "passed" if self.is_clean((offered - mine) | _signs([*_vias_of(p), *_tracks_of(p), *zs]))
+                          else "pending" if k == p.get("chosen", 0) else "when_chosen")
         p["rules"] = {"project": project, "fab": fab if self.gate[0] else "none", "reason": reason, "notes": list(notes.values()), "warned": warned,
                       "rejected": self.rejected.get(f["id"], [])}
 
@@ -1059,6 +1053,7 @@ def decide_on(req: DecideReq):
             with state.lock:
                 p = f["preview"]
                 p["chosen"] = req.variant
+                p["drc"] = "pending"  # until it is known whether just this was checked: no pass of the other variant is left over
                 var = variants[req.variant]
                 p["after"] = var["after"]
     save_setup(path, setup)
@@ -1534,7 +1529,7 @@ def _apply_batch(req: ApplyReq, step):
     base_sha = res["board"]["fingerprint"]["sha1"]
     step(f"Checking the whole batch against {_rules_text(build)}")
     held: list[dict] = []
-    for _ in range(2):
+    for _ in range(3):
         owner: dict[str, set[str]] = {}
         for f in list(chosen):
             p = f["preview"]

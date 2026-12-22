@@ -12,10 +12,12 @@ from shapely.geometry import Point, box
 from shapely.ops import unary_union
 
 from emc_advisor import writer
+from emc_advisor.analysis import analyse
 from emc_advisor.board import load_board
 from emc_advisor.drc import apply_moves_text, kicad_cli, verify
 from emc_advisor.fixes import ZoneEdit, keyhole
 from emc_advisor.moves import FillCut, Move
+from emc_advisor.project import Setup
 from emc_advisor.writer import WriteRefused, apply_zone_edits, atomic_write, insert_vias, make_restore_point, remove_items, restore_zones, write_copy
 
 from .test_return_path import C4, C6, FAR, FULL, GND, P3, _edits, _vias, change, make, run
@@ -162,7 +164,8 @@ def test_windows_line_endings_survive_a_round_trip(board):
 def test_two_fixes_cut_one_plane_and_pass_drc_together(tmp_path):
     path = make(tmp_path, C6, {"In1.Cu": [GND], "In2.Cu": [P3], "In4.Cu": [GND]}, [*change(), *change(net="SPI_MOSI", y=30), FAR])
     before = path.read_text()
-    a, b = (f["preview"] for f in run(path)["return_via"])
+    found = analyse(path, Setup(roles={"SPI_MOSI": "fast_digital"}))[1]["findings"]  # its fix waits until the role is known
+    a, b = (f["preview"] for f in found if f["check"] == "return_via")
     vias, edits = _vias(a) + _vias(b), _edits(a) + _edits(b)
     assert len(vias) == 2 and len({e.key for e in edits}) == 2 and len({e.zone_uuid for e in edits}) == 1
     verdicts = verify(path, vias, [], edits)

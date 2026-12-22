@@ -12,6 +12,10 @@ passed. It is raised when KiCad did not use every one of the project's custom ru
 (``project_rules.py``), when a sentinel rule did not fire, and when KiCad reached the number of
 violations of one kind at which it stops listing them, since a new one could then go unseen.
 
+**Nobody is blamed for something far away.** A new error may name nothing we added: a pad loses a spoke
+because a via joined up the pour. The addition beside it is held responsible. If none is near, or the error
+comes back after that one was replaced, the cause is found by trying parts of the set (``_find_cause``).
+
 KiCad 9's CLI does not refill zones, so new ground vias are checked against the existing
 fills; refilling in KiCad after applying only pulls other nets' pours away from them. It does not
 compare pours with the board edge either: that is measured here.
@@ -28,6 +32,7 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import time
 import uuid
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -329,21 +334,38 @@ def _add(r: dict, item: dict) -> None:
         r["warnings"].append(msg)
 
 
+NEAR_MM = 3.0  # own choice: a new error that names nothing we added is held against an addition within this distance
+AVOID_MM = 1.5  # own choice: kept clear around a via whose replacement caused the same error again
+
+
 def verify(board_path: Path, vias: list[NewVia], tracks: list[NewTrack] | None = None, zones: list[ZoneEdit] | None = None,
-           moves: list | None = None, build: str | None = None) -> dict[str, dict]:
+           moves: list | None = None, build: str | None = None, again: dict[tuple, list] | None = None) -> dict[str, dict]:
     """DRC the board with these additions and reshapes, under the project's rules and, with a
     ``build``, the fab's. Returns key -> {"ok", "errors", "warnings", "notes", "project", "fab"}.
 
-    Added items are blamed by uuid, and the nearest one for a new error that names none of them. A reshaped zone or a move is blamed for any violation that is new
+    Added items are blamed by uuid. A new error that names none of them is held against one that is near, else its
+    cause is searched for, with more runs. ``again``: such errors from earlier rounds (a verdict's "guessed" and
+    "caused") with the places that caused them; for these nothing is guessed any more. A reshaped zone or a move is blamed for any violation that is new
     or worse than on the board as it is, and that names it or sits on the copper it removed.
 
     Raises ``DrcUnavailable`` when the check did not run. When only the fab's half did not, that is a
     ``FabCheckUnavailable`` whose ``project_verdicts`` hold the project's half: not a pass, but worth showing."""
-    from .fab_rules import FabCheckUnavailable
-
     tracks, zones, moves = tracks or [], zones or [], moves or []
     if not (vias or tracks or zones or moves):
         return {}
+    again, orphans = again or {}, []
+    started = time.time()
+    result = _verify_once(board_path, vias, tracks, zones, moves, build, again, orphans)
+    if orphans and all(r["ok"] for r in result.values()):  # else what is to blame for sure is replaced first
+        _find_cause(result, orphans, board_path, vias, tracks, zones, moves, build, again, time.time() - started)
+    return result
+
+
+def _verify_once(board_path: Path, vias, tracks, zones, moves, build, again, orphans: list) -> dict[str, dict]:
+    """One run. New errors that nothing here can be held responsible for are added to ``orphans``: with any of
+    those, "ok" in the verdicts means nothing."""
+    from .fab_rules import FabCheckUnavailable
+
     text = board_path.read_text()
     owner: dict[str, set] = {}
     if moves:  # moves first (a batch writes them first too), then the fixes on top
@@ -357,12 +379,63 @@ def verify(board_path: Path, vias: list[NewVia], tracks: list[NewTrack] | None =
         report = _copy_and_run(board_path, text, build)
     except FabCheckUnavailable as e:
         if (half := getattr(e, "project_report", None)) is not None:
-            e.project_verdicts = _judge(half, board_path, vias, tracks, zones, moves, owner, None)
+            loose: list = []
+            got = _judge(half, board_path, vias, tracks, zones, moves, owner, None, again, loose)
+            if not loose:
+                e.project_verdicts = got
         raise
-    return _judge(report, board_path, vias, tracks, zones, moves, owner, build)
+    return _judge(report, board_path, vias, tracks, zones, moves, owner, build, again, orphans)
 
 
-def _judge(report: dict, board_path: Path, vias, tracks, zones, moves, owner: dict[str, set], build) -> dict[str, dict]:
+def _find_cause(result: dict[str, dict], orphans: list[dict], board_path: Path, vias, tracks, zones, moves, build, again: dict, took: float) -> None:
+    """Hold ``orphans`` against what causes them: the shortest start of the list that shows one ends with a cause.
+    That one is taken away, until what is left shows none. Raises ``DrcUnavailable`` when the runs are used up."""
+    from shapely.geometry import MultiPoint
+
+    job = kicad_run.current() or kicad_run.Run()
+    targets = {_what(o): again.get(_what(o), []) for o in orphans}
+    build = build if any(o.get("fab") for o in orphans) else None  # the fab's half only if it found one
+    said = str(orphans[0].get("description"))
+
+    def shows(els: list) -> bool:
+        if job.spare <= 0:
+            raise DrcUnavailable(f"KiCad reports a new error that names none of the proposed changes ({said}), and its cause was not found "
+                                 f"in {kicad_run.SEARCH_RUNS} more runs. Nothing is marked as passed.")
+        job.spare -= 1
+        job.expected = time.time() - job.since + took
+        left: list = []
+        only = [[x for x in els if isinstance(x, t)] for t in (NewVia, NewTrack, ZoneEdit)]
+        with kicad_run.label("what causes an error that names none of the changes"):
+            _verify_once(board_path, *only, [m for m in els if any(m is x for x in moves)], build, targets, left)
+        return any(_what(o) in targets for o in left)
+
+    hints = [p for ps in targets.values() for p in ps]
+    at = MultiPoint(hints or [p for o in orphans for p in _places(o)])
+    far = lambda x: math.inf if at.is_empty or (g := _shape(x)).is_empty else g.distance(at)  # noqa: E731
+    # a move may build on the ones before it, so moves stay in order; what is near the error, or where its last cause was, goes first
+    els = [*moves, *sorted([*vias, *tracks, *zones], key=far)]
+    clear, guess = 0, 1 if hints and not moves else 0
+    while True:
+        lo, hi = clear, len(els)  # els[:lo] does not show it, els[:hi] does
+        while hi - lo > 1:
+            mid = guess if lo < guess < hi else (lo + hi) // 2
+            guess = 0
+            lo, hi = (lo, mid) if shows(els[:mid]) else (mid, hi)
+        x = els.pop(hi - 1)
+        clear = hi - 1
+        r = result[x.id if any(x is m for m in moves) else x.key]
+        for o in orphans:
+            _add(r, o)
+        here = getattr(x, "at", None)
+        r["caused"] = [(w, tuple(here) if here else None) for w in targets]
+        if here and hints:
+            r["avoid"] = (here[0], here[1], AVOID_MM)
+        if clear < len(moves) or not els or len(els) == clear or not shows(els):
+            return  # without a move, the ones after it may not fit any more: undo it, then all is checked again
+
+
+def _judge(report: dict, board_path: Path, vias, tracks, zones, moves, owner: dict[str, set], build, again: dict | None = None,
+           orphans: list | None = None) -> dict[str, dict]:
     from shapely.geometry import Point, Polygon
 
     from .fab_rules import DRC_TOL, _margin, new_items
@@ -406,7 +479,15 @@ def _judge(report: dict, board_path: Path, vias, tracks, zones, moves, owner: di
                 if z not in hit and any(g.contains(Point(p["x"], p["y"])) for p in pos for g in removed[z.key]):
                     hit.append(z)
         if not hit and not mids and id(item) in unnamed:
-            hit, mids = _nearest(item, vias, tracks, zones, moves)
+            hit, mids, away = _nearest(item, vias, tracks, zones, moves)
+            if item.get("severity") == "error":
+                if away > NEAR_MM or _what(item) in (again or {}):
+                    if orphans is None:
+                        raise DrcUnavailable(f"KiCad reports a new error that names none of the proposed changes: {item.get('description')}")
+                    orphans.append(item)
+                    continue
+                for key in [*(x.key for x in hit), *mids]:
+                    result[key].setdefault("guessed", []).append(_what(item))
         for key in [*(x.key for x in hit), *mids]:
             _add(result[key], item)
     for r in result.values():
@@ -440,23 +521,34 @@ def _what(item: dict) -> tuple:
     return item.get("type"), tuple(sorted((i.get("description", ""), *(round(i.get("pos", {}).get(k, 0.0), 3) for k in "xy")) for i in item.get("items", [])))
 
 
-def _nearest(item: dict, vias, tracks, zones, moves) -> tuple[list, set]:
-    """Whom to hold a new error against when it names nothing that was added, such as a pad left with too few
-    spokes because a via joined up the pour: the nearest addition, of the same net if there is one."""
+def _places(item: dict) -> list[tuple[float, float]]:
+    """Where a violation is. A zone's position is just a corner of its outline, so it counts only if there is nothing else."""
+    named = [i for i in item.get("items", []) if i.get("pos")]
+    return [(i["pos"]["x"], i["pos"]["y"]) for i in [i for i in named if not i.get("description", "").startswith("Zone")] or named]
+
+
+def _shape(x):
+    """Where an addition, a cut or a move changes copper."""
     from shapely.geometry import LineString, MultiPoint, Point
 
-    named = item.get("items", [])
-    # a zone's position is just a corner of its outline
-    at = [i["pos"] for i in named if i.get("pos") and not i.get("description", "").startswith("Zone")] or [i["pos"] for i in named if i.get("pos")]
-    every = [(x, x.net, Point(x.at)) for x in vias] + [(x, x.net, LineString([x.start, x.end])) for x in tracks]
-    every += [(z, z.net, MultiPoint([p for r in z.removed for p in r])) for z in zones]
-    every += [(m, m.net, MultiPoint([p for l in m.after for p in l])) for m in moves]
-    every = [e for e in every if e[1] in _nets(item)] or every
-    if at:
-        here = MultiPoint([(p["x"], p["y"]) for p in at])
-        every = [min(every, key=lambda e: math.inf if e[2].is_empty else e[2].distance(here))]
-    ids = {id(m) for m in moves}
-    return [x for x, _, _ in every if id(x) not in ids], {x.id for x, _, _ in every if id(x) in ids}
+    if isinstance(x, NewVia):
+        return Point(x.at)
+    if isinstance(x, NewTrack):
+        return LineString([x.start, x.end])
+    return MultiPoint([p for ps in (x.removed if isinstance(x, ZoneEdit) else x.after) for p in ps])
+
+
+def _nearest(item: dict, vias, tracks, zones, moves) -> tuple[list, set, float]:
+    """What is nearest to a new violation that names nothing that was added, such as a pad left with too few
+    spokes because a via joined up the pour: an addition, of the same net if there is one. And how far away it is."""
+    from shapely.geometry import MultiPoint
+
+    every = [*vias, *tracks, *zones, *moves]
+    every = [x for x in every if x.net in _nets(item)] or every
+    at = MultiPoint(_places(item))
+    far = lambda x: math.inf if at.is_empty or (g := _shape(x)).is_empty else g.distance(at)  # noqa: E731
+    x = min(every, key=far)
+    return ([], {x.id}, far(x)) if any(x is m for m in moves) else ([x], set(), far(x))
 
 
 def verify_vias(board_path: Path, vias: list[NewVia], build: str | None = None) -> dict[str, dict]:

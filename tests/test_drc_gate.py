@@ -95,7 +95,8 @@ def test_a_property_in_an_assertion_is_asked_about_too():
     assert pr.problem("(version 1)\n" + rule('(constraint assertion "A.Width > 0.1mm")'), board()) == ""
 
 
-# for every function a condition that holds for something on ``ZOO``
+# for every function a condition that holds for something on ``ZOO``. hasExactNetclass compares the whole name of the
+# effective class, which lists every class it is made of
 TRUE_FOR = {
     "isPlated": "A.isPlated()", "isMicroVia": "A.isMicroVia()", "isBlindBuriedVia": "A.isBlindBuriedVia()", "existsOnLayer": "A.existsOnLayer('B.Cu')",
     "insideCourtyard": "A.insideCourtyard('U1')", "insideFrontCourtyard": "A.insideFrontCourtyard('U1')", "insideBackCourtyard": "A.insideBackCourtyard('U2')",
@@ -103,7 +104,7 @@ TRUE_FOR = {
     "insideArea": "A.insideArea('area')", "intersectsArea": "A.intersectsArea('area')", "enclosedByArea": "A.enclosedByArea('area')",
     "memberOf": "A.memberOf('grp')", "memberOfGroup": "A.memberOfGroup('grp')", "memberOfFootprint": "A.memberOfFootprint('U1')", "memberOfSheet": "A.memberOfSheet('/a/')",
     "memberOfSheetOrChildren": "A.memberOfSheetOrChildren('/a/')", "inDiffPair": "A.inDiffPair('/d')", "getField": "A.getField('Mark') == 'yes'", "hasNetclass": "A.hasNetclass('fast')",
-    "hasExactNetclass": "A.hasExactNetclass('fast')", "hasComponentClass": "A.hasComponentClass('cc')"}
+    "hasExactNetclass": "A.hasExactNetclass('fast,Default')", "hasComponentClass": "A.hasComponentClass('cc')"}
 
 
 def _zoo() -> str:

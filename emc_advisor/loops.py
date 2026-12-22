@@ -806,7 +806,26 @@ class Finder:
         self.skipped.append({"ref": fp.ref, "why": why, "nets": set(nets), "pads": list(pads)})
         return []
 
+    def _half_of(self, fp: Footprint) -> tuple[str, str] | None:
+        """(net, why) for a chip that is one switch of a stage: it has a drain and a source, and the node between them and
+        the load is also another such part's. Its own supply feeds only its driver, so no loop is closed through that."""
+        path, drains = self._channel(fp), {p.net for p in fp.pads if p.net and _DRAIN_PIN.match(_pin(p))}
+        gnd = self.ctx.ground_nets
+        for net in sorted(path):
+            # the node may pass for a ground because the upper part's ground pins sit on it: then the lower part has to lead on to a ground and the upper one to none
+            posing = net in gnd and net in drains and path - {net} <= gnd
+            if self.stiff(net) and not posing or self.on(net, "T"):
+                continue
+            for o in self.on(net):
+                if o.ref != fp.ref and net in (ends := self._channel(o)) and not (posing and (ends - {net}) & gnd) and (net in drains) != any(p.net == net and _DRAIN_PIN.match(_pin(p)) for p in o.pads):
+                    return net, f"{fp.ref} and {o.ref} are in series on {self.ctx.name(net)}, each with its driver inside: a half-bridge, but its path from the bus was not recognised"
+            if not posing and net in drains and path & gnd and self.on(net, "L") and not any(v["diode"] for v in self.valves(net)):
+                return net, f"it pulls {self.ctx.name(net)} to ground, but the other half of the switch was not recognised"
+        return None
+
     def chip(self, fp: Footprint) -> list[Loop]:
+        if not not_fitted(fp) and (half := self._half_of(fp)):
+            return self.skip(fp, half[1], nets={half[0]}, pads=[p for p in fp.pads if p.net == half[0]][:1])
         found = [] if not_fitted(fp) else self.switch_nets(fp)
         nets = [n for n in found if not self.bridge_parts(n[0])]  # there the loop is the transistors'; this part only drives them
         if not nets:

@@ -798,6 +798,7 @@ function previewBlock(f: Finding): string {
         ${p.variants.length > 1 || outline ? `<span class="seg-group">${p.variants
           .map((x, k) => `<button class="seg ${k === p.chosen ? "on" : ""}" data-act="variant" data-v="${k}" title="${esc(x.note)}">${esc(x.label)} ${x.width.toFixed(2)} mm</button>`)
           .join("")}<kbd>v</kbd></span>` : ""}
+        ${!old && p.variants.some((x) => x.drc === "when_chosen") ? `<div class="muted small">Another width is checked when you choose it.</div>` : ""}
         <div class="muted small">${esc(v.note)}</div>
         <ul class="zones">${v.edits
           .map((e) => `<li><span class="muted">${esc(e.layer)} zone</span> ${fmtNum(e.old_area)} → <b>${fmtNum(e.new_area)}</b> mm² <span class="muted">(−${fmtNum(e.old_area - e.new_area)})</span></li>`)

@@ -251,3 +251,12 @@ def test_a_bridge_of_transistors_with_their_own_drivers_runs_from_the_bus(tmp_pa
 def test_without_the_bus_or_the_partner_it_is_listed_and_not_closed_through_the_drivers_supply(tmp_path, missing, source):
     v = see(tmp_path, driven_bridge(source, **{missing: False}))
     assert not v.loops and "Q2" in {s["ref"] for s in v.skipped}
+
+
+@pytest.mark.parametrize("source", ["S", "PGND"])
+@pytest.mark.parametrize("missing", [None, "bus", "upper"])
+def test_the_same_parts_numbered_as_chips_are_listed_and_never_closed_through_the_drivers_supply(tmp_path, missing, source):
+    items = driven_bridge(source, **({missing: False} if missing else {}))
+    items = [(i[0], {"Q1": "U11", "Q2": "U12"}.get(i[1], i[1]), *i[2:]) for i in items]
+    v = see(tmp_path, items)
+    assert not v.loops and "U12" in {s["ref"] for s in v.skipped}

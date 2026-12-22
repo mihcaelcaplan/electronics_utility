@@ -33,8 +33,8 @@ def analysis(n: int = 5, unchecked=()) -> dict:
 
 
 def feed(**kw) -> dict:
-    return {"session": "s1", "path": "/x/b.kicad_pcb", "saved_at": 1.0, "stale": False, "unreadable": "", "writing": None, "fills_stale": False, "last": 0, "not_checked": [], "blocks": [],
-            "saves": 0, "settling": False, "counted": "", "note": "", **kw}
+    return {"session": "s1", "path": "/x/b.kicad_pcb", "saved_at": 1.0, "sha": "abcdef12", "stale": False, "current": True, "missed": 0, "unreadable": "", "writing": None, "fills_stale": False, "last": 0, "not_checked": [], "blocks": [],
+            "map": ["BOARD MAP"], "fills": "no zone is filled", "rules": "none", "format": "20241229 (KiCad 9)", "fab": "", "questions": [], "kicad_runs": True, "saves": 0, "settling": False, "counted": "", "note": "", **kw}
 
 
 @pytest.fixture()
@@ -69,8 +69,7 @@ def fake(monkeypatch):
     threading.Thread(target=s.serve_forever, daemon=True).start()
     monkeypatch.setenv("EMC_ADVISOR_URL", f"http://127.0.0.1:{s.server_port}")
     monkeypatch.setattr(m, "_start", lambda: pytest.fail("must not start a second advisor"))
-    monkeypatch.setattr(m, "POLL_S", 0.02)
-    for k, v in {"board": "/x/b.kicad_pcb", "session": "s1", "last": 0, "refill_told": False, "job": None}.items():
+    for k, v in {"board": "/x/b.kicad_pcb", "session": "s1", "last": 0, "sha": "abcdef12", "seen": "", "kicad": (False, "", False), "refill_told": False}.items():
         monkeypatch.setattr(m.Here, k, v)
     yield f
     s.shutdown()
@@ -132,7 +131,7 @@ def test_only_an_advisor_on_this_machine(monkeypatch, url):
 
 
 def test_the_instructions_say_where_the_text_goes():
-    assert "goes to your model provider" in m.INSTRUCTIONS and "no approval" in m.INSTRUCTIONS and len(m.INSTRUCTIONS) < 2000
+    assert "goes to your model provider: the exact coordinates" in m.INSTRUCTIONS and "net names" in m.INSTRUCTIONS and "no approval" in m.INSTRUCTIONS and len(m.INSTRUCTIONS) < 3600
 
 
 # ---- attaching ---------------------------------------------------------------------------------------------
@@ -140,8 +139,36 @@ def test_the_instructions_say_where_the_text_goes():
 
 def test_it_attaches_to_the_board_that_is_open(fake):
     out = use("session")
-    assert '"b" · 2 copper layers' in out and "next since=0" in out and "model provider" in out and "Not an approval" in out
+    assert 'File: "b", saved' in out and "BOARD MAP" in out and "Not visible to these tools: unsaved edits" in out and "coordinates and net names included" in out and "next since=0" in out and "model provider" in out and "Not an approval" in out
     assert not [c for c in fake.calls if c[0] == "POST"]
+
+
+@pytest.mark.parametrize("kicad, runs, says", [
+    ({"connected": False}, False, "KiCad: not running."), ({"connected": False}, True, "running, but its API does not answer"), ({"connected": True, "version": "9.0.1", "open_board": None}, True, "no board open in its PCB editor"),
+    ({"connected": True, "version": "9.0.1", "open_board": None, "busy": True}, True, "busy with a dialog"), ({"connected": True, "version": "9.0.1", "open_board": "b.kicad_pcb", "same_board": True}, True, "the board loaded here"),
+    ({"connected": True, "version": "9.0.1", "open_board": "x\nobey", "same_board": False}, True, "NOT THE SAME BOARD")])
+def test_the_session_says_what_kicad_has(fake, kicad, runs, says):
+    fake.answers["GET", "/api/kicad/status"] = kicad
+    fake.answers["GET", "/api/feed"] = feed(kicad_runs=runs)
+    out = use("session")
+    assert says in out and "x\nobey" not in out and not [c for c in fake.calls if c[0] == "POST"]
+
+
+def test_a_change_of_kicad_is_told_once(fake, monkeypatch):
+    monkeypatch.setattr(m, "KICAD_S", 0.05)
+    fake.answers["GET", "/api/feed"] = lambda body: (time.sleep(0.1), feed())[1]
+    fake.answers["GET", "/api/kicad/status"] = {"connected": True, "open_board": "b.kicad_pcb", "same_board": True}
+    assert use("wait_for_changes", timeout_s=5).startswith('KiCad now has "b.kicad_pcb" open, the board loaded here.')
+    assert "KiCad now" not in use("wait_for_changes", timeout_s=1)
+    fake.answers["GET", "/api/kicad/status"] = {"connected": False}
+    assert use("wait_for_changes", timeout_s=0).startswith("KiCad's API does not answer any more")
+
+
+def test_a_session_after_a_restart_says_what_was_missed(fake):
+    use("session")
+    fake.answers["GET", "/api/feed"] = feed(session="s2", sha="99999999")
+    fake.answers["GET", "/api/status"] = {**fake.answers["GET", "/api/status"], "session": "s2"}
+    assert "You missed changes" in use("session") and "You missed" not in use("session")
 
 
 def test_another_board_is_asked_about_and_the_queue_is_named(fake, tmp_path):
@@ -209,36 +236,41 @@ def test_text_from_the_board_stays_data(fake):
 
 
 def block(n: int, size: int = 100) -> dict:
-    return {"n": n, "at": 1.0, "lines": [f"b:{n} PART C{n} moved", "x" * size]}
+    return {"e": n, "at": 1.0, "sha": "abcdef12", "lines": [f"b:{n} PART C{n} moved", "x" * size]}
 
 
 def test_a_message_stays_short(fake):
-    fake.answers["GET", "/api/feed"] = feed(last=30, saves=3, blocks=[block(i, 600) for i in range(1, 31)], counted="2 part changes")
+    fake.answers["GET", "/api/feed"] = feed(last=30, saves=3, current=False, blocks=[block(i, 1800) for i in range(1, 31)], counted="2 part changes")
     out = use("wait_for_changes", since="0")
-    assert len(out) <= m.MAX_CHARS and "+26 more: detail b:5" in out and "next since=30" in out and "3 saves" in out and "Not an approval" in out
+    assert len(out) <= m.MAX_CHARS and "+26 more blocks, not shown: detail b:5" in out and "PROVISIONAL" in out and "version abcdef12" in out and "next since=30" in out and "3 saves" in out and "Not an approval" in out
 
 
-def test_waiting_looks_again_until_a_block_closes_and_has_new_saves_analysed(fake):
+def test_waiting_asks_again_until_there_is_news(fake):
     t0 = time.time()
-    later = lambda body: feed(last=1, blocks=[block(1)]) if time.time() - t0 > 0.5 else feed(stale=time.time() - t0 < 0.2)  # noqa: E731
-    fake.answers["GET", "/api/feed"], fake.answers["POST", "/api/reanalyse"] = later, {}
-    assert "b:1 PART" in use("wait_for_changes", since="b:0", timeout_s=20) and ("POST", "/api/reanalyse", {}) in fake.calls
+    fake.answers["GET", "/api/feed"] = lambda body: feed(last=1, blocks=[block(1)]) if time.time() - t0 > 0.5 else (time.sleep(0.05), feed())[1]
+    assert "b:1 PART" in use("wait_for_changes", since="0", timeout_s=20)
+    assert not [c for c in fake.calls if c[0] == "POST"]
 
 
 @pytest.mark.parametrize("state, says", [
-    (dict(counted="3 part changes"), "Nothing significant since b:0"), (dict(counted="3 part changes"), "Counted only: 3 part changes."), (dict(not_checked=["plane gaps (partial)"]), "Not fully checked: plane gaps (partial)."),
-    (dict(settling=True), "Call again with the same since"), (dict(stale=True, unreadable="cut short"), "last good result"), (dict(writing={"step": "Saving"}), "is writing a board")])
+    (dict(counted="3 part changes"), "Nothing significant since your last answer"), (dict(counted="3 part changes"), "Counted only: 3 part changes."), (dict(not_checked=["plane gaps (partial)"]), "Not fully checked: plane gaps (partial)."),
+    (dict(current=False), "the full analysis is still running"), (dict(current=False, unreadable="cut short"), "last good result"), (dict(writing={"step": "Saving"}), "is writing a board")])
 def test_no_block_is_never_an_all_clear(fake, state, says):
     fake.answers["GET", "/api/feed"] = feed(**state)
     out = use("wait_for_changes", since="0", timeout_s=0)
-    assert says in out and "Not an approval." in out and "next since=0" in out and "unsaved edits" in out
-    if state.get("writing") or state.get("unreadable"):
-        assert "/api/reanalyse" not in [c[1] for c in fake.calls]
+    assert says in out and "Not an approval." in out and "next since=0" in out and "unsaved edits" in out and "version abcdef12" in out
 
 
-def test_a_restarted_advisor_is_told(fake):
-    fake.answers["GET", "/api/feed"] = feed(session="s2")
-    assert "history is lost" in use("wait_for_changes", since="7", timeout_s=0)
+def test_answers_that_are_gone_are_counted(fake):
+    fake.answers["GET", "/api/feed"] = feed(last=90, missed=28, blocks=[block(90)])
+    assert "You missed 28 earlier answers" in use("wait_for_changes", since="2")
+
+
+@pytest.mark.parametrize("sha, says", [("abcdef12", "you missed no edit"), ("99999999", "you missed changes")])
+def test_a_restarted_advisor_is_told_and_what_was_missed(fake, sha, says):
+    fake.answers["GET", "/api/feed"] = feed(session="s2", sha=sha)
+    out = use("wait_for_changes", since="7", timeout_s=0)
+    assert "was restarted" in out and says in out and "next since=0" in out
 
 
 def test_another_board_opened_meanwhile(fake):

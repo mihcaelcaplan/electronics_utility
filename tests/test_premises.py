@@ -299,6 +299,16 @@ def test_a_power_stage_with_the_driver_inside_has_no_gate_pin(tmp_path):
     assert r["/MID"].role == "switch_node"
 
 
+@pytest.mark.parametrize("refs", [("Q1", "Q2"), ("U11", "U12")])
+def test_source_pins_named_as_a_power_ground_do_not_make_a_bridge_node_a_ground(tmp_path, refs):
+    stage = lambda ref, d, s, i: (ref, "GAN", [("D", d), ("PGND", s), ("PGND", s), ("PWM", i), ("VCC", f"/V{ref}"), ("OUT+", f"/P{ref}")])  # noqa: E731
+    pair = [stage(refs[0], "/BUS", "/MID", "/PH"), stage(refs[1], "/MID", "GND", "/PL"), two("C3", f"/V{refs[0]}", "/MID")]
+    assert roles_of(tmp_path, [*pair, two("C1", "/BUS", "GND")])["/MID"].role == "switch_node"
+    assert roles_of(tmp_path, pair)["/MID"].role == "other"  # no capacitor across the two: not known, and not a ground
+    r = roles_of(tmp_path, [stage("U9", "/SWN", "/PRI", "/PL"), two("L1", "/SWN", "+12V", "10uH"), two("C2", "+12V", "/PRI")])
+    assert r["/PRI"].role == "ground"  # the neighbour: one low-side stage on its own return
+
+
 def test_a_ground_behind_a_protection_transistor_stays_a_ground(tmp_path):
     mcu = ("U1", "MCU", [("VDD", "+3V3", "power_in"), ("VSS", "/PACK_N", "power_in"), ("PA0", "/G1"), ("PA1", "/G2")])
     r = roles_of(tmp_path, [("Q1", "NFET", [("D", "/OUT"), ("G", "/G1"), ("S", "/PACK_N")]), ("Q2", "NFET", [("D", "/PACK_N"), ("G", "/G2"), ("S", "/CELL_N")]),

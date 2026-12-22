@@ -631,8 +631,11 @@ def _floating_nodes(board: Board) -> dict[str, str]:
     """{net: why}: nodes between the two switches of a bridge that a driver uses as its reference. A driver's ground pin tells
     what the chip refers to, not that the net is a ground: where one transistor's source meets another's drain, the net swings.
     Only where every chip with a ground pin there is such a driver: isolated (a second ground on another net), or driving
-    the upper transistor. A chip whose only ground this is keeps it a ground: behind a protection transistor, say."""
+    the upper transistor. A chip whose only ground this is keeps it a ground: behind a protection transistor, say.
+    A power stage may call its source pins PGND: then a capacitor across the two switches proves the bridge, and without
+    one the net is not known ("")."""
     fps = {fp.ref: fp for fp in board.footprints}
+    by_pgnd: set[str] = set()  # parts whose source pins are named as a power ground
     ends: list[tuple[str, str, str, set[str]]] = []  # (ref, drain, source, its other nets); GaN and SiC stages with a driver inside have no gate pin
     for fp in board.footprints:
         if part_kind(fp) != "Q" and not (is_ic(fp) and len(fp.pads) <= 12):
@@ -641,6 +644,11 @@ def _floating_nodes(board: Board) -> dict[str, str]:
         for p in fp.pads:
             if p.net and (m := re.match(r"^(D|S)(?:RAIN|OURCE)?_?(\d?)$", _clean(p.pinfunction), re.I)):
                 ch[m.group(2)][m.group(1).upper()] = p.net
+        if len(ch) == 1 and "" in ch and "S" not in ch[""]:
+            power = {p.net for p in fp.pads if p.net and re.match(r"^P_?GND\d?$", _clean(p.pinfunction), re.I)}
+            if len(power) == 1:
+                ch[""]["S"] = power.pop()
+                by_pgnd.add(fp.ref)
         ends += [(fp.ref, c["D"], c["S"], {p.net for p in fp.pads if p.net} - {c["D"], c["S"]}) for c in ch.values() if len(c) == 2 and c["D"] != c["S"]]
     nodes = {s for _, _, s, _ in ends} & {d for _, d, _, _ in ends}
     nodes = {n for n in nodes if not _GROUND.match(short_name(n) or "x") and not _is_rail_name(n)}
@@ -669,7 +677,13 @@ def _floating_nodes(board: Board) -> dict[str, str]:
             return (any(_GROUND.match(_clean(p.pinfunction) or "x") and p.net and p.net != n for p in pads)
                     or any(p.net in inputs and (p.pintype.startswith("output") or _GATE_PIN.match(pin_name(p))) for p in pads))
 
-        if chips and all(map(drives, chips)):
+        if not all(map(drives, chips)):
+            continue
+        across = {frozenset((d, s2)) for _, d, s, _ in ends if s == n for r2, d2, s2, _ in ends if d2 == n and r2 in low}
+        if not chips and any(r in by_pgnd for r, _ in high):
+            out[n] = (f"{high[0][0]}'s source, named as a power ground, meets {low[0]}'s drain, and a capacitor spans the two"
+                      if across & {frozenset((a, b)) for _, a, b in _two_pin_links(board, {"C"})} else "")
+        elif chips:
             out[n] = f"{high[0][0]}'s source meets {low[0]}'s drain, and {sorted(chips)[0]} drives the upper one from there"
     return out
 
@@ -726,7 +740,8 @@ def _bridge_nodes(board: Board) -> dict[str, tuple[str, float, str]]:
             out[net] = (kind, conf, why)
 
     for n, why in _floating_nodes(board).items():
-        put(n, "sw", 0.85 if n in coil | winding else 0.75, f"half-bridge node: {why}")
+        if why:
+            put(n, "sw", 0.85 if n in coil | winding else 0.75, f"half-bridge node: {why}")
     fets = _transistors(board)
     ends = {n for _, d, _, s in fets for n in (d, s)}
     returns = {}
@@ -1071,7 +1086,8 @@ def infer_roles(board: Board) -> dict[str, NetRole]:
             role = NetRole(net, cls_role, 0.95, "netclass", f"net class '{cls}'")
 
         if net in floating and not (role and role.role != "ground"):  # the ground pins on it only say what their chips refer to
-            role = NetRole(net, "switch_node", 0.75, "topology", f"half-bridge node: {floating[net]}")
+            role = (NetRole(net, "switch_node", 0.75, "topology", f"half-bridge node: {floating[net]}") if floating[net] else
+                    NetRole(net, "other", 0.3, "topology", "a power ground pin meets another transistor's drain: a ground or the middle of a bridge, not known"))
         if role is None and net in inverted:
             role = NetRole(net, "power", 0.8, "topology", inverted[net])
         # ground / power by name are strong and checked early

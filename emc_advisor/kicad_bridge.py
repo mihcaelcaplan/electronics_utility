@@ -60,6 +60,7 @@ def status(board_path: str | None) -> dict:
                 out["same_board"] = Path(board_path).name == b.name
     except Exception as e:
         out["open_board"] = None
+        out["busy"] = "busy" in str(e).lower()  # a dialog or a tool is open: which board it has is not known
         out["message"] = f"KiCad is running but no board is open in the PCB editor ({type(e).__name__})."
     return out
 

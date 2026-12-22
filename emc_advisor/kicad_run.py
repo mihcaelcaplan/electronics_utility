@@ -23,6 +23,7 @@ _RUN: ContextVar["Run | None"] = ContextVar("kicad_run", default=None)
 _LABEL: ContextVar[str] = ContextVar("kicad_run_label", default="")
 _LIVE: set[subprocess.Popen] = set()  # every KiCad started here, to end them with the server
 _GUARD = threading.Lock()
+SEARCH_RUNS = 30  # per check: one cause among 100 changes takes about 8
 
 
 class Stopped(Exception):
@@ -57,6 +58,7 @@ class Run:
     def __init__(self, expected: float = 0.0):
         self.since = time.time()
         self.expected = expected  # seconds; 0: not known
+        self.spare = SEARCH_RUNS  # KiCad runs left for finding what causes an error that names nothing we added (drc.py)
         self.stopped = ""  # why, once it is
         self._lock = threading.Lock()
         self._procs: dict[subprocess.Popen, str] = {}

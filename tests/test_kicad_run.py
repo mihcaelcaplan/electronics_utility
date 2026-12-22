@@ -54,8 +54,8 @@ def fake(tmp_path, monkeypatch):
 
 
 def _gone(alive, left: int = 0) -> bool:
-    """A killed child is still listed until the system clears it away, up to 2 s on Linux."""
-    for _ in range(300):
+    """A killed child is still listed until the system clears it away, up to 2 s on Linux, and longer on a busy computer."""
+    for _ in range(1000):
         if len(alive()) <= left:
             return True
         time.sleep(0.01)

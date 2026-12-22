@@ -89,7 +89,7 @@ export interface Variant {
   edits: ZoneEdit[];
   after: number;
   saved: number;
-  drc?: "pending" | "passed";
+  drc?: "pending" | "passed" | "unavailable" | "when_chosen"; // when_chosen: it is checked once you choose it
 }
 
 export interface Preview {
