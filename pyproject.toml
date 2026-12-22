@@ -13,6 +13,9 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=8", "httpx2"]
 
+[tool.setuptools]
+packages = ["emc_advisor"]
+
 [tool.setuptools.package-data]
 emc_advisor = ["fab/*.json"]
 
