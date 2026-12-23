@@ -140,7 +140,7 @@ The picks are saved in the board's setup file. Proposed and dragged ground vias 
 
 ### Fab rules
 
-Step 5 of the setup card picks the fab build the board is for. The default is **None**, and the page then says "not checked against a fab". On a 4-layer board JLCPCB (4 layers, 1 oz) is suggested, never picked for you; it is the only build so far.
+Step 5 of the setup card picks the fab build the board is for. The default is **None**, and the page then says "not checked against a fab". On a 4-layer board JLCPCB (4 layers, 1 oz) is suggested, never picked for you. There are builds for JLCPCB boards with 2, 4, 6 and 8 layers, all 1 oz outside; the 6 and 8 layer ones also with 2 oz inside.
 
 With a build picked:
 
