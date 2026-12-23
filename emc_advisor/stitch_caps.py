@@ -20,6 +20,7 @@ symbols" ticked, which KiCad remembers, it deletes it. ``sync`` therefore restor
 from __future__ import annotations
 
 import hashlib
+import heapq
 import json
 import math
 import os
@@ -32,6 +33,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import nullcontext
 from copy import copy, deepcopy
 from dataclasses import dataclass, field, replace
+from functools import cached_property
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -50,6 +52,8 @@ from .compare import made_worse
 from .drc import DrcUnavailable
 from .fixes import NewTrack, NewVia, Placer, _ring_points, design_rules
 from .isolation import RATED_SHARE, volts
+from .moves import FillCut
+from .pour_room import AROUND_MM
 from .roles import PLANE_GAP_ROLES
 from .schematic import Cap, Netlist, Part, Schematic, SchematicRefused, ident, new_id
 from .sexpr import QStr, child, children, value
@@ -60,6 +64,7 @@ VIA_REACH = 1.6  # own choice: from a pad's middle to its via; longer, and the v
 AT_ONCE = 2  # KiCads running side by side; each uses several cores already
 BATCH = 12  # places looked at together: more at once waste work when an early one is good
 OTHERS, TRIED = 12, 3  # own choice: places found in place of one that makes something else worse, and how many of them are measured (1.5 s each on a dense four-layer board)
+STARVED = 1.5  # own choice: a pad that may hang on too few thermal spokes counts like so many mm of distance
 LOST = 2.0, 1.5  # own choice: a mm of fast trace that loses its plane counts like so many mm of distance, up to this much in all
 OUTLINE_SHARE = 0.8  # own choice: only a "part" over this much of the board can be a mere outline
 SCREW_MM = 2.0  # own choice: a pad with a hole of this or more is for a screw
@@ -232,9 +237,9 @@ def footprints_for(board: Path, tree: list, name: str) -> dict[str, list]:
     """{side: a footprint of this name to copy}: one on the board for each side, else the library's for the front. The back only
     where the board has one there already: KiCad stores it mirrored."""
     out: dict[str, list] = {}
-    for fp in children(tree, "footprint"):
-        if fp[1] == name and not any(True for _ in children(fp, "zone")):
-            out.setdefault("B" if value(fp, "layer") == "B.Cu" else "F", fp)
+    there = [fp for fp in children(tree, "footprint") if fp[1] == name and not any(True for _ in children(fp, "zone"))]
+    for fp in sorted(there, key=_own_marks):
+        out.setdefault("B" if value(fp, "layer") == "B.Cu" else "F", fp)
     if "F" not in out:
         nick, _, stem = name.partition(":")
         file = _footprint_dirs(board.parent).get(nick, Path("/nowhere")) / f"{stem}.kicad_mod"
@@ -253,17 +258,38 @@ def footprints_for(board: Path, tree: list, name: str) -> dict[str, list]:
     return out
 
 
+# what is said of one part on the board, not of its kind: a copy takes these from its own symbol
+MARKS = {"dnp", "exclude_from_bom", "exclude_from_pos_files", "board_only"}
+SETTINGS = {"clearance", "solder_mask_margin", "solder_paste_margin", "solder_paste_ratio", "solder_paste_margin_ratio", "zone_connect", "thermal_gap", "thermal_width",
+            "thermal_bridge_width"}
+
+
+def _own_marks(fp: list) -> tuple[int, int]:
+    """How much is set for this one part alone. The one with the least is the best to copy."""
+    return len(MARKS & {str(a) for a in child(fp, "attr") or []}), sum(isinstance(c, list) and c[0] in SETTINGS for n in [fp, *children(fp, "pad")] for c in n)
+
+
+def _marks(part: Part) -> list[str]:
+    """What the new symbol says about its footprint. It is never marked "do not populate" (``schematic._symbol``)."""
+    return [] if value(part.lib, "in_bom", "yes") != "no" else ["exclude_from_bom"]
+
+
 def _angle(node: list) -> float:
     at = child(node, "at")
     return float(at[3]) if at and len(at) > 3 and re.match(r"-?[\d.]", str(at[3])) else 0.0
 
 
-def footprint_node(model: list, at, angle: float, uid: str, ref: str, path: str, sheet: tuple[str, str], fields: dict[str, str], nets: dict[str, list]) -> list:
+def footprint_node(model: list, at, angle: float, uid: str, ref: str, path: str, sheet: tuple[str, str], fields: dict[str, str], nets: dict[str, list],
+                   marks: list[str] = ()) -> list:
     """A copy of ``model`` at a new place. ``nets``: {pad number: its net node}. Texts and pads store their angle on the board, not
-    on the part, so they turn along."""
+    on the part, so they turn along. What the model's own symbol said of it ("do not populate") stays behind; ``marks`` is what the new one says."""
     turn = angle - _angle(model)
-    fp = [c for c in deepcopy(model) if not (isinstance(c, list) and c[0] in ("path", "sheetname", "sheetfile", "locked", "uuid", "tstamp", "at", "tedit", "placed"))
+    fp = [c for c in deepcopy(model) if not (isinstance(c, list) and c[0] in ("path", "sheetname", "sheetfile", "locked", "uuid", "tstamp", "at", "tedit", "placed", "component_classes", "variant"))
           and c not in ("locked", "placed")]
+    fp = [[*(a for a in c if a not in MARKS), *marks] if isinstance(c, list) and c[0] == "attr" else c for c in fp]
+    fp = [c for c in fp if c != ["attr"]]
+    if marks and child(fp, "attr") is None:
+        fp.append(["attr", *marks])
     have = {}
     for n in list(children(fp, "property")):
         if len(n) > 3 and str(n[1]) != "ki_fp_filters" and isinstance(n[1], QStr):
@@ -441,15 +467,22 @@ class Fix:
     rating: str = ""  # the voltage across it and what the part has to stand, always shown
     loop: dict | None = None  # for a loop's capacitor (loop_caps.py): the loop before and after
     printed: bool = False  # print that is there already crosses one of its pads or vias
+    keeps: str = ""  # how wide a way each pour keeps that gives way to it
+    starved: str = ""  # the net of a pad that a refilled pour may reach with too few thermal spokes, as estimated here
+
+    def said(self, ctx) -> list[str]:
+        """What to know about it besides ``worse``."""
+        return [*([f"the pours give way: {self.keeps}"] if self.keeps else []), *self.notes,
+                *([f"after a refill (B) its pad on {ctx.name(self.starved)} may get too few thermal spokes; that is an estimate, KiCad has not checked it yet"] if self.starved else [])]
 
     @property
     def id(self) -> str:
         return hashlib.sha1("|".join([*self.nets, *sorted(f"{c.finding}:{c.at[0]:.3f},{c.at[1]:.3f}" for c in self.serves)]).encode()).hexdigest()[:12]
 
-    def to_dict(self) -> dict:
+    def to_dict(self, ctx=None) -> dict:
         return {"id": self.id, "nets": list(self.nets), "at": list(self.at), "angle": self.angle, "side": self.side, "distance_mm": round(self.distance, 2),
                 "findings": sorted({c.finding for c in self.serves}), "serves": [{"signal": c.signal, "at": list(c.at), "via": c.via} for c in self.serves],
-                "vias": [v.to_dict() for v in self.vias], "tracks": [t.to_dict() for t in self.tracks], "worse": self.worse, "notes": [*self.worse, *self.notes], "rating": self.rating, **({"loop": self.loop} if self.loop else {})}
+                "vias": [v.to_dict() for v in self.vias], "tracks": [t.to_dict() for t in self.tracks], "worse": self.worse, "notes": [*self.worse, *(self.said(ctx) if ctx else self.notes)], "rating": self.rating, **({"loop": self.loop} if self.loop else {})}
 
 
 def outlines(board, side: str) -> set[str]:
@@ -494,20 +527,50 @@ def _solid(board, side: str) -> list[tuple]:
     return out
 
 
+class _Cut(FillCut):
+    """A cut that works out its shape once: every later place near it asks for that again."""
+
+    def geom(self):
+        if "_geom" not in self.__dict__:
+            self.__dict__["_geom"] = super().geom()
+        return self.__dict__["_geom"]
+
+
+class _Smooth:
+    """The pours for ``pour_room.Room`` without their corners finer than 0.01 mm: on a dense board these take most of the time, and a new capacitor is measured
+    at many places."""
+
+    def __init__(self, mover):
+        self.mover, self.ctx, self.all_zones, self._fills = mover, mover.ctx, mover.all_zones, {}
+
+    def _zone_fill(self, z, layer: str) -> tuple:
+        if (key := (id(z), layer)) not in self._fills:
+            fill, terms = self.mover._zone_fill(z, layer)
+            fill = fill.simplify(0.01)
+            shapely.prepare(fill)
+            self._fills[key] = fill, terms
+        return self._fills[key]
+
+
 class Spots:
     """Finds places for the capacitor. What it places is an obstacle for the next one."""
 
     reach = REACH  # from the middle of what is asked for to the middle of the capacitor
     via_reach = VIA_REACH
     vias_each = 1  # vias per pad, as far as there is room
+    wide_ways = True  # a pour gives way only where it keeps a wide enough way (``pour_room.Room``)
 
     def __init__(self, ctx, placer: Placer, models: dict[str, list], pad_of: tuple[str, str], taken: list = (), silk: dict | None = None):
         from .moves import Mover
+        from .pour_room import Room
 
         self.ctx, self.placer, self.rules = ctx, placer, placer.rules
         if getattr(placer, "_mover", None) is None:
             placer._mover = Mover(ctx, placer)
         self.mover, self.pad_of = placer._mover, pad_of  # pad numbers for (upper net, lower net)
+        self.room, self.smooth = Room(ctx, self.mover, careful=False), Room(ctx, self.mover.__dict__.setdefault("_smooth", _Smooth(self.mover)), careful=False)
+        self.narrow = Counter()  # why it refused places that were free
+        self._said, self._tight = self.mover.__dict__.setdefault("_said", {}), Counter()
         b = ctx.board
         self.shapes, self.models = {}, models
         self.through = False  # its pads go through the board: they are copper on every layer
@@ -582,8 +645,8 @@ class Spots:
 
     def find(self, c: Crossing, others: list[Crossing], banned: list[tuple], many: list | None = None) -> Fix | None:
         """The best place for a capacitor at ``c``. One that also serves some of ``others`` (same two nets) is preferred.
-        ``many``: a list that gets up to ``OTHERS`` different places, about the best first."""
-        self.why = Counter()
+        ``many``: a list that gets up to ``OTHERS`` different places, about the best first; the widths that pours keep there are still to be asked (``_keeps``)."""
+        self.why, self.narrow = Counter(), Counter()
         self.near = [n for n in self.new if n[0].distance(Point(c.at)) < 3 * self.reach]
         k = np.arange(-self.reach, self.reach + 1e-6, 0.2)
         X, Y = (a.ravel() for a in np.meshgrid(k, k))
@@ -624,34 +687,55 @@ class Spots:
                 more = sum(1 for d in near.values() if d[i] <= REACH)
                 good.append((float(rank[i]) - 1.5 * more, side, angle, int(i)))
         good.sort()
-        best, tried, todo = None, defaultdict(list), []
+        tried, todo = defaultdict(list), []
         for score, side, angle, i in good:
             if not any(math.hypot(X[i] - X[j], Y[i] - Y[j]) < 0.35 for j in tried[side, angle]):
                 tried[side, angle].append(i)
                 todo.append((score, side, angle, i, (float(X[i]), float(Y[i]))))
                 if len(todo) == 200:
                     break
-        while todo:
+        def looked(some: list) -> list[tuple]:
+            """Those that can be connected: (what it costs at least, place in ``some``, how)."""
             _step()
-            now, todo = todo[:BATCH], todo[BATCH:]
-            for (score, side, angle, i, at), got in zip(now, self._connect(c, now)):
-                if got is None or best and many is None and got[0] + score >= best[0]:
-                    continue
-                if many is not None and any(math.dist(at, f.at) < 0.5 and math.dist(v.at, w.at) < 0.3 for f in many for v, w in zip(f.vias, got[2])):
-                    continue  # as good as one that is in the list
-                if (cuts := self._cuts(f"{side}.Cu", *got[1:])) is not None:
-                    serves, lost = [c] + [o for n, o in enumerate(others) if near[n][i] <= REACH], self._lost(cuts)
-                    cost = score + got[0] + min(LOST[0] * lost, LOST[1]) + self._price(c, side, cuts)
-                    if best and many is None and cost >= best[0]:
-                        continue
-                    best = cost, Fix(c.nets, serves, at, float(angle), side, max(math.dist(at, s.at) for s in serves), *got[2:], cuts, lost=lost)
-                    if many is not None:
-                        many.append(best[1])
+            return [(got[0] + s[0], n, s, got) for n, (s, got) in enumerate(zip(some, self._connect(c, some))) if got is not None]
+
+        def whole(least: float, spot: tuple, got: tuple) -> tuple[float, Fix] | None:
+            """What it costs with the pours that give way, whose widths are still to be asked (``_keeps``)."""
+            _, side, angle, i, at = spot
+            if (cuts := self._cuts(f"{side}.Cu", *got[1:])) is None:
+                return None
+            serves, lost, starved = [c] + [o for n, o in enumerate(others) if near[n][i] <= REACH], self._lost(cuts), self._starved(side, *got[1:], cuts)
+            cost = least + min(LOST[0] * lost, LOST[1]) + self._price(c, side, cuts) + (STARVED if starved else 0)
+            return cost, Fix(c.nets, serves, at, float(angle), side, max(math.dist(at, s.at) for s in serves), *got[2:], cuts, lost=lost, starved=starved)
+
+        if many is not None:
+            while todo:
+                now, todo = todo[:BATCH], todo[BATCH:]
+                for least, _, spot, got in looked(now):
+                    if any(math.dist(spot[4], f.at) < 0.5 and math.dist(v.at, w.at) < 0.3 for f in many for v, w in zip(f.vias, got[2])):
+                        continue  # as good as one that is in the list
+                    if new := whole(least, spot, got):
+                        many.append(new[1])
                         if len(many) == OTHERS:
                             return many[0]
-            if many is None and best and todo and todo[0][0] + 0.5 >= best[0]:
-                break  # the way to its vias only adds to it
-        return best[1] if best else None
+            return many[0] if many else None
+        # the cheapest first, as far as that is known: how the pours give way takes long, and how wide a way they keep the longest
+        ready, seen = [], 0  # [(cost, is it whole, which came first, ...)]
+        while todo or ready:
+            if todo and (not ready or ready[0][0] > todo[0][0] + 0.5):  # the way to its vias only adds to it
+                now, todo = todo[:BATCH], todo[BATCH:]
+                for least, n, spot, got in looked(now):
+                    heapq.heappush(ready, (least, False, seen + n, spot, got))
+                seen += len(now)
+                continue
+            cost, done, n, spot, got = heapq.heappop(ready)
+            if done:
+                if (keeps := self._keeps(got.cuts)) is not None:
+                    got.keeps = keeps
+                    return got
+            elif new := whole(cost, spot, got):
+                heapq.heappush(ready, (new[0], True, n, spot, new[1]))
+        return None
 
     def _body(self, side: str, boxes, bad: np.ndarray, off, under, nets) -> None:
         """Mark in ``bad`` the boxes no part may stand in: on a part, a screw head, a pin from the other side, a keep-out, the board edge or
@@ -755,6 +839,70 @@ class Spots:
                 return None
         return cuts
 
+    def _keeps(self, cuts: list) -> str | None:
+        """How wide a way each pour keeps past these cuts, in words, or None if one would keep too narrow a way: the same rule as for a new via. What a capacitor
+        takes from the pours of a net on a layer counts as one cut, and what all new ones near here take together must pass too, both held against the saved board:
+        else each could halve what the last one left."""
+        if not self.wide_ways:
+            return ""
+        by: dict[tuple, list] = defaultdict(list)
+        for c in cuts:
+            by[c.net, c.layer].append(c)
+        one = lambda cs: replace(cs[0], rings=[r for c in cs for r in c.rings])  # noqa: E731
+        told = []
+        whole = [one(cs) for cs in by.values()]
+        for key, own in zip(by, whole[:]):
+            near = [c for c in self.cuts if (c.net, c.layer) == key and c.geom().dwithin(own.geom(), AROUND_MM)]
+            told.append(one([own, *near]))
+            whole += told[-1:] if near else []
+        whole.sort(key=lambda c: -self._tight[c.net, c.layer])  # the pour that refused the last places first
+        for room in (self.smooth, self.room):  # measuring takes most of the time here, and nearly all of it outside Python. What passes is measured on the pours as they are
+            for some in (whole[:1], whole[1:]):
+                with ThreadPoolExecutor(4) as pool:
+                    said = list(pool.map(lambda c, room=room: self._asked(room, c), some))
+                for c, why in zip(some, said):
+                    if why:
+                        self._tight[c.net, c.layer] += 1
+                        self.narrow[why] += 1
+                        return None
+        return self.room.words(told)
+
+    def _asked(self, room, cut) -> str:
+        """``room``'s answer for this cut. Many places share a via, so it is kept."""
+        key = room is self.room, cut.net, cut.layer, repr(cut.rings)
+        if key not in self._said:
+            self._said[key] = room([cut], [])
+        return self._said[key]
+
+    @cached_property
+    def _spokes(self) -> int:
+        """How many thermal spokes the project asks for."""
+        try:
+            return int(json.loads(self.ctx.board.path.with_suffix(".kicad_pro").read_text())["board"]["design_settings"]["rules"]["min_resolved_spokes"])
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            return 2
+
+    def _starved(self, side: str, pads: dict, vias: list, tracks: list, cuts: list) -> str:
+        """The net of a pad that its pour would reach with too few thermal spokes, once it is filled again. An estimate: straight out from the middle of
+        each edge, is there copper past the thermal gap? A trace of its own counts like a spoke if it stays inside the pour's outline, as in KiCad 9.0.1."""
+        for net, pad in pads.items():
+            x0, y0, x1, y1 = pad.bounds
+            x, y, own = (x0 + x1) / 2, (y0 + y1) / 2, [t for t in tracks if t.net == net]
+            for layer in self._layers(side):
+                for z in self.mover.all_zones:
+                    if z.net != net or z.keepout or z.graphic or layer not in z.fills or z.connect not in ("", "thru_hole_only" if self.through else ""):
+                        continue
+                    far = z.thermal_gap + z.min_thickness / 2 + 0.02
+                    fill = self.mover._fill_near(z, layer, pad.buffer(far + 1))
+                    if fill.intersection(pad).area < 1e-3:
+                        continue
+                    if gone := [c.geom() for c in [*self.cuts, *cuts] if c.zone_uuid == z.uuid and c.layer == layer]:
+                        fill = fill.difference(unary_union(gone))
+                    n = sum(fill.intersects(Point(p)) for p in ((x0 - far, y), (x1 + far, y), (x, y0 - far), (x, y1 + far)))
+                    if n + sum(z.outline is not None and z.outline.covers(_line(t)) for t in own) < self._spokes and (n or not own):
+                        return net
+        return ""
+
     def _lost(self, cuts: list) -> float:
         """How much of the fast traces near by runs where these cuts take plane copper away, or right beside it."""
         on: dict[str, list] = defaultdict(list)
@@ -772,7 +920,7 @@ class Spots:
         if why:
             self.why[f"a pour on {layer}: it {why}"] += 1
             return False
-        cuts += got
+        cuts += [_Cut(**vars(c)) for c in got]
         return True
 
     def _in_pour(self, net: str, layer: str, pad, planes: set) -> bool:
@@ -854,6 +1002,8 @@ class Spots:
         self.cuts += fix.cuts
 
     def reason(self) -> str:
+        if self.narrow:
+            return f"there is no legal place within {STITCH_CAP_MM:g} mm. The free ones would cut a pour too narrow: {self.narrow.most_common(1)[0][0]}"
         top = [w for w, _ in self.why.most_common(4)]
         return f"there is no legal place within {STITCH_CAP_MM:g} mm; in the way: {'; '.join(top) if top else 'the board edge or a keep-out'}"
 
@@ -907,7 +1057,7 @@ class Plan:
     held: bool = False  # made to see whether places shown for an earlier save still stand; none of them was swapped for another
 
     def to_dict(self) -> dict:
-        return {"caps": [f.to_dict() for f in self.fixes], "refused": self.refused, "part": {"lib_id": self.part.lib_id, **self.part.fields}, "warnings": self.warnings}
+        return {"caps": [f.to_dict(self.base and self.base.ctx) for f in self.fixes], "refused": self.refused, "part": {"lib_id": self.part.lib_id, **self.part.fields}, "warnings": self.warnings}
 
 
 def _shas(board: Path, sch: Schematic) -> dict[str, str]:
@@ -1008,9 +1158,7 @@ def plan(board: Path, setup, only: set[str] | None = None, between: set[str] = f
     done = {_key(c) for f in keep for c in f.serves} | set(skip)
     todo = [c for c in todo if _key(c) not in done]
     limit, fixes = rated(chosen, part.fields), list(keep)
-    house = House(sch, part, names, _next_refs(sch, board.read_text(), len(fixes) + len(todo), new_state()))
-    for f in keep:
-        house.take(f.nets, house.room(f.nets))
+    refs, homes = _next_refs(sch, board.read_text(), 1, new_state()), {}  # each is offered that fits on a sheet by itself; ``accept`` counts them together
     no = lambda c, why: refused.append({"finding": c.finding, "title": c.title, "at": list(c.at), "reason": why})  # noqa: E731
     while todo:
         _step()
@@ -1027,9 +1175,12 @@ def plan(board: Path, setup, only: set[str] | None = None, between: set[str] = f
         if limit and across is not None and across > RATED_SHARE * limit:
             no(c, f"the chosen capacitor is rated {limit:g} V, and there are {across:g} V between {ctx.name(c.nets[0])} and {ctx.name(c.nets[1])}")
             continue
-        try:
-            home = house.room(c.nets)
-        except SchematicRefused as e:
+        if c.nets not in homes:
+            try:
+                homes[c.nets] = House(sch, part, names, refs).room(c.nets) and None
+            except SchematicRefused as e:
+                homes[c.nets] = e
+        if e := homes[c.nets]:
             no(c, str(e))
             refused[-1]["why"] = "room" if isinstance(e, sc.NoRoom) else "name"
             continue
@@ -1048,7 +1199,6 @@ def plan(board: Path, setup, only: set[str] | None = None, between: set[str] = f
         if kind.warn_between and not set(c.nets) & ctx.ground_nets:
             fix.notes.append(f"it joins two supplies, {ctx.name(c.nets[0])} and {ctx.name(c.nets[1])}, as you asked; noise can pass from one to the other")
         spots.take(fix)
-        house.take(c.nets, home)
         fixes.append(fix)
         todo = [o for o in todo if o not in fix.serves]
     p = Plan(board, chosen, part, fixes, refused, shas, models, build=getattr(setup, "fab_build", "") or None, base=base, bans={k: list(v) for k, v in (bans or {}).items()}, held=bool(hold))
@@ -1159,8 +1309,14 @@ def _spare(p: "Plan", setup, spots_for, bans: dict, fixed: set[str], told=lambda
         if f.id in fixed or i not in blame(now):
             continue
         rest, many = [p.fixes[:i], p.fixes[i + 1:]], []
-        spots_for(rest[0] + rest[1]).find(f.serves[0], f.serves[1:], bans.get(_key(f.serves[0]), []), many)
-        for m in sorted((m for m in many if len(m.serves) == len(f.serves)), key=lambda m: m.lost)[:TRIED]:
+        spots, tried = spots_for(rest[0] + rest[1]), 0
+        spots.find(f.serves[0], f.serves[1:], bans.get(_key(f.serves[0]), []), many)
+        for m in sorted((m for m in many if len(m.serves) == len(f.serves)), key=lambda m: m.lost):
+            if tried == TRIED:
+                break
+            if (keeps := spots._keeps(m.cuts)) is None:
+                continue
+            m.keeps, tried = keeps, tried + 1
             if _harm(got := rows([*rest[0], m, *rest[1]])) < _harm(now):
                 m.notes, p.fixes[i], copper[i], now, moved = f.notes, m, _copper_of(base, p.part, m), got, True
             if i not in blame(now):
@@ -1220,6 +1376,9 @@ def _where(sch: Schematic, names: dict, nets) -> list[tuple[sc.Place, tuple]]:
         return None
 
     for n in nets:
+        if n not in names and (two := names.unsure.get(n)):
+            raise SchematicRefused(f"{n} cannot be reached by name: one wire in the schematic has {'two' if len(two) == 2 else len(two)} names, {', '.join(two[:-1])} and {two[-1]}, "
+                                   "which stand for different nets, so it is not certain which one a new symbol would join. Take off the wrong one")
         if n not in names:
             raise SchematicRefused(f"{n} has no name in the schematic (no label or power symbol), so a new symbol cannot be connected to it")
     reused, out = None, []
@@ -1411,14 +1570,14 @@ def _copy_project(sch: Schematic, d: Path, board_text: str | None, sheets: dict[
     return d / sch.root.name
 
 
-def _checks(sch: Schematic, board_text: str, sheets: dict[Path, str], also=None) -> dict:
-    """Netlist, ERC and the comparison of board and schematic for the project with these texts, and the result of ``also``. Two KiCads at a time."""
+def _checks(sch: Schematic, board_text: str, sheets: dict[Path, str], also=()) -> dict:
+    """Netlist, ERC and the comparison of board and schematic for the project with these texts, and the results of ``also``. Two KiCads at a time."""
     with ThreadPoolExecutor(AT_ONCE) as pool:
         go = lambda f, *a: pool.submit(kicad_run.carry(f), *a)  # noqa: E731
-        rest = go(also) if also else None  # the longest first
+        rest = [go(f) for f in also]  # the longest first
         both = go(lambda: (_netlist(sch, sheets), _erc(sch, sheets)))
         parity = go(_parity, sch, board_text, sheets)
-        return {"parity": parity.result(), "net": both.result()[0], "erc": both.result()[1], "also": rest.result() if rest else None}
+        return {"parity": parity.result(), "net": both.result()[0], "erc": both.result()[1], "also": [r.result() for r in rest]}
 
 
 def _same(part: dict) -> dict:
@@ -1468,14 +1627,15 @@ class Verdict:
     problems: list[str] = field(default_factory=list)  # about the schematic or the project as a whole
     bad: dict[int, str] = field(default_factory=dict)  # index of a capacitor -> the design rule it breaks
     notes: list[str] = field(default_factory=list)
+    refilled: bool = False  # the pads were looked at with every pour filled again
 
 
 def prove(sch: Schematic, board_text: str, sheets: dict[Path, str], added: dict[str, dict], gone: set[str] = frozenset(), build: str | None = None,
-          own: list[dict] = ()) -> Verdict:
+          own: list[dict] = (), refill: bool = False) -> Verdict:
     """Hold the new files against KiCad, on a copy. ``own``: per capacitor {"ids": its items on the board, "at"}; without it the board's
-    copper is not checked (nothing on it changed). Raises ``DrcUnavailable`` when any of it could not be checked."""
+    copper is not checked (nothing on it changed). ``refill``: also with every pour filled again, for the thermal spokes at their pads. Raises ``DrcUnavailable`` when any of it could not be checked."""
     before = _checks(sch, sch.board.read_text(), {})
-    after = _checks(sch, board_text, sheets, (lambda: _rules_broken(sch.board, board_text, build, own)) if own else None)
+    after = _checks(sch, board_text, sheets, [lambda: _rules_broken(sch.board, board_text, build, own), *([lambda: _refilled(sch.board, board_text, own)] if refill else [])] if own else ())
     problems = netlist_changes(before["net"], after["net"], added, gone) + _erc_new(before["erc"], after["erc"])
     had, linked = Counter(drc._what(v) for v in before["parity"]), set(re.findall(r'\(path "([^"]+)"\)', sch.board.read_text()))
     lacking = [r for r, d in before["net"].parts.items() if r not in added and not linked & set(d["path"])]  # the user's own, not on the board yet
@@ -1483,9 +1643,74 @@ def prove(sch: Schematic, board_text: str, sheets: dict[Path, str], added: dict[
                  if had[drc._what(v)] == 0 and not (v["type"] == "missing_footprint" and any(f" {r} (" in v["description"] for r in lacking))]
     out = Verdict(not problems, problems)
     if own:
-        out.bad, out.notes = after["also"]
+        (out.bad, out.notes), *rest = after["also"]
+        if refill and rest[0] is None:
+            out.notes = [*out.notes, "the pours could not be filled again here to look at the thermal spokes: refill them in KiCad (B) and run DRC"]
+        elif refill:
+            out.refilled = True
+            out.bad = {**rest[0], **out.bad}
         out.ok &= not out.bad
     return out
+
+
+def _only(pro: Path, kinds: set[str]) -> str:
+    """This project file with all other kinds of violations off, which makes KiCad fast. Without a readable one: KiCad's own settings."""
+    from .fab_rules import _ALL_TYPES
+
+    try:
+        out = json.loads(pro.read_text())
+    except (OSError, ValueError):
+        out = None
+    out = d = out if isinstance(out, dict) else {"meta": {"version": 3}}
+    for k in ("board", "design_settings", "rule_severities"):
+        if not isinstance(d.get(k), dict):
+            d[k] = {}
+        d = d[k]
+    d.update(dict.fromkeys(set(_ALL_TYPES) - kinds, "ignore"))
+    return json.dumps(out)
+
+
+_REFILL = ("import sys, pcbnew; b = pcbnew.LoadBoard(sys.argv[2]); ok = pcbnew.ZONE_FILLER(b).Fill(b.Zones()); "
+           "ok and pcbnew.SaveBoard(sys.argv[1], b, True)")
+
+
+def _refilled(board: Path, text: str, own: list[dict]) -> dict[int, str] | None:
+    """What a refill of all pours does to the pads of the new capacitors: {index: the design rule it then breaks}. None if KiCad could not refill
+    them here. Everything else about the copper is up to ``_rules_broken``."""
+    from .fab_export import _kicad_python
+    from .project_rules import strict, without_creepage
+
+    if "(filled_polygon" not in text:
+        return {}
+    if (py := _kicad_python()) is None:
+        return None
+    whose, bad = {u: k for k, o in enumerate(own) for u in o["ids"]}, {}
+    with kicad_run.folder("emc-refill-") as x, kicad_run.label("the thermal spokes in refilled pours"):
+        src, dst = Path(x) / "b.kicad_pcb", Path(x) / "filled.kicad_pcb"
+        src.write_text(text)
+        rules, pro = without_creepage(strict(drc._rules_of(board))[0]), _only(board.with_suffix(".kicad_pro"), {"starved_thermal"})
+        for f in (src, dst):
+            f.with_suffix(".kicad_dru").write_text(rules)
+            f.with_suffix(".kicad_pro").write_text(pro)
+        try:
+            r = kicad_run.run(["/usr/bin/env", f"KICAD_CONFIG_HOME={x}/cfg", py, "-I", "-c", _REFILL, str(dst), str(src)], kicad_run.limit(text))
+        except kicad_run.Stopped as e:
+            raise DrcUnavailable(str(e)) from e
+        except kicad_run.TooLong:
+            return None
+        if r.returncode or not dst.exists():
+            return None
+        for v in drc.run_drc(dst)["violations"]:
+            if v.get("type") == "starved_thermal" and v.get("severity") == "error" and not v.get("excluded"):
+                for k in {whose[i["uuid"]] for i in v.get("items", []) if i.get("uuid") in whose}:
+                    bad.setdefault(k, f"once the pours are filled again: {v.get('description')}")
+        there = load_board(dst)
+        for q in there.pads:  # joined by its pour alone, and the refilled one does not reach it
+            if (k := whose.get(q.uuid)) is None or k in bad or any(t.uuid in own[k]["ids"] and t.net == q.net for t in there.tracks):
+                continue
+            if not any(p.dwithin(q.poly, 0.001) for z in there.zones if z.net == q.net for l in q.layers for p in z.fills.get(l, ())):
+                bad[k] = "once the pours are filled again: a pad has no copper that joins it"
+    return bad
 
 
 def _rules_broken(board: Path, text: str, build: str | None, own: list[dict]) -> tuple[dict[int, str], list[str]]:
@@ -1558,7 +1783,7 @@ def _board_with(text: str, p: Plan, caps: list[dict], places: dict[str, sc.Place
     for f, c in zip(p.fixes, caps):
         place = places[c["sheet"]]
         nodes.append(footprint_node(p.models[f.side], f.at, f.angle, c["footprint"], c["ref"], c["path"], (place.name, place.sheet.file.name),
-                                    p.part.fields, {k: nets[n] for k, n in zip(numbers, f.nets)}))
+                                    p.part.fields, {k: nets[n] for k, n in zip(numbers, f.nets)}, _marks(p.part)))
         if not place_reference(nodes[-1], silk[f.side], f.side, p.outline):
             unseen.append(c["ref"])
     end = text.rstrip().rfind(")")
@@ -1697,11 +1922,7 @@ def _blocks(sch: Schematic, part: Part, caps: list[dict], names: dict) -> tuple[
         here = [c for c in caps if c["sheet"] == path]
         place = next(p for p in sch.places if p.path == path)
         draw = [Cap(c["ref"], c["symbol"], _ways_at(sch, names, c["nets"], place)) for c in here]
-        try:
-            blocks[path] = sc.fit(part, draw, sch, place)
-        except sc.NoRoom as e:
-            e.sheet = path
-            raise
+        blocks[path] = sc.fit(part, draw, sch, place)
         texts[place.sheet.file], libs[path] = sc.insert(place.sheet.text, blocks[path])
     return texts, blocks, libs
 
@@ -1726,7 +1947,7 @@ def accept(board: Path, setup, state: dict, only: set[str] | None = None, betwee
     save = save or (lambda s: None)
     if plan_:
         bans.update({k: list(v) for k, v in plan_.bans.items()})
-    turned = ""  # what KiCad said last
+    turned, failed = "", {}  # what KiCad said last, and about the last place of each crossing
     p, last, keep, dropped = plan_, None, [], []  # dropped: [(crossing, what the user reads)]
     drop = lambda c, why: dropped.append((_key(c), {"finding": c.finding, "title": c.title, "at": list(c.at), "reason": why}))  # noqa: E731
     build = getattr(setup, "fab_build", "") or None
@@ -1734,10 +1955,11 @@ def accept(board: Path, setup, state: dict, only: set[str] | None = None, betwee
     ahead.start()
     for _ in range(5):
         if p is None or p.shas != _shas(board, Schematic(board)):
-            if held:
+            if held and (last is None or last.shas != _shas(board, Schematic(board))):
                 raise SavedFirst("a file of the project was saved again; nothing was written")
             _step("Looking for places")
             p = plan(board, setup, only, between, bans, taken, skip={k for k, _ in dropped}, again=last, keep=keep, kind=kind)
+        p.refused = [{**d, "reason": f"KiCad turned down the place it had: {why}. For another one: {d['reason']}"} if (why := failed.get((d["finding"], *d.get("at", ())))) else d for d in p.refused]
         p.refused += [d for _, d in dropped if d not in p.refused]
         if shown is not None and (new := [f for f in p.fixes if (f.id, f.at) not in shown and kind.show_first(p.base.ctx, f)]):
             raise Unseen((f"KiCad turned down the spot that was shown{f': {turned}' if turned else ''}. " if last else "") + "Nothing was added yet. Look at the spot first" + (f": {'; '.join(w for f in new for w in f.worse)}" if any(f.worse for f in new) else "") + ". Then add it", p)
@@ -1748,29 +1970,29 @@ def accept(board: Path, setup, state: dict, only: set[str] | None = None, betwee
         names = sch.names(_netlist(sch))
         places = {x.path: x for x in sch.places}
         caps, refs = [], _next_refs(sch, src, len(p.fixes), state)
-        house = House(sch, p.part, names, refs)
+        house, full = House(sch, p.part, names, refs), {}
         for f, ref in zip(p.fixes, refs):
             try:
                 place = house.room(f.nets)
                 house.take(f.nets, place)
-            except sc.NoRoom:  # ``_blocks`` finds the same and leaves out those of that sheet
-                place = _where(sch, names, f.nets)[0][0]
+            except sc.NoRoom as e:
+                full[f.id] = str(e)
+                continue
             sym = new_id()
             caps.append({"id": f.id, "ref": ref, "symbol": sym, "footprint": new_id(), "sheet": place.path, "path": place.board_path + ("" if place.board_path == "/" else "/") + sym,
                          "nets": list(f.nets), "value": p.part.fields["Value"], "at": list(f.at), "findings": sorted({c.finding for c in f.serves}), "status": "writing", "accepted_at": time.time()})
-        text, record = _board_with(src, p, caps, places, kind.label)
-        caps_repair.keep(text, p.fixes, caps)
-        try:
-            sheets, blocks, libs = _blocks(sch, p.part, caps, names)
-        except sc.NoRoom as e:  # the capacitors of the other sheets can still go in
-            full = {c["id"] for c in caps if c["sheet"] == e.sheet}
-            for c in [c for f in p.fixes if f.id in full for c in f.serves]:
-                drop(c, str(e))
+        if full:  # the others can still go in
+            for f in p.fixes:
+                for c in f.serves if f.id in full else ():
+                    drop(c, ("it fits by itself, but not together with the others: " if caps else "") + full[f.id])
             last, keep, p = p, [f for f in p.fixes if f.id not in full], None
             continue
+        text, record = _board_with(src, p, caps, places, kind.label)
+        caps_repair.keep(text, p.fixes, caps)
+        sheets, blocks, libs = _blocks(sch, p.part, caps, names)
         own = [{"at": f.at, "reach": max([0.0, *(math.dist(f.at, v.at) - VIA_REACH for v in f.vias)]), "ids": {x.uuid for x in [*f.vias, *f.tracks]} | set(re.findall(r'\(uuid "([^"]+)"\)', text[slice(*_footprint_span(text, c["footprint"]))]))}
                for f, c in zip(p.fixes, caps)]
-        v = prove(sch, text, sheets, _expected(p.part, caps), build=p.build, own=own)
+        v = prove(sch, text, sheets, _expected(p.part, caps), build=p.build, own=own, refill=True)
         if v.problems:
             raise Refused(f"KiCad does not agree with the change on a copy, so nothing was written: {'; '.join(v.problems[:3])}")
         if v.ok:
@@ -1780,6 +2002,7 @@ def accept(board: Path, setup, state: dict, only: set[str] | None = None, betwee
         for k, why in v.bad.items():
             turned = why
             for c in p.fixes[k].serves:
+                failed[c.finding, *c.at] = why
                 bans[_key(c)].append(p.fixes[k].at)
                 if len(bans[_key(c)]) >= 4:
                     drop(c, f"KiCad turned down every place that was tried: {why}")
@@ -1807,12 +2030,16 @@ def accept(board: Path, setup, state: dict, only: set[str] | None = None, betwee
             c["status"] = "written" if direct else "waiting"
         if not direct:
             batch["sheets"] = {}
-            batch["defs"] = {k: v for k, v in libs.items() if v}  # what a paste brings along: it goes again with the capacitors
+            need = {n for b in blocks.values() for n in b.libs}  # what a paste brings along, on whichever sheet: it goes again with the capacitors
+            batch["defs"] = {x.path: new for x in sch.places if (new := sorted(need - set(x.sheet.libs)))}
         said = kind.written(board, batch, caps)
         save(state)
+    if v.refilled:
+        for f in p.fixes:
+            f.starved = ""
     unseen = record["unseen"]
     crossed = [c["ref"] for f, c in zip(p.fixes, caps) if f.printed]
-    notes = v.notes + ([f"print that is there already crosses a pad or via of {', '.join(crossed)}; the fab leaves it out there"] if crossed else []) + [x for f in p.fixes for x in [*f.worse, *f.notes]] + ([f"there is no room to print {', '.join(unseen)} on the board, so {'it is' if len(unseen) == 1 else 'they are'} hidden there"] if unseen else [])
+    notes = v.notes + ([f"print that is there already crosses a pad or via of {', '.join(crossed)}; the fab leaves it out there"] if crossed else []) + [x for f in p.fixes for x in [*f.worse, *f.said(p.base.ctx)]] + ([f"there is no room to print {', '.join(unseen)} on the board, so {'it is' if len(unseen) == 1 else 'they are'} hidden there"] if unseen else [])
     notes += [said] if said else []
     n = len(caps)
     what = f"{n} capacitor{'s' if n != 1 else ''}"
@@ -2247,7 +2474,7 @@ def undo(board: Path, state: dict, batch: str, save=None, write_board=None, writ
             continue
         gone |= {r for c in caps for r in sch.refs_of(c["symbol"])}
         ids |= _pasted_with(place, [c for c in caps if c["symbol"] in place.sheet.ids])
-        new, _ = sc.remove(place.sheet.text, ids & place.sheet.ids, _defs(b, place.path))
+        new, _ = sc.remove(place.sheet.text, ids & place.sheet.ids, _defs(b, place, ids))
         sheets[place.sheet.file] = new
     if sheets:
         _closed(sch)
@@ -2280,9 +2507,16 @@ def undo(board: Path, state: dict, batch: str, save=None, write_board=None, writ
     return {"left": left, "notes": notes}
 
 
-def _defs(b: dict | None, path: str) -> list[str]:
-    """The definitions that came onto this sheet with a batch, written or pasted."""
-    return ((b or {}).get("sheets") or {}).get(path, {}).get("libs") or ((b or {}).get("defs") or {}).get(path, [])
+def renamed_defs(place: sc.Place, ids: set[str]) -> list[str]:
+    """Where the sheet had another definition of that name, KiCad pasted ours under a name of its own, which the symbol then carries."""
+    return [str(value(s, "lib_name")) for s in children(place.sheet.tree, "symbol") if ident(s) in ids and value(s, "lib_name")]
+
+
+def _defs(b: dict | None, place: sc.Place, ids: set[str]) -> list[str]:
+    """The definitions that came onto this sheet with a batch, written or pasted. ``ids``: what goes."""
+    b = b or {}
+    came = (b.get("sheets") or {}).get(place.path, {}).get("libs") or (b.get("defs") or {}).get(place.path, [])
+    return [*came, *renamed_defs(place, ids)]
 
 
 def _drop_group(text: str, uid: str) -> str:

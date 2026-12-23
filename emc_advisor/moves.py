@@ -16,7 +16,11 @@ What a move may do, and what it never does:
   KiCad's refill would: its fill is cut back by the pour's clearance around the moved copper, but
   never so that two pads or vias the fill joined come apart or one loses its copper.
 - **Plane edge**: one edge of a zone outline is pulled back, inward only. Every pad and via of the
-  zone's net keeps all the copper that covered it, and the fill stays in one piece per island.
+  zone's net keeps all the copper that covered it, and the fill stays in one piece per island and
+  joined to every pour of its net that it touched.
+
+What a move leaves of a pour is measured (``with_widths``): where a way through it gets narrower, the
+move says so with both numbers. It is your move, so it is not refused for that.
 """
 
 from __future__ import annotations
@@ -25,6 +29,7 @@ import copy
 import dataclasses
 import hashlib
 import math
+import re
 from dataclasses import asdict, dataclass, field
 
 import numpy as np
@@ -35,11 +40,14 @@ from shapely.ops import unary_union
 from . import barrier
 from .board import Track, via_layers
 from .findings import Context
-from .fixes import REACH_MAX_MM, RETURN_VIA_MM, NewVia, Placer, ZoneEdit, _ring_points, _zone_terminals, keyhole
+from .fixes import CUT_APART_MM, REACH_MAX_MM, RETURN_VIA_MM, NewVia, Placer, ZoneEdit, _ring_points, _zone_terminals, keyhole
+from .pour_room import Room, edge_narrowed, narrowed, parted
 from .roles import PLANE_GAP_ROLES
+from .way_width import polygons
 
 SNAP_STEP = 0.025  # mm between snap candidates
 PUSH_REACH_WIDTHS = 10  # pushing fades out by this many widths of the dragged trace
+TOUCH_MM = 0.01  # pours of one net this near each other are one piece of copper
 ORPHAN_MAX_MM2 = 1.0  # own choice: a cut may strand a sliver of pour, not a piece that serves as a plane
 PUSH_MAX_TRACES = 12
 PUSH_PARALLEL_DEG = 30  # only traces within this angle of the dragged one are pushed; others stay obstacles
@@ -637,6 +645,32 @@ class Mover:
 
     TILE_MM, TILE_MARGIN_MM = 6.0, 4.0
 
+    def _links(self, z, layer) -> list:
+        """Where this zone's fill touches other pours of its net on the layer: they carry on its current."""
+        key = ("links", id(z), layer)
+        if (hit := self._fills.get(key)) is None:
+            fill = self._zone_fill(z, layer)[0]
+            others = [self._zone_fill(o, layer)[0] for o in self.all_zones if o is not z and o.net == z.net and not o.keepout and layer in o.fills]
+            hit = [g for o in others if not o.is_empty and fill.dwithin(o, TOUCH_MM)
+                   for g in polygons(fill.intersection(o.buffer(2 * TOUCH_MM, quad_segs=2)))]
+            self._fills[key] = hit
+        return hit
+
+    def _parts_from(self, z, layer, ours, cut) -> bool:
+        """Does ``cut`` take away the last touch between this zone (``ours``: its fill near the cut) and another pour of its net?"""
+        for o in self.all_zones:
+            if o is z or o.net != z.net or o.keepout or layer not in o.fills:
+                continue
+            other = self._zone_fill(o, layer)[0]
+            if other.is_empty or not ours.dwithin(other, TOUCH_MM) or not cut.dwithin(other, TOUCH_MM):
+                continue
+            here = other.intersection(cut.buffer(1.0))
+            if here.is_empty or not ours.dwithin(here, TOUCH_MM) or ours.difference(cut).dwithin(here.difference(cut), TOUCH_MM):
+                continue
+            if not self._zone_fill(z, layer)[0].difference(cut).dwithin(other.difference(cut), TOUCH_MM):
+                return True
+        return False
+
     def _fill_near(self, z, layer, win):
         """The zone's fill inside ``win``. Pours have tens of thousands of points and a plan tries
         many spots close together, so the pour is clipped once per tile of the board."""
@@ -700,6 +734,8 @@ class Mover:
                     return [], f"would leave a {z.net} pour neck narrower than {mw - 0.01:.2f} mm in another {z.net} pour"
                 cut = unary_union([cut] + [q.buffer(1e-4) for q in thin])
             removed = ours.intersection(cut)
+            if self._parts_from(z, layer, ours, cut):
+                return [], f"would cut the {z.net} pour off from the {z.net} pour beside it"
             # A pour can only come apart if its copper around the cut does. If every local piece stays in
             # one piece, only a pad or via under the cut can still lose its copper.
             whole = True
@@ -722,10 +758,17 @@ class Mover:
                 new = old_piece.difference(cut)
                 pieces = [q for q in getattr(new, "geoms", [new]) if q.geom_type == "Polygon" and q.area > 1e-3]
                 homes, fed = set(), set()
-                for term in terms:
-                    if not term.intersects(old_piece):
-                        continue
-                    hit = [k for k, q in enumerate(pieces) if q.intersects(term) and q.intersection(term).area > 1e-4]
+                links = self._links(z, layer) if len(pieces) > 1 else []
+                ends = np.array([*terms, *links], dtype=object)
+                shapely.prepare(old_piece)
+                here = np.flatnonzero(shapely.intersects(old_piece, ends))
+                ends = ends[here]
+                shapely.prepare(pieces)
+                on = [shapely.intersects(q, ends) for q in pieces]
+                for i, term in enumerate(ends):
+                    hit = [k for k, q in enumerate(pieces) if on[k][i] and (shapely.contains_properly(q, term) or q.intersection(term).area > 1e-4)]
+                    if not hit and here[i] >= len(terms):
+                        continue  # one of several touches with the pour beside it; the last one is looked at above
                     if not hit:
                         return [], f"would leave a {z.net} pad or via without pour copper"
                     homes.add(hit[0])
@@ -834,7 +877,7 @@ class Mover:
         if any(x.net in nets and math.dist(x.at, c) <= RETURN_VIA_MM
                and all(any(pl.ground_fill(l, x.net).contains(Point(x.at)) for l in side) for side in join) for x in planned):
             return None, [], ""
-        rules = pl.rules
+        rules, room, narrow = pl.rules, Room(ctx, self, careful=False), []
         sizes = [(rules.via_size, rules.via_drill)] + [tuple(a) for a in rules.alternates]
         moved = NewVia(tuple(c), v.size, v.drill, v.net, tuple(v.layers))
         others = [moved] + [x for m in taken for x in m.new_vias]
@@ -863,7 +906,10 @@ class Mover:
                         if why:
                             break
                         gcuts += cc
-                    if why:
+                    if why or gcuts and any(math.dist(q, p) < CUT_APART_MM for p in narrow):
+                        continue
+                    if gcuts and room(gcuts, [*(x for m in taken for x in m.fill_cuts), *cuts]):
+                        narrow.append(q)
                         continue
                     conn = [l for l in refs if pl.ground_fill(l, net).contains(Point(q))]
                     gv = NewVia(q, size, drill, net, pl.span, [v.uuid], conn, float(rs[i]))
@@ -950,6 +996,9 @@ class Mover:
         fill = unary_union(fills) if fills else Polygon()
         terms = _zone_terminals(self.ctx, z.net, layer, fill) if not fill.is_empty else []
         n_pieces = len(getattr(fill, "geoms", [fill])) if not fill.is_empty else 0
+        beside = [g for o in self.all_zones if o is not z and o.net == z.net and not o.keepout and layer in o.fills
+                  and not (g := self._zone_fill(o, layer)[0]).is_empty and not fill.is_empty and g.dwithin(fill, TOUCH_MM)]
+        joint = [t for o in self.all_zones if beside and o.net == z.net and not o.keepout and layer in o.fills for t in self._zone_fill(o, layer)[1]]
         why = {}
         for s in sorted({round(req * f, 3) for f in np.linspace(0, 1, 81)}, reverse=True):
             if s < 0.02:
@@ -971,6 +1020,10 @@ class Mover:
                 if any(tm.difference(new_fill).area > 1e-3 for tm in terms):
                     why[s] = "a pad or via of the net would lose copper"
                     continue
+                if beside and (any(not g.dwithin(new_fill, TOUCH_MM) for g in beside)
+                               or parted(unary_union([fill, *beside]), unary_union([new_fill, *beside]), joint)):
+                    why[s] = f"it would come off the {z.net} pour beside it"
+                    continue
             removed = fill.difference(new_fill) if not fill.is_empty else z.outline.difference(out)
             rings = [[(round(x, 3), round(y, 3)) for x, y in g.exterior.coords] for g in getattr(removed, "geoms", [removed])
                      if g.geom_type == "Polygon" and g.area > 1e-3]
@@ -984,6 +1037,23 @@ class Mover:
                         [[list(c) for c in out.exterior.coords]], zone=ze)
         common = max(set(why.values()), key=list(why.values()).count) if why else "no room"
         raise ValueError(f"cannot pull this edge back ({common})")
+
+
+_NARROWER = re.compile(r"; narrower: [^;·]*")
+
+
+def with_widths(mover: "Mover", m: "Move", taken: list["Move"] = ()) -> "Move":
+    """The move, with a sentence in its note for every pour that it leaves a narrower way than the saved board has. ``taken``: the moves before it."""
+    note = _NARROWER.sub("", m.note)
+    prior = [c for t in taken for c in t.fill_cuts]
+    said = []
+    if m.zone is not None and (z := mover.zones.get(m.zone.zone_uuid)) is not None and m.zone.fill:
+        said.append(edge_narrowed(mover, z, m.zone, prior))
+    if m.fill_cuts:
+        said.append(narrowed(mover, m.fill_cuts, prior))
+    if any(said):
+        note += "; narrower: " + ", ".join(s for s in said if s)
+    return dataclasses.replace(m, note=note)
 
 
 def merged_zone_edits(board, moves) -> list[ZoneEdit]:

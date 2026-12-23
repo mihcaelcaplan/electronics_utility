@@ -876,6 +876,8 @@ def _place_one(ctx, placer: Placer, s: dict, net: str, refs: list[str], size, dr
             break
         v = NewVia((float(xs[i]), float(ys[i])), size, drill, net, placer.span, [s["uuid"]],
                    [l for j, l in enumerate(refs) if conn[j, i]], float(rs[i]))
+        if cutter is not None and any(z == size and math.dist(p, v.at) < CUT_APART_MM for p, z in cutter.narrow):
+            continue  # a cut right beside one that left the pour too narrow
         if v.key not in rejected and (cutter is None or cutter.cut(v)):
             return v
     return None
@@ -910,7 +912,7 @@ class PourCuts:
 
     ``prior`` holds the cuts of other plans: a cut must also be sound together with those, since
     any of them may be accepted too. Zones in ``busy`` (a trim gives them a new outline) are not cut.
-    With ``careful`` only a quiet supply gives way, and only where it keeps a wide way (``pour_room.Room``)."""
+    A pour gives way only where it keeps a wide enough way, and with ``careful`` only a quiet supply does (``pour_room.Room``)."""
 
     def __init__(self, ctx: Context, placer: Placer, busy: set[str], prior: list, careful: bool = False):
         from .moves import Mover
@@ -920,12 +922,11 @@ class PourCuts:
         self.mover, self.busy, self.prior = placer._mover, busy, prior
         self.cuts: dict[str, list] = {}  # via key -> its FillCuts
         self.blocked = False  # a spot was lost only because a trim reshapes the zone
-        self.room = None
-        self.why: Counter = Counter()  # why ``room`` or the pour itself refused, since it was last cleared
-        if careful:
-            from .pour_room import Room
+        from .pour_room import Room
 
-            self.room = Room(ctx, placer._mover)
+        self.room = Room(ctx, placer._mover, careful)
+        self.narrow: list = []  # (spot, size) where ``room`` refused
+        self.why: Counter = Counter()  # why ``room`` or the pour itself refused, since it was last cleared
 
     def cut(self, v: NewVia) -> bool:
         have = self.prior + [c for cs in self.cuts.values() for c in cs]
@@ -936,8 +937,9 @@ class PourCuts:
                 self.why[f"it {why}"] += 1
                 return False
             new += cs
-        if self.room and (why := self.room(new, have)):
+        if new and (why := self.room(new, have)):
             self.why[why] += 1
+            self.narrow.append((v.at, v.size))
             return False
         if any(c.zone_uuid in self.busy for c in new):
             self.blocked = True
@@ -1019,6 +1021,14 @@ def drag_return_via(ctx: Context, placer: Placer, sig: list[dict], plan_vias: li
             "reach": round(v.reach, 2), "limit": RETURN_VIA_MM}
 
 
+NEARER = "for a nearer one "
+
+
+def _too_narrow(cutter: PourCuts) -> str:
+    """What ``cutter.room`` said most often."""
+    return next(w for w, _ in cutter.why.most_common() if not w.startswith("it "))
+
+
 def plan_return_vias(ctx: Context, f: Finding, placer: Placer, rejected: set[str], taken: list[NewVia],
                      spots: dict | None = None, busy: set[str] = frozenset(), prior: list | None = None) -> FixPlan | None:
     return _with_cuts(ctx, placer, rejected, busy, prior, lambda no, cutter: _plan_return_vias(ctx, f, placer, no, taken, spots, cutter))
@@ -1048,7 +1058,7 @@ def _cut_variant(ctx: Context, cutter: PourCuts | None, placed: list[NewVia], af
         return [], ""
     nets = " and ".join(sorted({ctx.name(e.net) for e in edits}))
     width = max(v.size for v in placed if cutter.cuts.get(v.key)) + 2 * cutter.mover.placer.rules.clearance
-    left = cutter.room.words([c for cs in cutter.cuts.values() for c in cs]) if cutter.room else ""
+    left = cutter.room.words([c for cs in cutter.cuts.values() for c in cs])
     return [{"label": "Pour cut back", "width": round(width, 2), "edits": edits, "after": after,
              "saved": round(sum(e.old_area - e.new_area for e in edits), 2),
              "note": f"The {nets} pour gives way around the new via(s), as KiCad's own zone refill would. " + (f"{left}. " if left else "") + "KiCad's DRC checks "
@@ -1111,8 +1121,12 @@ def _plan_return_vias(ctx: Context, f: Finding, placer: Placer, rejected: set[st
             if best is not None:
                 best.serves, best.reach, best.note = [s["uuid"]], math.dist(best.at, at), "placed by you"
         seen: dict = {}
+        if cutter:
+            cutter.why.clear()
+            cutter.narrow.clear()
         for reach in (RETURN_VIA_MM, REACH_MAX_MM) if best is None else ():
-            for give in (None, cutter) if cutter else (None,):  # other nets' pours give way only if they must
+            # other nets' pours give way only if they must, and not for a via beyond the limit if one within it left them too narrow
+            for give in (None, cutter) if cutter and not (cutter.narrow and reach > RETURN_VIA_MM) else (None,):
                 for size, drill in sizes:  # the board's usual ground via first, then its smaller ones
                     v = _place_one(ctx, placer, s, net, refs, size, drill, placed + taken, rejected, reach, give, seen)
                     if v is not None:
@@ -1128,6 +1142,8 @@ def _plan_return_vias(ctx: Context, f: Finding, placer: Placer, rejected: set[st
             unplaced.append({"uuid": s["uuid"], "at": list(at), "reason": f"left out: {barred}" if barred else
                              "no via is proposed this close to a circuit that may be isolated or carry a high voltage"
                              if any(b["kind"] == "isolation" for b in blocked) else
+                             f"no via is proposed: {_too_narrow(cutter)}"
+                             if cutter and cutter.narrow else
                              f"no via fits within {REACH_MAX_MM} mm {without_cutting(ctx, blocked)}, and no cut was found that keeps the pour's "
                              f"connections and lets the via reach {ctx.name(net)} copper" if only_pours(blocked) and not (cutter and cutter.blocked) else "no legal spot for a via within "
                              f"{REACH_MAX_MM} mm (other nets' copper, pads or holes in the way, or no {net} copper there)"
@@ -1138,7 +1154,7 @@ def _plan_return_vias(ctx: Context, f: Finding, placer: Placer, rejected: set[st
         if mine and best.note != "placed by you":
             best.note = "your spot is no longer legal (the board changed or KiCad's DRC rejected it), so it went back to the nearest legal one"
         elif best.reach > RETURN_VIA_MM:
-            best.note = (best.note + "; " if best.note else "") + f"{best.reach:.2f} mm away, beyond {RETURN_VIA_MM} mm"
+            best.note = (best.note + "; " if best.note else "") + f"{best.reach:.2f} mm away, beyond {RETURN_VIA_MM} mm" + (f": {NEARER}{_too_narrow(cutter)}" if cutter and cutter.narrow else "")
         if (best.size, best.drill) != sizes[0]:
             best.note = (best.note + "; " if best.note else "") + f"smaller {best.size}/{best.drill} mm via, the usual one does not fit"
         placed.append(best)
@@ -1745,6 +1761,15 @@ def _small_part(ctx: Context, fp, net: str) -> bool:
     return is_ic(fp) and any(part_kind(q) == "Q" for p in ctx.pads_by_net.get(net, []) if (q := ctx.board.footprint(p.footprint)) is not None)
 
 
+def _thermal_gap(pad, pour, touch: float) -> float:
+    """How far from a pad on thermal spokes the pour goes round it; 0 if it has none. A pad at the edge of the pour has it on some sides only."""
+    share = {r: (e := pad.buffer(r).exterior).intersection(pour).length / e.length for r in (0.3, 0.6, 0.9, 1.2)}
+    if found := next((r for r, s in share.items() if s > 0.9), 0.0):
+        return found
+    best = max(share, key=share.get)
+    return best if touch < 0.3 and share[best] > 2.5 * touch else 0.0
+
+
 def _trim_ends(ctx: Context, net: str, layer: str, pour) -> tuple[list, list, list[float], list, list]:
     """What a pour joins on its layer: (their copper, the group each belongs to, the most width each one needs, the copper round them that stays,
     the rings of their thermal reliefs)."""
@@ -1764,7 +1789,7 @@ def _trim_ends(ctx: Context, net: str, layer: str, pour) -> tuple[list, list, li
             rim = p.poly.buffer(0.05).exterior
             spokes = rim.intersection(pour).length <= 0.9 * rim.length
             stay.append(p.poly.buffer(THERMAL_RING_MM if spokes else 0.25, quad_segs=8))
-            if spokes and (gap := next((r for r in (0.3, 0.6, 0.9, 1.2) if (e := p.poly.buffer(r).exterior).intersection(pour).length > 0.9 * e.length), None)):
+            if spokes and (gap := _thermal_gap(p.poly, pour, rim.intersection(pour).length / rim.length)):
                 ring.append(p.poly.buffer(gap, quad_segs=8))
     vias = [Point(v.at).buffer(v.size / 2, quad_segs=8) for v in ctx.vias_by_net.get(net, []) if layer in via_layers(ctx.board, v)]
     vias = [v for v in vias if v.intersects(pour)]
@@ -1782,10 +1807,43 @@ def _trim_ends(ctx: Context, net: str, layer: str, pour) -> tuple[list, list, li
     return ends, group, cap, stay, ring
 
 
-def _trim_layer(ctx: Context, net: str, layer: str, zones: list, half: bool, known: dict | None = None) -> tuple[list, float] | None:
-    """([(zone, its copper today, the copper that stays)], the promised width), or None. Every way between the net's pads, vias and
-    traces on the layer stays as wide as it is today (``way_width.needed``), over all zones of the net together: neighbours carry on each other's current."""
-    known = {} if known is None else known  # what both widths of a trim start from
+TRIM_LITTLE = "nearly all of the pour is needed to keep the ways between its pads and vias as wide as they are today"
+TRIM_SMALL = "it would take away less than 1 mm² of copper"
+TRIM_RESISTS = f"cut down to the ways it needs, the pour would have more than {MORE_RESISTANCE - 1:.0%} more resistance between the parts that carry the current"
+
+
+def _why_no_trim(ctx: Context, net: str, layers: dict[str, list], known: dict) -> str:
+    """Why the pour of a switch node is not trimmed; "" where it has none, only traces and pads."""
+    area = {l: sum(q.area for z in ctx.board.zones if z.net == net and not z.keepout and z.outline is not None for q in z.fills.get(l, []) if q is not None)
+            for l in ctx.board.copper_layers}
+    area = {l: a for l, a in area.items() if a >= 1.0}
+    said: dict[str, list[str]] = {}
+    for l in sorted(area, key=lambda l: -area[l]):
+        if l not in layers:
+            zs = [z for z in ctx.board.zones if z.net == net and not z.keepout and z.outline is not None and any(q is not None for q in z.fills.get(l, []))]
+            why = "one zone fills several layers, and only a zone on one layer is trimmed" if any(len(z.layers) > 1 for z in zs) else \
+                  "the copper of the zone is in several separate pieces, and only one in one piece is trimmed"
+        else:
+            why = known.get(("why", l, False), "")
+            if why == TRIM_RESISTS and known.get(("why", l, True)) in (TRIM_LITTLE, TRIM_SMALL):
+                why += ", and a wider one would gain too little"
+        if why:
+            said.setdefault(why, []).append(l)
+    if len(said) < 2:
+        return "".join(said)
+    named = [sorted(ls, key=ctx.board.copper_layers.index) for ls in said.values()]
+    return "; ".join(f"on {', '.join(ls[:-1])}{' and ' if ls[1:] else ''}{ls[-1]}, {w}" for w, ls in zip(said, named))
+
+
+def _trim_layer(ctx: Context, net: str, layer: str, zones: list, half: bool, known: dict | None = None) -> tuple[list, float, bool] | None:
+    """([(zone, its copper today, the copper that stays)], the promised width, whether thermal spokes are narrower than that), or None. Every way between the net's pads, vias and
+    traces on the layer stays as wide as it is today (``way_width.needed``), over all zones of the net together: neighbours carry on each other's current.
+    ``known`` keeps what both widths of a trim start from, and under ("why", layer, half) the reason for a None."""
+    known = {} if known is None else known
+
+    def no(why: str) -> None:
+        known["why", layer, half] = why
+
     if layer not in known:
         pour = unary_union([q for z in ctx.board.zones if z.net == net and not z.keepout for q in z.fills.get(layer, []) if q is not None])
         ends, group, cap, stay, ring = _trim_ends(ctx, net, layer, pour)
@@ -1795,13 +1853,13 @@ def _trim_layer(ctx: Context, net: str, layer: str, zones: list, half: bool, kno
         known[layer] = (pour, ends, group, cap, stay, ring, fixed, ways, *(needed(ways, group, cap) if len(ends) > 1 else (None, None, None)))
     pour, ends, group, cap, stay, ring, fixed, ways, need, _, same = known[layer]
     if len(ends) < 2:
-        return None
-    if (need[~np.eye(len(ends), dtype=bool)] < 0).any() and not (need >= 0).any():
-        return None
+        return no("the pour joins fewer than two pads, vias or traces")
     main = np.array([math.isinf(c) for c in cap])
     real = need[np.outer(main, main) & ~same & (need >= 0)]
-    if not real.size:
-        return None  # nothing here surely carries the current: no promise can be made
+    if not real.size:  # no promise can be made
+        sure = sorted({re.sub(r"^vias \d+$", "a group of vias", g) for g, m in zip(group, main) if m})
+        return no("the parts that carry the current are not joined through the pour" if len({g for g, m in zip(group, main) if m}) > 1 else
+                  "it cannot be told between which parts the current flows" + (f" (only {sure[0]} surely carries it)" if sure else ""))
     width = _width(int(real.min()))
     least = (width + max(_inscribed_width(z.fills[layer][0]) for z in zones)) / 2 if half else 0.0
     if half and least < width * 1.05:
@@ -1809,20 +1867,27 @@ def _trim_layer(ctx: Context, net: str, layer: str, zones: list, half: bool, kno
     pairs, stay = links(ways, need), unary_union(stay)
     worth = lambda fill, gone: gone >= max(1.0, 0.1 * fill.area)  # noqa: E731
     sure = unary_union([at_least(ways, pairs, least), stay])
-    if not any(worth(f, f.difference(sure).area) for z in zones for f in z.fills[layer]):
-        return None  # most of the pour is needed: spare the long way
+    little = lambda pairs: TRIM_SMALL if any(gone >= 0.1 * fill.area for fill, gone in pairs) else TRIM_LITTLE  # noqa: E731
+    could = [(f, f.difference(sure).area) for z in zones for f in z.fills[layer]]
+    if not any(worth(*c) for c in could):
+        return no(little(could))  # spare the long way
     keep = unary_union([*corridors(ways, pairs, least), stay])
     out, rest = [], [q for z in ctx.board.zones if z.net == net and not z.keepout and z not in zones for q in z.fills.get(layer, []) if q is not None]
+    apart, could = False, []
     for z in zones:
         fill = z.fills[layer][0]
         new = [q for q in polygons(shapely.make_valid(keep.intersection(fill))) if q.area > 1e-3]
         if len(new) != 1 or not worth(fill, fill.area - new[0].area):
             rest.append(fill)  # it stays as it is
+            could.append((fill, fill.area - sum(q.area for q in new)))
+            apart |= len(new) > 1 and worth(fill, fill.area - sum(q.area for q in new))
         else:
             out.append((z, fill, new[0]))
     left = unary_union([*rest, *[n for _, _, n in out], *fixed])
-    if not out or not Ways(unary_union([left, *ring]), ends).keeps(need):
-        return None
+    if not out:
+        return no("the smaller pour would come apart" if apart else little(could))
+    if not Ways(unary_union([left, *ring]), ends).keeps(need):
+        return no("no smaller shape was found that keeps every way as wide as it is today")
     carry = sorted({x for x, m in zip(group, main) if m})
     carry = [[e for e, x in zip(ends, group) if x == who] for who in carry]
     whole = unary_union([pour, *fixed])
@@ -1830,8 +1895,9 @@ def _trim_layer(ctx: Context, net: str, layer: str, zones: list, half: bool, kno
         before = known["resistance", layer] = resistances(whole, carry)
     after = resistances(left, carry, like=whole)
     if (after[np.isfinite(before)] > before[np.isfinite(before)] * MORE_RESISTANCE + 1e-6).any():
-        return None
-    return out, max(width, least)
+        return no(TRIM_RESISTS)
+    plain = Ways(whole, ends).joined(int(real.min()))
+    return out, max(width, least), bool((~plain & np.outer(main, main) & ~same & (need >= 0)).any())
 
 
 def plan_switch_trim(ctx: Context, f: Finding, placer: Placer, rejected: set[str], taken: list[NewVia]) -> FixPlan | None:
@@ -1844,25 +1910,30 @@ def plan_switch_trim(ctx: Context, f: Finding, placer: Placer, rejected: set[str
             for layer, polys in z.fills.items():
                 if len(polys) == 1:
                     layers.setdefault(layer, []).append(z)
-    variants, known = [], {}
+    variants, known, refused = [], {}, ""
     for half in (False, True):
-        edits, trimmed, widths = [], {}, []
+        edits, trimmed, widths, spokes = [], {}, [], False
         for layer, zones in layers.items():
             done = _trim_layer(ctx, net, layer, zones, half, known)
             if done is None:
                 continue
             widths.append(done[1])
+            spokes |= done[2]
             for z, fill, new in done[0]:
                 outline = shapely.make_valid(new.buffer(0.15, quad_segs=4, join_style="mitre").intersection(z.outline))
                 outline = max(polygons(outline), key=lambda g: g.area, default=None)
                 outline = outline and outline.simplify(0.01, preserve_topology=True)
                 if outline is None or new.difference(outline.buffer(0.02)).area > 1e-3:
+                    known["why", layer, half] = "a smaller outline of the zone would not keep all the copper that is needed" + (
+                        ", because a part of the pour lies outside the outline it has today" if new.difference(z.outline).area > 1e-3 else "")
                     continue
                 removed = fill.difference(new)
                 rings = [[(round(x, 3), round(y, 3)) for x, y in g.exterior.coords] for g in polygons(removed) if g.area > 0.01]
                 edits.append(ZoneEdit(z.uuid, layer, net, [(round(x, 6), round(y, 6)) for x, y in outline.exterior.coords],
                                       rings, round(fill.area, 2), round(new.area, 2), round(done[1], 2), keyhole(new)))
                 trimmed[z.uuid, layer] = new
+        if any(e.key in rejected for e in edits):
+            refused = "KiCad's check rejected the smaller pour"
         if not edits or any(e.key in rejected for e in edits):
             continue
         # the check's own measure: a trace or pad under the trimmed copper still counts
@@ -1872,8 +1943,12 @@ def plan_switch_trim(ctx: Context, f: Finding, placer: Placer, rejected: set[str
             continue
         variants.append({"label": "Halfway" if half else "Narrowest", "width": round(w, 2), "edits": edits, "after": round(after, 1), "saved": round(f.metric_value - after, 1),
                          "note": f"about {w:.2f} mm wide where the pour has room; no way between its pads and vias gets narrower than it is today" if half else
-                                 f"no way between its pads and vias gets narrower than it is today: {w:.2f} mm or more between the parts that carry the current"})
+                                 f"no way between its pads and vias gets narrower than it is today: {w:.2f} mm or more between the parts that carry the current"
+                                 + (", not counting the short thermal spokes at their pads, which stay as they are" if spokes else "")})
     if not variants:
+        if why := (refused or _why_no_trim(ctx, net, layers, known)):
+            sentence = f" No automatic fix is offered: {why}."
+            f.fix += sentence if sentence not in f.fix else ""
         return None
     n = len({e.zone_uuid for v in variants for e in v["edits"]})
     summary = (f"Trim {n} {ctx.name(net)} zone(s) to the ways between its pads and vias. "
@@ -1912,7 +1987,8 @@ def _only_if_it_helps(f: Finding, plan: FixPlan) -> FixPlan | None:
     if _helps(plan.before, best):
         return plan
     f.extra["blocked"] = plan.unplaced
-    why = "; ".join(list(dict.fromkeys(u["reason"] for u in plan.unplaced if u.get("reason")))[:3])
+    nearer = [v.note[v.note.index(NEARER):] for v in plan.vias if NEARER in v.note]
+    why = "; ".join(list(dict.fromkeys([*(u["reason"] for u in plan.unplaced if u.get("reason")), *nearer]))[:3])
     size = lambda v: f.extra["not_measured"] if v >= 99.0 and f.extra.get("not_measured") else f"{v:.2f} {f.metric_unit}"  # noqa: E731
     f.fix += (f" No automatic fix is offered: the best one found leaves the {f.metric_name} at {size(best)} (now {size(plan.before)})"
               + (f"; {why}" if why else "") + ".")

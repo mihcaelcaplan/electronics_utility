@@ -539,11 +539,11 @@ def _verify_once(board_path: Path, vias, tracks, zones, moves, build, again, orp
     except FabCheckUnavailable as e:
         if (half := getattr(e, "project_report", None)) is not None:
             loose: list = []
-            got = _judge(half, board_path, vias, tracks, zones, moves, owner, None, again, loose)
+            got = _judge(half, board_path, text, vias, tracks, zones, moves, owner, None, again, loose)
             if not loose:
                 e.project_verdicts = got
         raise
-    return _judge(report, board_path, vias, tracks, zones, moves, owner, build, again, orphans)
+    return _judge(report, board_path, text, vias, tracks, zones, moves, owner, build, again, orphans)
 
 
 def _find_cause(result: dict[str, dict], orphans: list[dict], board_path: Path, vias, tracks, zones, moves, build, again: dict, took: float) -> None:
@@ -619,8 +619,33 @@ def _keep_clear(board_path: Path, via: NewVia, orphans: list[dict], others: list
     return unary_union(shapes), f'a via {"in" if area else "within"} {where} makes KiCad report "{orphans[0].get("description")}", and so did its replacement'
 
 
-def _judge(report: dict, board_path: Path, vias, tracks, zones, moves, owner: dict[str, set], build, again: dict | None = None,
+def _holds(board_path: Path, text: str):
+    """A function that says of a net, as KiCad shows its name, whether everything on it that was joined on the board still is in ``text``."""
+    from .board import load_board
+    from .open_ends import whole
+
+    boards, known = [], {}
+
+    def holds(shown: tuple) -> bool:
+        if shown not in known:
+            if not boards:
+                boards.extend((load_board(board_path), load_board(board_path, text.encode())))
+            nets = [n for n in {x.net for b in boards for xs in (b.tracks, b.vias, b.pads, b.zones) for x in xs} if (_as_shown(n),) == shown]
+            known[shown] = bool(nets) and all(whole(*boards, n) for n in nets)
+        return known[shown]
+
+    return holds
+
+
+def _as_shown(net: str) -> str:
+    for a, b in _UNESCAPED.items():
+        net = net.replace(a, b)
+    return net
+
+
+def _judge(report: dict, board_path: Path, text: str, vias, tracks, zones, moves, owner: dict[str, set], build, again: dict | None = None,
            orphans: list | None = None) -> dict[str, dict]:
+    """``text``: the board that KiCad's ``report`` is about."""
     from shapely.geometry import Point, Polygon
 
     from .fab_rules import DRC_TOL, _margin, new_items
@@ -634,12 +659,16 @@ def _judge(report: dict, board_path: Path, vias, tracks, zones, moves, owner: di
     removed = {z.key: [Polygon(r).buffer(0.5) for r in z.removed if len(r) >= 3] for z in zones}
     items = [i for i in report.get("violations", []) + report.get("unconnected_items", []) if not i.get("excluded")]
     new, unnamed = set(), set()
-    if zones or moves or any((i.get("severity") == "error" or not i.get("fab")) and i.get("type") not in NOT_OURS and not any(x.get("uuid") in by_uuid for x in i.get("items", [])) for i in items):
+    is_open = lambda i: i.get("type") == "unconnected_items"  # noqa: E731
+    if zones or moves or any(is_open(i) or (i.get("severity") == "error" or not i.get("fab")) and i.get("type") not in NOT_OURS and not any(x.get("uuid") in by_uuid for x in i.get("items", [])) for i in items):
         before = baseline(board_path, build)
         new = {id(i) for i in new_items(items, before)}
-        # KiCad names other pairs of an open net from run to run: there only a higher count is new
-        opens = Counter(_nets(i) for i in items if i.get("type") == "unconnected_items")
-        opens.subtract(Counter(_nets(i) for i in before if i.get("type") == "unconnected_items"))
+        # KiCad names other pairs of an open net from run to run, new copper among them: what is new there is a higher count, or
+        # something that was joined and is not any more
+        opens = Counter(_nets(i) for i in items if is_open(i))
+        opens.subtract(Counter(_nets(i) for i in before if is_open(i)))
+        holds = _holds(board_path, text)
+        items = [i for i in items if not (is_open(i) and opens[_nets(i)] <= 0 and holds(_nets(i)))]
         # KiCad makes up ids, anew each run, for items whose own are missing, repeated or no uuid: compare by what and where too
         had: dict[tuple, float] = {}
         for i in before:
@@ -647,8 +676,7 @@ def _judge(report: dict, board_path: Path, vias, tracks, zones, moves, owner: di
         fresh = lambda i: _margin(i) < had.get(_what(i), math.inf) - DRC_TOL  # noqa: E731
         unnamed = {id(i) for i in items if id(i) in new and fresh(i) and i.get("type") not in NOT_OURS
                    # where KiCad cut the list of a warning short, which ones it lists can change by itself
-                   and (i.get("severity") == "error" or not i.get("fab") and i.get("type") not in report.get("cut_warnings", []))
-                   and (i.get("type") != "unconnected_items" or opens[_nets(i)] > 0)}
+                   and (i.get("severity") == "error" or not i.get("fab") and i.get("type") not in report.get("cut_warnings", []))}
     for item in items:
         uu = [i.get("uuid") for i in item.get("items", [])]
         hit = [by_uuid[u] for u in uu if u in by_uuid]

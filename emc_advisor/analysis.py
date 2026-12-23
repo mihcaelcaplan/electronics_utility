@@ -19,7 +19,7 @@ from .drc import newer_than_cli
 from .fixes import Rejected, clear_places, plan_fixes
 from .findings import Context, Finding, list_summary, rank
 from .presets import presets_for
-from .project import Setup, load_setup, refused_roles, settle, sidecar_path
+from .project import Setup, load_setup, refused_roles, settle, setup_notes, sidecar_path
 from .roles import (FAST_ROLES, antenna_tracks, apply_user_roles, connector_candidates, infer_roles, is_ic, part_kind,
                     reference_nets)
 from .slots import refine
@@ -504,7 +504,7 @@ def analyse(
         errors.append({"check": "check_slots", "error": f"{type(e).__name__}: {e}", "trace": traceback.format_exc(limit=4)})
     timings["check_slots"] = round(time.perf_counter() - t, 3)
     cover, cover_warnings = coverage(ctx, no_planes, missing, {e["check"].removeprefix("check_") for e in errors})
-    warnings += cover_warnings
+    warnings += [*cover_warnings, *setup_notes(path)]
     waived = set(setup.waivers)
     rank([f for f in findings if f.id not in waived], setup.enclosure)
     for f in findings:

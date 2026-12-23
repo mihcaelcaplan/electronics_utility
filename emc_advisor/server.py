@@ -40,10 +40,10 @@ from .feed import Feed, add_routes
 from .findings import list_summary
 from .fixes import NewTrack, NewVia, Placer, ZoneEdit, design_rules
 from .roles import FAST_ROLES
-from .moves import Move, Mover, compose, dependents, merged_zone_edits, touches
+from .moves import Move, Mover, compose, dependents, merged_zone_edits, touches, with_widths
 from .pace import Pace, Superseded
 from .planes import MIN_PIECE_MM2, WEAK_TIES, PlanePieces
-from .project import apply_patch, decide, load_setup, save_guides, save_setup
+from .project import apply_patch, decide, load_setup, save_guides, save_setup, setup_notes
 from .writer import (
     WriteRefused,
     apply_zone_edits,
@@ -248,6 +248,7 @@ def rebase_moves(moves: list[Move], was: Mover, now: Mover) -> tuple[list[Move],
             gone |= m.touched
             dropped.append({"id": m.id, "kind": m.kind, "layer": m.layer, "name": was.ctx.name(m.net), "note": m.note, "reason": why})
         else:
+            new = with_widths(cur, new, kept) if redo else new
             kept.append(replace(new, status=m.status, drc="pending", drc_notes=[]))
     return kept, dropped
 
@@ -280,6 +281,7 @@ class State:
         self._thread: threading.Thread | None = None
         self._run, self._moves_run, self._order_run = kicad_run.Run(), kicad_run.Run(), kicad_run.Run()  # to stop them, and for their progress
         self._write_run: kicad_run.Run | None = None  # while the last check before a write runs
+        self._halted: tuple | None = None  # the board, version and gate for which the user stopped the check
         self._job: tuple | None = None  # the board, version and gate the check thread works on
         self.moves: dict[str, Move] = {}  # proposed / approved moves for this board revision
         self._mover: tuple[str, Mover] | None = None
@@ -474,12 +476,21 @@ class State:
         """What a verdict made now is for."""
         return self.path, self.sha1, self.gate
 
-    def start_check(self) -> None:
-        """Have KiCad check what is offered now, unless it is being checked or was already clean together."""
+    def start_check(self, asked: bool = False) -> None:
+        """Have KiCad check what is offered now, unless it is being checked or was already clean together. After the user stopped
+        it, only when ``asked`` to, or for another version, fab or rules file."""
         self.start_order()
         why = self.kicad_too_old()
         with self.lock:
             at = self._at()
+            if asked or self._halted != at:
+                self._halted = None
+            if self._halted:
+                self.check = {"state": "unavailable", "message": STOPPED, "stopped": True}
+        if self._halted:
+            self._could_not(at, self.pending_keys(self.result), STOPPED, {})
+            return
+        with self.lock:
             if self._thread and self._thread.is_alive() and self._job == at and not self._run.stopped:
                 return  # it looks at what is offered before it ends
             self._run.stop("a newer check took over")  # one for another version, build or rules file
@@ -754,6 +765,16 @@ class State:
             self._decisions(self.result, setup)
             self.bump()
 
+    def note_setup(self) -> None:
+        """The setup file may have been spoilt, mended or put aside since the analysis: say it as it is now."""
+        with self.lock:
+            if self.result and self.path:
+                notes, was = setup_notes(self.path), self.result["warnings"]
+                old = [w for w in was if w["code"].startswith("setup_")]
+                if old != notes:
+                    self.result["warnings"] = [w for w in was if w not in old] + notes
+                    self.bump()
+
     def bump(self) -> None:
         """``result`` was changed in place (``lock`` held)."""
         self.version += 1
@@ -985,6 +1006,7 @@ def check_retry():
     path, _ = _require()
     with state.work:
         _still(path)
+        state._halted = None
         state.open(path)  # reads the project's rules again too
         if any(m.drc == "unchecked" for m in state.moves.values()):
             _check_moves()
@@ -1008,8 +1030,20 @@ def check_cancel():
             raise HTTPException(409, "the batch has been checked and is being written; it cannot be stopped any more")
         run.stop(STOPPED)
     else:
+        with state.lock:
+            if state.check["state"] == "running":
+                state._halted = state._at()
+            waiting = [m for m in state.moves.values() if m.drc == "pending"]
+            if waiting:
+                state._moves_gen += 1  # what that run still says does not count
+                state.moves_version += 1
+            for m in waiting:
+                m.drc, m.drc_notes = "unchecked", [STOPPED]
+                state.move_rules[m.id] = {"project": "not_run", "fab": "not_run" if state.gate[0] else "none", "reason": STOPPED, "notes": [], "warned": "", "rejected": []}
         for run in (state._run, state._moves_run, state._order_run):
             run.stop(STOPPED)
+        if state._halted:
+            state.start_check()  # starts nothing now: it says so, and marks what was not checked
     return {"stopped": True}
 
 
@@ -1114,7 +1148,7 @@ def decide_on(req: DecideReq):
                 p["after"] = var["after"]
     save_setup(path, setup)
     state.patch_decisions(setup)
-    state.start_check()  # a waiver taken back or another variant may be offered together for the first time
+    state.start_check(asked=req.variant is not None)  # a waiver taken back or another variant may be offered together for the first time
     if req.action in ("waive", "unwaive"):
         state.start_questions()  # nothing is asked for the sake of a finding you waived
     return _reply()
@@ -1482,7 +1516,7 @@ def _via_place_impl(req: ViaDragReq):
             state._decisions(res, setup)  # the new spot has no verdict yet
             state.bump()
     save_setup(path, setup)
-    state.start_check()  # KiCad DRC on the new spot; the loop re-analyses with your spot afterwards
+    state.start_check(asked=True)  # KiCad DRC on the new spot; the loop re-analyses with your spot afterwards
     return path
 
 
@@ -1871,6 +1905,13 @@ class PickReq(BaseModel):
 
 
 def _plan(req: "PlanReq", mid: str):
+    m = _plan_drag(req, mid)
+    if mid == "preview":
+        return m  # drawn while you drag: the widths are measured when you drop it
+    return with_widths(state.mover(), m, [x for x in state.moves.values() if x.id != m.id])
+
+
+def _plan_drag(req: "PlanReq", mid: str):
     """Plan a drag on the board as the moves in the batch leave it. A drag on the last move's
     own copper (its green line, or a segment joined to it) is folded into that move."""
     mv = state.mover()
@@ -2190,6 +2231,7 @@ def _check_view() -> dict:
 @app.get("/api/status")
 def status():
     """Does the analysis still match the file on disk?"""
+    state.note_setup()
     with state.lock:
         path, res, version, moves_version = state.path, state.result, state.version, state.moves_version
     if path is None or res is None:

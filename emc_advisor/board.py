@@ -120,6 +120,8 @@ class Zone:
     clearance: float = 0.0  # the zone's own clearance to other nets (0: board rules only)
     min_thickness: float = 0.0  # the fill drops copper narrower than this
     bans: frozenset = frozenset()  # what a rule area does not allow: "tracks", "vias", "pads", "copperpour", "footprints"
+    connect: str = ""  # how it joins its own pads: "" on thermal spokes, "thru_hole_only" (solid to the others), "yes" solid, "no" not at all
+    thermal_gap: float = 0.5
     graphic: bool = False  # a filled shape drawn with a net. It has no outline and is never refilled: its copper stays as drawn
 
 
@@ -1065,6 +1067,8 @@ def load_board(path: str | Path, data: bytes | None = None, root: list | None = 
             outline=Polygon(poly_pts) if len(poly_pts) >= 3 else None,
             clearance=fvalue(child(z, "connect_pads") or [], "clearance", 0.0),
             min_thickness=fvalue(z, "min_thickness", 0.0),
+            connect=next((str(a) for a in (child(z, "connect_pads") or [])[1:] if not isinstance(a, list)), ""),
+            thermal_gap=fvalue(child(z, "fill") or [], "thermal_gap", 0.5),
         )
         for fpoly in children(z, "filled_polygon"):
             layer = str(value(fpoly, "layer", layers[0] if layers else ""))

@@ -89,6 +89,7 @@ class LoopSpots(Spots):
     def find(self, c: Want, others, banned, many=None) -> Fix | None:
         pitch = max(math.dist(p[self.pad_of[0]].centroid.coords[0], p[self.pad_of[1]].centroid.coords[0]) for p, _ in self.shapes.values())
         self._pours, self._trunks = {}, {}
+        narrow = Counter()
         self._ends = dict(zip(c.nets, c.ends))
         c.planes = {n: {l for l in self.placer.cu if not self._fill(l, n).is_empty} for n in c.nets}
         why = Counter()
@@ -96,11 +97,12 @@ class LoopSpots(Spots):
         for self.reach in [r for r in RINGS if r >= least] or RINGS[-1:]:
             fix = super().find(c, [], banned, many)
             why += self.why
+            narrow += self.narrow
             if many:
                 return many[0]
             if fix and self._length(c, fix) <= 2 * self.reach - pitch:  # farther out it can only be longer
                 break
-        self.why, self._most = why, c.most
+        self.why, self.narrow, self._most = why, narrow, c.most
         return fix
 
     def _length(self, c: Want, f: Fix) -> float:
@@ -189,6 +191,8 @@ class LoopSpots(Spots):
     def reason(self) -> str:
         top = [w for w, n in self.why.most_common(4) if n]
         near = " and ".join(dict.fromkeys(p.footprint for p in self._ends.values()))
+        if self.narrow:
+            top = [f"cutting a pour too narrow: {self.narrow.most_common(1)[0][0]}", *top[:3]]
         return (f"no free place for this part, up to {self.reach:g} mm round the pins of {near}{', that makes the loop at least a fifth shorter' if self._most < math.inf else ''}. "
                 + (f"In the way, the most frequent first: {'; '.join(top)}" if top else "Everything there is too far from the pins")
                 + ("" if len(self.models) != 1 else f". Only the {'front' if 'F' in self.models else 'back'} was searched: this footprint is not on the other side yet"))
@@ -395,7 +399,9 @@ def _without(ctx, fp, nets: tuple, own: tuple) -> LoopSpots:
     bare.board.vias = [v for v in ctx.board.vias if v.net not in nets or not on(v, gone) or on(v, left)]
     bare.tracks_by_net = {n: [t for t in ts if not cut(t)] for n, ts in ctx.tracks_by_net.items()}
     bare._keep_out = {**getattr(ctx, "_keep_out", {}), **{n: isolation.forbidden(ctx, *nets, own) for n in nets}}
-    return LoopSpots(bare, Placer(bare, design_rules(bare.board)), {}, ("0", "1"))
+    spots = LoopSpots(bare, Placer(bare, design_rules(bare.board)), {}, ("0", "1"))
+    spots.wide_ways = False  # a part moved by hand: what it does to a pour's width is told, not refused
+    return spots
 
 
 def undone(board: Path, batch: dict) -> list[str]:

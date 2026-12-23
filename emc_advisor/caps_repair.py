@@ -122,7 +122,7 @@ def _without(sch: Schematic, state: dict, names: dict, wrong: list[tuple[dict, s
             here = _at(sch.find(uid)[1])
             if heading and not any(abs(_at(s)[1] - here[1]) < 60 and abs(_at(s)[0] - here[0]) < 150 for s in stay):  # it stands above others too
                 ids.add(heading)
-        text, n = sc.remove(out.get(place.sheet.file, place.sheet.text), ids, sorted(libs))
+        text, n = sc.remove(out.get(place.sheet.file, place.sheet.text), ids, [*sorted(libs), *caps_.renamed_defs(place, ids)])
         if n != len(ids):
             raise Unclear("what was pasted was not found whole")
         out[place.sheet.file] = text
@@ -224,7 +224,7 @@ def drop_symbols(board: Path, state: dict, refs: list[str], save=None, write_boa
             others = [c for c in state["caps"] if b and c["batch"] == b["id"] and c["symbol"] not in symbols and c["symbol"] in place.sheet.ids]
             ids |= caps_._pasted_with(place, [c for c in here if b and c["batch"] == b["id"]]) - ({sc.ident(n) for n in children(place.sheet.tree, "text")} if others else set())
             ids |= set() if others else set(rec.get("ids", ()))
-            libs += caps_._defs(b, place.path)
+            libs += caps_._defs(b, place, ids)
         sheets[place.sheet.file], _ = sc.remove(sheets.get(place.sheet.file, place.sheet.text), ids & place.sheet.ids, libs)
     gone = {r for c in mine for r in sch.refs_of(c["symbol"])}
     shas, text = caps_._shas(sch.board, sch), sch.board.read_text()

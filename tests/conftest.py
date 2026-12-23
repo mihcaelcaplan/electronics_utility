@@ -1,31 +1,150 @@
-"""Tests never talk to a running KiCad: the API is stubbed out unless a test patches it itself."""
+"""One real server (``python -m emc_advisor serve``) for all tests, talked to over HTTP as the page does.
+
+KiCad is reached through ``KICAD_CLI``: a small program that is told by a file how to behave, so that one server can
+meet a KiCad that crashes, hangs or lies as well as the real one. The editor's API is pointed at a socket that does not
+exist: no test can touch a KiCad that is running on this computer.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
 
 import pytest
 
+REAL = shutil.which("kicad-cli") or next((str(p) for p in Path("/Applications").glob("KiCad*/KiCad.app/Contents/MacOS/kicad-cli")), "")
+FAKE = """#!{python}
+import json, os, sys, time
+how = open({mode!r}).read().strip()
+if how.startswith("real, but first ") and sys.argv[1:] != ["version"]:  # someone saves another board over this one
+    new, board = how[len("real, but first "):].split(" -> ")
+    open(board, "w").write(open(new).read())
+if how == "real, then crash" and "-o" in sys.argv:
+    import subprocess
+    subprocess.run([{real!r}, *sys.argv[1:]])
+    os.abort()
+if how.startswith("real, one gap more than ") and "drc" in sys.argv:  # once anything was added, a net has one open connection more
+    import subprocess
+    out, code = sys.argv[sys.argv.index("-o") + 1], subprocess.run([{real!r}, *sys.argv[1:]]).returncode
+    if open(sys.argv[-1]).read().count("(via") > open(how[len("real, one gap more than "):]).read().count("(via"):
+        got = json.load(open(out))
+        got["unconnected_items"] += got["unconnected_items"][:1]
+        json.dump(got, open(out, "w"))
+    sys.exit(code)
+if how.startswith("real"):
+    os.execv({real!r}, [{real!r}, *sys.argv[1:]])
+if sys.argv[1:] == ["version"]:
+    print("9.0.1"); sys.exit(0)
+out = sys.argv[sys.argv.index("-o") + 1] if "-o" in sys.argv else None
+clean = json.dumps({{"violations": [], "unconnected_items": [], "schematic_parity": []}})
+if how == "hangs":
+    time.sleep(300)
+if how == "garbage":
+    open(out, "w").write(clean[:20])
+if how in ("clean", "crash after report"):
+    open(out, "w").write(clean)
+sys.exit(0 if how in ("clean", "garbage", "nothing") else 1)
+"""
 
-@pytest.fixture(autouse=True)
-def _no_kicad(monkeypatch):
-    from emc_advisor import kicad_bridge
 
-    monkeypatch.setattr(kicad_bridge, "reload_hook", lambda board_path: None)
-    monkeypatch.setattr(kicad_bridge, "sockets", lambda: [])
-    monkeypatch.setattr(kicad_bridge, "_activate", lambda pid, every=False: False)
-    monkeypatch.setattr(kicad_bridge, "bring_to_front", lambda: False)
+class App:
+    def __init__(self, url: str, mode: Path):
+        self.url, self.mode = url, mode
+
+    def call(self, method: str, path: str, body=None, headers=None) -> tuple[int, dict]:
+        req = urllib.request.Request(self.url + path, None if body is None else json.dumps(body).encode(), {"Content-Type": "application/json", **(headers or {})}, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=600) as r:
+                code, raw = r.status, r.read()
+        except urllib.error.HTTPError as e:
+            code, raw = e.code, e.read()
+        try:
+            return code, json.loads(raw)
+        except ValueError:
+            return code, {"raw": raw}
+
+    def kicad(self, how: str) -> None:
+        self.mode.write_text(how)
+
+    def ok(self, method: str, path: str, body=None) -> dict:
+        code, got = self.call(method, path, body)
+        assert code == 200, f"{path}: {code} {got}"
+        return got
+
+    def open(self, board: Path) -> dict:
+        return self.ok("POST", "/api/open", {"path": str(board)})
+
+    def checked(self, most: float = 600) -> dict:
+        """The analysis once KiCad's check of the fixes and moves on offer has ended, however it ended."""
+        end = time.time() + most
+        while time.time() < end:
+            moves = self.ok("GET", "/api/moves")["moves"]
+            if self.ok("GET", "/api/status")["check"]["state"] not in ("running", "idle") and not any(m["drc"] == "pending" for m in moves):
+                return self.ok("GET", "/api/analysis")
+            time.sleep(0.05)
+        raise AssertionError("the check did not end")
+
+    def accept(self, board: Path, *checks: str) -> dict:
+        """Open a board and take the fixes of these checks into the batch once KiCad has passed them."""
+        self.open(board)
+        res = self.checked()
+        for c in checks:
+            f = finding(res, c)
+            assert f["preview"]["drc"] == "passed", f["preview"].get("rules")
+            self.ok("POST", "/api/decide", {"id": f["id"], "action": "accept"})
+        return res
 
 
-@pytest.fixture(autouse=True)
-def _no_search_for_questions(request, monkeypatch):
-    """The background search for open questions costs a few analyses per board: only its own tests run it."""
-    if request.module.__name__.rpartition(".")[2] != "test_asking":
-        from emc_advisor.asking import Asking
-
-        monkeypatch.setattr(Asking, "start", lambda self, *a: None)
+def finding(res: dict, check: str) -> dict:
+    """The only finding of this check."""
+    got = [f for f in res["findings"] if f["check"] == check]
+    assert len(got) == 1, [f["title"] for f in res["findings"]]
+    return got[0]
 
 
-@pytest.fixture(autouse=True)
-def _as_localhost(monkeypatch):
-    """The server refuses the test client's own host name, "testserver", like any other foreign name."""
-    from fastapi.testclient import TestClient
+@pytest.fixture(scope="session")
+def server(tmp_path_factory):
+    d = tmp_path_factory.mktemp("server")
+    mode, fake = d / "mode", d / "kicad-cli"
+    mode.write_text("nothing")
+    fake.write_text(FAKE.format(python=sys.executable, mode=str(mode), real=REAL))
+    fake.chmod(0o755)
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    env = {**os.environ, "KICAD_CLI": str(fake), "KICAD_API_SOCKET": f"ipc://{d}/none.sock", "PYTHONPATH": str(Path(__file__).parent.parent)}
+    log = open(d / "log", "w")
+    p = subprocess.Popen([sys.executable, "-m", "emc_advisor", "serve", "--port", str(port)], env=env, stdout=log, stderr=log)
+    app = App(f"http://127.0.0.1:{port}", mode)
+    for _ in range(1200):
+        try:
+            app.call("GET", "/api/status")
+            break
+        except OSError:
+            assert p.poll() is None, (d / "log").read_text()
+            time.sleep(0.05)
+    yield app
+    p.terminate()
+    p.wait(20)
 
-    init = TestClient.__init__
-    monkeypatch.setattr(TestClient, "__init__", lambda self, app, base_url="http://127.0.0.1", **kw: init(self, app, base_url=base_url, **kw))
+
+@pytest.fixture
+def app(server):
+    server.kicad("nothing")
+    return server
+
+
+@pytest.fixture
+def kicad(server):
+    if not REAL:
+        pytest.skip("kicad-cli is not installed")
+    server.kicad("real")
+    return server

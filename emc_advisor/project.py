@@ -8,6 +8,7 @@ build whose published rules fixes must pass. The board file itself is never writ
 from __future__ import annotations
 
 import copy
+import glob
 import json
 import os
 import re
@@ -15,6 +16,7 @@ import tempfile
 import threading
 import time
 from dataclasses import asdict, dataclass, field, replace
+from functools import lru_cache
 from pathlib import Path
 
 SIDECAR_SUFFIX = ".emc-advisor.json"
@@ -46,6 +48,8 @@ class Setup:
     stitch_caps: dict = field(default_factory=dict)
     guides: list[str] = field(default_factory=list)  # ids of the reroute guide lines this tool drew in KiCad. Only ``save_guides`` changes it
 
+    partial = False  # not saved: the file held something that could not be read when this was loaded. It may be readable again by the time this is saved
+
     def to_dict(self) -> dict:
         return {"schema": SCHEMA, **asdict(self)}
 
@@ -61,18 +65,51 @@ def known_build(build) -> bool:
     return isinstance(build, str) and build in {b["id"] for b in list_builds()}
 
 
-def load_setup(board_path: str | Path) -> Setup:
-    p = sidecar_path(board_path)
-    if not p.exists():
-        return Setup()
+def _read(p: Path) -> tuple[dict, str]:
+    """(what the setup file holds, why it cannot be used as it is or ""). {} without a file."""
+    twice: list[str] = []
+
+    def pairs(ps: list) -> dict:
+        d = dict(ps)
+        if len(d) < len(ps):  # both sides of a merge: only the last one would count
+            twice.append(next(k for k, _ in ps if [x for x, _ in ps].count(k) > 1))
+        return d
+
     try:
-        data = json.loads(p.read_text())
-    except (OSError, json.JSONDecodeError):
-        return Setup()
+        data = json.loads(p.read_bytes().decode("utf-8"), object_pairs_hook=pairs)
+    except FileNotFoundError:
+        return {}, ""
+    except OSError as e:
+        return {}, e.strerror or type(e).__name__
+    except UnicodeDecodeError:
+        return {}, "it is not UTF-8 text"
+    except (ValueError, RecursionError) as e:
+        return {}, f"it is not valid JSON: {e}"
+    if not isinstance(data, dict):
+        return {}, "it holds no setup"
+    return data, f'"{twice[0]}" is in it twice' if twice else ""
+
+
+def load_setup(board_path: str | Path) -> Setup:
+    """What the user confirmed. A file that cannot be used counts as empty here; ``setup_notes`` says so, and it is kept when the next answer is saved."""
+    data, why = _read(sidecar_path(board_path))
+    s = _setup(data)
+    s.partial = bool(why or _lost(data, s))
+    return s
+
+
+def _lost(data: dict, s: Setup) -> list[str]:
+    """What is in the file but not, or not as it is there, in the setup made from it."""
+    now = {"schema": SCHEMA, **vars(s)}
+    return [k for k, v in data.items() if k not in now or now[k] != v]
+
+
+def _setup(data: dict) -> Setup:
     s = Setup()
     for k in ("roles", "stackup", "connectors", "edge_ns", "confirmed", "waivers", "choices", "via_spots", "parts", "loops", "loops_left", "stitch_caps"):
         if isinstance(data.get(k), dict):
             setattr(s, k, data[k])
+    s.roles = {k: v for k, v in s.roles.items() if isinstance(v, str)}
     if isinstance(data.get("asked"), dict):
         s.asked = {k: v for k, v in data["asked"].items() if isinstance(v, dict) and all(isinstance(v.get(x), str) for x in ("kind", "answer"))}
     if isinstance(data.get("accepted"), list):
@@ -91,6 +128,54 @@ def load_setup(board_path: str | Path) -> Setup:
     return s
 
 
+KEPT = ".emc-advisor.kept-"  # <board>.emc-advisor.kept-<time>.json: an earlier setup file that could not be used as it was
+
+
+def _unusable(p: Path) -> tuple[str, bool]:
+    """(why saving would lose something that is in this file or "", whether none of it can be used)."""
+    try:
+        st = p.stat()
+    except OSError:
+        return "", False
+    return _judged(p, st.st_ino, st.st_mtime_ns, st.st_ctime_ns, st.st_size)
+
+
+@lru_cache(maxsize=4)
+def _judged(p: Path, *_stamp: int) -> tuple[str, bool]:
+    """Asked with every status request, and the file can hold megabytes of roll back records."""
+    data, why = _read(p)
+    if why:
+        return why, not data
+    lost = _lost(data, _setup(data))
+    return f"this version cannot use its {', '.join(json.dumps(k) for k in lost[:4])}" if lost else "", False
+
+
+def setup_notes(board_path: str | Path) -> list[dict]:
+    """Warnings for the page: a setup file that cannot be used, and earlier ones that were kept for that reason. Only reads."""
+    p, out = sidecar_path(board_path), []
+    why, whole = _unusable(p)
+    if why:
+        out.append({"code": "setup_unusable", "severity": "error", "message": f"{p.name}, with your answers about this board, {'cannot be read' if whole else 'cannot all be used'}: {why}. "
+                    f"{'None of it' if whole else 'That part'} counts for now. The file is as it was.",
+                    "action": "Mend it, for example from git, and analyse again. If you answer something first, it is kept under another name and a new one is started."})
+    if kept := sorted(f.name for f in p.parent.glob(f"{glob.escape(Path(board_path).stem)}{KEPT}*.json")):
+        out.append({"code": "setup_kept", "severity": "error", "message": f"An earlier setup file could not be used as it was, so it was kept as {', '.join(kept)}. Your waivers, answers and what a roll back needs may be in it.",
+                    "action": "Take over what you need, then delete it or move it away."})
+    return out
+
+
+def _keep(p: Path, partial: bool) -> None:
+    """Before ``p`` is replaced: if that would lose anything in it, or what replaces it was loaded without all of it (``partial``), give the old file another name. That works for one that cannot be read, too."""
+    if not p.exists() or not (partial or _unusable(p)[0]):
+        return
+    base, k = p.name.removesuffix(SIDECAR_SUFFIX) + KEPT + time.strftime("%Y%m%d-%H%M%S"), 1
+    to = p.with_name(f"{base}.json")
+    while to.exists():
+        k += 1
+        to = p.with_name(f"{base}-{k}.json")
+    os.rename(p, to)
+
+
 def chosen_parts(board_path: str | Path) -> dict:
     """The via size and stitching cap you picked for this board's fixes ({} if none)."""
     return load_setup(board_path).parts
@@ -105,6 +190,7 @@ def save_setup(board_path: str | Path, setup: Setup) -> Path:
     with _SAVING:
         kept = load_setup(board_path)
         setup.stitch_caps, setup.guides = kept.stitch_caps, kept.guides
+        setup.partial |= kept.partial
         return _save(board_path, setup)
 
 
@@ -139,14 +225,20 @@ def save_loops(board_path: str | Path, change) -> dict:
 def _save(board_path: str | Path, setup: Setup) -> Path:
     p = sidecar_path(board_path)
     fd, tmp = tempfile.mkstemp(dir=p.parent, prefix=".emc-advisor-", suffix=".tmp")
-    with os.fdopen(fd, "w") as f:
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
         d = setup.to_dict()
         # what a roll back needs is thousands of coordinates: one line per batch, the rest readable
         line = lambda b: json.dumps(b, sort_keys=True, separators=(",", ":"))  # noqa: E731
         batches, caps = ",\n    ".join(map(line, d.pop("batches"))), line(d.pop("stitch_caps"))
         rest = json.dumps(d, indent=2, sort_keys=True)
         f.write(f'{rest[:-2]},\n  "stitch_caps": {caps},\n  "batches": [{batches}]\n}}\n')
-    os.replace(tmp, p)
+    try:
+        _keep(p, setup.partial)
+        os.replace(tmp, p)
+        setup.partial = False
+    except OSError:
+        os.unlink(tmp)
+        raise
     return p
 
 

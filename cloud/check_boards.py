@@ -63,6 +63,55 @@ def places(d):
     return got
 
 
+def torn(before, after):
+    """[(net, one end, another end)]: pads and vias of the board ``before`` that hung together and no longer do in ``after`` (two files).
+    Geometry alone, over all layers: KiCad's count of open connections stays the same when one gap closes and another opens. It sees
+    breaks, not narrow necks, and a via that was moved on purpose shows up too."""
+    import shapely
+    from emc_advisor.board import load_board, via_layers
+
+    def groups(path):  # net -> [{(what, x, y, layers)}]: what hangs together
+        b, nets = load_board(path), collections.defaultdict(list)
+        cu = set(b.copper_layers)
+        for z in b.zones:
+            for layer, polys in z.fills.items():
+                nets[z.net] += [({layer}, g, None) for g in polys if g is not None and not g.is_empty]
+        for t in b.tracks:
+            nets[t.net].append(({t.layer}, t.line.buffer(t.width / 2), None))
+        for v in b.vias:
+            nets[v.net].append((set(via_layers(b, v)) & cu, shapely.Point(v.at).buffer(v.size / 2), ("via", *v.at)))
+        for p in b.pads:
+            nets[p.net].append((set(p.layers) & cu, p.poly, ("pad", *p.center)))
+        out = {}
+        for net, items in nets.items():
+            home = list(range(len(items)))
+
+            def find(i):
+                while home[i] != i:
+                    home[i] = i = home[home[i]]
+                return i
+
+            shapes = [g for _, g, _ in items]
+            for i, j in shapely.STRtree(shapes).query(shapes, predicate="intersects").T.tolist() if net else ():
+                if i < j and items[i][0] & items[j][0]:
+                    home[find(i)] = find(j)
+            got = collections.defaultdict(set)
+            for i, (on, _, name) in enumerate(items):
+                if name and on and net:
+                    got[find(i)].add((name[0], round(name[1], 3), round(name[2], 3), *sorted(on)))
+            out[net] = list(got.values())
+        return out
+
+    old, new, found = groups(before), groups(after), []
+    for net, sets in old.items():
+        home = {end: k for k, s in enumerate(new.get(net, [])) for end in s}
+        for s in sets:
+            parts = {home.get(end, end): end for end in sorted(s)}  # an end that is gone counts as torn off
+            first, *rest = parts.values()
+            found += [(net, first, end) for end in rest]
+    return found
+
+
 def check(row, out):
     t0, r = time.time(), {"slug": row["slug"], "state": "failed", "why": ""}
     work = pathlib.Path(tempfile.mkdtemp(prefix=f"b-{row['slug']}-"))
@@ -138,16 +187,17 @@ def check(row, out):
         with kicad_run.one_at_a_time("creepage") if slow else contextlib.nullcontext(), concurrent.futures.ThreadPoolExecutor(1 if slow else 2) as two:
             x0, x1 = two.submit(kicad, pcb, work / "a0.json"), two.submit(kicad, after / pcb.name, work / "a1.json")
             (a0, d0), (a1, d1) = x0.result(), x1.result()
+        r["torn"] = torn(pcb, after / pcb.name)
         p0, p1 = places(d0), places(d1)
         r["new_errors"] = [v for k, vs in p1.items() for v in vs[len(p0.get(k, [])):]]
         r["at_limit"] = {k: [a0[k], a1[k]] for k in sorted(a0 | a1) if max(a0[k], a1[k]) >= cap(k)}
         blind = [k for k in r["at_limit"] if k.startswith("error:")]
         r["kicad"] = {k: [a0[k], a1[k]] for k in sorted(a0 | a1) if a0[k] != a1[k]}
         more = [k for k, (x, y) in r["kicad"].items() if k.startswith("error:") and y > x]
-        r["state"] = "passed" if not more and not r["new_errors"] and not blind and r["undo_exact"] else "look at this"
+        r["state"] = "passed" if not more and not r["torn"] and not r["new_errors"] and not blind and r["undo_exact"] else "look at this"
         if r["state"] == "passed" and r["not_passed"]:
             r["state"] = "partly checked"
-        r["why"] = ", ".join(more) + f"; {len(r['new_errors'])} new by place" * bool(r["new_errors"]) + (f"; list may be cut off: {', '.join(blind)}" if blind else "") + ("" if r["undo_exact"] else " undo is not exact")
+        r["why"] = ", ".join(more) + f"; {len(r['torn'])} torn off" * bool(r["torn"]) + f"; {len(r['new_errors'])} new by place" * bool(r["new_errors"]) + (f"; list may be cut off: {', '.join(blind)}" if blind else "") + ("" if r["undo_exact"] else " undo is not exact")
         return r
     except Exception as e:
         r["why"] = f"{type(e).__name__}: {e}"

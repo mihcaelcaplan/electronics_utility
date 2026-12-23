@@ -57,7 +57,7 @@ class SchematicRefused(RuntimeError):
 
 
 class NoRoom(SchematicRefused):
-    sheet = ""  # the path of the full one
+    """The sheet is full."""
 
 
 # ---- text ---------------------------------------------------------------------------------------------
@@ -163,7 +163,7 @@ def autosaves(files: list[Path]) -> list[Path]:
 class Sheet:
     file: Path
     data: bytes
-    taken: list | None = field(default=None, repr=False)  # the room its items take, once it was asked for
+    taken: object = field(default=None, repr=False)  # the room its items take, once it was asked for
 
     @cached_property
     def text(self) -> str:
@@ -239,6 +239,16 @@ def pins_of(lib: list, unit: int = 1) -> list[dict]:
                 out.append({"number": str(number[1]), "name": str(name[1]) if name else "", "type": str(p[1]), "at": (float(at[1]), float(at[2])),
                             "angle": float(at[3]) if len(at) > 3 else 0.0, "length": float(value(p, "length", 0) or 0)})
     return out
+
+
+def renamed(lib: list, lib_id: str) -> list:
+    """A copy of this definition under another name. Its units go by the name too, without the library: KiCad reads nothing of a file where they differ."""
+    lib = deepcopy(lib)
+    lib[1] = QStr(lib_id)
+    for u in children(lib, "symbol"):
+        if m := re.search(r"_\d+_\d+$", str(u[1])):
+            u[1] = QStr(lib_id.partition(":")[2] + m[0] if ":" in lib_id else lib_id + m[0])
+    return lib
 
 
 def is_power(lib: list | None) -> bool:
@@ -408,8 +418,8 @@ class Schematic:
             at[p] = find(p)
         return at, groups
 
-    def names(self, netlist: "Netlist") -> dict[str, dict[str, set]]:
-        """{net: {place path or "": {(kind, text)}}}: what a new wire on that sheet may be called to join the net. Kinds: "local"
+    def names(self, netlist: "Netlist") -> "Names":
+        """{net: {place path or "": {(kind, text)}}}, with ``Names.unsure``: what a new wire on that sheet may be called to join the net. Kinds: "local"
         (a label there), and under "" (any sheet) "power" and "global"."""
         parent: dict = {}
 
@@ -424,9 +434,12 @@ class Schematic:
 
         net_of = {(r, p): n for n, nodes in netlist.nets.items() for r, p in nodes}
         found: dict = defaultdict(set)
+        two: list[tuple] = []  # wires with more than one name: (wire, names)
         for place in self.places:
             for g, whats in self._clusters(place)[1].items():
                 me = ("wire", place.path, g)
+                if len(said := sorted({text for kind, text in whats if kind in ("local", "global", "power")})) > 1:
+                    two.append((me, tuple(said)))
                 for kind, text in whats:
                     if kind == "local":
                         join(me, ("local", place.path, text))
@@ -442,12 +455,21 @@ class Schematic:
         nets: dict = defaultdict(set)
         for me, ns in found.items():
             nets[find(me)] |= ns
-        out: dict = defaultdict(lambda: defaultdict(set))
+        out = Names(lambda: defaultdict(set))
+        for me, said in two:
+            if len(ns := nets.get(find(me), ())) > 1:
+                out.unsure.update(dict.fromkeys(sorted(ns), said))
         for k in list(parent):
             if k[0] == "name" and len(ns := nets.get(find(k), ())) == 1:
                 _, path, kind, text = k
                 out[next(iter(ns))][path if kind == "local" else ""].add((kind, text))
         return out
+
+
+class Names(defaultdict):
+    def __init__(self, *a):
+        super().__init__(*a)
+        self.unsure: dict[str, tuple[str, ...]] = {}  # net -> the names on one of its wires, where they stand for different nets
 
 
 @dataclass
@@ -667,7 +689,7 @@ def title_boxes(board: Path, size: tuple[float, float]) -> list:
         raise SchematicRefused(f"the project's own drawing sheet {wks} cannot be read, so where its title block is is not known") from e
 
 
-def free_spot(sheet: Sheet, taken: list, bounds: tuple) -> tuple[float, float] | None:
+def free_spot(sheet: Sheet, taken, bounds: tuple) -> tuple[float, float] | None:
     """Where the origin of a block with these ``bounds`` can go: on the grid, free of everything, nearest to a corner."""
     import numpy as np
 
@@ -680,8 +702,8 @@ def free_spot(sheet: Sheet, taken: list, bounds: tuple) -> tuple[float, float] |
     X, Y = (a.ravel() for a in np.meshgrid(xs, ys))
     boxes = shapely.box(X + x0 - MARGIN, Y + y0 - MARGIN, X + x1 + MARGIN, Y + y1 + MARGIN)
     ok = np.ones(len(X), bool)
-    if taken:
-        ok[np.unique(shapely.STRtree(taken).query(boxes, predicate="intersects")[0])] = False
+    for g in taken:
+        ok[ok] = ~shapely.intersects(g, boxes[ok])
     if not ok.any():
         return None
     dx = np.minimum(X + x0, w - X - x1)
@@ -826,10 +848,10 @@ def draw(part: Part, caps: list[Cap], sch: Schematic, place: Place, per_row: int
 
 
 def _power_lib(sch: Schematic, name: str, here: Place) -> tuple[str, list]:
-    for place, s, _ in sorted(sch.symbols(), key=lambda x: x[0] is not here):
-        lib = lib_of(place.sheet, s)
-        if is_power(lib) and props(s).get("Value") == name:
-            return str(lib[1]), lib
+    for place in sorted(sch.places, key=lambda p: p is not here):
+        for s in children(place.sheet.tree, "symbol"):
+            if is_power(lib := lib_of(place.sheet, s)) and props(s).get("Value") == name:
+                return str(lib[1]), lib
     raise SchematicRefused(f"no power symbol for {name} was found in the schematic")
 
 
@@ -850,8 +872,9 @@ def fit(part: Part, caps: list[Cap], sch: Schematic, place: Place) -> Block:
     """The block in a free corner of the sheet: one row if it fits, else more; the heading in one line if that fits, else wrapped. Raises ``NoRoom``."""
     sheet = place.sheet
     if sheet.taken is None:
-        sheet.taken = [b for n in sheet.tree[1:] if isinstance(n, list) for b in item_boxes(n, sheet.libs)]
-    taken = sheet.taken + title_boxes(sch.board, sheet.size)
+        sheet.taken = shapely.union_all([b for n in sheet.tree[1:] if isinstance(n, list) for b in item_boxes(n, sheet.libs)])
+        shapely.prepare(sheet.taken)
+    taken = [*title_boxes(sch.board, sheet.size), sheet.taken]
     for rows in range(1, len(caps) + 1):
         per = math.ceil(len(caps) / rows)
         if rows > 1 and per == math.ceil(len(caps) / (rows - 1)):
@@ -883,8 +906,7 @@ def insert(text: str, block: Block) -> tuple[str, list[str]]:
         if any(n == name for n, _ in inside):
             continue
         added.append(name)
-        node = deepcopy(node)
-        node[1] = QStr(name)
+        node = renamed(node, name)
         after = next((a for n, a in inside if n > name), None)
         if after is not None:
             at = text.rfind("\n", 0, after) + 1
@@ -915,7 +937,8 @@ def remove(text: str, ids: set[str], libs: list[str] = ()) -> tuple[str, int]:
         if kind in _NO_PLACE or ident(sexpr.parse(text[a:b])) not in ids:
             continue
         text, n = _cut(text, a, b), n + 1
-    used = set(re.findall(r'\((?:lib_id|lib_name) "((?:[^"\\]|\\.)*)"\)', text))
+    name = r'"((?:[^"\\]|\\.)*)"\)'  # a symbol with a "lib_name" uses the sheet's own variant of that name, not the definition called like its "lib_id"
+    used = {own or lib for own, lib in re.findall(rf'(?:\(lib_name {name}\s*)?\(lib_id {name}', text)}
     lib = next((a for k, a, _ in spans(text) if k == "lib_symbols"), None)
     if lib is not None and libs:
         for kind, a, b in reversed(spans(text, lib)):
@@ -943,9 +966,7 @@ def clipboard(block: Block) -> str:
                 p[1] = QStr("")
     defs = ["lib_symbols"]
     for name, lib in sorted(block.libs.items()):
-        lib = deepcopy(lib)
-        lib[1] = QStr(name)
-        defs.append(lib)
+        defs.append(renamed(lib, name))
     return dump(defs) + "".join(dump(n) for n in nodes)
 
 
@@ -1009,8 +1030,7 @@ def find_part(sch: Schematic, chosen: dict) -> Part:
     if lib is None:
         what = lib_id or f"{chosen.get('value')} in {chosen.get('footprint')}"
         raise SchematicRefused(f"the symbol of the chosen capacitor ({what}) was found neither in its library nor in the schematic")
-    lib = deepcopy(lib)
-    lib[1] = QStr(lib_id)
+    lib = renamed(lib, lib_id)  # a sheet's own variant is called C_1, for instance
     fields = {k: v for k, v in fields.items() if not k.startswith("ki_") and k != "Reference"}
     for k, key in (("Value", "value"), ("Footprint", "footprint")):
         fields[k] = chosen.get(key) or fields.get(k, "")
@@ -1020,6 +1040,8 @@ def find_part(sch: Schematic, chosen: dict) -> Part:
         raise SchematicRefused(f"{lib_id} does not have just the pins 1 and 2, so the tool does not know how to connect it")
     if _POLAR.search(words) or any("+" in p["name"] for p in pins):
         raise SchematicRefused(f"{lib_id} is a polarised capacitor; pick a ceramic one")
+    if leaf(fields["Footprint"]).startswith("CP_"):
+        raise SchematicRefused(f"{leaf(fields['Footprint'])} is the footprint of a polarised capacitor; pick a ceramic one")
     if not fields["Footprint"]:
         raise SchematicRefused(f"{lib_id} has no footprint, so it cannot be placed on the board")
     return Part(lib_id, lib, fields)

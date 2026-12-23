@@ -2,7 +2,7 @@
 name = "emc-advisor"
 version = "0.1.0"
 description = "Local EMC routing advisor for KiCad boards"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = [
   "shapely>=2.1",
   "fastapi>=0.110",
@@ -11,7 +11,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "httpx2"]
+dev = ["pytest>=8"]
 mcp = ["mcp>=2.4,<3"]
 
 [tool.setuptools]
@@ -21,4 +21,5 @@ packages = ["emc_advisor"]
 emc_advisor = ["fab/*.json"]
 
 [tool.pytest.ini_options]
+markers = ["kicad: runs the real kicad-cli, seconds per check; leave out with -m 'not kicad'"]
 testpaths = ["tests"]
