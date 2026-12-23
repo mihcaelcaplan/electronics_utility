@@ -619,28 +619,50 @@ def _keep_clear(board_path: Path, via: NewVia, orphans: list[dict], others: list
     return unary_union(shapes), f'a via {"in" if area else "within"} {where} makes KiCad report "{orphans[0].get("description")}", and so did its replacement'
 
 
-def _holds(board_path: Path, text: str):
-    """A function that says of a net, as KiCad shows its name, whether everything on it that was joined on the board still is in ``text``."""
-    from .board import load_board
-    from .open_ends import whole
-
-    boards, known = [], {}
-
-    def holds(shown: tuple) -> bool:
-        if shown not in known:
-            if not boards:
-                boards.extend((load_board(board_path), load_board(board_path, text.encode())))
-            nets = [n for n in {x.net for b in boards for xs in (b.tracks, b.vias, b.pads, b.zones) for x in xs} if (_as_shown(n),) == shown]
-            known[shown] = bool(nets) and all(whole(*boards, n) for n in nets)
-        return known[shown]
-
-    return holds
-
-
 def _as_shown(net: str) -> str:
     for a, b in _UNESCAPED.items():
         net = net.replace(a, b)
     return net
+
+
+def _hold_torn(result: dict[str, dict], gaps: set[tuple], board_path: Path, text: str, vias, tracks, zones, moves, owner: dict[str, set]) -> None:
+    """Hold what was joined and is not any more in ``text`` against what took the copper away, whatever KiCad lists. ``gaps``: the nets, as KiCad
+    shows them, on which it lists an open connection now; new copper that hangs on nothing counts only there."""
+    from .board import load_board
+    from .open_ends import Compared
+
+    if not zones and not moves and not any((_as_shown(x.net),) in gaps for x in [*vias, *tracks]):
+        return  # copper was only added, and all of it is joined
+    both = Compared(_as_it_is(board_path, hashlib.sha1(board_path.read_bytes()).hexdigest()), load_board(board_path, text.encode()))
+    for net in both.changed():
+        open_ = (_as_shown(net),) in gaps
+        guilty: list[str] = []
+        if torn := both.torn(net, open_):
+            cuts = [z for z in zones if z.net == net]
+            uuids = {x.uuid for xs in (both.was.tracks, both.was.vias, both.was.zones) for x in xs if x.net == net}
+            guilty = [z.key for z in cuts if both.tears(net, z)] or [z.key for z in cuts]
+            guilty += sorted({m for u in uuids for m in owner.get(u, ())})
+            guilty = guilty or list(result)  # nothing here takes copper from that net, so nothing is sure
+        if open_:
+            loose = both.loose(net)
+            guilty += [x.key for x in [*vias, *tracks] if x.uuid in loose] + sorted({m for u in loose for m in owner.get(u, ())})
+        said = f"Missing connection between items: {_as_shown(net)} " + (f"would fall apart between {_ends(both.was, torn[0])}" if torn else "has new copper that hangs on nothing")
+        for key in dict.fromkeys(guilty):
+            _add(result[key], {"type": "unconnected_items", "severity": "error", "description": said})
+
+
+@lru_cache(maxsize=1)
+def _as_it_is(board_path: Path, sha1: str):
+    """The board as saved, read once for all the runs about it. Not to be changed."""
+    from .board import load_board
+
+    return load_board(board_path)
+
+
+def _ends(board, keys: tuple) -> str:
+    """Where two of these pieces are, for the user."""
+    at = {**{("track", t.uuid): t.pts[0] for t in board.tracks}, **{("via", v.uuid): v.at for v in board.vias}, **{("pad", p.uuid): (*p.center, f"{p.footprint}.{p.number} ") for p in board.pads}}
+    return " and ".join(f"{(*p, '')[2]}({p[0]:.2f}, {p[1]:.2f})" for k in keys[:2] for p in [at[k[:2]]])
 
 
 def _judge(report: dict, board_path: Path, text: str, vias, tracks, zones, moves, owner: dict[str, set], build, again: dict | None = None,
@@ -663,12 +685,11 @@ def _judge(report: dict, board_path: Path, text: str, vias, tracks, zones, moves
     if zones or moves or any(is_open(i) or (i.get("severity") == "error" or not i.get("fab")) and i.get("type") not in NOT_OURS and not any(x.get("uuid") in by_uuid for x in i.get("items", [])) for i in items):
         before = baseline(board_path, build)
         new = {id(i) for i in new_items(items, before)}
-        # KiCad names other pairs of an open net from run to run, new copper among them: what is new there is a higher count, or
-        # something that was joined and is not any more
+        # KiCad names other pairs of an open net from run to run, new copper among them: what is new there is a higher count.
+        # What it takes no count of, _hold_torn does
         opens = Counter(_nets(i) for i in items if is_open(i))
         opens.subtract(Counter(_nets(i) for i in before if is_open(i)))
-        holds = _holds(board_path, text)
-        items = [i for i in items if not (is_open(i) and opens[_nets(i)] <= 0 and holds(_nets(i)))]
+        items = [i for i in items if not (is_open(i) and opens[_nets(i)] <= 0)]
         # KiCad makes up ids, anew each run, for items whose own are missing, repeated or no uuid: compare by what and where too
         had: dict[tuple, float] = {}
         for i in before:
@@ -711,6 +732,7 @@ def _judge(report: dict, board_path: Path, text: str, vias, tracks, zones, moves
                     shapely.prepare(strip)
                     result[v.key]["avoid"] = strip, (f"the project's creepage rule asks for {need:g} mm to {other}, which the board already breaks elsewhere. "
                                                      "KiCad then lists only the shortest path, so no via is proposed nearer than that in a straight line"), net
+    _hold_torn(result, {_nets(i) for i in report.get("unconnected_items", [])}, board_path, text, vias, tracks, zones, moves, owner)
     for r in result.values():
         for t in report.get("cut_warnings", []):
             r["warnings"].append(f"{t}: KiCad stopped listing these warnings at {report_cap(t)}, so there may be more")

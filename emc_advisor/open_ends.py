@@ -1,19 +1,18 @@
-"""Did a change tear a connection? Asked for a net that had open connections before.
+"""Did a change tear a connection? Looked up on the copper itself, for every net whose copper changed.
 
-KiCad lists one open connection per gap between the joined parts of a net, and picks anew which items it names. So after a via was
-added elsewhere, the gap a board always had may be listed with that via as its end. That is no fault of the via. But the number of
-gaps alone does not say so: one part torn off and two others joined leave it as it was. So what was joined is compared here, on the
-copper itself: ``whole`` is True only if every pad, via and track that was joined still is, and everything new hangs on a pad.
+KiCad does not say so for sure. It lists one open connection per gap between the joined parts of a net, and picks which items it names. On
+a net that has gaps already, one part torn off and two others joined leave the number as it was, and the names can stay the same as well; a
+project can tell KiCad to ignore open connections, or the user to exclude one. So what was joined is compared here, whatever KiCad lists.
 
-Two things count as joined where they touch, and also, asked separately, only where the end or middle of one lies on the other, as
-KiCad has it. A change must pass both."""
+Two things count as joined where they touch. On a net with gaps (``strict``) they must also stay joined where the end or middle of one lies on
+the other, as KiCad has it."""
 
 from __future__ import annotations
 
 from collections import Counter
 
 import shapely
-from shapely.geometry import Point
+from shapely.geometry import Point, Polygon
 
 from .board import Board, via_layers
 
@@ -65,15 +64,51 @@ def _joined(copper: list[tuple], by_ends: bool) -> dict[tuple, int]:
     return {c[0]: find(i) for i, c in enumerate(copper) if c[0]}
 
 
-def whole(was: Board, now: Board, net: str) -> bool:
-    before, after = _copper(was, net), _copper(now, net)
-    for by_ends in (False, True):
-        old, new = _joined(before, by_ends), _joined(after, by_ends)
-        to: dict[int, int] = {}
-        for key, k in old.items():
-            if key not in new or to.setdefault(k, new[key]) != new[key]:
-                return False
-        held = {k for key, k in new.items() if key[0] == "pad"}
-        if any(k not in held for key, k in new.items() if key not in old):
-            return False
-    return True
+def _apart(old: dict, new: dict) -> list[tuple]:
+    """One key from each of the pieces that a joined part fell into. What is gone altogether joined nothing by itself: if it did, its neighbours are apart."""
+    pieces: dict[int, dict[int, tuple]] = {}
+    for key, k in old.items():
+        if key in new:
+            pieces.setdefault(k, {}).setdefault(new[key], key)
+    return [tuple(p.values()) for p in pieces.values() if len(p) > 1]
+
+
+def _without(copper: list[tuple], net: str, zones) -> list[tuple]:
+    """The copper of ``net`` once these pour cuts are made. A piece of pour that falls apart is several."""
+    out = list(copper)
+    for z in zones:
+        gone = shapely.union_all([shapely.make_valid(Polygon(r)) for r in z.removed if len(r) >= 3]).buffer(TOUCH_MM)
+        out = [y for x in out for y in ([(None, x[1], g, []) for g in shapely.get_parts(x[2].difference(gone)) if g.area] if x[0] is None and z.layer in x[1] else [x])]
+    return out
+
+
+class Compared:
+    """The board as it was and as it would be."""
+
+    def __init__(self, was: Board, now: Board):
+        self.was, self.now = was, now
+
+    def changed(self) -> list[str]:
+        """Nets whose copper is not the same."""
+        nets = {x.net for b in (self.was, self.now) for xs in (b.tracks, b.vias, b.pads, b.zones) for x in xs if x.net}
+        same = lambda c: Counter((k, on, g.wkb) for k, on, g, _ in c)  # noqa: E731
+        return sorted(n for n in nets if same(_copper(self.was, n)) != same(_copper(self.now, n)))
+
+    def torn(self, net: str, strict: bool) -> list[tuple]:
+        """Pads, vias and tracks that were joined and no longer are: one key per piece, (kind, id, which of that id)."""
+        before, after = _copper(self.was, net), _copper(self.now, net)
+        return next((t for ends in (False, True)[:1 + strict] if (t := _apart(_joined(before, ends), _joined(after, ends)))), [])
+
+    def tears(self, net: str, zone) -> bool:
+        """Would this pour cut alone do it?"""
+        before = _copper(self.was, net)
+        return bool(_apart(_joined(before, False), _joined(_without(before, net, [zone]), False)))
+
+    def loose(self, net: str) -> set[str]:
+        """Ids of new vias and tracks that hang neither on a pad nor on anything that was there."""
+        old, out = {c[0] for c in _copper(self.was, net)}, set()
+        for ends in (False, True):
+            new = _joined(_copper(self.now, net), ends)
+            held = {k for key, k in new.items() if key[0] == "pad" or key in old}
+            out |= {key[1] for key, k in new.items() if key not in old and k not in held}
+        return out

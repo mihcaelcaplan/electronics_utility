@@ -252,7 +252,7 @@ Some fixes are a new path, not a small push; for slots and reference-plane probl
 | `emc_advisor/fixes.py` | Fix planners (return vias, I/O ground, stitching, switch-node trim): legal-region geometry, board design rules |
 | `emc_advisor/moves.py` | Release 5: picking, trace moves with jogs, plane pull-backs |
 | `emc_advisor/drc.py` | `kicad-cli pcb drc` on a temporary copy; verdict per via, track, zone edit or move, against a baseline |
-| `emc_advisor/open_ends.py` | Whether a change tore a connection on a net that had open ends before |
+| `emc_advisor/open_ends.py` | Whether a change tore a connection, compared on the copper itself |
 | `emc_advisor/kicad_run.py` | Running `kicad-cli`: time limits by board size, progress, stopping it with its children |
 | `emc_advisor/project_rules.py` | Proof that KiCad loaded every custom rule of the project; the project's own edge limits |
 | `emc_advisor/fab_rules.py`, `emc_advisor/fab/` | A fab's published limits, held against a fix, a move or the whole board |
