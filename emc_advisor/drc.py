@@ -315,10 +315,16 @@ def _hidden_creepage(board_path: Path, text: str, listed: list[dict]) -> list[di
         for a, b in _UNESCAPED.items():
             shown = shown.replace(a, b)
         names.setdefault(shown, []).append(n)
-    called: dict[str, str] = {}  # KiCad writes the names the user gave the layers, and one may be called like another
-    for l, name in _layer_names(text).items():
-        called[name] = l if name not in called else ""
-    called = {name: l for name, l in called.items() if l in now.copper_layers}
+    called = _layer_names(text)
+    from .project_rules import creepage_asked, strict
+
+    # KiCad lists two items once, with what the first layer asks. So with several rules the strictest one counts for every line.
+    rules = creepage_asked(strict(_rules_of(board_path))[0])
+    if len(rules) > 1 and any(mm is None for mm, _ in rules):
+        raise DrcUnavailable("one of the project's creepage rules asks for a distance that cannot be read here, so a new problem could go unseen. Nothing is marked as passed")
+    least = max(mm for mm, _ in rules) if len(rules) > 1 else 0.0
+    usual = (_severities(board_path) or {}).get("creepage", "error")
+    strictest = "error" if len(rules) > 1 and any((said or usual) != "warning" for _, said in rules) else "warning"
     asked: dict[tuple, dict] = {}  # (net, other net, layer) -> what is asked for
     for v in found:
         said = [str(i.get("description", "")) for i in v.get("items", [])]
@@ -327,14 +333,15 @@ def _hidden_creepage(board_path: Path, text: str, listed: list[dict]) -> list[di
         if len(ends) != 2 or not all(ends) or ends[0] == ends[1] or not need:
             raise DrcUnavailable(f"KiCad lists only the shortest creepage path of two nets, and its report does not tell which nets or how far apart they must be ({v.get('description')}), "
                                  "so a new problem could go unseen. Nothing is marked as passed")
-        on = {called[m[1]] for d in said if (m := re.search(r"\] on ([^,\]]+)(,[^\]]*)?$", d)) and m[1] in called and " and " not in (m[2] or "")}
-        for l in on if len(on) == 1 else now.copper_layers:  # an item on one layer tells which: another layer has a line of its own. "B.Cu, In1.Cu and In2.Cu" does not
+        on = {l for d, n in zip(said, ends) if (l := _one_layer(d.split(f"[{n}]", 1)[1], called))}
+        for l in on if len(on) == 1 else now.copper_layers:  # an item on one layer tells which: another layer has a line of its own
             for a in names[ends[0]]:
                 for b in names[ends[1]]:
-                    x = {"need": float(need[1]), "rule": v["description"].split(";")[0].split("(", 1)[-1], "severity": "warning" if v.get("severity") == "warning" else "error"}
+                    severity = "warning" if v.get("severity") == strictest == "warning" else "error"
+                    x = {"need": max(float(need[1]), least), "rule": v["description"].split(";")[0].split("(", 1)[-1], "severity": severity}
                     for pair in ((a, b, l), (b, a, l)):
                         x = asked.setdefault(pair, x)
-                        x["need"], x["severity"] = max(x["need"], float(need[1])), min(x["severity"], "warning" if v.get("severity") == "warning" else "error")
+                        x["need"], x["severity"] = max(x["need"], float(need[1])), min(x["severity"], severity)  # "error" comes first
     nets = {a for a, _, _ in asked}
     old, new = _copper(was, nets), _copper(now, nets)
     out: dict[tuple, tuple] = {}  # the worst per item and other net
@@ -352,6 +359,15 @@ def _hidden_creepage(board_path: Path, text: str, listed: list[dict]) -> list[di
                                                        f"actual {max(gap, 0.0):.4f} mm in a straight line, to {other})",
                                         "near": (net, other, x["need"], theirs)}
     return [v for _, v in out.values()]
+
+
+def _one_layer(said: str, called: dict[str, str]) -> str:
+    """The copper layer that KiCad's words behind a net name, as in " on F.Cu, length 3 mm", can only mean. "" if they may mean several:
+    "B.Cu, In1.Cu and In2.Cu", or a name that two layers share or that begins like another one with a comma."""
+    if not said.startswith(" on ") or " and " in said:
+        return ""
+    on = [l for l, name in called.items() if said[4:] == name or said[4:].startswith(name + ",")]
+    return on[0] if len(on) == 1 else ""
 
 
 def _layer_names(text: str) -> dict[str, str]:

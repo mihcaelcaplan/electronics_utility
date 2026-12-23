@@ -384,6 +384,12 @@ def without_creepage(dru: str) -> str:
     return "\n".join(["(version 1)", *(t for r, g in zip(rules, gone) for t in _less(r, g))]) + "\n" if any(map(any, gone)) else dru
 
 
+def creepage_asked(dru: str) -> list[tuple[float | None, str]]:
+    """What each creepage constraint asks for: (mm, or None if it cannot be read; the severity the rule names, or "")."""
+    return [(_mm(value(c, "min", "")), str(value(r.node, "severity", "") or ""))
+            for r in parse_rules(dru) or [] for c in children(r.node, "constraint") if str(c[1]) == "creepage" and child(c, "min") is not None]
+
+
 def problem(dru: str, board_text: str) -> str:
     """Why the project's custom rules cannot all be relied on, naming the rule; "" if they can."""
     rules = parse_rules(dru)

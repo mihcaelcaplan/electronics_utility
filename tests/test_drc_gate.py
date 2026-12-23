@@ -547,6 +547,26 @@ def test_a_moved_via_that_broke_the_rule_before_is_measured_again(write, fresh):
     assert u(20) in {i["uuid"] for v in hidden for i in v["items"]}
 
 
+@pytest.mark.parametrize("said, layer", [
+    (" on F.Cu", "F.Cu"), (" on F.Cu, length 3 mm", "F.Cu"), (" on GND", "In1.Cu"), (" on GND, lower", ""), (" on GND, lower, length 3 mm", ""), (" on F.Cu and GND", ""),
+    (" on F.Cu, GND and B.Cu", ""), (" on Twice", ""), (" on all copper layers", ""), (" of C1 on F.Cu", ""), (" on Sig, top", "In5.Cu"), (" on F.Cux", "")])
+def test_only_words_that_can_mean_one_layer_name_it(said, layer):
+    called = {"F.Cu": "F.Cu", "In1.Cu": "GND", "In2.Cu": "GND, lower", "In3.Cu": "Twice", "In4.Cu": "Twice", "In5.Cu": "Sig, top", "B.Cu": "B.Cu"}
+    assert drc._one_layer(said, called) == layer
+
+
+@cli
+@pytest.mark.parametrize("second, ok", [
+    ("(severity error) (constraint creepage (min 2mm))", False), ("(constraint creepage (min 2mm))", False), ("(severity warning) (constraint creepage (min 2mm))", True)])
+def test_of_several_creepage_rules_the_strictest_counts(write, fresh, second, ok):
+    """KiCad lists two items that meet on several layers once, with what the first layer asks. A warning there hid the error on another."""
+    p, near = write(via(20, 20, 14.2)), gnd(30, 14.0)  # 0.6 mm
+    p.with_suffix(".kicad_dru").write_text("(version 1)\n" + rule(f"(layer \"B.Cu\") {second} (condition \"A.NetName == 'SIG'\")", "inner")
+                                           + rule("(layer \"F.Cu\") (severity warning) (constraint creepage (min 1mm)) (condition \"A.NetName == 'SIG'\")", "outer"))
+    r = drc.verify(p, [near])[near.key]
+    assert r["ok"] is ok and ok == any("creepage" in w for w in r["warnings"])
+
+
 @cli
 def test_an_excluded_path_hides_others_too(write, fresh, monkeypatch):
     p, near = write(via(20, 20, 14.2), dru=_creep()), gnd(30, 14.0)
