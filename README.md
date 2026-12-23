@@ -2,7 +2,7 @@
 
 A local web view that opens a KiCad board and shows a short, ranked list of EMC layout problems on the board itself. It runs only on this Mac and binds to `127.0.0.1`; design files never leave the machine. The one exception to know about: if you connect an agent (below), the text its tools return, exact coordinates and net names included, goes to that agent's model provider.
 
-> **Not a safety check.** The tool does not check creepage or clearance between mains or high voltage and the parts people can touch, and it does not reliably notice when two circuits must stay isolated. In our own tests it missed an isolation gap of 0.5 mm on a mains flyback board and suggested ground vias in that copper. On boards with mains, high voltage or an isolation barrier, check the spacing yourself against the standard that applies, and accept no fix near the barrier without doing so.
+> **Not a safety check.** The tool does not check creepage or clearance between mains or high voltage and the parts people can touch, and it does not reliably notice when two circuits must stay isolated. It now names places where the copper of two circuits that look isolated comes close, and adds nothing within 8 mm of the other circuit (our own choice, not a safe distance). On at least one of our test boards it still misses the barrier, and on others it only calls it possible. On boards with mains, high voltage or an isolation barrier, check the spacing yourself against the standard that applies, and accept no fix near the barrier without doing so.
 
 It reviews a board, lets you correct what it assumed, and offers fixes. Reviewing never touches the board. Only applying a batch writes to it, and only additively, with a restore point.
 
@@ -99,9 +99,11 @@ Four kinds of fix are offered (more in the next section); the first is **ground 
   - **Nothing is blamed from afar.** KiCad's new error may name none of the new copper: a pad loses a spoke because a via joined up the pour around it. The addition within 3 mm of it is replaced. If there is none, or the same error comes back, parts of the set are tried until the cause is found (at most 30 more KiCad runs per check). If the replacement causes the same error again, the piece of copper it sat in is left alone (or 1.5 mm around it); when no spot is left, that one via is left out, the fix says so, and the rest is checked together. If the runs are used up, nothing is passed.
   - **Stop** beside the check line ends KiCad's run, also while a batch is being checked before it is written (nothing is written then). The line shows the time so far and roughly how long it takes. A save, another fab or another board ends a running check by itself. So does closing the advisor (Ctrl+C, SIGTERM, a closed terminal tab). After a crash, the next start ends the KiCad checks that were left behind, and only those.
 - **"Could not be checked" is not a pass.** It has its own look (dashed), says why, and offers *Check again*. Such a fix cannot be accepted, and such a move keeps the batch from being written. It happens when:
-  - a custom rule of the project cannot be relied on: KiCad drops it or never applies it, without a word, if it names a property, function or layer that does not exist, or has no constraint, or a clearance without a `min`. The rule is named. One bad rule is enough, because nobody can tell what it was meant to catch;
+  - a custom rule of the project cannot be relied on: KiCad drops it or never applies it, without a word, if it names a property, function or layer that does not exist, or has no constraint. The rule is named. One bad rule is enough, because nobody can tell what it was meant to catch;
   - the board already breaks a rule in so many places that KiCad stops listing them (199 of a kind, 499 for clearance), so a new one could go unseen;
+  - KiCad's report on a creepage rule does not say which nets it is about, or how far apart they must be;
   - KiCad is missing, too old for the file, crashed, or did not finish: you stopped it, or it reached its time limit (10 minutes for a small board, up to 2 hours for a very large one). Most boards take under 20 s; some take KiCad minutes, and the file does not tell which.
+- **Creepage rules.** KiCad can take minutes and several GB of memory for them, so only one such check runs at a time, and spots are searched for without the rule; nothing passes before a run with every rule. KiCad lists only the shortest path of two nets. Where it lists one, new and moved copper on those nets must keep the distance in a straight line itself. With several creepage rules the strictest counts there. So a good fix can be refused, for example where a slot makes the path long enough.
 - **What else it sees.** An old violation that a move or a pour cut makes worse counts as new. A pour's distance to the board edge is measured here, because KiCad 9.0.1 does not check it. An edge rule with a condition is held against every pour, whatever the condition says.
 - **Decide.**
   - **Accept** (`a`) adds the fix to the batch; accepted vias stay drawn on the board.
@@ -269,10 +271,21 @@ Some fixes are a new path, not a small push; for slots and reference-plane probl
 - Moves shift one trace run or one plane edge at a time; they do not reroute.
 - KiCad 9's `kicad-cli` cannot refill zones, so proposals are checked against the board's current fills.
 - Writes go to the file, then KiCad reloads it; they are not one undo step in KiCad (roll back in the advisor instead).
-- Tested against KiCad 9.0.1 board files (format 20241229).
+- **Creepage rules have gaps in KiCad 9 itself**, and the advisor does not see past them:
+  - conditions on areas (`insideArea`, `intersectsArea`) and on `A.Type` are ignored;
+  - rectangular pads that are not turned in steps of 90° are left out;
+  - arcs are misjudged (0.39 mm was read as 0.54 mm);
+  - if the project sets creepage to *ignore*, no creepage rule is checked at all, not even one that says `error`.
+- Tested against KiCad 9.0.1 board files (format 20241229), and with KiCad 9.0.9 on Linux.
 
 ## State of the tool
 
-Early and under test. It has been tried on public KiCad boards, and its findings are heuristics: a short list, or an empty one, is not an approval. On 30 public boards it had not seen before, three reviewers judged 44 of 85 main findings worth acting on, 24 true but minor and 17 wrong; 6 came with advice that would have done harm. It found 49 of 83 switching loops. So check every suggestion, and the power stages, yourself. Apply changes to a copy of your board first.
+Early and under test. It has been tried on public KiCad boards, and its findings are heuristics: a short list, or an empty one, is not an approval.
+
+- **On 30 public boards it had not seen before** (the version before this one): three reviewers judged 44 of 85 main findings worth acting on, 24 true but minor and 17 wrong; 6 came with advice that would have done harm. It found 49 of 83 switching loops.
+- **Since then** the causes were worked on, on those same boards, so these numbers say less about new ones: it finds 59 of their 74 switching loops (power modules with the loop inside no longer count), and none of the 81 findings graded for this version came with harmful advice. A test on boards kept back until now is still to come.
+- **In the real KiCad**, on 118 public boards: where fixes were offered and could be checked, writing them caused no new error that KiCad reports, and undoing them gave back the same file. On 24 boards the fixes could not be checked at first; most of the causes on our side are mended.
+
+So check every suggestion, and the power stages, yourself. Apply changes to a copy of your board first.
 
 No licence has been chosen yet.
