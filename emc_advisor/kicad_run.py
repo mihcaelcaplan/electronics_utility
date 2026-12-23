@@ -14,6 +14,7 @@ Whoever is told ``Stopped`` or ``TooLong`` knows nothing about the board: it was
 from __future__ import annotations
 
 import atexit
+import fcntl
 import glob
 import json
 import os
@@ -177,6 +178,26 @@ def run(args: list[str], timeout: float) -> subprocess.CompletedProcess:
 
 
 _CLOSED = "the advisor was closed"
+
+
+@contextmanager
+def one_at_a_time(what: str):
+    """Only one KiCad on this computer does ``what``; the next one waits, also one of another advisor. A stop ends the wait."""
+    job = current() or Run()
+    with open(os.path.join(tempfile.gettempdir(), f"emc-{what}-{os.getuid()}.lock"), "a") as f:  # it opens again if the advisor dies
+        said = job.step
+        while True:
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                job.step = f"waiting for another check with a {what} rule: KiCad needs so much memory for one that only one runs at a time"
+            if _closing.is_set():
+                raise Stopped(_CLOSED)
+            job.check()
+            time.sleep(0.1)
+        job.step = said
+        yield
 
 
 @contextmanager

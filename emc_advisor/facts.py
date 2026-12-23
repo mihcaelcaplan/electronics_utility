@@ -149,7 +149,7 @@ class Facts(Copper):
             for w in {t.width for t in tracks if t.layer == l}:
                 line = unary_union([t.line for t in tracks if t.layer == l and t.width == w])
                 d = shapely.distance(shapes, line) - half - w / 2
-                for j in np.argsort(d)[:60]:
+                for j in np.argsort(np.round(d, 6), kind="stable")[:60]:
                     n = xs[j][0]
                     if d[j] > NEAR_MM:
                         break

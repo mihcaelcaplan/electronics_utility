@@ -233,7 +233,7 @@ def keyhole(poly) -> list:
         xi = ax[k] + (y0 - ay[k]) * (bx[k] - ax[k]) / (by[k] - ay[k])
         ok = xi <= x0 + 1e-12
         if not ok.any():  # cannot happen for a hole inside the outline; fall back to the nearest vertex
-            i = int(np.argmin(np.hypot(ax - x0, ay - y0)))
+            i = int(np.argmin(_apart(ax, ay, (x0, y0))))
             a = np.concatenate([a[: i + 1], h, a[i:]])
             continue
         m = int(np.argmax(np.where(ok, xi, -np.inf)))
@@ -366,7 +366,8 @@ def _cores(shapes: list) -> list:
         return out
     c = shapely.get_coordinates(boxes[k]).reshape(-1, 5, 2)[:, :4]
     u, v = np.linalg.norm(c[:, 1] - c[:, 0], axis=1), np.linalg.norm(c[:, 2] - c[:, 1], axis=1)
-    c[v > u] = np.roll(c[v > u], -1, axis=1)  # c0-c1 is now a long side
+    turn = v > u + 1e-9
+    c[turn] = np.roll(c[turn], -1, axis=1)  # c0-c1 is now a long side
     r = np.minimum(u, v) / 2
     p, q = (c[:, 0] + c[:, 3]) / 2, (c[:, 1] + c[:, 2]) / 2
     way = (q - p) / np.maximum(np.maximum(u, v), 1e-9)[:, None] * r[:, None]
@@ -607,7 +608,7 @@ class Placer:
                 ok &= ~shapely.contains_xy(area, xs, ys)
         for v in extra:
             keep = max(v.drill / 2 + hd + self.rules.hole_to_hole, v.size / 2 + R + (self.rules.clearance if v.net != net else 0.0))
-            ok &= np.hypot(xs - v.at[0], ys - v.at[1]) >= keep
+            ok &= _apart(xs, ys, v.at) >= keep
         if self.hole_tree is not None:
             most = self.rules.hole_gap(size, drill, float(self._hole_r.max()))
             for idx in _tiles(xs, ys, ok):
@@ -732,7 +733,7 @@ class Placer:
         final = []
         for out in outs:
             seen: dict[tuple, dict] = {}
-            for b in sorted(out, key=lambda b: -b["missing_mm"]):
+            for b in sorted(out, key=lambda b: (-b["missing_mm"], b["kind"], b["layer"], b["net"], b["part"], b["uuid"])):
                 seen.setdefault((b["kind"], b["layer"], b["net"], b["part"]), b)  # one line per trace, not per segment
             final.append(list(seen.values()))
         return final
@@ -742,11 +743,27 @@ class Placer:
         those a person may let give way."""
         ats = list(zip(xs, ys))
         tries = [([round(float(x), 3), round(float(y), 3)], b) for (x, y), b in zip(ats, self.blockers_at(ats, net, size, drill))]
-        return min(tries, key=lambda t: (any(b["kind"] != "pour" for b in t[1]), len(t[1]), sum(b["missing_mm"] for b in t[1])))
+        return min(tries, key=lambda t: (any(b["kind"] != "pour" for b in t[1]), len(t[1]), round(sum(b["missing_mm"] for b in t[1]), 2)))
 
     def check(self, at, net: str, size: float, drill: float, extra: list[NewVia]) -> bool:
         reg = self.region(at, 0.01, net, size, drill, extra)
         return bool(shapely.contains_xy(reg, at[0], at[1]))
+
+
+def _best_first(score) -> np.ndarray:
+    """The indices from the lowest score up. Scores that differ only by rounding count as equal, and then the order of the
+    centres decides: numpy's own order of equals, and the last digit of a cosine, depend on the processor."""
+    return np.argsort(np.round(score, 6), kind="stable")
+
+
+def _apart(xs, ys, at) -> np.ndarray:
+    """The distances to ``at``, to the nm: a limit that one meets exactly is met on every processor."""
+    return np.round(np.hypot(xs - at[0], ys - at[1]), 6)
+
+
+def _um(x) -> np.ndarray:
+    """Rounded to 1 µm, the same on every processor when ``x`` lies halfway but for its last digit."""
+    return np.round(np.round(x, 9), 3)
 
 
 def _ring_points(center, r0: float, r1: float, step: float = 0.08):
@@ -760,7 +777,7 @@ def _ring_points(center, r0: float, r1: float, step: float = 0.08):
         ys.append(center[1] + r * np.sin(a))
         rs.append(np.full(k, r))
         r += step
-    return np.round(np.concatenate(xs), 3), np.round(np.concatenate(ys), 3), np.concatenate(rs)
+    return _um(np.concatenate(xs)), _um(np.concatenate(ys)), np.concatenate(rs)
 
 
 def _joins(v: NewVia, s: dict) -> bool:
@@ -811,7 +828,7 @@ def _place_one(ctx, placer: Placer, s: dict, net: str, refs: list[str], size, dr
     yard = shapely.contains_xy(placer.courtyards, xs, ys) if placer.courtyards is not None else np.zeros(len(xs), bool)
     score = rs + 0.4 * (len(refs) - nconn) + 0.3 * yard
     score[~good] = np.inf
-    for i in np.argsort(score)[: None if cutter is None else 60]:
+    for i in _best_first(score)[: None if cutter is None else 60]:
         if not np.isfinite(score[i]):
             break
         v = NewVia((float(xs[i]), float(ys[i])), size, drill, net, placer.span, [s["uuid"]],
@@ -826,7 +843,7 @@ class Rejected(set):
 
     def __init__(self, keys=(), areas=(), last=()):
         super().__init__(keys)
-        self.areas = list(areas)  # [(shape, why)]
+        self.areas = list(areas)  # [(shape, why)], or with a net: for the vias of that net only
         self.last = list(last)  # stitching fixes that get no new spots any more: [{"finding", "keep": keys, "drop": [(at, why)]}]
 
     def __contains__(self, key) -> bool:
@@ -835,7 +852,7 @@ class Rejected(set):
     def why(self, key: str) -> str:
         """Why a via with this key is not placed there, if it is in a place to keep clear."""
         m = _VIA_KEY.search(key) if self.areas else None
-        return next((why for shape, why in self.areas if shapely.contains_xy(shape, float(m[1]), float(m[2]))), "") if m else ""
+        return next((why for shape, why, *net in self.areas if (not net or key[:m.start()] == net[0]) and shapely.contains_xy(shape, float(m[1]), float(m[2]))), "") if m else ""
 
     def __or__(self, other):
         return Rejected(set.union(self, other), self.areas, self.last)
@@ -975,9 +992,9 @@ def without_cutting(ctx: Context, blocked: list[dict]) -> str:
     return "without cutting into " + " and ".join(dict.fromkeys(f"the {ctx.name(b['net'])} pour on {b['layer']}" for b in blocked))
 
 
-def _barred_near(rejected: set[str], at, reach: float) -> str:
+def _barred_near(rejected: set[str], at, reach: float, net: str) -> str:
     """Why KiCad's verdict keeps a place within ``reach`` clear, if it does."""
-    return next((why for shape, why in getattr(rejected, "areas", []) if shape.distance(Point(at)) <= reach), "")
+    return next((why for shape, why, *only in getattr(rejected, "areas", []) if (not only or only[0] == net) and shape.distance(Point(at)) <= reach), "")
 
 
 def _plan_return_vias(ctx: Context, f: Finding, placer: Placer, rejected: set[str], taken: list[NewVia],
@@ -1022,7 +1039,7 @@ def _plan_return_vias(ctx: Context, f: Finding, placer: Placer, rejected: set[st
             if best is not None:
                 break
         if best is None:
-            barred = _barred_near(rejected, at, REACH_MAX_MM)
+            barred = _barred_near(rejected, at, REACH_MAX_MM, net)
             blocked = placer.best_try(*_around(at, s["size"] / 2 + sizes[-1][0] / 2 + rules.clearance + 0.002, REACH_MAX_MM), net, *sizes[-1])[1]
             unplaced.append({"uuid": s["uuid"], "at": list(at), "reason": f"left out: {barred}" if barred else
                              "no via is proposed this close to a circuit that may be isolated or carry a high voltage"
@@ -1072,7 +1089,7 @@ def _around(at, r0: float, r1: float) -> tuple:
     """A coarse look around ``at``: some 40 centres between two distances."""
     rs = np.linspace(min(r0, r1), r1, 3)
     a = np.linspace(0, 2 * math.pi, 14, endpoint=False)
-    return np.concatenate([at[0] + r * np.cos(a) for r in rs]), np.concatenate([at[1] + r * np.sin(a) for r in rs])
+    return _um(np.concatenate([at[0] + r * np.cos(a) for r in rs])), _um(np.concatenate([at[1] + r * np.sin(a) for r in rs]))
 
 
 def _pick(placer: Placer, xs, ys, score, net, size, drill, rejected, conn_layers, need: int = 1):
@@ -1082,7 +1099,7 @@ def _pick(placer: Placer, xs, ys, score, net, size, drill, rejected, conn_layers
         conn[i] = shapely.contains_xy(placer.ground_fill(l, net), xs, ys)
     n = conn.sum(axis=0)
     score = np.where(n >= need, score, np.inf)
-    for i in np.argsort(score):
+    for i in _best_first(score):
         if not np.isfinite(score[i]):
             return None
         v = NewVia((float(xs[i]), float(ys[i])), size, drill, net, placer.span, connects=[l for j, l in enumerate(conn_layers) if conn[j, i]])
@@ -1096,7 +1113,7 @@ def _is_fenced(edge, s, pts, reach: float) -> bool:
     if not len(pts):
         return False
     pts = np.asarray(pts)
-    d = np.hypot(pts[:, 0] - s.x, pts[:, 1] - s.y)
+    d = _apart(pts[:, 0], pts[:, 1], (s.x, s.y))
     return bool(np.any((d <= reach) & (shapely.distance(edge, shapely.points(pts)) < edge.distance(s) + 0.2)))
 
 
@@ -1132,7 +1149,7 @@ def _no_io_via(ctx: Context, placer: Placer, pad, rejected: set[str], no_copper:
     size, drill = min([(placer.rules.via_size, placer.rules.via_drill)] + [tuple(a) for a in placer.rules.alternates])
     x0, y0, x1, y1 = pad.poly.bounds
     out = {"uuid": pad.uuid, "at": [round(q, 3) for q in pad.center], "blocked_by": []}
-    if barred := _barred_near(rejected, pad.center, math.hypot(x1 - x0, y1 - y0) / 2 + IO_GND_VIA_MM + size / 2):
+    if barred := _barred_near(rejected, pad.center, math.hypot(x1 - x0, y1 - y0) / 2 + IO_GND_VIA_MM + size / 2, pad.net):
         return out | {"reason": f"{name} is left out: {barred}"}
     if no_track:
         return out | {"reason": f"a via fits {near} {name}, but not the short track to it"}
@@ -1189,7 +1206,7 @@ def plan_io_ground(ctx: Context, f: Finding, placer: Placer, rejected: set[str],
             for g in pieces:
                 linked |= shapely.contains_xy(g, xs, ys)
             score = dpad + np.where(linked, 0.0, 0.3)
-            order = np.argsort(score)
+            order = _best_first(score)
             for i in order[:60]:
                 v = _pick(placer, xs[i : i + 1], ys[i : i + 1], np.array([0.0]), net, size, drill, rejected, others)
                 if v is None:
@@ -1278,7 +1295,7 @@ def _stitch_grid(ctx: Context, net: str, step: float):
         return ov, layers, pts, np.full(len(pts), np.inf)
     tree = shapely.STRtree(shapely.points(np.array(holes)))
     _, d = tree.query_nearest(shapely.points(pts), return_distance=True, all_matches=False)
-    return ov, layers, pts, d
+    return ov, layers, pts, np.round(d, 6)
 
 
 def _stitch_by_area(placer: Placer, net: str, layers: list[str], pts, d, alone, cx, cy, size: float, drill: float, rejected: set[str]):
@@ -1303,9 +1320,9 @@ def _stitch_by_area(placer: Placer, net: str, layers: list[str], pts, d, alone, 
             continue
         placed.append(v)
         todo[which[near == j]] = False
-        dd = np.hypot(pts[:, 0] - v.at[0], pts[:, 1] - v.at[1])
+        dd = _apart(pts[:, 0], pts[:, 1], v.at)
         d, alone = np.minimum(d, dd), np.minimum(alone, dd)
-        free &= np.hypot(cx - v.at[0], cy - v.at[1]) >= size + placer.rules.hole_to_hole
+        free &= _apart(cx, cy, v.at) >= size + placer.rules.hole_to_hole
     return placed, d, alone
 
 
@@ -1371,10 +1388,10 @@ def plan_stitching(ctx: Context, f: Finding, placer: Placer, rejected: set[str],
     alone = d.copy()  # with this fix only: that is what its preview states
     for v in taken:  # other findings' fixes: no second via where one of them already puts one
         if v.net == net and sum(placer.ground_fill(l, net).contains(Point(v.at)) for l in layers) >= 2:
-            d = np.minimum(d, np.hypot(pts[:, 0] - v.at[0], pts[:, 1] - v.at[1]))
+            d = np.minimum(d, _apart(pts[:, 0], pts[:, 1], v.at))
     if len(cx) and taken:
         tv = np.array([v.at for v in taken])
-        clear = np.min(np.hypot(cx[:, None] - tv[:, 0], cy[:, None] - tv[:, 1]), axis=1) >= size + rules.hole_to_hole
+        clear = np.min(_apart(cx[:, None], cy[:, None], tv.T), axis=1) >= size + rules.hole_to_hole
         cx, cy = cx[clear], cy[clear]
     first, spots = (d.copy(), alone.copy()), (cx, cy)
     pick_d = d.copy()
@@ -1383,9 +1400,9 @@ def plan_stitching(ctx: Context, f: Finding, placer: Placer, rejected: set[str],
     while len(placed) < STITCH_MAX_VIAS and len(pick_d) and pick_d.max() > STITCH_MAX_MM:
         i = int(np.argmax(pick_d))
         p = pts[i]
-        dc = np.hypot(cx - p[0], cy - p[1]) if len(cx) else np.zeros(0)
+        dc = _apart(cx, cy, p) if len(cx) else np.zeros(0)
         best = None
-        for j in np.argsort(dc)[:50]:
+        for j in _best_first(dc)[:50]:
             if dc[j] > 1.5:
                 break
             conn = [l for l in layers if shapely.contains_xy(placer.ground_fill(l, net), cx[j], cy[j])]
@@ -1394,15 +1411,15 @@ def plan_stitching(ctx: Context, f: Finding, placer: Placer, rejected: set[str],
                 best = v
                 break
         if best is None:
-            if barred := _barred_near(rejected, p, 1.5):
+            if barred := _barred_near(rejected, p, 1.5, net):
                 left_out.setdefault(barred, [round(float(p[0]), 3), round(float(p[1]), 3)])
-            pick_d[np.hypot(pts[:, 0] - p[0], pts[:, 1] - p[1]) <= 1.5] = -1
+            pick_d[_apart(pts[:, 0], pts[:, 1], p) <= 1.5] = -1
             continue
         placed.append(best)
-        dd = np.hypot(pts[:, 0] - best.at[0], pts[:, 1] - best.at[1])
+        dd = _apart(pts[:, 0], pts[:, 1], best.at)
         d, alone = np.minimum(d, dd), np.minimum(alone, dd)
         pick_d = np.where(pick_d < 0, pick_d, np.minimum(pick_d, dd))
-        far_enough = np.hypot(cx - best.at[0], cy - best.at[1]) >= size + rules.hole_to_hole
+        far_enough = _apart(cx, cy, best.at) >= size + rules.hole_to_hole
         cx, cy = cx[far_enough], cy[far_enough]
     # where the worst spot cannot be mended, vias that mend the most area
     by_area = not _helps(f.metric_value, float(min(alone.max(), 99.0)))

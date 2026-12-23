@@ -76,3 +76,48 @@ def test_a_core_lies_inside_its_shape(placer):
     assert cores[3] is None and all(cores[:3])
     for i in np.flatnonzero(placer.firm.r > 0):
         assert placer.firm.geoms[i].buffer(1e-6).contains(shapely.LineString([placer.firm.a[i], placer.firm.b[i]]).buffer(placer.firm.r[i]))
+
+
+# ---- the same answer on every processor --------------------------------------------------------------------
+
+
+def _shaken(seed: int, monkeypatch):
+    """numpy as on another processor: cos, sin and hypot differ in the last digit, and a sort that is not stable breaks ties its own way."""
+    rng = np.random.default_rng(seed)
+    argsort = np.argsort
+
+    def shake(f):
+        def g(*a, **k):
+            y = np.asarray(f(*a, **k))
+            return np.nextafter(y, rng.choice([-np.inf, np.inf], y.shape)) if y.ndim else y
+        return g
+
+    for name in ("cos", "sin", "hypot"):
+        monkeypatch.setattr(np, name, shake(getattr(np, name)))
+    monkeypatch.setattr(np, "argsort", lambda a, axis=-1, kind=None, **k: argsort(a, axis=axis, kind=kind, **k) if kind == "stable" or np.ndim(a) != 1
+                        else np.lexsort((rng.random(len(a)), a)))
+
+
+@pytest.mark.parametrize("case", ["vias", "vias_through_a_pour", "esd", "stitching"])
+def test_the_processor_does_not_choose_the_vias(tmp_path, case):
+    """With numpy's AVX routines off, 29 of 114 boards once got other previews from the same version."""
+    from emc_advisor.analysis import analyse
+
+    from . import test_guard
+
+    path = getattr(test_guard, case)(tmp_path)
+    plans = lambda: {f["id"]: f["preview"] for f in analyse(path)[1]["findings"]}  # noqa: E731
+    first = plans()
+    assert any(p and p["vias"] for p in first.values())
+    for seed in range(4):
+        with pytest.MonkeyPatch.context() as m:
+            _shaken(seed, m)
+            assert plans() == first
+
+
+def test_centres_and_order_do_not_hang_on_the_last_digit():
+    from emc_advisor import fixes
+
+    half = 10.0005
+    assert len({float(fixes._um(np.array([x]))[0]) for x in (half, np.nextafter(half, 0), np.nextafter(half, 99))}) == 1
+    assert list(fixes._best_first(np.array([2.0, 1.0 + 1e-15, 1.0, np.inf, 0.999]))) == [4, 1, 2, 0, 3]

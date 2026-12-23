@@ -11,7 +11,7 @@ from emc_advisor import drc, fab_rules as fr, project_rules as pr
 from emc_advisor.fixes import NewTrack, ZoneEdit
 from emc_advisor.moves import Move, SegEdit
 
-from .test_fab_rules import B, board, cli, gnd, pour, seg, u, via, write  # noqa: F401  (write is a fixture)
+from .test_fab_rules import B, board, cli, fresh, gnd, pour, seg, u, via, write  # noqa: F401  (write is a fixture)
 
 QUIET = {"unconnected_items": "ignore", "track_dangling": "ignore", "via_dangling": "ignore"}
 CLOSE = gnd(20, 14.2)  # its copper is 0.4 mm from the SIG track
@@ -464,3 +464,169 @@ def test_a_light_run_leaves_out_only_creepage(write):
             job.light = light
             assert {e.split(":")[0] for e in drc.verify(p, [via_])[via_.key]["errors"]} == kinds
     assert pr.without_creepage(one_mm("A.NetName == 'SIG'")) == one_mm("A.NetName == 'SIG'")
+
+
+# ---- creepage: KiCad lists one path per two nets and layer ---------------------------------------------------
+
+
+def _creep(mm: float = 2, more: str = "") -> str:
+    return "(version 1)\n" + rule(f"(constraint creepage (min {mm}mm)) (condition \"A.NetName == 'SIG'\")", "hv") + more
+
+
+@cli
+def test_a_longer_path_that_breaks_the_rule_is_not_passed(write, fresh):
+    """Seen on resonant-llc-60v-12v: the board had 0.600 mm where 3 mm were asked for, and vias at 0.600 and 0.701 mm passed."""
+    p = write(via(20, 20, 14.2), dru=_creep())  # its 0.4 mm to SIG are the only path KiCad lists
+    near, nearer, far = gnd(30, 14.0), gnd(10, 14.1), gnd(33, 12.55)  # 0.6, 0.5 and 2.05 mm
+    r = drc.verify(p, [near, nearer, far])
+    assert [r[v.key]["ok"] for v in (near, nearer, far)] == [False, False, True]
+    said, = r[near.key]["errors"]
+    assert "lists only the shortest" in said and "creepage 2.0000 mm" in said and "actual 0.6000 mm in a straight line, to SIG" in said
+    assert r[near.key]["project"] == "failed" and "project_error" in {n["kind"] for n in r[near.key]["notes"]}
+    strip, why, net = r[near.key]["avoid"]
+    from emc_advisor.fixes import Rejected
+    rejected = Rejected([], [r[near.key]["avoid"]])
+    assert gnd(25, 14).key in rejected and far.key not in rejected and gnd(25, 14).key.replace("GND", "SIG") not in rejected and "2 mm to SIG" in why and net == "GND"
+
+
+@cli
+def test_two_new_vias_that_break_it_are_both_told(write, fresh):
+    p, a, b = write(dru=_creep()), gnd(20, 14.2), gnd(30, 14.0)
+    r = drc.verify(p, [a, b])
+    assert not r[a.key]["ok"] and not r[b.key]["ok"]
+    assert drc.verify(p, [gnd(33, 12.55)])[gnd(33, 12.55).key]["ok"]
+
+
+@cli
+def test_only_the_layer_with_the_short_path_counts(write, fresh):
+    """On another layer KiCad would list a path of its own."""
+    p = write(seg(20, 20, 14.3, 21, 14.3) + seg(21, 5, 20, 35, 20, net=2, layer="B.Cu"), dru=_creep(), severities=QUIET)
+    v = gnd(20, 12)  # 2.6 mm from SIG on F.Cu, 7.6 mm on B.Cu
+    assert drc.verify(p, [v])[v.key]["ok"]
+
+
+@cli
+def test_an_excluded_path_hides_others_too(write, fresh, monkeypatch):
+    p, near = write(via(20, 20, 14.2), dru=_creep()), gnd(30, 14.0)
+    run = drc.run_drc
+
+    def excluded(*a, **k):
+        report = run(*a, **k)
+        for v in report["violations"]:
+            if v["type"] == "creepage":
+                v["excluded"] = True
+        return report
+
+    monkeypatch.setattr(drc, "run_drc", excluded)
+    assert not drc.verify(p, [near])[near.key]["ok"]
+
+
+@cli
+@pytest.mark.parametrize("spoil", [{"description": "Creepage violation"}, {"items": []}])
+def test_a_creepage_report_that_does_not_say_enough_is_no_pass(write, fresh, monkeypatch, spoil):
+    p, run = write(via(20, 20, 14.2), dru=_creep()), drc.run_drc
+
+    def vague(*a, **k):
+        report = run(*a, **k)
+        report["violations"] = [{**v, **spoil} if v["type"] == "creepage" else v for v in report["violations"]]
+        return report
+
+    monkeypatch.setattr(drc, "run_drc", vague)
+    with pytest.raises(drc.DrcUnavailable, match="shortest creepage path.*Nothing is marked as passed"):
+        drc.verify(p, [gnd(30, 14.0)])
+
+
+@cli
+def test_net_names_are_read_as_kicad_writes_them(write, fresh):
+    p = write(via(20, 20, 14.2))
+    name = "/pow er{slash}x/HV[1]"
+    p.write_text(p.read_text().replace('"SIG"', f'"{name}"'))
+    p.with_suffix(".kicad_dru").write_text(_creep().replace("SIG", name))
+    assert not drc.verify(p, [gnd(30, 14.0)])[gnd(30, 14.0).key]["ok"]
+
+
+@cli
+def test_a_moved_track_and_a_new_one_are_held_to_it_as_well(write, fresh):
+    p = write(via(20, 20, 14.2) + seg(30, 8, 8, 12, 8), dru=_creep(), severities=QUIET)
+    for y, ok in ((13.9, False), (12.7, True)):
+        m = Move("m1", "track", "F.Cu", "GND", 0, 0, "", [], [], seg_edits=[SegEdit(u(30), (8, y), (12, y))])
+        assert drc.verify_moves(p, [m])["m1"]["ok"] is ok
+        t = NewTrack((25, y), (28, y), 0.2, "F.Cu", "GND")
+        assert drc.verify(p, [], [t])[t.key]["ok"] is ok
+
+
+@cli
+def test_a_via_on_copper_that_was_there_brings_nothing_nearer(write, fresh):
+    p = write(via(20, 20, 14.2, size=1.2) + seg(30, 25, 13.5, 30, 13.5, w=1.6), dru=_creep(), severities=QUIET)
+    v = gnd(27, 13.5)  # on its own on the other layers, where no path is too short
+    assert drc.verify(p, [v])[v.key]["ok"]
+
+
+def test_only_one_creepage_check_runs_at_a_time(write, monkeypatch):
+    import subprocess
+    import threading
+    import time
+
+    from emc_advisor import kicad_run
+
+    busy, most, lock = [], [], threading.Lock()
+
+    def run(args, timeout):
+        with lock:
+            busy.append(1)
+            most.append(len(busy))
+        time.sleep(0.2)
+        with lock:
+            busy.pop()
+        return subprocess.CompletedProcess(args, -9, "", "")
+
+    monkeypatch.setattr(drc, "kicad_cli", lambda: "kicad-cli")
+    monkeypatch.setattr(kicad_run, "run", run)
+
+    def many(p) -> int:
+        most.clear()
+        said = []
+
+        def one():
+            with pytest.raises(drc.DrcUnavailable, match="could not be checked") as e:  # it was killed
+                drc.run_drc(p)
+            said.append(str(e.value))
+
+        ts = [threading.Thread(target=one) for _ in range(4)]
+        [t.start() for t in ts], [t.join() for t in ts]
+        assert len(said) == 4 and all("memory" in s for s in said)
+        return max(most)
+
+    assert many(write(dru=_creep())) == 1
+    assert many(write(dru=one_mm("A.NetName == 'SIG'"))) > 1
+
+
+def test_waiting_for_another_creepage_check_can_be_stopped():
+    import threading
+
+    from emc_advisor import kicad_run
+
+    first, second = kicad_run.Run(), kicad_run.Run()
+    with first, kicad_run.one_at_a_time("creepage"):
+        threading.Timer(0.3, second.stop, ["you stopped it"]).start()
+        with second, pytest.raises(kicad_run.Stopped, match="you stopped it"), kicad_run.one_at_a_time("creepage"):
+            raise AssertionError("two at once")
+
+
+@cli
+def test_a_killed_creepage_run_is_no_pass(write, fresh, monkeypatch, tmp_path):
+    p = write(dru=_creep())
+    fake = tmp_path / "kicad-cli"
+    fake.write_text(f'#!/bin/sh\ncase "$*" in *emc-drc-*) echo "some warning" >&2; kill -9 $$;; esac\nexec "{drc.kicad_cli()}" "$@"\n')
+    fake.chmod(0o755)
+    monkeypatch.setenv("KICAD_CLI", str(fake))
+    with pytest.raises(drc.DrcUnavailable, match="ended before it finished.*could not be checked"):
+        drc.verify(p, [gnd(33, 12.55)])
+
+
+@cli
+def test_a_pour_that_breaks_it_in_one_place_may_not_grow_nearer_in_another(write, fresh):
+    p = write(seg(20, 5, 15.3, 35, 15.3, net=2, layer="In1.Cu") + seg(21, 0.2, 3, 0.2, 12, w=0.1, net=2, layer="In1.Cu"), dru=_creep(0.5), severities=QUIET)
+    for x0, ok in ((0.6, False), (0.9, True)):  # 0.35 and 0.65 mm from the second track; the first one has been 0.3 mm away all along
+        z = _reshaped(x0)
+        assert drc.verify(p, [], [], [z])[z.key]["ok"] is ok

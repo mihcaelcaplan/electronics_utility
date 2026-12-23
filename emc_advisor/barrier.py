@@ -381,7 +381,7 @@ def _nearest(ctx, ca: dict[str, list], cb: dict[str, list]) -> dict | None:
             continue
         ga, gb = [g for g, _ in ca[l]], [g for g, _ in cb[l]]
         (i, j), d = STRtree(gb).query_nearest(ga, return_distance=True, all_matches=False)
-        k = int(d.argmin())
+        k = int(d.round(6).argmin())
         by_layer[l] = round(float(d[k]), 2)
         if best is None or d[k] < best[0] - 1e-6:
             best = (float(d[k]), l, ca[l][int(i[k])], cb[l][int(j[k])])
@@ -581,7 +581,7 @@ def high_voltage(ctx) -> dict[str, str]:
                 out.setdefault(n, f"a winding of {fp.ref}")
             elif rated >= HIGH_RATED_V:
                 out.setdefault(n, f"{fp.ref} on it is rated {rated:.0f} V")
-    for n in {p.net for p in ctx.board.pads if p.net} - ctx.ground_nets:
+    for n in sorted({p.net for p in ctx.board.pads if p.net} - ctx.ground_nets):
         short = n.rsplit("/", 1)[-1]
         if not short.startswith("Net-(") and (_HIGH_NAME.search(short) or any(float(v) >= HIGH_V for v in _VOLTS.findall(short))):
             out.setdefault(n, "its name")

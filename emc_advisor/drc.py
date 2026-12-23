@@ -35,10 +35,14 @@ import time
 import uuid
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from functools import lru_cache
 from pathlib import Path
 
 import hashlib
+
+import numpy as np
+import shapely
 
 from . import kicad_run
 from .fixes import NewTrack, NewVia, ZoneEdit
@@ -107,10 +111,13 @@ def run_drc(pcb: Path, timeout: float | None = None) -> dict:
         raise DrcUnavailable("kicad-cli was not found; set KICAD_CLI to its path")
     out = pcb.with_suffix(".drc.json")
     try:
-        proc = kicad_run.run([cli, "pcb", "drc", "--format", "json", "--units", "mm", "--severity-all", "--all-track-errors", "-o", str(out), str(pcb)],
-                             timeout or kicad_run.limit(pcb.read_text()))
+        with kicad_run.one_at_a_time("creepage") if _measures_creepage(pcb) else nullcontext():
+            proc = kicad_run.run([cli, "pcb", "drc", "--format", "json", "--units", "mm", "--severity-all", "--all-track-errors", "-o", str(out), str(pcb)],
+                                 timeout or kicad_run.limit(pcb.read_text()))
     except (kicad_run.Stopped, kicad_run.TooLong) as e:
         raise DrcUnavailable(str(e)) from e
+    if proc.returncode in (-9, 128 + 9):
+        raise DrcUnavailable("KiCad was ended before it finished, as happens when the computer runs out of memory. So this could not be checked, and nothing is marked as passed")
     if proc.returncode or not out.exists():  # a crash may leave a report behind: it does not count
         said = (proc.stderr or proc.stdout).strip()[:300] or f"it ended with code {proc.returncode}"
         raise DrcUnavailable(f"KiCad failed ({said})")
@@ -118,6 +125,14 @@ def run_drc(pcb: Path, timeout: float | None = None) -> dict:
         return json.loads(out.read_text())
     except ValueError as e:
         raise DrcUnavailable(f"kicad-cli wrote a DRC report that could not be read ({e})")
+
+
+def _measures_creepage(pcb: Path) -> bool:
+    """Is there a creepage rule beside this file that KiCad will measure? One such run took 7.5 GB (uverter-microinverter)."""
+    from .project_rules import without_creepage
+
+    rules = _rules_of(pcb)
+    return without_creepage(rules) != rules and (_severities(pcb) or {}).get("creepage") != "ignore"
 
 
 # KiCad 9.0.1 stops listing violations of one kind at this many (it can overshoot a little)
@@ -269,10 +284,104 @@ def _run_project(board_path: Path, text: str, allow_cut: bool, root: list | None
         raise DrcUnavailable("the check against the project's rules could not run: the board already breaks them in so many places that KiCad stops listing them "
                              f"({', '.join(sorted(t.replace('_', ' ') for t in errors))}), so a new problem could go unseen. Nothing is marked as passed.")
     report["cut"], report["cut_warnings"] = sorted(errors), sorted(cut - errors)
+    if not allow_cut:
+        report["violations"] = [*report["violations"], *_hidden_creepage(board_path, text, report["violations"])]
     from .fab_rules import pours_at_edge
 
     report["violations"] += pours_at_edge(board_path, text, root)
     return report
+
+
+OUTLINE_MM = 0.01  # own choice: our outline of a round pad may run this much inside KiCad's
+_UNESCAPED = {"{slash}": "/", "{backslash}": "\\", "{lt}": "<", "{gt}": ">", "{colon}": ":", "{dblquote}": '"', "{space}": " ", "{brace}": "{"}
+
+
+def _hidden_creepage(board_path: Path, text: str, listed: list[dict]) -> list[dict]:
+    """New or moved copper that may break a creepage rule without KiCad saying so, as violations of that rule.
+
+    KiCad lists the shortest path only, per two nets and layer. So where it lists one, a longer path that also breaks the rule goes
+    unlisted; where it lists none, there is none. A path is never shorter than the straight line: copper as far away as the rule asks
+    is fine, and nearer copper counts as broken, though a slot may in truth make its path long enough. Raises ``DrcUnavailable`` when
+    KiCad's report does not say which nets, or how far."""
+    from .board import load_board
+
+    found = [v for v in listed if v.get("type") == "creepage"]  # one that the user excluded hides others just the same
+    if not found or text == board_path.read_text():
+        return []
+    was, now = load_board(board_path), load_board(board_path, text.encode())
+    names: dict[str, list[str]] = {}
+    for n in sorted({*now.nets, *(x.net for xs in (now.tracks, now.vias, now.pads, now.zones) for x in xs)}):  # KiCad 10 files have no table of nets
+        shown = n
+        for a, b in _UNESCAPED.items():
+            shown = shown.replace(a, b)
+        names.setdefault(shown, []).append(n)
+    asked: dict[tuple, dict] = {}  # (net, other net, layer) -> what is asked for
+    for v in found:
+        said = [str(i.get("description", "")) for i in v.get("items", [])]
+        ends = [max((n for n in names if n and d[d.find("["):].startswith(f"[{n}]")), key=len, default="") for d in said]
+        need = re.search(r"creepage (-?[\d.]+) mm; actual", v.get("description", ""))
+        if len(ends) != 2 or not all(ends) or ends[0] == ends[1] or not need:
+            raise DrcUnavailable(f"KiCad lists only the shortest creepage path of two nets, and its report does not tell which nets or how far apart they must be ({v.get('description')}), "
+                                 "so a new problem could go unseen. Nothing is marked as passed")
+        on = [m[1] for d in said if (m := re.search(r"\] on ([^,\]]+)(?:,[^\]]*)?$", d)) and m[1] in now.copper_layers]
+        for l in on[:1] or now.copper_layers:  # an item on one layer tells which: another layer has a line of its own
+            for a in names[ends[0]]:
+                for b in names[ends[1]]:
+                    x = {"need": float(need[1]), "rule": v["description"].split(";")[0].split("(", 1)[-1], "severity": "warning" if v.get("severity") == "warning" else "error", "named": set()}
+                    for pair in ((a, b, l), (b, a, l)):
+                        x = asked.setdefault(pair, x)
+                        x["need"], x["severity"] = max(x["need"], float(need[1])), min(x["severity"], "warning" if v.get("severity") == "warning" else "error")
+                        x["named"] |= {i.get("uuid") for i in v["items"] if str(i.get("description", "")).startswith("Via ")}  # held to it already; a pour may break it in a second place
+    nets = {a for a, _, _ in asked}
+    old, new = _copper(was, nets), _copper(now, nets)
+    out: dict[tuple, tuple] = {}  # the worst per item and other net
+    for (net, other, l), x in asked.items():
+        fresh, theirs = _fresh(old.get((net, l), []), new.get((net, l), [])), new.get((other, l), [])
+        if not fresh or not theirs:
+            continue
+        shapes, half = np.array([g for _, g, _ in theirs], object), np.array([r for *_, r in theirs])
+        for uid, g, r in fresh:
+            gap = float((shapely.distance(shapes, g) - half).min()) - r
+            if gap < x["need"] + OUTLINE_MM and uid not in x["named"] and gap < out.get((uid, other), (math.inf,))[0]:
+                at = g.representative_point()
+                out[uid, other] = gap, {"type": "creepage", "severity": x["severity"], "items": [{"uuid": uid, "description": f"[{net}] on {l}", "pos": {"x": at.x, "y": at.y}}],
+                                        "description": f"KiCad lists only the shortest creepage path of two nets, and that one is too short already, so this one counts as broken too ({x['rule']}; "
+                                                       f"actual {max(gap, 0.0):.4f} mm in a straight line, to {other})",
+                                        "near": (net, other, x["need"], theirs)}
+    return [v for _, v in out.values()]
+
+
+def _copper(board, nets: set[str]) -> dict[tuple[str, str], list[tuple]]:
+    """(net, layer) -> its copper as (uuid, shape, how far the copper reaches beyond that shape)."""
+    from shapely.geometry import Point
+
+    from .fixes import via_layers
+
+    out: dict[tuple[str, str], list] = {}
+    for t in board.tracks:
+        if t.net in nets:
+            out.setdefault((t.net, t.layer), []).append((t.uuid, t.line, t.width / 2))
+    for v in board.vias:
+        for l in via_layers(board, v) if v.net in nets else ():
+            out.setdefault((v.net, l), []).append((v.uuid, Point(v.at), v.size / 2))
+    for p in board.pads:
+        for l in p.layers if p.net in nets and not p.poly.is_empty else ():
+            out.setdefault((p.net, l), []).append((p.uuid, p.poly, 0.0))
+    for z in board.zones:
+        for l, fills in z.fills.items() if z.net in nets and not z.keepout else ():
+            out.setdefault((z.net, l), []).extend((z.uuid, g, 0.0) for g in fills if g is not None and not g.is_empty)
+    return out
+
+
+def _fresh(old: list[tuple], new: list[tuple]) -> list[tuple]:
+    """The copper in ``new`` that was not there, each piece without what lies on copper this net had: no path starts there that did not before."""
+    had = {(g.wkb, r) for _, g, r in old}
+    if not (new := [x for x in new if (x[1].wkb, x[2]) not in had]):
+        return []
+    was = shapely.union_all([g.buffer(r + 1e-3, quad_segs=32) for _, g, r in old])  # 1 um: cut edges are rounded
+    shapely.prepare(was)
+    out = [(uid, (g.buffer(r, quad_segs=32) if r else g).difference(was), 0.0) for uid, g, r in new]
+    return [x for x in out if not x[1].is_empty]
 
 
 def _copy_and_run(board_path: Path, text: str, build=None, allow_cut: bool = False) -> dict:
@@ -542,6 +651,14 @@ def _judge(report: dict, board_path: Path, vias, tracks, zones, moves, owner: di
                     result[key].setdefault("guessed", []).append(_what(item))
         for key in [*(x.key for x in hit), *mids]:
             _add(result[key], item)
+        if "near" in item and item.get("severity") == "error":  # the whole strip is out: no use in trying it spot by spot
+            net, other, need, theirs = item["near"]
+            for v in hit:
+                if isinstance(v, NewVia):
+                    strip = shapely.union_all([g.buffer(r + need + OUTLINE_MM + v.size / 2, quad_segs=8) for _, g, r in theirs])
+                    shapely.prepare(strip)
+                    result[v.key]["avoid"] = strip, (f"the project's creepage rule asks for {need:g} mm to {other}, which the board already breaks elsewhere. "
+                                                     "KiCad then lists only the shortest path, so no via is proposed nearer than that in a straight line"), net
     for r in result.values():
         for t in report.get("cut_warnings", []):
             r["warnings"].append(f"{t}: KiCad stopped listing these warnings at {report_cap(t)}, so there may be more")
