@@ -506,6 +506,24 @@ def test_only_the_layer_with_the_short_path_counts(write, fresh):
 
 
 @cli
+@pytest.mark.parametrize("where", ["B.Cu, In1.Cu and F.Cu", "B.Cu, In1.Cu and 2 more", "B.Cu, In1.Cu and connected layers", "B.Cu and F.Cu"])
+def test_an_item_on_several_layers_does_not_tell_which(write, fresh, monkeypatch, where):
+    """Seen on resonant-llc-60v-12v: "Zone [GND] on B.Cu, In1.Cu and In2.Cu" was read as B.Cu, and a via 1.1 mm from a track on In1.Cu passed."""
+    p, near, run = write(via(20, 20, 14.2), dru=_creep()), gnd(30, 14.0), drc.run_drc
+
+    def zones(*a, **k):
+        report = run(*a, **k)
+        for v in report["violations"]:
+            if v["type"] == "creepage" and len(v["items"]) == 2:
+                for i, net in zip(v["items"], ("GND", "SIG")):
+                    i["description"] = f"Zone [{net}] on {where}"
+        return report
+
+    monkeypatch.setattr(drc, "run_drc", zones)
+    assert not drc.verify(p, [near])[near.key]["ok"]
+
+
+@cli
 def test_an_excluded_path_hides_others_too(write, fresh, monkeypatch):
     p, near = write(via(20, 20, 14.2), dru=_creep()), gnd(30, 14.0)
     run = drc.run_drc

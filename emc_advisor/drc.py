@@ -323,8 +323,8 @@ def _hidden_creepage(board_path: Path, text: str, listed: list[dict]) -> list[di
         if len(ends) != 2 or not all(ends) or ends[0] == ends[1] or not need:
             raise DrcUnavailable(f"KiCad lists only the shortest creepage path of two nets, and its report does not tell which nets or how far apart they must be ({v.get('description')}), "
                                  "so a new problem could go unseen. Nothing is marked as passed")
-        on = [m[1] for d in said if (m := re.search(r"\] on ([^,\]]+)(?:,[^\]]*)?$", d)) and m[1] in now.copper_layers]
-        for l in on[:1] or now.copper_layers:  # an item on one layer tells which: another layer has a line of its own
+        on = {m[1] for d in said if (m := re.search(r"\] on ([^,\]]+)(,[^\]]*)?$", d)) and m[1] in now.copper_layers and " and " not in (m[2] or "")}
+        for l in on if len(on) == 1 else now.copper_layers:  # an item on one layer tells which: another layer has a line of its own. "B.Cu, In1.Cu and In2.Cu" does not
             for a in names[ends[0]]:
                 for b in names[ends[1]]:
                     x = {"need": float(need[1]), "rule": v["description"].split(";")[0].split("(", 1)[-1], "severity": "warning" if v.get("severity") == "warning" else "error", "named": set()}

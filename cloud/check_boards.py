@@ -6,7 +6,9 @@ For each board, in a copy of its own: fetch it with its project and rules files,
 KiCad has checked every fix offered, accept all that passed, write them to the board, let kicad-cli check the board as it
 was and as it is now, and roll back. One JSON file per board in OUT, and one line on the screen. A board that fails or runs
 out of time is reported as such, never as passed. What is done already is skipped, so it can be started again."""
-import collections, concurrent.futures, csv, hashlib, json, os, pathlib, shutil, signal, socket, subprocess, sys, tempfile, time, traceback, urllib.error, urllib.request
+import collections, concurrent.futures, contextlib, csv, hashlib, json, os, pathlib, shutil, signal, socket, subprocess, sys, tempfile, time, traceback, urllib.error, urllib.request
+
+from emc_advisor import kicad_run
 
 HERE = pathlib.Path(__file__).resolve().parent
 LIMIT = 25 * 60  # seconds for the advisor's own check of one board
@@ -124,7 +126,8 @@ def check(row, out):
         shutil.rmtree(keep, ignore_errors=True)
         shutil.copytree(board, keep / "before")
         shutil.copytree(after, keep / "after")
-        with concurrent.futures.ThreadPoolExecutor(2) as two:
+        slow = any("creepage" in f.read_text(errors="replace") for f in board.glob("*.kicad_dru"))  # such a run can take 7 GB: one at a time, also with the advisor's
+        with kicad_run.one_at_a_time("creepage") if slow else contextlib.nullcontext(), concurrent.futures.ThreadPoolExecutor(1 if slow else 2) as two:
             x0, x1 = two.submit(kicad, pcb, work / "a0.json"), two.submit(kicad, after / pcb.name, work / "a1.json")
             (a0, d0), (a1, d1) = x0.result(), x1.result()
         p0, p1 = places(d0), places(d1)
