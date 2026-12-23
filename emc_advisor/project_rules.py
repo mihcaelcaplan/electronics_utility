@@ -353,7 +353,10 @@ def strict(dru: str) -> tuple[str, set[str]]:
     """(the rules without the constraints that can only loosen a check, the kinds of violation to treat as errors).
 
     Without a ``min`` a constraint changes nothing but the severity. Left out, the board's normal rule holds, which our
-    fixes have to keep. A rule that says ``error`` could have made a warning an error: then that kind is one everywhere."""
+    fixes have to keep. A rule that says ``error`` could have made a warning an error: then that kind is one everywhere.
+
+    A creepage rule with ``ignore`` becomes a warning. KiCad lists two items once, with what the first layer says, so an ignored
+    layer would hide an error on the next one."""
     out, errors, changed = ["(version 1)"], set(), False
     for r in parse_rules(dru) or []:
         severity, cs = str(value(r.node, "severity", "") or ""), list(children(r.node, "constraint"))
@@ -364,7 +367,11 @@ def strict(dru: str) -> tuple[str, set[str]]:
             changed = True
             if severity == "error":
                 errors |= {k for c, x in zip(cs, loose) if x for k in _KINDS[str(c[1])]}
-        out += _less(r, loose)
+        quiet = [severity == "ignore" and str(c[1]) == "creepage" and not x for c, x in zip(cs, loose)]
+        if any(quiet):
+            changed = True
+            out += [re.sub(r"(\(\s*severity\s+)\"?ignore\"?(?=\s*\))", r"\1warning", t) for t in _less(r, [not q for q in quiet])]
+        out += _less(r, [x or q for x, q in zip(loose, quiet)])
     return ("\n".join(out) + "\n", errors) if changed else (dru, set())
 
 

@@ -567,6 +567,25 @@ def test_of_several_creepage_rules_the_strictest_counts(write, fresh, second, ok
     assert r["ok"] is ok and ok == any("creepage" in w for w in r["warnings"])
 
 
+def test_an_ignored_creepage_rule_becomes_a_warning_and_nothing_else_does():
+    dru = "(version 1)\n" + rule("(severity ignore) (constraint creepage (min 2mm)) (constraint track_width (min 1mm))", "a") + rule("(severity ignore) (constraint clearance (min 1mm))", "b")
+    out, errors = pr.strict(dru)
+    rules = [(r.name, "warning" if "warning" in r.text else "ignore", re.findall(r"constraint (\w+)", r.text)) for r in pr.parse_rules(out)]
+    assert rules == [("a", "warning", ["creepage"]), ("a", "ignore", ["track_width"]), ("b", "ignore", ["clearance"])] and not errors
+    assert pr.creepage_asked(out) == [(2.0, "warning")]
+
+
+@cli
+def test_an_ignored_layer_does_not_hide_the_next_one(write, fresh):
+    """The board is clean before. The new via meets SIG's via on both layers; F.Cu is ignored, B.Cu is an error."""
+    p, near = write(via(20, 20, 8, net=2)), gnd(21.5, 8)
+    on = lambda l, how: rule(f"(layer \"{l}\") (severity {how}) (constraint creepage (min 2mm)) (condition \"A.NetName == 'SIG'\")", l)  # noqa: E731
+    dru = p.with_suffix(".kicad_dru")
+    for front, back, ok in (("ignore", "error", False), ("error", "ignore", False), ("ignore", "ignore", True)):
+        dru.write_text("(version 1)\n" + on("F.Cu", front) + on("B.Cu", back))
+        assert drc.verify(p, [near])[near.key]["ok"] is ok, (front, back)
+
+
 @cli
 def test_an_excluded_path_hides_others_too(write, fresh, monkeypatch):
     p, near = write(via(20, 20, 14.2), dru=_creep()), gnd(30, 14.0)
