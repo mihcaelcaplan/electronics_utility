@@ -89,6 +89,17 @@ export const partsApi = {
   choose: (c: PartsChoice) => call<unknown>("/api/parts", { method: "POST", body: JSON.stringify({ gnd_via: c.gnd_via ?? null, stitch_cap: c.stitch_cap ?? null }) }),
 };
 
+/** Stitching capacitors. Every call but ``get`` and ``cancel`` starts a job; /api/status says how it goes. */
+export const capsApi = {
+  get: () => call<import("./caps").Caps>("/api/caps"),
+  plan: () => call<unknown>("/api/caps/plan", post({ ids: null })),
+  accept: (ids: string[], between: string[] = []) => call<unknown>("/api/caps/accept", post({ ids, between })),
+  restore: (refs: string[]) => call<unknown>("/api/caps/restore", post({ refs })),
+  sync: () => call<unknown>("/api/caps/sync", post({})),
+  undo: (batch: string) => call<unknown>("/api/caps/undo", post({ batch })),
+  cancel: () => call<unknown>("/api/caps/cancel", post({})),
+};
+
 export const loopApi = {
   list: () => call<LoopList>("/api/loops"),
   pins: () => call<{ sha1: string; pins: Record<string, string> }>("/api/loops/pins"),

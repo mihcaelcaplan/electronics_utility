@@ -12,6 +12,7 @@ import json
 import os
 import re
 import tempfile
+import threading
 import time
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
@@ -41,6 +42,8 @@ class Setup:
     loops_left: dict[str, str] = field(default_factory=dict)  # part whose loop is not known -> the reason you left it at that
     asked: dict[str, dict] = field(default_factory=dict)  # question id -> your answer, as questions.answer writes it
     batches: list[dict] = field(default_factory=list)  # applied batches, newest last
+    # stitching capacitors on board and schematic, as stitch_caps.new_state writes it. Only ``save_caps`` changes it
+    stitch_caps: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:
         return {"schema": SCHEMA, **asdict(self)}
@@ -66,7 +69,7 @@ def load_setup(board_path: str | Path) -> Setup:
     except (OSError, json.JSONDecodeError):
         return Setup()
     s = Setup()
-    for k in ("roles", "stackup", "connectors", "edge_ns", "confirmed", "waivers", "choices", "via_spots", "parts", "loops", "loops_left"):
+    for k in ("roles", "stackup", "connectors", "edge_ns", "confirmed", "waivers", "choices", "via_spots", "parts", "loops", "loops_left", "stitch_caps"):
         if isinstance(data.get(k), dict):
             setattr(s, k, data[k])
     if isinstance(data.get("asked"), dict):
@@ -90,15 +93,35 @@ def chosen_parts(board_path: str | Path) -> dict:
     return load_setup(board_path).parts
 
 
+_SAVING = threading.Lock()
+
+
 def save_setup(board_path: str | Path, setup: Setup) -> Path:
+    """Write it, with the capacitors as the file has them: they are kept up to date in the background, and an answer that was
+    being worked out meanwhile must not put back how they were."""
+    with _SAVING:
+        setup.stitch_caps = load_setup(board_path).stitch_caps
+        return _save(board_path, setup)
+
+
+def save_caps(board_path: str | Path, caps: dict) -> Path:
+    """Write the state of the stitching capacitors and leave everything else as it is."""
+    with _SAVING:
+        setup = load_setup(board_path)
+        setup.stitch_caps = caps
+        return _save(board_path, setup)
+
+
+def _save(board_path: str | Path, setup: Setup) -> Path:
     p = sidecar_path(board_path)
     fd, tmp = tempfile.mkstemp(dir=p.parent, prefix=".emc-advisor-", suffix=".tmp")
     with os.fdopen(fd, "w") as f:
         d = setup.to_dict()
         # what a roll back needs is thousands of coordinates: one line per batch, the rest readable
-        batches = ",\n    ".join(json.dumps(b, sort_keys=True, separators=(",", ":")) for b in d.pop("batches"))
+        line = lambda b: json.dumps(b, sort_keys=True, separators=(",", ":"))  # noqa: E731
+        batches, caps = ",\n    ".join(map(line, d.pop("batches"))), line(d.pop("stitch_caps"))
         rest = json.dumps(d, indent=2, sort_keys=True)
-        f.write(f'{rest[:-2]},\n  "batches": [{batches}]\n}}\n')
+        f.write(f'{rest[:-2]},\n  "stitch_caps": {caps},\n  "batches": [{batches}]\n}}\n')
     os.replace(tmp, p)
     return p
 

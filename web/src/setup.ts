@@ -168,9 +168,16 @@ export class SetupFlow {
     this.search = "";
   }
 
-  open(step: Step) {
+  /** ``net``: the one to say the role of. */
+  open(step: Step, net = "") {
     this.active = true;
     this.step = step;
+    if (net) {
+      this.focusNet = net;
+      this.search = "";
+      this.filter = this.deps.analysis()?.roles[net]?.confirmed ? "all" : "review";
+      this.deps.highlightNets([net]);
+    }
     this.stackChoice = null;
     this.syncMarkers();
     this.render();
@@ -286,6 +293,7 @@ export class SetupFlow {
               <select data-role-net="${esc(x.r.net)}">${opts(x.role)}</select>
               <span class="conf ${x.r.confidence < 0.6 ? "low" : ""}">${x.r.source === "user" ? "you" : Math.round(x.r.confidence * 100) + "%"}</span>
               <div class="why muted small">${x.changed ? `guess was ${esc(ROLE_LABEL[x.guess])} · ` : ""}${esc(refused ? (a.setup.guesses[x.r.net]?.reason ?? "") : x.r.reason)}${x.r.io_connectors.length ? ` · reaches ${esc(x.r.io_connectors.join(", "))}` : ""}</div>
+              ${x.r.net === this.focusNet && !x.answered ? `<div class="keep"><button class="btn tiny" data-keep="${esc(x.r.net)}">Yes, ${esc(ROLE_LABEL[x.role as keyof typeof ROLE_LABEL])}</button></div>` : ""}
               ${refused ? `<div class="refused small">You said ${esc(ROLE_LABEL[refused.role as keyof typeof ROLE_LABEL] ?? refused.role)}, which is not used: ${esc(refused.why)}.</div>` : ""}
             </div>`;
               },
@@ -339,6 +347,11 @@ export class SetupFlow {
         this.render();
       }),
     );
+    el.querySelector<HTMLButtonElement>("[data-keep]")?.addEventListener("click", (e) => {
+      const n = (e.currentTarget as HTMLElement).dataset.keep!;
+      this.pendingRoles[n] = a.roles[n].role;
+      this.render();
+    });
     el.querySelectorAll<HTMLButtonElement>(".netname").forEach((b) =>
       b.addEventListener("click", () => {
         this.focusNet = b.dataset.net!;

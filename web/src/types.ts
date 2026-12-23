@@ -33,6 +33,7 @@ export interface Finding {
   score: number;
   rank_note: string;
   extra?: Record<string, unknown>;
+  stitch_cap?: { nets: string[][]; refused: { reason: string; choice?: string }[] }; // only with a part picked; not whether there is room
   folded: boolean;
   list?: "main" | "notes";
   list_reason?: string; // why it is there: a clause for display
@@ -486,6 +487,7 @@ export interface Pointer {
 export interface CheckProgress { what: "fixes" | "moves" | "order" | "write"; since: number; elapsed: number; expected: number | null; now: string[] }
 
 export interface Status {
+  caps?: import("./caps").CapsStatus;
   pointer?: Pointer | null;
   open: boolean;
   session: string;

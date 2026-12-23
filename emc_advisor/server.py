@@ -27,7 +27,7 @@ from shapely.ops import unary_union
 
 import subprocess
 
-from . import kicad_bridge, kicad_run, loops, questions
+from . import caps_desk, kicad_bridge, kicad_run, loops, questions, stitch_caps
 from .asking import LOOP_NOTE, Asking
 from .analysis import analyse, batch_summary, file_fingerprint, resolve_board_path
 from .board import UnsupportedBoardFormat
@@ -740,7 +740,7 @@ state = State()
 
 # reads, and calls that only act on KiCad: fine while a batch is being written
 DURING_WRITE = ("/api/loops/detail", "/api/loops/validate", "/api/loops/try", "/api/moves/pick", "/api/moves/preview", "/api/moves/dropped/seen", "/api/fix/via/try", "/api/kicad/select", "/api/kicad/view/restore",
-                "/api/feed/local", "/api/pointer", "/api/view", "/api/view/shown", "/api/check/cancel")
+                "/api/feed/local", "/api/pointer", "/api/view", "/api/view/shown", "/api/check/cancel", "/api/caps/cancel")
 ANY_BOARD = ("/api/open", "/api/status", "/api/projects")
 
 
@@ -1525,6 +1525,49 @@ def _write_in_place(path: Path, text: str, hook, base_sha: str | None = None) ->
         pass
 
 
+# ---- stitching capacitors: caps_desk.py has the jobs, here is how they write ----------------------------
+
+
+@contextmanager
+def _caps_write(path: Path, what: str):
+    """A write that a job in the background has prepared: it waits for one that is running instead of failing."""
+    while True:
+        with state.lock:
+            if not state.writing:
+                state.writing = {"what": what, "step": "Writing", "since": time.time()}
+                break
+        time.sleep(0.1)
+    try:
+        with state.work:
+            if state.path != path:
+                raise stitch_caps.Refused(f"another window opened {state.path.name} in the meantime; nothing was written")
+            yield
+    finally:
+        state.writing = None
+
+
+def _caps_put(path: Path, text: str) -> None:
+    """Write the board as a batch is written. What KiCad saves on the way must not have changed it."""
+    before = file_fingerprint(path)["sha1"]
+    try:
+        _write_in_place(path, text, _kicad_hook(path), before)
+    except HTTPException as e:
+        raise stitch_caps.Refused(str(e.detail)) from e
+
+
+def _batch_copper() -> list[NewVia | NewTrack]:
+    """The vias and traces of the accepted fixes: a capacitor keeps clear of them. The other way round nothing is needed: a new
+    capacitor is on the board, so the fixes are planned again around it."""
+    path, res = _require()
+    accepted = set(load_setup(path).accepted)
+    vias, tracks, _ = _by_kind(_items([f["preview"] for f in res["findings"] if f["id"] in accepted and f.get("preview")]))
+    return [*vias, *tracks]
+
+
+desk = caps_desk.Desk(lambda: state, _caps_write, _caps_put, lambda: state.kicad_too_old(), _batch_copper)
+caps_desk.add_routes(app, desk, _require, _current_or_409)
+
+
 @app.post("/api/batch/apply")
 def apply_batch(req: ApplyReq, request: Request):
     """Write every accepted, DRC-checked fix in one go: to the board (with a restore point) or to a copy."""
@@ -1711,6 +1754,8 @@ def _rollback(req: RollbackReq, step):
     setup = load_setup(path)
     rec = next((b for b in setup.batches if b.get("id") == req.batch_id), None)
     if rec is None:
+        if any(b.get("id") == req.batch_id for b in setup.stitch_caps.get("batches", ())):
+            raise HTTPException(409, "these are stitching capacitors: they are taken out of the board and the schematic together, in their own list")
         raise HTTPException(404, "no such batch")
     if rec["target"] != "board":
         raise HTTPException(409, f"that batch went to a copy ({rec.get('written_to')}); the board itself was never changed")
@@ -2139,6 +2184,7 @@ def status():
         **out,
         "kicad_has_it_open": (locked := lock_file(path) is not None),
         "kicad_can_reload": locked and kicad_bridge.reload_hook(str(path)) is not None,
+        "caps": desk.watch(path, stale),
         "stale": stale,
         "file_mtime": st.st_mtime,
     }

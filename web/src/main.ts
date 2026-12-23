@@ -1,3 +1,4 @@
+import { CapsBlock } from "./caps";
 import { Cowork } from "./cowork";
 import "./style.css";
 import { api, conn, kicadRefill, moveApi, partsApi, type DroppedMove, type Handoff, type PartsChoice } from "./api";
@@ -129,7 +130,7 @@ function showLoops(on: boolean, id?: string, move?: { ref: string; dx: number; d
     if (!selected) view.fit();
   }
 }
-const PANEL_PARTS = ["setup", "loopStrip", "changes", "ordering", "questions", "findings", "foot", "dismissed", "batchBar"];
+const PANEL_PARTS = ["setup", "loopStrip", "changes", "ordering", "capsBox", "questions", "findings", "foot", "dismissed", "batchBar"];
 
 function renderLoopStrip() {
   setHtml($("loopStrip"), analysis ? loopScreen.strip() : "");
@@ -227,7 +228,9 @@ function current(): Finding | null {
 /** What the board highlights: the one you picked, or all that the open finding stands for. */
 function onBoard(): Finding | null {
   const f = analysis?.findings.find((x) => x.id === selected);
-  return f ? (member ? current() : together(membersOf(analysis!, f))) : null;
+  const g = f ? (member ? current() : together(membersOf(analysis!, f))) : null;
+  const marks = g ? stitch.marks(openIds()) : [];
+  return g && marks.length ? { ...g, shapes: [...g.shapes, ...marks] } : g;
 }
 
 /** Start over with another board (or the first one). */
@@ -247,6 +250,7 @@ async function showBoard(a: Analysis): Promise<void> {
   view.setFinding(null);
   view.setGhosts([]);
   moves.clear();
+  stitch.forget();
   analysis = null;
   asking.refused = null;
   conn.board = a.board.path;
@@ -691,12 +695,12 @@ function showSetup(on: boolean) {
   }
 }
 
-function openSetup(step: Step) {
+function openSetup(step: Step, net = "") {
   selected = member = null;
   view.setFinding(null);
   showSetup(true);
-  setupFlow.open(step);
   document.querySelector(".panel")!.scrollTop = 0;
+  setupFlow.open(step, net); // brings the net into view
 }
 
 async function saveSetup(patch: SetupPatch): Promise<boolean> {
@@ -780,6 +784,38 @@ document.addEventListener("click", (e) => {
   else if (d.qshow && q) select(null), showNets(q.nets);
   else if (d.qloop && q) showLoops(true, analysis.findings.find((f) => f.check === "hot_loop" && f.extra?.loop_id && q.waiting.includes(f.merged_into ?? f.id))?.extra?.loop_id as string | undefined);
 });
+
+// ---- stitching capacitors ----------------------------------------------------------------
+
+const stitch = new CapsBlock({
+  esc,
+  findings: () => analysis?.findings ?? [],
+  name: (n) => analysis?.roles[n]?.display ?? n,
+  off: () => tooOld() || (writing() ? `${writing()!.what} is still going on` : sync === "stale" || sync === "unreadable" ? "The board changed on disk; analyse it again first" : ""),
+  ask,
+  toast,
+  pickPart: () => void openParts(),
+  goTo: (id) => select(id, true),
+  question: (net) => analysis?.questions?.open.find((q) => (q.kind === "roles" || q.kind === "ground") && q.nets.includes(net))?.id ?? null,
+  sayRole: (net) => openSetup("roles", net),
+  soon: () => pollSoon(),
+  changed: () => {
+    renderCaps();
+    renderFindings();
+    if (selected && !loopScreen.active && !setupFlow.active && $("batchView").hidden && !cowork.showing) view.setFinding(onBoard());
+  },
+});
+
+function renderCaps() {
+  const el = $("capsBox");
+  if (!inUse(el, renderCaps)) setHtml(el, analysis ? stitch.html() : "");
+}
+
+/** The findings the open card is about: the one you picked, or its whole group. */
+function openIds(): string[] {
+  const row = analysis?.findings.find((f) => f.id === selected);
+  return member ? [member] : row ? membersOf(analysis!, row).map((m) => m.id) : [];
+}
 
 // ---- findings list ---------------------------------------------------------------------
 
@@ -970,6 +1006,7 @@ function findingCard(row: Finding, n: number): string {
       ${tools}
       ${moveEffect(f)}
       ${f.preview ? previewBlock(f) : asking.held(f) ? asking.waits(f, row) : `<div class="fix"><span class="label">${f.fix_kind === "flag" ? "What to do" : "Suggested fix"}</span>${esc(f.fix)}</div>`}
+      ${stitch.card(member ? [f] : group)}
       ${waiving === row.id ? waiveBox(row.id) : ""}
       <p class="expl">${esc(f.explanation)}</p>
       ${f.assumptions.length ? `<ul class="assume">${f.assumptions.map((a) => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}
@@ -1029,6 +1066,11 @@ function updateGhosts() {
     for (const t of p.tracks) tracks.push({ start: t.start, end: t.end, width: t.width, accepted });
     const v = p.variants[p.chosen];
     if (v) for (const e of v.edits) trims.push({ fill: e.fill, removed: e.removed, outline: e.outline, accepted });
+  }
+  if (!showBefore) {
+    const c = stitch.copper(openIds());
+    for (const v of c.vias) g.push({ at: v.at, size: v.size, drill: v.drill, accepted: false });
+    for (const t of c.tracks) tracks.push({ ...t, accepted: false });
   }
   view.setGhosts(g, tracks, trims);
 }
@@ -1861,6 +1903,7 @@ async function pollOnce() {
     renderDropped();
   }
   if (s.writing) renderSync();
+  else if (s.stale && s.caps?.job && !s.caps.job.can_stop) setSync("busy"); // the server analyses the board it has just written
   else if (s.unreadable) setSync("unreadable", s.unreadable);
   else if (s.stale && autoReanalyse) await reanalyse();
   else if (s.stale) setSync("stale", s.reason);
@@ -1876,6 +1919,9 @@ async function pollOnce() {
     setSync("ok");
   }
   if (s.moves_version !== moves.version) await moves.load();
+  stitch.follow(s, `${analysis.version} ${analysis.analysed_at}`);
+  renderCaps();
+  if (JSON.stringify(before.caps?.job?.what) !== JSON.stringify(s.caps?.job?.what)) renderFindings();
   if (seen(before) !== seen(s)) {
     renderBatchBar();
     renderBatch();
@@ -1898,7 +1944,7 @@ async function poll() {
     }
   }
   clearTimeout(pollTimer);
-  pollTimer = window.setTimeout(poll, writing() || lastStatus.reranking === "running" ? 1000 : 2000);
+  pollTimer = window.setTimeout(poll, writing() || stitch.lively || lastStatus.reranking === "running" ? 1000 : 2000);
 }
 let pollTimer = 0;
 
@@ -2066,6 +2112,7 @@ function renderAll() {
   renderSetup();
   changes.render();
   ordering.render();
+  renderCaps();
   renderQuestions();
   renderFindings();
   renderFoot();

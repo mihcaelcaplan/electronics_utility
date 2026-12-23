@@ -83,8 +83,10 @@ def _setup_summary(board: Board, setup: Setup, roles: dict, guesses: dict, stack
     }
 
 
-def _finding_out(f: Finding, plans: dict, setup: Setup, skipped: set[str], held: set[str] = frozenset(), overruled: str = "") -> dict:
+def _finding_out(f: Finding, plans: dict, setup: Setup, skipped: set[str], held: set[str] = frozenset(), overruled: str = "", caps: dict | None = None) -> dict:
     d = f.to_dict()
+    if caps and f.id in caps:
+        d["stitch_cap"] = caps[f.id]
     if f.id in held:
         d["fix"] += " Possible isolation here: no automatic fix is offered, and nothing should be added across the gap" + ("." if overruled else " until you have confirmed it.")
     plan = plans.get(f.id)
@@ -508,6 +510,14 @@ def analyse(
             plan.drc = "passed"
             plan.drc_notes = sorted({w for r in verdicts for w in r["warnings"]})
     timings["plan_fixes"] = round(time.perf_counter() - t, 3)
+    caps: dict = {}
+    if (setup.parts or {}).get("stitch_cap"):  # without a part picked there is nothing to offer
+        try:
+            from .stitch_caps import offers
+
+            caps = offers(ctx, [f for f in findings if f.id not in waived])
+        except Exception as e:
+            errors.append({"check": "stitch_caps", "error": f"{type(e).__name__}: {e}", "trace": traceback.format_exc(limit=4)})
     timings["total_s"] = round(time.perf_counter() - t0, 3)
 
     result = {
@@ -535,7 +545,7 @@ def analyse(
         "cable_connectors": [c.ref for c in cable_connectors(ctx)],
         "setup": _setup_summary(board, setup, roles, guesses, stack, connectors, ctx.refused_roles),
         "provisional": stack.assumed,
-        "findings": [_finding_out(f, plans, setup, skipped, held, getattr(ctx.isolation, "overruled", "")) for f in findings],
+        "findings": [_finding_out(f, plans, setup, skipped, held, getattr(ctx.isolation, "overruled", ""), caps) for f in findings],
         "warnings": warnings,
         "coverage": cover,
         "errors": errors,

@@ -511,14 +511,78 @@ def blocks_of(before: Version, after: Version, roles: dict, watched: set[str]) -
 def written(path) -> tuple:
     """The records of the batches that were written to this board."""
     try:
-        return tuple(b for b in load_setup(path).batches if b.get("target") == "board")
+        setup = load_setup(path)
+        return tuple(b for b in setup.batches if b.get("target") == "board") + cap_batches(setup.stitch_caps)
     except Exception:  # an unreadable setup file is told elsewhere
         return ()
+
+
+def cap_batches(state: dict) -> tuple:
+    """The batches of stitching capacitors (stitch_caps.py), each with its capacitors."""
+    return tuple({**b, "stitch_caps": [c for c in state.get("caps", ()) if c.get("batch") == b["id"]]} for b in state.get("batches", ()))
+
+
+_SYMBOL = {"waiting": "its symbol waits for the schematic", "written": "its symbol is in the schematic", "writing": "its symbol is just being added to the schematic",
+           "gone": "its symbol is missing from the schematic", "deleted": "its symbol was deleted from the schematic"}
+
+
+def _of_caps(e: Edit, r: dict) -> str:
+    """What the advisor did in this edit, by its record of the capacitors: "added", "gone", "linked", or "" if someone else made it."""
+    parts = {c["footprint"]: c for c in r["stitch_caps"]}
+    if not {*parts, *r["items"], r.get("group")} - {None, ""} & set(e.uids):
+        return ""
+    if e.op != "~":
+        return {"+": "", "-": "gone"}[e.op] if r.get("undone") else {"+": "added", "-": ""}[e.op]
+    c = next((parts[u] for u in e.uids if u in parts), None)
+    heads = [f[0][0] if f[0] and isinstance(f[0][0], tuple) else f[1] or f[2] for f in e.fields]
+    only_link = all(isinstance(k, tuple) and (k[0] in ("path", "sheetname", "sheetfile") or k[0] == "property" and "Reference" in str(k[1])) for k in heads)
+    return "linked" if c and c.get("linked") and only_link and prop(e.item, "Reference") == c["ref"] else ""
+
+
+def caps_by_the_advisor(blocks: list[Block], r: dict) -> list[Block]:
+    for did in ("added", "gone", "linked"):
+        own = Block([], weighty=True)
+        for b in blocks:
+            if b.source or not (mine := [e for e in b.edits if _of_caps(e, r) == did]):
+                continue
+            uids = {u for e in mine for u in e.uids}
+            own.edits += mine
+            b.edits = [e for e in b.edits if e not in mine]
+            left = {u for e in b.edits for u in e.uids}
+            own.changes += [c for c in b.changes if uids & set(c.uuids)]
+            b.changes = [c for c in b.changes if not uids & set(c.uuids) or left & set(c.uuids)]
+        there = {u for e in own.edits if e.kind == "footprint" for u in e.uids}
+        caps = [c for c in r["stitch_caps"] if c["footprint"] in there]
+        if not own.edits:
+            continue
+        one, names = len(caps) == 1, _some([ref(c["ref"]) for c in caps], 6) or "traces and vias of a stitching capacitor"
+
+        def about_it(c: dict) -> str:
+            said = f"{ref(c['ref'])} between {' and '.join(map(q, c['nets']))} on finding {', '.join(f'f:{i}' for i in c['findings'][:3])}"
+            return said + (f", {_SYMBOL[c['status']]}" if did == "added" and c["status"] in _SYMBOL else "")
+        many = f"{len(caps)} stitching capacitors ({names})" if len(caps) > 1 else names
+        if did == "linked":
+            own.source = f"THE ADVISOR LINKED {names} to {'its symbol' if one else 'their symbols'} in the schematic: only the reference and the link changed"
+        else:
+            copper = _of_what(own.edits)
+            own.source = (f"THE ADVISOR {'ADDED' if did == 'added' else 'TOOK OUT'} {about_it(caps[0]) if one else many}, at the user's request on the page"
+                          + (f"; {copper} {'added' if did == 'added' else 'gone'} with {'it' if one else 'them'}" if copper else ""))
+            own.about = [] if one else [about_it(c) for c in caps]
+            own.fixes = {i for c in caps for i in c["findings"]} if did == "added" else set()
+        blocks = [own, *(b for b in blocks if b.edits or b.changes or b.rows)]
+    return blocks
+
+
+def _of_what(es: list[Edit]) -> str:
+    return ", ".join(f"{n} {w}{'s' if n > 1 else ''}" for n, w in ((sum(e.kind == "via" for e in es), "via"), (sum(e.kind in ("segment", "arc") for e in es), "trace piece"), (sum(e.kind == "zone" for e in es), "zone")) if n)
 
 
 def by_the_advisor(blocks: list[Block], batches: tuple) -> list[Block]:
     """Edits that the user had the advisor write, or take back, go into one block that says so."""
     for r in batches:
+        if "stitch_caps" in r:
+            blocks = caps_by_the_advisor(blocks, r)
+            continue
         ids = {*(r.get("vias") or ()), *(r.get("zones") or ()), *(u for t in r.get("track_edits") or () for u in [*t.get("segments", {}), *t.get("added", ())]), r.get("group")} - {None, ""}
         back = bool(r.get("rolled_back"))
         ours = lambda e: bool(ids & set(e.uids)) and (e.op != "+" if back else e.op != "-")  # noqa: E731
@@ -534,7 +598,7 @@ def by_the_advisor(blocks: list[Block], batches: tuple) -> list[Block]:
             continue
         found = [f for f in r.get("findings") or () if not f.get("move")]
         moves = len(r.get("findings") or ()) - len(found)
-        what = ", ".join(f"{n} {w}{'s' if n > 1 else ''}" for n, w in ((sum(e.kind == "via" for e in own.edits), "via"), (sum(e.kind in ("segment", "arc") for e in own.edits), "trace piece"), (sum(e.kind == "zone" for e in own.edits), "zone")) if n)
+        what = _of_what(own.edits)
         name = f"fix f:{found[0]['id']}" if len(found) == 1 and not moves else " and ".join([f"{len(found)} fixes"] * bool(found) + [f"{moves} moves"] * bool(moves)) or "batch"
         own.source = f"THE USER {'ROLLED BACK' if back else 'APPLIED'} THE ADVISOR'S {name}, on the page: {what or 'no copper'} {'gone' if back else 'written'}"
         own.fixes = {f["id"] for f in found}

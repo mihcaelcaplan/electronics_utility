@@ -703,7 +703,23 @@ button.qtext[aria-expanded="false"]:hover { text-decoration: underline; }
 .qway { margin-top: 4px; overflow-wrap: anywhere; }
 .quntil { color: #f1cf8a; margin: 3px 0; }
 .qrefused { color: #f1cf8a; margin: 5px 0; overflow-wrap: anywhere; }
+.rrow .keep { grid-column: 2 / 5; }
 .rrow .refused { grid-column: 2 / 5; color: #f1cf8a; overflow-wrap: anywhere; }
+.capsbox > * + * { margin-top: 6px; }
+.capjob { display: flex; gap: 8px; align-items: flex-start; }
+.capjob > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.capline, .capnoteline, .caplast { overflow-wrap: anywhere; }
+.capline { border-left: 3px solid #4a5668; padding-left: 8px; }
+.caplast .btn { float: right; margin-left: 6px; }
+.caplast.warn, .capnoteline, .capnote, .caprefused { color: #f1cf8a; }
+.caplist { list-style: none; margin: 4px 0; padding: 0; }
+.capsbox .linkbtn { text-align: left; }
+.caplist li { padding: 4px 0; border-top: 1px solid var(--line); }
+.fix.capoffer.plain { background: none; border: 1px solid var(--line); }
+.caprefused summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.caprefused details[open] summary { white-space: normal; overflow-wrap: anywhere; }
+.capwait { overflow-wrap: anywhere; }
+.capacts, .capwait, .caprefused { margin-top: 5px; }
 .agentline.claude { border-color: #4a5668; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45); font-size: 13px; }
 .agentline [hidden], .followbox[hidden] { display: none; }
 .agentline [aria-pressed="true"] { border-color: #7b8794; background: #232c38; }
