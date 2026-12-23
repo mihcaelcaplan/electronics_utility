@@ -9,7 +9,11 @@ export interface Shape {
   text: string;
 }
 
+/** Where a protection part for a USB connector could go. A place only: nothing is written. */
+export interface EsdPlace { status: "found" | "no_room" | "unsure" | "wait" | "not_connected" | "taken" | "see"; connector: string; finding?: string; text?: string; notes?: string[]; ground_via_reason?: string }
+
 export interface Finding {
+  esd_place?: EsdPlace | null;
   id: string;
   check: string;
   check_rank: number;
@@ -33,11 +37,13 @@ export interface Finding {
   score: number;
   rank_note: string;
   extra?: Record<string, unknown>;
+  stitch_cap?: { nets: string[][]; refused: { reason: string; choice?: string }[] }; // only with a part picked; not whether there is room
   folded: boolean;
   list?: "main" | "notes";
   list_reason?: string; // why it is there: a clause for display
   merged_into?: string | null; // id of the finding that stands for this one: the same fault
   group?: { id: string; title?: string; note?: string; members?: { id: string; name: string; title: string; metric_name: string; metric_value: number; metric_unit: string }[] };
+  entry?: { id?: string; connector?: string; title?: string; parts?: string[] }; // several rows about one connector, shown as one
   assumptions: string[];
   bbox: [number, number, number, number] | null;
   preview: Preview | null;
@@ -337,7 +343,36 @@ export interface LoopList {
   sha1: string;
 }
 export interface LoopOption { ref: string; pin?: string; step?: number; value: string; mm: number; why: string; warning: string }
-export interface LoopDetail { alternatives: { ref: string | null; steps: number[]; options: LoopOption[] }[]; larger: Loop | null }
+export interface LoopDetail { alternatives: { ref: string | null; steps: number[]; options: LoopOption[] }[]; larger: Loop | null; step?: Step | null }
+
+/** The way of a loop along the copper (copper_path.py). A loop is missing from ``loops`` until it is measured as it is now. */
+export interface CopperLoop { show: boolean; text: string; notes: string[]; confirmed: boolean; length: number | null; straight: number | null; reason: { code: string; text: string } | null; legs: { way: { layer: string; points: XY[] }[] }[] }
+export interface CopperReply { sha1: string; state: "ready" | "working" | "fills_stale" | "failed"; loops: Record<string, CopperLoop> }
+
+/** The one next step for a loop over its limit (work/round5/API.md). */
+export interface Step {
+  kind: "move" | "add_capacitor" | "none";
+  text: string;
+  confirm_first: boolean;
+  move: (LoopMove & { before: number; after: number; unit: string; metric: string }) | null;
+  notes?: string[]; // short lines below the text
+  why?: { code: string; text: string } | null; // of "none"
+  need: Need | null;
+}
+interface NearPad { ref: string; number: string; net: string; at: XY; layers: string[] }
+/** What a new capacitor for a loop has to do. */
+export interface Need {
+  loop_id: string;
+  supply: string;
+  return: string;
+  near: { supply: NearPad; return: NearPad } | null;
+  today: { length: number | null; cap: string | null } | null;
+  best?: { length: number } | null; // at the ideal spot: a real place can only be longer
+  size?: string; // as the text puts it: "several µF"
+  rating?: string; // the part of the text about value and voltage
+  min_farads: number;
+  volts: { value: number; from: string } | null;
+}
 export interface LoopCheck { ok: boolean; errors: { step: number; why: string }[]; warnings: string[]; steps: LoopStep[]; sent: SentStep[]; loop: Loop | null }
 
 /** One finding that differs between two versions of the board. */
@@ -486,7 +521,9 @@ export interface Pointer {
 export interface CheckProgress { what: "fixes" | "moves" | "order" | "write"; since: number; elapsed: number; expected: number | null; now: string[] }
 
 export interface Status {
+  caps?: import("./caps").CapsStatus;
   pointer?: Pointer | null;
+  guides?: { saved: number; text: string; label: string } | null; // guide lines of a reroute that are saved in the board
   open: boolean;
   session: string;
   sha1?: string;

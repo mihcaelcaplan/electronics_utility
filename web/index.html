@@ -4,20 +4,25 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>EMC routing advisor</title>
+    <link rel="icon" href="data:," />
   </head>
   <body>
     <header class="top">
       <div class="brand">EMC advisor</div>
-      <button id="openBtn" class="btn">Open<span class="long"> board</span>…</button>
-      <div class="boardname" id="boardName">No board open</div>
+      <button id="openBtn" class="btn boardbtn" title="Open another board"><span id="boardName">Open a board</span> <span class="muted" aria-hidden="true">▾</span></button>
+      <span class="muted small opt" id="boardFacts"></span>
       <div class="spacer"></div>
-      <label class="pill followbox" id="followBox" title="On: the board and the cards go where Claude points, unless you are doing something. Off: only a line with Show appears." hidden><input type="checkbox" id="followTop" /> Follow Claude</label>
-      <span class="pill" id="syncPill" hidden></span>
-      <span class="kicad-wrap"><button class="pill" id="kicadPill" title="KiCad connection"></button><div id="kicadPop" class="kicad-pop" hidden></div></span>
+      <label class="followbox" id="followBox" title="On: the board and the tabs go where Claude points, unless you are doing something. Off: only a line with Show appears." hidden><input type="checkbox" id="followTop" /> Claude may show things</label>
+      <button class="btn quiet" id="keysBtn" title="Keyboard shortcuts" aria-label="Keyboard shortcuts">?</button>
     </header>
+    <div class="kline" id="kline" hidden>
+      <div class="kseen"><div id="kSeen" role="status"></div><span class="kicad-wrap"><button class="btn" id="kicadGo" hidden></button><div id="kicadPop" class="kicad-pop" hidden></div></span><span class="kmore-wrap"><button class="btn quiet" id="kMore" aria-expanded="false" title="What this line means, and whether new saves are read by themselves">Details</button><div id="kMorePop" class="kicad-pop kmore" hidden></div></span></div>
+      <div id="kWait" class="kwait" role="status"></div>
+    </div>
     <main>
       <section class="viewport">
         <canvas id="board"></canvas>
+        <div class="narrowbar"><button class="btn" id="picSize">Larger picture</button><button class="btn" id="picOff">Hide picture</button><button class="btn" id="picLayers" aria-expanded="false">Layers</button><button class="btn" id="picFit">Whole board</button></div>
         <div class="topleft">
           <div class="layerbar" id="layerbar"></div>
           <div id="toolRail" class="toolrail"></div>
@@ -31,15 +36,17 @@
             <span class="say"><b></b><span></span></span>
             <button class="btn sm" data-c="before" aria-pressed="false">Before</button><button class="btn sm" data-c="after" aria-pressed="true">After</button>
             <button class="btn sm" data-c="show">Show</button><button class="btn sm" data-c="back">Back</button>
-            <label class="followbox"><input type="checkbox" id="followLine" /> Follow Claude</label>
+            <label class="followbox"><input type="checkbox" id="followLine" /> Claude may show things</label>
             <button class="btn sm" data-c="close" aria-label="Dismiss" title="Dismiss">×</button>
           </div>
+        <div id="guidesLine" class="agentline" role="status" hidden><span class="say"></span><button class="btn"></button></div>
         <div id="agentLine" class="agentline" role="status" hidden><span class="say"><b></b><span></span></span><button class="btn sm" data-a="show">Show</button><button class="btn sm" data-a="close" aria-label="Dismiss" title="Dismiss">×</button></div>
         </div>
         <div class="legend">
           <span class="forloop"><i class="sw loop"></i>loop path</span>
           <span class="forloop"><i class="sw loopret"></i>ground return</span>
           <span class="forloop"><i class="sw loopbig"></i>through the larger capacitor</span>
+          <span class="forcopper"><i class="sw copper"></i>along the copper</span>
           <span><i class="sw problem"></i>problem</span>
           <span><i class="sw context"></i>involved copper</span>
           <span><i class="sw fix"></i>target</span>
@@ -49,7 +56,7 @@
         <div class="empty" id="empty">
           <div>
             <h2>Open a KiCad board</h2>
-            <p>The advisor reads the saved <code>.kicad_pcb</code> on this Mac. It changes the board only when you write a batch, and keeps a restore point each time.</p>
+            <p>The advisor reads the saved <code>.kicad_pcb</code> on this Mac. It changes the board only when you click to write, and keeps a restore point each time.</p>
             <p id="emptyWhy" class="error-text" role="alert"></p>
             <button class="btn primary" id="emptyOpen">Open board…</button>
           </div>
@@ -57,25 +64,44 @@
         <div class="busy" id="busy" hidden><div class="spinner"></div><span id="busyText">Analysing…</span></div>
       </section>
       <aside class="panel">
-        <div id="droppedBox" class="dropped" role="alert" hidden></div>
-        <div id="movesPanel" class="movespanel"></div>
-        <div id="setup" class="setup"></div>
-        <div id="setupView" class="setupview" hidden></div>
-        <section id="loopView" class="setupview loopview" aria-label="Hot loops" hidden></section>
-        <div id="batchView" class="setupview" hidden></div>
-        <div id="loopStrip" class="loopstrip"></div>
-        <section id="changes" class="changes" aria-label="What changed"></section>
-        <section id="ordering" class="ordering" aria-label="Before ordering"></section>
-        <section id="questions" class="questions" aria-label="Open questions"></section>
-        <div class="findings-head">
-          <h3>Findings</h3>
-          <span id="count" class="muted"></span>
-          <div id="coverage" class="coverage"></div>
-        </div>
-        <ol id="findings" class="findings"></ol>
-        <div id="dismissed"></div>
-        <div id="batchBar" class="batchbar" hidden></div>
-        <div id="foot" class="foot"></div>
+        <div id="tabs" class="tabs" role="tablist" aria-label="Kinds of work"></div>
+        <div id="backBar" class="backbar" hidden></div>
+        <div id="movesPanel" class="movespanel" hidden></div>
+        <section class="view" id="v-problems" role="tabpanel" aria-labelledby="t-problems" tabindex="-1">
+          <div id="probList" class="problist">
+            <section id="changes" class="changes" aria-label="What changed"></section>
+            <div id="probNotes" class="probnotes"></div>
+            <div class="findings-head"><h2 id="count">Look at these first</h2><div id="coverage" class="coverage"></div></div>
+            <ol id="findings" class="findings"></ol>
+            <div id="fabLine" class="fabline"></div>
+            <div id="dismissed"></div>
+            <div id="foot" class="foot"></div>
+          </div>
+          <article id="probPage" class="probpage" aria-label="Problem" hidden></article>
+          <div id="batchBar" class="batchbar" hidden></div>
+        </section>
+        <section class="view loopview" id="v-loops" role="tabpanel" aria-labelledby="t-loops" tabindex="-1" hidden><div id="loopView" hidden></div></section>
+        <section class="view" id="v-changes" role="tabpanel" aria-labelledby="t-changes" tabindex="-1" hidden>
+          <h2>Waiting for you</h2>
+          <div id="droppedBox" class="card need" role="alert" hidden></div>
+          <div id="capsWait" class="capsbox"></div>
+          <div id="batchView"></div>
+          <h3>Capacitors</h3>
+          <div id="capsAdded" class="capsbox"></div>
+          <h3>History</h3>
+          <div id="batchHist"></div>
+        </section>
+        <section class="view" id="v-setup" role="tabpanel" aria-labelledby="t-setup" tabindex="-1" hidden>
+          <div id="setupHome">
+            <section id="questions" class="questions" aria-label="Open questions"></section>
+            <div id="setup" class="setup"></div>
+          </div>
+          <div id="setupView" class="setupview" hidden></div>
+        </section>
+        <section class="view" id="v-order" role="tabpanel" aria-labelledby="t-order" tabindex="-1" hidden>
+          <section id="ordering" class="ordering" aria-label="The fab's limits"></section>
+          <section id="gerbers" class="gerbers" aria-label="Files for the fab"></section>
+        </section>
       </aside>
       <div id="switched" class="switched blocking" role="alert" hidden></div>
     </main>
@@ -97,5 +123,6 @@
     <div id="toast" class="toast" role="status" hidden></div>
     <script type="module" src="/src/main.ts"></script>
     <dialog id="partsDialog" class="partsdlg"></dialog>
+    <dialog id="keysDialog" class="partsdlg"></dialog>
   </body>
 </html>

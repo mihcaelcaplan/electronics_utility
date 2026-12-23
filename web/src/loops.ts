@@ -2,10 +2,12 @@
 // The server proposes and measures; you say what the path is. "Confirmed" is about the path only: nothing
 // here says that a loop is fine, and no number is a prediction. Nothing is ever written to the board.
 import { loopApi } from "./api";
+import { mainList } from "./lists";
 import { inUse, setHtml, shortcutsOff } from "./live";
 import { paintScene, Parts, roundLength, sceneLabels, LOOP, type Pad, type Scene } from "./loopdraw";
 import type { BoardView, Label, Overlay } from "./render";
-import type { Analysis, Finding, Loop, LoopCheck, LoopDetail, LoopList, LoopMeasure, LoopMove, LoopOption, LoopStep, SentStep, XY } from "./types";
+import { capBox, moveOf, stepBox, withCapacitor, type StepHost } from "./step";
+import type { Analysis, Finding, Loop, LoopCheck, LoopDetail, LoopList, LoopMeasure, LoopMove, LoopOption, LoopStep, SentStep, Step, XY, CopperReply } from "./types";
 
 export interface LoopHost {
   view: BoardView;
@@ -14,11 +16,14 @@ export interface LoopHost {
   toast: (msg: string, kind?: "info" | "error") => void;
   /** Leave the screen, or go to a finding or to the Stackup step. */
   leave: (to?: { finding?: string; stackup?: boolean }) => void;
-  /** The list arrived or changed: the line above the findings shows it. */
+  /** The list arrived or changed: the tab counts it. */
   onChange: () => void;
   /** An answer was saved: findings follow in the background. */
   answered: () => void;
   reranking: () => string;
+  /** A capacitor for a loop: the controls, and the place found. */
+  capacitor: StepHost["capacitor"];
+  name: (net: string) => string;
 }
 
 const NEW = "new";
@@ -48,6 +53,10 @@ export class LoopScreen implements Overlay {
   private shownAt = 0;
   private drafts = new Map<string, Draft>();
   private details = new Map<string, LoopDetail>();
+  private copper: CopperReply | null = null; // lengths along the copper, for the list and the paths as they are now
+  private copperAsk = 0;
+  private fetching = new Set<string>(); // details asked for by a card
+  private steps = new Map<string, Step | null>(); // the next step, once the server has said it
   private picked: number | null = null; // step of the open loop that is to be replaced
   private typed = "";
   private error = "";
@@ -80,6 +89,8 @@ export class LoopScreen implements Overlay {
     this.have = this.failed = this.board = "";
     this.drafts.clear();
     this.details.clear();
+    this.steps.clear();
+    this.forgetCopper();
     this.unpick();
   }
 
@@ -117,6 +128,9 @@ export class LoopScreen implements Overlay {
   private async take(list: LoopList, moved = false) {
     this.list = list;
     this.details.clear();
+    this.steps.clear();
+    this.forgetCopper();
+    void this.askCopper();
     if (this.sel && !this.drafts.has(this.sel) && !this.find(this.sel) && !this.unknown(this.sel) && this.sel !== NEW) {
       this.sel = null;
       this.trying = null;
@@ -138,10 +152,51 @@ export class LoopScreen implements Overlay {
 
   private find = (id: string | null) => this.list?.loops.find((l) => l.id === id) ?? null;
   has = (id: string) => !!this.find(id);
+  /** Did you confirm, correct or draw this one? */
+  yours = (id: string) => /^(confirmed|corrected|drawn)$/.test(this.find(id)?.state ?? "");
   /** What is open on the screen. */
   get at(): string | null {
     return this.sel;
   }
+  /** The next step for this loop: the server's for it, else the one its finding carries, if that is not from before your answer. */
+  private stepOf(l: Loop): Step | null {
+    const known = this.steps.get(l.id);
+    if (known !== undefined) return known;
+    const x = this.finding(l)?.extra, s = x?.loop_id === l.id ? (x.step as Step | undefined) : undefined;
+    return s && !(s.confirm_first && l.user_state !== "proposed") ? s : null;
+  }
+
+  /** Its next step is still on the way: the finding has one, but from before your answer. */
+  private stepComing = (l: Loop) => !this.steps.has(l.id) && !this.stepOf(l) && !!this.finding(l)?.extra?.step;
+
+  /** The box "Next step" on a finding's card. */
+  cardStep(f: Finding): string {
+    let s = f.extra?.step as Step | undefined;
+    const id = f.extra?.loop_id as string | undefined;
+    if (!s) return "";
+    if (id && s.confirm_first && this.yours(id)) {
+      // you answered, and the findings have not caught up: the step of the loop as it is now
+      const now = this.steps.get(id);
+      if (now === undefined && !this.details.has(id) && !this.fetching.has(id)) {
+        this.fetching.add(id);
+        void this.loadDetail(id).finally(() => this.fetching.delete(id));
+      }
+      if (!now || now.confirm_first) return `<div class="nextno" role="status"><span class="label">Next step</span>Working out the next step…</div>`;
+      s = now;
+    }
+    const rest = ((f.extra?.step_loops as string[] | undefined) ?? []).filter((x) => x !== id).map((x) => this.find(x)).filter((x) => !!x);
+    const more = rest.length ? `<div class="small stepmore">This is for ${this.host.esc(this.find(id ?? null)?.owner ?? "the first")}. Each has a step of its own: ${rest.map((x) => `<button class="linkbtn" data-act="loopat" data-v="${x.id}">${this.host.esc(x.owner)}</button>`).join(", ")}</div>` : "";
+    // just after a save the loops may still be those of the board before: no picture then
+    const same = this.list?.sha1 === this.host.view.board?.sha1;
+    return stepBox(this.host, s, same ? this.find(id ?? null) : null, this.parts, "card", more);
+  }
+
+  /** Where the suggested move puts the part: its outline there. */
+  ghost(s: Step | null): XY[] {
+    const m = moveOf(s);
+    return m && !s!.confirm_first ? (this.parts?.box(m.ref, m) ?? []) : [];
+  }
+
   private unknown = (id: string | null) => (id?.startsWith("?") ? (this.list?.not_known.find((x) => x.ref === id.slice(1)) ?? null) : null);
   private get loop(): Loop | null { return this.find(this.sel); }
   private get draft(): Draft | null { return (this.sel && this.drafts.get(this.sel)) || null; }
@@ -171,15 +226,10 @@ export class LoopScreen implements Overlay {
     return [...this.waiting(), ...this.answeredLoops().map((l) => l.id)];
   }
 
-  /** The line above the findings. */
-  strip(): string {
-    const { esc } = this.host;
-    if (this.failed) return `<button class="lstrip" data-loops><span class="dot off"></span><b>Hot loops</b><span class="muted">could not be read: ${esc(this.failed)}</span></button>`;
-    if (!this.list) return `<div class="lstrip"><span class="spinner tiny"></span><b>Hot loops</b><span class="muted">reading…</span></div>`;
-    const blank = this.blank.length, wait = this.waiting().length - blank, done = this.answeredLoops().length;
-    const over = this.list.loops.filter((l) => l.reported?.over_limit).length;
-    const text = wait || done || blank ? [wait ? `<b class="warn-text">${wait} to confirm</b>` : "", blank ? `<b class="warn-text">${blank} part${blank === 1 ? "" : "s"} with no known loop</b>` : "", done ? `${done} answered` : "", over ? `${over} over limit` : ""].filter(Boolean).join(" · ") : "no switching stage recognised";
-    return `<button class="lstrip" data-loops title="Confirm, correct or draw the path of each switching stage"><span class="dot ${wait || blank ? "warn" : "idle"}"></span><b>Hot loops</b><span class="ltext">${text}</span><span class="go">Open <kbd>l</kbd></span></button>`;
+  /** What the tab counts. */
+  get counted(): { wait: number; blank: number; failed: string } {
+    const blank = this.blank.length;
+    return { wait: this.waiting().length - blank, blank, failed: this.failed };
   }
 
   // ---- opening and moving about ---------------------------------------------------------------
@@ -187,6 +237,7 @@ export class LoopScreen implements Overlay {
   /** Open the screen, at this loop or at the first that needs you. */
   open(id?: string, move?: LoopMove) {
     this.active = true;
+    void this.askCopper();
     this.el.hidden = false;
     this.host.view.overlay = this;
     document.querySelector(".viewport")?.classList.add("looping");
@@ -240,6 +291,28 @@ export class LoopScreen implements Overlay {
   /** Where the parts are that may take the picked step's place. */
   private offered = (): XY[] => this.options().flatMap((o) => (this.parts?.byRef.get(o.ref) ?? []).filter((p) => o.pin == null || p.pin === o.pin).map((p) => p.at));
 
+  /** Whatever is on its way belongs to a path or a board from before. */
+  private forgetCopper() {
+    ++this.copperAsk;
+    this.copper = null;
+  }
+
+  /** The lengths are measured in the background: asked again until all are there, while the screen is open. */
+  private async askCopper() {
+    if (!this.active || !this.list || (this.copper && this.copper.state !== "working")) return;
+    const ask = ++this.copperAsk;
+    while (this.active && ask === this.copperAsk) {
+      const r = await loopApi.copper().catch(() => null); // extra information only: nothing is said if it fails
+      if (ask !== this.copperAsk || !r) return;
+      const right = r.sha1 === this.list?.sha1; // else the board was saved meanwhile
+      this.copper = right ? r : null;
+      this.render();
+      this.host.view.draw();
+      if (right && r.state !== "working") return;
+      await new Promise((ok) => setTimeout(ok, right ? 1000 : 3000));
+    }
+  }
+
   private async loadDetail(id: string) {
     if (this.details.has(id)) return;
     const seq = this.seq;
@@ -247,6 +320,11 @@ export class LoopScreen implements Overlay {
       const d = await loopApi.detail(id);
       if (seq !== this.seq && this.details.has(id)) return;
       this.details.set(id, d);
+      if (d.step !== undefined) {
+        this.steps.set(id, d.step);
+        if (!this.active) this.host.onChange();
+      }
+      else void loopApi.step(id).then((r) => { if (this.details.get(id) === d) this.steps.set(id, r.step ?? null), this.render(), this.active || this.host.onChange(); }, () => { if (this.details.get(id) === d) this.steps.set(id, null), this.render(); });
       if (this.sel !== id || !this.active) return;
       if (d.larger && performance.now() - this.shownAt < 1500 && !this.trying && this.picked == null) this.frame();
       this.render();
@@ -264,6 +342,8 @@ export class LoopScreen implements Overlay {
     this.error = "";
     this.render(true);
     const order = this.waiting(), was = this.find(id);
+    // the answer opens the way to its next step: stay for it
+    const next = was && this.stepOf(was), stay = /^(confirm|correct)$/.test(action) && !!next?.confirm_first && next.kind !== "none";
     const target = this.unknown(id) ? (action === "leave" ? id.slice(1) : "") : id === NEW ? "" : id;
     try {
       const r = await loopApi.decide({ action, id: target, steps: o.steps ?? [], return_net: o.ret ?? "" });
@@ -274,7 +354,7 @@ export class LoopScreen implements Overlay {
       this.busy = this.saving = false;
       const left = this.waiting();
       const after = order.slice(order.indexOf(id) + 1).find((x) => left.includes(x)) ?? left[0] ?? null;
-      this.show(action === "forget" ? (this.find(r.id)?.id ?? after) : after);
+      this.show(stay && this.find(r.id) ? r.id : action === "forget" ? (this.find(r.id)?.id ?? after) : after);
       if (!after && action !== "forget") this.host.toast(`Nothing here is waiting for you.${this.answeredLoops().length ? " Your answers are about the paths; the numbers still say which loops are large." : ""}`);
       if (action !== "leave") this.host.answered();
       this.host.onChange();
@@ -641,6 +721,12 @@ export class LoopScreen implements Overlay {
 
   // ---- the board --------------------------------------------------------------------------------
 
+  /** The way along the copper of the loop that is open, where the server says to tell it. */
+  private copperWay(): XY[][] {
+    const c = this.loop && !this.draft && !this.trying ? this.copper?.loops[this.loop.id] : undefined;
+    return c?.show ? c.legs.flatMap((g) => g.way.map((r) => r.points)) : [];
+  }
+
   private scene(): Scene | null {
     const l = this.loop, d = this.draft, p = this.parts;
     if (!p || !this.sel) return null;
@@ -648,6 +734,8 @@ export class LoopScreen implements Overlay {
     const steps = d ? d.steps : t ? this.pathNow() : (l?.steps ?? []);
     const opts = d?.open ? [] : this.options();
     const step = this.picked != null ? steps[this.picked] : null;
+    const next = l ? this.stepOf(l) : null, need = next?.need, offer = need && !next!.confirm_first ? this.host.capacitor(need).offer : null;
+    const path = l && offer ? withCapacitor(l, need!, offer.at, offer.angle, offer.half ?? 0.95) : null;
     return {
       steps,
       ret: l?.return_net ?? (this.groundOf(steps) || ""),
@@ -656,6 +744,7 @@ export class LoopScreen implements Overlay {
       gapRef: !d && !t && l?.missing && steps.length ? (l.nearest?.ref ?? null) : null,
       gapText: l?.nearest ? `gap: ${n1(l.nearest.mm)} mm` : "",
       larger: !d && !t && this.picked == null ? (this.detail?.larger?.steps ?? []) : [],
+      copper: this.copperWay(),
       largerText: l?.larger_cap ? `${l.larger_cap.ref} ${l.larger_cap.value}, loop ${n1(l.larger_cap.length)} mm` : "",
       picked: this.picked,
       options: opts.map((o, i) => ({
@@ -670,6 +759,7 @@ export class LoopScreen implements Overlay {
       moving: t?.part ?? (d ? null : (this.unknown(this.sel)?.ref ?? null)),
       overlaps: new Set(t?.moves.size ? t.result?.overlaps : []),
       before: t?.moves.size && l ? l.steps : d && !d.open && l ? l.steps : [],
+      place: l && offer && path && !d && !t ? { box: capBox(offer.at, offer.angle, offer.half ?? 0.95), path, text: `new capacitor${offer.loop?.after.whole != null ? `, loop ${n1(offer.loop.after.whole)} mm` : ""}` } : null,
     };
   }
 
@@ -799,7 +889,7 @@ export class LoopScreen implements Overlay {
     else if (!d?.open && (k === "ArrowDown" || k === "j")) go(1);
     else if (!d?.open && (k === "ArrowUp" || k === "k")) go(-1);
     else if (k === "f") this.frame();
-    else used = k.length === 1; // no other single key means something else here
+    else used = k.length === 1 && k !== "?"; // "?" lists the keys; no other single key means something else here
     if (!used) return;
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -857,7 +947,7 @@ export class LoopScreen implements Overlay {
         if (m && this.loop) (this.trying = { moves: new Map(m.moves.map((x) => [x.ref, { ...x }])), part: m.moves[0]?.ref ?? null, result: null }), this.ask(), this.render();
       },
       suggested: () => {
-        const m = this.finding(this.loop!)?.extra?.move as LoopMove | undefined;
+        const m = moveOf(this.stepOf(this.loop!)) ?? (this.finding(this.loop!)?.extra?.move as LoopMove | undefined);
         if (m) (this.trying = { moves: new Map([[m.ref, { ref: m.ref, dx: m.dx, dy: m.dy, turn: m.turn ?? 0 }]]), part: m.ref, result: null }), this.unpick(), this.ask(), this.render();
       },
     };
@@ -890,22 +980,23 @@ export class LoopScreen implements Overlay {
 
   /** The finding this loop is reported in, if there is one. */
   private finding(l: Loop): Finding | null {
-    return this.host.analysis()?.findings.find((f) => f.check === "hot_loop" && f.extra?.loop_id === l.id) ?? null;
+    return this.host.analysis()?.findings.find((f) => f.check === "hot_loop" && (f.extra?.loop_id === l.id || (f.extra?.step_loops as string[] | undefined)?.includes(l.id))) ?? null;
   }
 
   render(anyway = false) {
     const { el, host } = this;
     if (!this.active) return;
     host.view.draw();
+    document.querySelector(".viewport")?.classList.toggle("alongcopper", this.copperWay().length > 0);
     if (inUse(el, () => this.render(), anyway)) return;
     const { esc } = host, li = this.list;
-    if (!li) return void setHtml(el, `<div class="setup-top"><button class="linkbtn" data-l="leave">‹ Findings</button></div>${this.failed ? `<p class="error-text">The loops could not be read: ${esc(this.failed)} <button class="linkbtn" data-l="again">Try again</button></p>` : `<p class="muted"><span class="spinner tiny"></span> Reading the loops…</p>`}`);
+    if (!li) return void setHtml(el, `${this.failed ? `<p class="error-text">The loops could not be read: ${esc(this.failed)} <button class="linkbtn" data-l="again">Try again</button></p>` : `<p class="muted"><span class="spinner tiny"></span> Reading the loops…</p>`}`);
     const blank = this.blank, wait = this.waiting().filter((id) => !blank.includes(id)), done = this.answeredLoops();
     const running = host.reranking();
     const fresh = this.sel === NEW ? this.newRow() : "";
     const left = li.not_known.filter((x) => x.left);
-    const html = `<div class="setup-top"><button class="linkbtn" data-l="leave">‹ Findings</button><span class="muted small" role="status">${running === "running" ? `<span class="spinner tiny"></span> Findings are catching up with your answers…` : running ? `<span class="error-text">Findings could not be worked out again: ${esc(running)}</span>` : ""}</span></div>
-      <div class="lhead"><h3>Hot loops</h3><span class="muted">${wait.length ? `${wait.length} to confirm` : "none to confirm"}${blank.length ? ` · ${blank.length} not known` : ""}${done.length ? ` · ${done.length} answered` : ""}</span></div>
+    const html = `<div class="muted small" role="status">${running === "running" ? `<span class="spinner tiny"></span> Findings are catching up with your answers…` : running ? `<span class="error-text">Findings could not be worked out again: ${esc(running)}</span>` : ""}</div>
+      <div class="lhead"><h3>Hot loops</h3><span class="muted">${wait.length ? `${wait.length} ${wait.length === 1 ? "loop" : "loops"} to confirm` : "none to confirm"}${blank.length ? ` · ${blank.length} not known` : ""}${done.length ? ` · ${done.length} answered` : ""}</span></div>
       <p class="small muted lmeaning">Confirming says the path is right. It says nothing about whether the loop is small enough.</p>
       ${blank.length ? `<div class="lcover"><b>${blank.length} switching part${blank.length === 1 ? " has" : "s have"} no known loop:</b> ${blank.slice(0, 8).map((id) => `<button class="linkbtn" data-l="row" data-v="${esc(id)}">${esc(id.slice(1))}</button>`).join(" ")}${blank.length > 8 ? ` and ${blank.length - 8} more` : ""}. The loops below do not cover the whole board.</div>` : left.length ? `<div class="lcover quiet">You set ${left.length} switching part${left.length === 1 ? "" : "s"} aside as having no loop.</div>` : ""}
       ${wait.length ? `<h4 class="lgroup">Needs you</h4><ol class="llist">${wait.map((id) => this.row(id)).join("")}</ol>` : ""}
@@ -967,8 +1058,9 @@ export class LoopScreen implements Overlay {
     const { esc } = this.host, d = this.draft, t = this.trying;
     if (d?.open) return `<div class="lbody">${this.drawing()}</div>`;
     const say = (cls: string, lead: string, xs: string[]) => (xs.length ? `<p class="${cls}"><b>${lead}</b> ${xs.map(esc).join("; ")}.</p>` : "");
+    const next = t || d ? null : this.stepOf(l);
     const f = this.finding(l), move = f?.extra?.move as (LoopMove & { before?: number; after?: number; unit?: string }) | undefined;
-    const place = f ? this.host.analysis()!.findings.filter((x) => x.list === "main" && !x.merged_into && !x.decision).indexOf(f) + 1 : 0;
+    const place = f ? mainList(this.host.analysis()!).filter((x) => !x.decision).indexOf(f) + 1 : 0;
     const notes = this.list!.notes.filter((x) => x.loop === l.id);
     const mine = !asks(l) || l.user_state !== "proposed";
     const confirmText = d ? "Save this path" : l.state === "needs_look" ? "Confirm as it is now" : l.missing ? "Confirm: none is nearer" : "Confirm this path";
@@ -990,10 +1082,11 @@ export class LoopScreen implements Overlay {
       ${d?.error ? `<p class="lbad" role="alert">${esc(d.error)}</p>` : ""}
       ${buttons}
       ${this.error ? `<p class="lbad" role="alert">${esc(this.error)}</p>` : ""}
+      ${next ? stepBox(this.host, next, l, this.parts, "screen") : !t && !d && this.stepComing(l) ? `<p class="small muted" role="status">Working out the next step…</p>` : ""}
       ${t ? this.tryBox() : this.path(d?.steps ?? l.steps, d ? this.returnOf(d.steps) : l.return_net)}
       ${this.table(l)}
       ${t ? "" : `<div class="lact sub"><button class="btn sm" data-l="draw">Draw it myself <kbd>d</kbd></button><button class="btn sm" data-l="try" ${l.may_move && !d ? "" : "disabled"} title="${l.may_move ? "Move or turn a part in the picture and see the numbers. The board is not changed" : "Its circuits may be isolated from each other, or there is nothing to move"}">Try a move <kbd>m</kbd></button><button class="btn sm" data-l="reject">Not a hot loop <kbd>x</kbd></button></div>`}
-      ${move && !t ? `<p class="small">Suggested: <b>${esc(move.ref)}</b>${move.before != null ? `, ${n1(move.before)} → ${n1(move.after)} ${esc(move.unit ?? "")}` : ""}. <button class="linkbtn" data-l="suggested">See it on the board</button></p>` : ""}
+      ${move && !t && !next && !d ? `<p class="small">Suggested: <b>${esc(move.ref)}</b>${move.before != null ? `, ${n1(move.before)} → ${n1(move.after)} ${esc(move.unit ?? "")}` : ""}. <button class="linkbtn" data-l="suggested">See it on the board</button></p>` : ""}
       ${notes.length ? `<ul class="lnotes small">${notes.map((x) => `<li><span>${esc(x.text)}</span> <button class="linkbtn" data-l="retry" data-v="${x.id}">show</button><button class="linkbtn" data-l="unnote" data-v="${x.id}">remove</button></li>`).join("")}</ul>` : ""}
       ${d ? "" : `<p class="small muted">${esc(l.reason.charAt(0).toUpperCase() + l.reason.slice(1))}.${l.tool_reads.length ? ` The tool would read it as ${l.tool_reads.map(esc).join(" – ")}.` : ""}${l.notes.length ? ` ${l.notes.map(esc).join(". ")}.` : ""}${f ? ` <button class="linkbtn" data-l="finding" data-v="${f.id}">${place ? `#${place} in the findings` : "See the finding"}</button>` : ""}</p>`}
     </div>`;
@@ -1038,13 +1131,21 @@ export class LoopScreen implements Overlay {
     const extra = t ? "trying" : d ? "changed" : big ? `with ${big.ref}` : "";
     const row = (name: string, now: string, then = "", id = "") => `<tr><th>${name}</th><td ${extra ? "" : 'colspan="2"'}>${now}</td>${extra ? `<td class="then" ${id ? `id="${id}"` : ""}>${then}</td>` : ""}</tr>`;
     const area = (x: LoopMeasure) => `${n1(x.area)} mm²${x.area_of === "hull" ? ` ${HULL}` : ""}`;
+    const wide = (name: string, text: string) => `<tr><th>${name}</th><td class="wide" colspan="2">${text}</td></tr>`;
+    const c = d || t ? undefined : this.copper?.loops[l.id];
+    const along = c?.show && c.length != null
+      ? wide("Along the copper", `${n1(c.length)} mm${c.straight != null ? ` (straight ${n1(c.straight)})` : ""}${c.confirmed ? "" : ` <span class="muted">for the path as proposed</span>`}${c.notes.map((x) => `<div class="muted lcnote">${esc(x)}</div>`).join("")}`)
+      : c?.reason?.code === "plane"
+        ? wide("Along the copper", `<span class="muted" title="${esc(c.text)}">no number: ${esc((c.text || c.reason.text).split(", so ")[0].replace(/^T/, "t").replace(/\.$/, ""))}</span>`)
+        : !c && !d && !t && !l.missing && l.steps.length && /^(working|fills_stale)$/.test(this.copper?.state ?? "")
+          ? wide("Along the copper", `<span class="muted">${this.copper!.state === "working" ? "measuring…" : "not measured: the zones have to be filled again first"}</span>`) : "";
     const head = `<table class="lnum">
       ${extra ? `<tr><th></th><td class="muted">${d ? "before" : l.cap ? `with ${esc(l.cap)}` : "now"}</td><td class="then muted">${esc(extra)}</td></tr>` : ""}
       ${m.length != null ? row("Path length", `${n1(m.length)} mm`, d ? `${n1(roundLength(d.steps.map((s) => s.at)))} mm` : big ? `${n1(big.length)} mm` : "–", "tryLen") : ""}
+      ${along}
       ${m.area != null ? row("Area", area(m), other?.area != null ? area(other) : big && this.detail ? "not measured: no path" : "–", "tryArea") : ""}
       ${m.cap_mm != null ? row("Supply pin to capacitor", `${n1(m.cap_mm)} mm`, big ? `${n1(big.mm)} mm` : other?.cap_mm != null ? `${n1(other.cap_mm)} mm` : "–", "tryCap") : ""}`;
     if (t || !about) return `${head}</table>`; // the rest is not known while parts are being moved
-    const wide = (name: string, text: string) => `<tr><th>${name}</th><td class="wide" colspan="2">${text}</td></tr>`;
     const w = about.measured, rep = about.reported;
     const plane = !w.plane ? "none found" : w.plane_filled === false ? `${esc(shortNet(w.plane_net ?? ""))} on ${esc(w.plane)}, not filled yet` : `${esc(shortNet(w.plane_net ?? ""))} on ${esc(w.plane)}, under ${Math.round((w.plane_share ?? 0) * 100)} % of it`;
     const vias = Object.entries(w.return?.vias ?? {});

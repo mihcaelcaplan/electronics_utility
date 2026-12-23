@@ -8,6 +8,9 @@ def _no_kicad(monkeypatch):
     from emc_advisor import kicad_bridge
 
     monkeypatch.setattr(kicad_bridge, "reload_hook", lambda board_path: None)
+    monkeypatch.setattr(kicad_bridge, "sockets", lambda: [])
+    monkeypatch.setattr(kicad_bridge, "_activate", lambda pid, every=False: False)
+    monkeypatch.setattr(kicad_bridge, "bring_to_front", lambda: False)
 
 
 @pytest.fixture(autouse=True)

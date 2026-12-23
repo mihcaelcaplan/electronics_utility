@@ -532,8 +532,60 @@ def rings(ctx, net: str):
 def keep_out(ctx, net: str):
     """Where no automatic fix adds copper of ``net``: near another circuit, or in the clearance of a high-voltage net."""
     if net not in (made := ctx.__dict__.setdefault("_keep_out", {})):
-        made[net] = unary_union([wall(ctx, net, KEEP_MM), rings(ctx, net)])
+        made[net] = unary_union([wall(ctx, net, KEEP_MM), rings(ctx, net), _other_side(ctx, net)])
     return made[net]
+
+
+# a ground called so belongs to one side of an isolation, also where no known isolating part was recognised
+_SIDE = re.compile(r"(?:^|[^A-Za-z0-9])(?:SEC|SECONDARY|PRI|PRIMARY|ISO|ISOLATED)(?:$|[^A-Za-z])", re.I)
+
+
+def _other_side(ctx, net: str):
+    """KEEP_MM around the copper of the other side, where only the name of a ground tells that there is one (GND_SEC): the nets
+    behind a single part, such as a supply module, that no other part joins to this side. When unsure, withhold."""
+    named = sorted(n for n in ctx.ground_nets if _SIDE.search(ctx.name(n)))
+    if ctx.isolation.status != "none" or not named:
+        return Polygon()
+    if (sides := ctx.__dict__.get("_named_sides")) is None:
+        sides = ctx.__dict__["_named_sides"] = _named_sides(ctx, named)
+    away = set().union(*[far for far in sides if net not in far]) if sides else set()
+    return unary_union([g for gs in _copper(ctx, away).values() for g, _ in gs]).buffer(KEEP_MM, quad_segs=8) if away else Polygon()
+
+
+def _named_sides(ctx, named: list[str]) -> list[set[str]]:
+    """The groups of nets that hang on each of these grounds through one part only."""
+    links = []
+    for fp in ctx.board.footprints:
+        nets = sorted({p.net for p in fp.pads if p.net in ctx.roles})
+        if len(nets) > 1 and not is_connector(fp) and part_kind(fp) != "C":
+            links.append((fp, nets))
+    out: list[set[str]] = []
+    for ground in named:
+        for one, nets in links:
+            if ground not in nets or len(nets) < 3:
+                continue
+            seen, todo = {ground}, [ground]
+            by_net = defaultdict(list)
+            for fp, ns in links:
+                if fp is not one:
+                    for n in ns:
+                        by_net[n].append(ns)
+            while todo:
+                for ns in by_net[todo.pop()]:
+                    todo += [n for n in ns if n not in seen]
+                    seen.update(ns)
+            # one net alone is a pin of that part; a side of its own has a supply and its return
+            far = {n for n in nets if n not in seen}
+            grown = set(far)
+            todo = list(far)
+            while todo:
+                for ns in by_net[todo.pop()]:
+                    todo += [n for n in ns if n not in grown]
+                    grown.update(ns)
+            other = [n for n in far if ctx.role(n) in ("power", "ground") or len(by_net[n]) > 1]
+            if len(other) > 1:
+                out.append(grown)
+    return out
 
 
 def into_gap(ctx, net: str, new, old) -> bool:

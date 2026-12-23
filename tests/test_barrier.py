@@ -313,3 +313,25 @@ def test_each_separating_part_is_given_its_own_kind(tmp_path):
     f, (k,) = found(ctx), ctx.isolation.known
     assert dict(zip(k["parts"], k["kinds"])) == {"T1": "transformer", "U2": "optocoupler"}
     assert "T1 (transformer)" in f.explanation and "U2 (optocoupler)" in f.explanation
+
+
+# ---- when only the wiring or a name tells --------------------------------------------------
+
+
+def test_a_chip_pin_with_only_a_capacitor_still_raises_the_question(tmp_path):
+    """The wiring cannot tell the filtered pin of a level shifter from the far side of an isolated part: when unsure, ask and withhold."""
+    items = [part("U1", (20, 20), (0, 0, "+5V", "VCC"), (0, 1, "GND", "GND"), (0, 2, "VSS", "VSS"), (0, 3, "OUT", "OUT")),
+             part("U2", (40, 20), (0, 0, "+5V", "VCC"), (0, 1, "GND", "GND"), (0, 2, "OUT", "IN")), cap("C1", (25, 20), "VSS", "GND")]
+    assert context(make(tmp_path, C4, {}, items)).isolation.status == "possible"
+
+
+def test_a_ground_named_for_its_side_keeps_away_from_the_other(tmp_path):
+    module = lambda gnd: [part("U4", (30, 20), (-8, 0, "PD_POS", "VIN+"), (-8, 2, "PD_NEG", "VIN-"), (8, 0, "+12V", "OUT"), (8, 2, gnd, "GND"), value="M12"),  # noqa: E731
+                          part("D2", (10, 20), (0, 0, "PD_POS", "K"), (0, 2, "PD_NEG", "A"), lib="Diode_SMD:D_SMA"),
+                          part("D3", (10, 28), (0, 0, "PD_POS", "K"), (0, 1, "PAIR_12", "A"), (0, 2, "PD_NEG", "A"), lib="Diode_SMD:D_Bridge"),
+                          part("U5", (50, 20), (0, 0, "+12V", "VIN"), (0, 2, gnd, "GND"), (0, 4, "OUT", "OUT"))]
+    ctx = context(make(tmp_path, C4, {}, module("GND_SEC")))
+    assert ctx.isolation.status == "none"  # the wiring alone does not tell
+    keep = barrier.keep_out(ctx, "GND_SEC")
+    assert keep.contains(Point(22, 21)) and keep.contains(Point(29, 21)) and not keep.intersects(Point(31, 21)) and not keep.intersects(Point(50, 22))
+    assert barrier.keep_out(context(make(tmp_path, C4, {}, module("GND"), name="plain")), "GND").is_empty

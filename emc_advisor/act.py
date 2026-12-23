@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 from . import kicad_bridge
 from .analysis import file_fingerprint
-from .items import Reader, edits, lines
+from .fab_export import not_saved
 
 MAX_LINES = 12
 
@@ -22,11 +22,9 @@ class ReloadReq(BaseModel):
 def unsaved(path, live: str) -> list[str] | None:
     """What KiCad has and the file has not, an item a line; None if it cannot be told."""
     try:
-        r, pro = Reader(), path.with_suffix(".kicad_pro")
-        project = pro.read_bytes() if pro.exists() else None
-        es, _ = edits(r.read(path.read_bytes(), project), r.read(live.encode(), project))
-        return [t for t, _ in lines(es)]
-    except Exception:  # an unknown format, a file cut short: then it is said that it is not known
+        pro = path.with_suffix(".kicad_pro")
+        return not_saved(path.read_bytes(), live.encode(), pro.read_bytes() if pro.exists() else None)
+    except OSError:
         return None
 
 

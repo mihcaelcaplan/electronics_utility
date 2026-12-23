@@ -335,8 +335,8 @@ def test_a_net_that_is_all_pour_has_no_branches(tmp_path):
 def test_which_resistor_is_a_filter(tmp_path, value, other, is_filter):
     j = part("J1", (10, 20), (0, 0, "/TIP", "T"), (0, 2, "GND", "S"), value="AudioJack", lib="Connector_Audio:Jack_3.5mm")
     r = result(make(tmp_path, C4, SOLID, [j, part("R1", (40, 20), (0, 0, "/TIP"), (1, 0, other), value=value, lib="x:R_0402")]), Setup(roles={"/TIP": "analog"}))
-    f, = of(r, "connector")
-    assert ("series resistor" in f["title"]) is is_filter and ("Move R1" in f["fix"]) is is_filter
+    fs = of(r, "connector")  # a filter far away is not reported, a line without one is
+    assert (not fs) is is_filter and all("no filter" in f["title"] for f in fs)
 
 
 def test_a_class_d_output_is_not_told_to_avoid_a_filter(tmp_path):

@@ -8,7 +8,7 @@ type Tool = BoardView["tool"];
 
 const TOOLS: { tool: Tool; label: string; key: string; title: string }[] = [
   { tool: "view", label: "View", key: "Esc", title: "Pan and zoom; tools off" },
-  { tool: "move", label: "Move", key: "m", title: "Drag a trace sideways, or pull a plane edge back" },
+  { tool: "move", label: "Nudge trace", key: "m", title: "Drag a trace sideways, or pull a plane edge back" },
 ];
 
 export interface MovesHost {
@@ -372,7 +372,7 @@ export class Moves {
   private key(e: KeyboardEvent) {
     if (shortcutsOff(e)) return;
     // the setup review and the batch screen have their own keys
-    if (!document.getElementById("setupView")!.hidden || !document.getElementById("batchView")!.hidden || !document.getElementById("loopView")!.hidden) return;
+    if (!document.getElementById("setupView")!.hidden || !document.getElementById("loopView")!.hidden) return;
     const undoKey = e.key === "u" || ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "z");
     if (undoKey && this.moves.length && !this.busy) {
       e.preventDefault();
@@ -432,7 +432,7 @@ export class Moves {
     const last = this.moves[n - 1];
     const drcTag = (m: MoveOut) => ruleTags(m.rules, this.host.fabName());
     const toolName = TOOLS.find((t) => t.tool === this.tool)!.label;
-    this.el.hidden = (this.tool === "view" && !this.moves.length && !this.busy) || !document.getElementById("batchView")!.hidden;
+    this.el.hidden = this.tool === "view" && !this.busy; // the tab Changes lists the moves
     if (inUse(this.el, () => this.render())) return;
     const html = `<div class="mv-head"><b>${this.tool === "view" ? "Moves" : toolName}</b>
         <span class="muted small">${n ? `${n} ${n === 1 ? "move" : "moves"} in the batch${checking ? ` · ${checking} checking` : ""}${lost ? ` · ${lost} could not be checked` : ""}${failed ? ` · <b class="warn-text">${failed} breaking a rule</b>` : ""}` : ""}</span></div>

@@ -16,6 +16,7 @@ import uuid
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
+from typing import Literal
 from urllib.parse import unquote
 
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -27,7 +28,7 @@ from shapely.ops import unary_union
 
 import subprocess
 
-from . import kicad_bridge, kicad_run, loops, questions
+from . import caps_desk, fab_export, kicad_bridge, kicad_run, loops, questions, stitch_caps
 from .asking import LOOP_NOTE, Asking
 from .analysis import analyse, batch_summary, file_fingerprint, resolve_board_path
 from .board import UnsupportedBoardFormat
@@ -36,12 +37,13 @@ from .compare import Baseline, History, backups, commits
 from .drc import apply_moves_text, DrcUnavailable, fab_on_board, kicad_cli, rules_key, slow_rules, verify, verify_moves, warning_line
 from .fab_rules import LAST_GATE, FabCheckUnavailable, board_summary, get_build, list_builds
 from .feed import Feed, add_routes
+from .findings import list_summary
 from .fixes import NewTrack, NewVia, Placer, ZoneEdit, design_rules
 from .roles import FAST_ROLES
 from .moves import Move, Mover, compose, dependents, merged_zone_edits, touches
 from .pace import Pace, Superseded
 from .planes import MIN_PIECE_MM2, WEAK_TIES, PlanePieces
-from .project import apply_patch, decide, load_setup, save_setup
+from .project import apply_patch, decide, load_setup, save_guides, save_setup
 from .writer import (
     WriteRefused,
     apply_zone_edits,
@@ -55,6 +57,8 @@ from .writer import (
     remove_items,
     restore_zones,
     write_copy,
+    guide_lines,
+    without_lines,
 )
 
 WEB_DIST = Path(__file__).resolve().parent.parent / "web" / "dist"
@@ -280,7 +284,7 @@ class State:
         self.moves: dict[str, Move] = {}  # proposed / approved moves for this board revision
         self._mover: tuple[str, Mover] | None = None
         self._pieces: tuple[tuple, PlanePieces] | None = None  # for (file version, net roles)
-        self.guides: list[str] = []  # uuids of reroute guide lines drawn in KiCad
+        self._guides: tuple | None = None  # (what was looked at, our guide lines in the saved board)
         self.view_before: list[int] | None = None  # KiCad's visible layers before the first hand-off
         self._move_n = 0
         self._moves_gen = 0
@@ -299,6 +303,25 @@ class State:
         self.pace = Pace()  # lets a full run stop for a newer save
         self.feed = Feed()  # what an agent is told about the changes, and what it points at
         self.asking = Asking(self._questions_ready)  # the few open questions
+
+    @property
+    def guides(self) -> list[str]:
+        """The ids of the reroute guide lines that were drawn in KiCad for this board; kept beside it, so a restart does not forget them."""
+        return load_setup(self.path).guides if self.path else []
+
+    @guides.setter
+    def guides(self, ids: list[str]) -> None:
+        save_guides(self.path, list(ids))
+
+    def saved_guides(self) -> list[str]:
+        """Those of them that are in the saved board, as they were drawn. One that has been put on another layer counts as the user's."""
+        if self.path is None or not (ids := self.guides):
+            return []
+        st = self.path.stat()
+        key = str(self.path), st.st_mtime_ns, st.st_size, tuple(ids)
+        if self._guides is None or self._guides[0] != key:
+            self._guides = key, guide_lines(self.path.read_text(), ids)
+        return self._guides[1]
 
     @staticmethod
     def _build_mover(board, path: Path) -> Mover:
@@ -723,6 +746,7 @@ class State:
         for f in result["findings"]:
             self._rules_passed(f, offered)
         result["batch"] = batch_summary(setup, result["findings"])
+        result["lists"] = list_summary(result["findings"], result["coverage"]["checks"])  # an entry goes on without its waived part
 
     def patch_decisions(self, setup) -> None:
         """Reflect decisions in the current result without a full re-analysis."""
@@ -740,7 +764,7 @@ state = State()
 
 # reads, and calls that only act on KiCad: fine while a batch is being written
 DURING_WRITE = ("/api/loops/detail", "/api/loops/validate", "/api/loops/try", "/api/moves/pick", "/api/moves/preview", "/api/moves/dropped/seen", "/api/fix/via/try", "/api/kicad/select", "/api/kicad/view/restore",
-                "/api/feed/local", "/api/pointer", "/api/view", "/api/view/shown", "/api/check/cancel")
+                "/api/feed/local", "/api/pointer", "/api/view", "/api/view/shown", "/api/check/cancel", "/api/caps/cancel")
 ANY_BOARD = ("/api/open", "/api/status", "/api/projects")
 
 
@@ -846,7 +870,7 @@ class DecideReq(BaseModel):
     action: str  # accept | unaccept | skip | unskip | waive | unwaive | choose
     reason: str = ""
     variant: int | None = None  # for fixes with variants (switch-node trim)
-    ids: list[str] = []  # skip, waive and their undoing: the other findings of the same fault, decided with it
+    ids: list[str] = []  # the others decided with it: of the same fault (skip, waive and their undoing), or the parts of one connector's entry
 
 
 class ApplyReq(BaseModel):
@@ -865,6 +889,7 @@ class OpenInKicadReq(BaseModel):
 class SelectReq(BaseModel):
     uuids: list[str]
     zoom: bool = True
+    front: bool = False  # and the board editor to the front: only straight from the user's click
 
 
 def _require() -> tuple[Path, dict]:
@@ -891,6 +916,7 @@ def reanalyse():
     """Read the saved file again. While KiCad is writing it, it can be cut short or missing for a
     moment: that is retried for a few seconds before it counts as a failure."""
     path, _ = _require()
+    desk.hold(path)
     with state.work:
         _still(path)
         for wait in (0.4, 0.8, 1.6, 0):
@@ -1063,20 +1089,21 @@ def decide_on(req: DecideReq):
             ids = {x["id"] for x in whole}
             setup.accepted = [x for x in setup.accepted if x not in ids]
     else:
-        if req.action == "accept" and not f.get("preview"):
-            raise HTTPException(409, "this finding has no fix to accept")
-        if req.action == "accept" and f["preview"]["drc"] == "unavailable":
-            raise HTTPException(409, f"this fix could not be checked, so it cannot go into the batch: {f['preview']['rules']['reason']}")
+        if req.action == "accept":  # all of them or none
+            if any(not x.get("preview") for x in whole):
+                raise HTTPException(409, "this finding has no fix to accept")
+            if lost := next((x for x in whole if x["preview"]["drc"] == "unavailable"), None):
+                raise HTTPException(409, f"this fix could not be checked, so it cannot go into the batch: {lost['preview']['rules']['reason']}")
         variants = (f.get("preview") or {}).get("variants") or []
         if req.variant is not None and not 0 <= req.variant < len(variants):
             raise HTTPException(422, "no such variant")
         try:
-            for x in whole if req.action in ("waive", "unwaive") else [f]:
-                decide(setup, x, req.action, req.reason, req.variant)
+            for x in whole if req.action != "choose" else [f]:
+                decide(setup, x, req.action, req.reason, req.variant if x is f else None)
         except ValueError as e:
             raise HTTPException(422, str(e))
         if req.action != "choose":
-            state.skipped -= {x["id"] for x in whole} if req.action in ("waive", "unwaive") else {req.id}
+            state.skipped -= {x["id"] for x in whole}
         if req.variant is not None:
             with state.lock:
                 p = f["preview"]
@@ -1110,6 +1137,7 @@ class LoopTryReq(BaseModel):
     whole: bool = True
     moves: list[dict] = []  # [{"ref", "dx", "dy", "turn"}]
     swap: list[str] = []  # [part in the loop, part to take its place]
+    step: bool = False  # for the detail: only the next step
 
 
 class LoopNoteReq(BaseModel):
@@ -1222,8 +1250,11 @@ def loop_pins():
 
 @app.post("/api/loops/detail")
 def loop_detail(req: LoopTryReq):
-    """What could take each step's place, and the path through the larger capacitor if there is one."""
+    """What could take each step's place, and the path through the larger capacitor if there is one. "step" is there if it is
+    known already; else ask again with ``step``: it can take 0.3 s, and the loop is drawn without it."""
     with _loop_ctx() as (path, ctx):
+        if req.step:
+            return JSONResponse({"step": loops.next_step(ctx, req.id)})
         loop = next((x for x in _loop_list(path)["loops"] if x["id"] == req.id), None)
         if loop is None:
             raise HTTPException(404, "that loop is not on the board as it is now")
@@ -1233,7 +1264,8 @@ def loop_detail(req: LoopTryReq):
                 larger = _measured(ctx, req.id, loops.swapped(ctx, req.id, loop["cap"], big["ref"]), loop["return_net"])
             except ValueError:
                 pass  # its numbers stay in the list; there is only no second path to draw
-        return JSONResponse({"alternatives": loops.alternatives(ctx, req.id), "larger": larger})
+        known = "_next" in loops.get_loop(ctx, req.id).__dict__
+        return JSONResponse({"alternatives": loops.alternatives(ctx, req.id), "larger": larger, **({"step": loops.next_step(ctx, req.id)} if known else {})})
 
 
 @app.post("/api/loops/validate")
@@ -1492,7 +1524,7 @@ def _kicad_hook(path: Path):
     return hook
 
 
-def _write_in_place(path: Path, text: str, hook, base_sha: str | None = None) -> None:
+def _write_in_place(path: Path, text: str, hook, base_sha: str | None = None, reopen: bool = True) -> None:
     """Write the board; if KiCad has it open, make KiCad reload it. If the reload fails, undo the write
     so KiCad never holds an older copy that it could save over the new one.
 
@@ -1505,7 +1537,8 @@ def _write_in_place(path: Path, text: str, hook, base_sha: str | None = None) ->
         except Exception as e:
             raise HTTPException(409, f"KiCad did not save {path.name} ({e}); nothing was written")
     if base_sha is not None and file_fingerprint(path)["sha1"] != base_sha:
-        state.open(path)
+        if reopen:
+            state.open(path)
         raise HTTPException(409, f"{path.name} changed while the batch was being checked (edits saved in KiCad?). "
                                  "Nothing was written; the board is being re-analysed, so check the batch and write again.")
     old = path.read_text()
@@ -1523,6 +1556,63 @@ def _write_in_place(path: Path, text: str, hook, base_sha: str | None = None) ->
         hook[0]()
     except Exception:
         pass
+
+
+# ---- stitching capacitors: caps_desk.py has the jobs, here is how they write ----------------------------
+
+
+@contextmanager
+def _caps_write(path: Path, what: str):
+    """A write that a job in the background has prepared: it waits for one that is running instead of failing."""
+    while True:
+        with state.lock:
+            if not state.writing:
+                state.writing = {"what": what, "step": "Writing", "since": time.time()}
+                break
+        time.sleep(0.1)
+    try:
+        with state.work:
+            if state.path != path:
+                raise stitch_caps.Refused(f"another window opened {state.path.name} in the meantime; nothing was written")
+            yield
+    finally:
+        state.writing = None
+
+
+def _caps_settle(path: Path) -> bool:
+    """KiCad saves the board if it has it open. True if that changed the file."""
+    before, hook = file_fingerprint(path)["sha1"], kicad_bridge.reload_hook(str(path))
+    if hook is None:
+        return False  # if it is open where it cannot be reached, writing it says so
+    try:
+        hook[0]()
+    except Exception as e:
+        raise stitch_caps.Refused(f"KiCad did not save {path.name} ({e}); nothing was written") from e
+    return file_fingerprint(path)["sha1"] != before
+
+
+def _caps_put(path: Path, text: str) -> None:
+    """Write the board as a batch is written. What KiCad saves on the way must not have changed it."""
+    before = file_fingerprint(path)["sha1"]
+    try:
+        _write_in_place(path, text, _kicad_hook(path), before, reopen=False)
+    except HTTPException as e:
+        if file_fingerprint(path)["sha1"] != before:
+            raise stitch_caps.SavedFirst("KiCad had unsaved changes on the board, so it saved them first. Nothing else was written") from e
+        raise stitch_caps.Refused(str(e.detail)) from e
+
+
+def _batch_copper() -> list[NewVia | NewTrack]:
+    """The vias and traces of the accepted fixes: a capacitor keeps clear of them. The other way round nothing is needed: a new
+    capacitor is on the board, so the fixes are planned again around it."""
+    path, res = _require()
+    accepted = set(load_setup(path).accepted)
+    vias, tracks, _ = _by_kind(_items([f["preview"] for f in res["findings"] if f["id"] in accepted and f.get("preview")]))
+    return [*vias, *tracks]
+
+
+desk = caps_desk.Desk(lambda: state, _caps_write, _caps_put, lambda: state.kicad_too_old(), _batch_copper, _caps_settle)
+caps_desk.add_routes(app, desk, _require, _current_or_409)
 
 
 @app.post("/api/batch/apply")
@@ -1711,6 +1801,8 @@ def _rollback(req: RollbackReq, step):
     setup = load_setup(path)
     rec = next((b for b in setup.batches if b.get("id") == req.batch_id), None)
     if rec is None:
+        if any(b.get("id") == req.batch_id for b in setup.stitch_caps.get("batches", ())):
+            raise HTTPException(409, "these are stitching capacitors: they are taken out of the board and the schematic together, in their own list")
         raise HTTPException(404, "no such batch")
     if rec["target"] != "board":
         raise HTTPException(409, f"that batch went to a copy ({rec.get('written_to')}); the board itself was never changed")
@@ -2139,6 +2231,8 @@ def status():
         **out,
         "kicad_has_it_open": (locked := lock_file(path) is not None),
         "kicad_can_reload": locked and kicad_bridge.reload_hook(str(path)) is not None,
+        "caps": desk.watch(path, stale),
+        "guides": _guides_view(),
         "stale": stale,
         "file_mtime": st.st_mtime,
     }
@@ -2175,7 +2269,11 @@ def kicad_status():
 def kicad_select(req: SelectReq):
     path, _ = _require()
     try:
-        return kicad_bridge.select(str(path), req.uuids, zoom=req.zoom)
+        since = time.monotonic()
+        out = kicad_bridge.select(str(path), req.uuids, zoom=req.zoom)
+        if req.front:  # nothing found: the answer is on the page, so the user stays there
+            out["front"] = _front_view(path, "board", kicad_bridge.raise_window(str(path), "board", since, kicad_bridge.CLICK_S)) if out["selected"] else None
+        return out
     except kicad_bridge.KiCadUnavailable as e:
         raise HTTPException(503, str(e))
 
@@ -2258,10 +2356,12 @@ def _kicad_handoff_impl(req: HandoffReq):
         raise HTTPException(503, str(e))
     except Exception as e:  # KiCad API errors
         raise HTTPException(409, f"KiCad did not take the hand-off ({e})")
-    state.guides = out["guide_ids"]
+    state.guides = [*state.saved_guides(), *out["guide_ids"]]  # what is in the file stays known until a save drops it
     if state.view_before is None and out.get("shown_before"):
         state.view_before = out["shown_before"]  # the first hand-off's view is what "restore" goes back to
     out = {k: v for k, v in out.items() if k not in ("guide_ids", "shown_before")}
+    if "front" in out:
+        out["front"] = _front_view(path, "board", out["front"])
     return {**out, "segments": len(plan["rip"]), "layer": plan["layer"], "net": plan["net"], "length": plan["length"],
             "ripped_up": req.rip_up}
 
@@ -2270,6 +2370,29 @@ def _kicad_handoff_impl(req: HandoffReq):
 def kicad_handoff(req: HandoffReq):
     with state.geo:
         return _kicad_handoff_impl(req)
+
+
+class FrontReq(BaseModel):
+    window: Literal["schematic", "board"] = "schematic"
+
+
+def _front_view(path: Path, window: str, got: dict) -> dict:
+    """What became of a window that was to come to the front. ``text`` is what is left for the user to do, "" if nothing is."""
+    sheet = window == "schematic"
+    name = path.with_suffix(".kicad_sch" if sheet else ".kicad_pcb").name
+    which = f"{'Schematic' if sheet else 'PCB'} Editor window of {name}"
+    text = "" if got["raised"] else f"KiCad is in front. If another of its windows covers the board, click the {which}." if got["app"] else f"Click the {which}."
+    return {"raised": got["raised"], "app": got["app"], "window": window, "text": text}
+
+
+@app.post("/api/kicad/front")
+def kicad_front(req: FrontReq):
+    """A KiCad window to the front: the schematic, so that a paste can follow or it can be closed, or the board. For the page to call straight from
+    the user's click; nothing in here calls it. That it did not work is no error: ``text`` then says which window to click."""
+    path, _ = _require()
+    if req.window == "schematic" and stitch_caps.schematic_state(stitch_caps.Schematic(path))["state"] != "open":  # the action would open a closed one
+        return {"raised": False, "app": False, "window": req.window, "text": f"Open {path.with_suffix('.kicad_sch').name} in KiCad."}
+    return _front_view(path, req.window, kicad_bridge.raise_window(str(path), req.window))
 
 
 class GuidesReq(BaseModel):
@@ -2288,24 +2411,44 @@ def kicad_view_restore():
     return out
 
 
+def _guides_view() -> dict | None:
+    """The lasting line about our guide lines in the saved board; None if there are none."""
+    if not (n := len(state.saved_guides())):
+        return None
+    return {"saved": n, "text": f"{n} reroute guide line{'s are' if n > 1 else ' is'} saved in the board, on User.Comments. Remove {'them' if n > 1 else 'it'} when the reroute is done.",
+            "label": f"Remove guide line{'s' if n > 1 else ''}", "path": "/api/kicad/guides/clear", "body": {"save": True}}
+
+
 @app.post("/api/kicad/guides/clear")
-def kicad_guides_clear(req: GuidesReq | None = None):
+def kicad_guides_clear(request: Request, req: GuidesReq | None = None):
+    """Only when the user asks. Only lines this tool drew, by id: in KiCad if it has the board open, else in the file."""
     path, _ = _require()
-    saved = False
+    ids, saved = state.guides, False
+    hook = kicad_bridge.reload_hook(str(path)) if req is not None and req.save else None
+    if req is not None and req.save and hook is None and state.saved_guides():
+        if lock_file(path) is not None:
+            raise HTTPException(409, f"KiCad has {path.name} open but cannot be reached, so nothing was removed. Close it there, or turn on its API, and try again")
+        with _write_job(request, "Removing guide lines"):
+            text, mine = path.read_text(), state.saved_guides()
+            make_restore_point(path)
+            _write_in_place(path, without_lines(text, mine), None, file_fingerprint(path)["sha1"])
+        state.guides = []
+        return {"removed": len(mine), "saved": True}
     try:
-        n = kicad_bridge.clear_guides(str(path), state.guides)
-        if n and req is not None and req.save:
-            hook = kicad_bridge.reload_hook(str(path))
-            if hook:
-                hook[0]()
-                saved = True
+        n = kicad_bridge.clear_guides(str(path), ids)
+        if hook and (n or state.saved_guides()):  # taken out by hand in KiCad and not saved yet: the save is what is missing
+            hook[0]()
+            saved = True
     except kicad_bridge.KiCadUnavailable as e:
         raise HTTPException(503, str(e))
-    state.guides = []
+    except Exception as e:  # the lines are out in KiCad; the file still has them
+        raise HTTPException(409, f"KiCad did not save the board ({e}). Save it there")
+    state.guides = state.saved_guides()
     return {"removed": n, "saved": saved}
 
 
 add_routes(app, lambda: state, _require, _loop_ctx, _loop_list, reanalyse)
+fab_export.add_routes(app, _require, lambda: (state.order, state.gate[0]))
 
 if WEB_DIST.exists():
     app.mount("/assets", StaticFiles(directory=WEB_DIST / "assets"), name="assets")

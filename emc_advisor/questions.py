@@ -176,13 +176,27 @@ class Run:
     @property
     def top(self) -> list[str]:
         """The faults of the main list. The fault's id, as another finding may come to stand for the same fault."""
-        return [f.group.get("id", f.id) for f in self.rows if not f.folded][:TOP]
+        return [row_id(f) for f in self.rows if not f.folded][:TOP]
 
     def about(self, f: Finding) -> tuple[set[str], set[str]]:
-        """(nets, parts) of a row, with those of the findings merged into it."""
-        ids = {m["id"] for m in f.group.get("members", [])} | {f.id}
+        """(nets, parts) of a row, with those of the findings merged into it and of its entry."""
+        ids = {f.id, *f.entry.get("parts", [])}
+        ids |= {m["id"] for x in self.findings if x.id in ids for m in x.group.get("members", [])}
         fs = [x for x in self.findings if x.id in ids]
         return {n for x in fs for n in x.nets}, {p for x in fs for p in x.refs}
+
+
+def _get(f, k: str, d=None):
+    return f.get(k, d) if isinstance(f, dict) else getattr(f, k, d)
+
+
+def row_id(f) -> str:
+    """What stays the same whichever finding stands for the row: the connector's entry, the fault, the finding."""
+    return (_get(f, "entry") or {}).get("id") or (_get(f, "group") or {}).get("id") or _get(f, "id")
+
+
+def row_title(f) -> str:
+    return (_get(f, "entry") or {}).get("title") or (_get(f, "group") or {}).get("title") or _get(f, "title")
 
 
 _STATUS = ("ran", "partial", "withheld", "failed")
@@ -191,7 +205,7 @@ _STATUS = ("ran", "partial", "withheld", "failed")
 def _changes(before: Run, after: Run) -> dict:
     """What an answer does to the main list: {"enter": [titles], "leave": [titles], "become": [[title, new title]],
     "fixes": how many fixes stop waiting, "text"}."""
-    a, b = ({f.group.get("id", f.id): f.group.get("title") or f.title for f in r.rows if not f.folded} for r in (before, after))
+    a, b = ({row_id(f): row_title(f) for f in r.rows if not f.folded} for r in (before, after))
     enter, leave = [t for i, t in b.items() if i not in a], [t for i, t in a.items() if i not in b]
     become = [[t, b[i]] for i, t in a.items() if i in b and b[i] != t]
     count = lambda n: f"{n} entr{'y' if n == 1 else 'ies'}"  # noqa: E731
@@ -1151,14 +1165,17 @@ def effect(before: list, after: list, waived: set[str] = frozenset()) -> dict:
     """What an answer did to the main list, once it is given: {"added", "gone", "noted", "changed", "fixes", "first", "text"}.
     Takes findings as objects or dicts. ``noted``: entries that are still true but are only notes now. ``fixes``: findings
     of the main list that offer a fix (``preview``) and did not before; without previews, those whose fix waited."""
-    get = lambda f, k, d=None: f.get(k, d) if isinstance(f, dict) else getattr(f, k, d)  # noqa: E731
+    get = _get
 
     def main(fs) -> dict:
-        rows = [f for f in fs if get(f, "list") == "main" and not get(f, "merged_into") and get(f, "id") not in waived]
-        return {get(f, "group").get("id", get(f, "id")): f for f in rows}
+        out: dict = {}
+        for f in fs:  # the first one of an entry stands for it
+            if get(f, "list") == "main" and not get(f, "merged_into") and get(f, "id") not in waived:
+                out.setdefault(row_id(f), f)
+        return out
 
-    title = lambda f: get(f, "group").get("title") or get(f, "title")  # noqa: E731
-    members = lambda f: {m["id"] for m in get(f, "group").get("members", [])} | {get(f, "id")}  # noqa: E731
+    title = row_title
+    members = lambda f: {m["id"] for m in get(f, "group").get("members", [])} | {get(f, "id"), *(get(f, "entry") or {}).get("parts", [])}  # noqa: E731
     a, b, still = main(before), main(after), {get(f, "id") for f in after}
     added, left = [i for i in b if i not in a], [f for i, f in a.items() if i not in b]
     noted = sum(bool(members(f) & still) for f in left)

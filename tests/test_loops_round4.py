@@ -270,23 +270,25 @@ def test_a_motor_bridge_with_a_supply_of_its_own_stays_a_bridge(tmp_path, feed):
 
 @pytest.mark.parametrize("status", ["likely", "possible"])
 def test_advice_on_a_board_with_two_circuits_stays_on_one_side(tmp_path, monkeypatch, status):
-    from emc_advisor import barrier
+    from emc_advisor import isolation
 
-    ctx = context(board(tmp_path, booster(FAR)))
-    ctx.isolation = replace(ctx.isolation, status=status)
+    path = board(tmp_path, booster(FAR))
     for ok in (True, False):
-        monkeypatch.setattr(barrier, "one_side", lambda c, net, returns, ok=ok: ok and net == "+12V" and set(returns) == {"GND"})
+        ctx = context(path)
+        ctx.isolation = replace(ctx.isolation, status=status)
+        monkeypatch.setattr(isolation, "may_join", lambda c, a, b, ok=ok: None if ok and (a, b) == ("+12V", "GND") else {"code": "gap", "text": "x"})
+        monkeypatch.setattr(isolation, "_others", lambda c, a, b: ([], []))
         f, = L.check_hot_loop(ctx)
         assert ok or "Possible isolation" in f.fix
         assert f.fix.endswith("Keep it on its own side of the gap.") == (ok and status == "likely") and "gap" not in f.fix.replace("side of the gap", "") and f.fix.startswith("Add a ceramic") == ok and "move" not in f.extra
 
 
 def test_a_missing_capacitor_across_two_circuits_is_not_advised(tmp_path, monkeypatch):
-    from emc_advisor import barrier
+    from emc_advisor import isolation
 
     ctx = context(board(tmp_path, rails(caps="none")))
     ctx.isolation = replace(ctx.isolation, status="possible")
-    monkeypatch.setattr(barrier, "one_side", lambda c, net, returns: False)
+    monkeypatch.setattr(isolation, "may_join", lambda c, a, b: {"code": "gap", "text": "x"})
     f, = L.check_hot_loop(ctx)
     assert L.find_loops(ctx).loops[0].missing and f.fix.startswith("Possible isolation") and "Add" not in f.fix
 
@@ -305,10 +307,19 @@ def shunted(*caps):
     return [nfet("Q1", (30, 14), "VM", "GH", "PH_A"), nfet("Q2", (30, 18), "PH_A", "GL", "LOW"), res("R1", (30, 23), "LOW", "GND", "1mR"), coil("L1", (38, 16), "PH_A", "OUT"), *caps]
 
 
+def test_a_bridge_closed_only_above_the_shunt_is_drawn_that_way(tmp_path):
+    bulk = [electro(r, (12, y), "VM", "LOW", "220uF") for r, y in (("C1", 14), ("C2", 26))]
+    ctx = context(board(tmp_path, shunted(*bulk, cap("C3", (2, 38), "VM", "GND"))))
+    l, = L.find_loops(ctx).loops
+    f, = L.check_hot_loop(ctx)
+    assert l.missing and through(l) == ["C1", "Q1", "Q2"] and l.return_net == "LOW"
+    assert "the nearest one, C1 (220uF)" in f.explanation and "electrolytic" in f.explanation and "full voltage between" not in f.fix
+
+
 def test_capacitors_above_the_shunt_are_named(tmp_path):
-    bulk = [part(r, (12, y), (-1, 0, "VM"), (1, 0, "LOW"), value="220uF", lib="Capacitor_SMD:C_Elec_10x10.2") for r, y in (("C1", 14), ("C2", 26))]
-    f, = L.check_hot_loop(context(board(tmp_path, shunted(*bulk, cap("C3", (2, 38), "VM", "GND")))))
-    assert "C3 (10uF)" in f.explanation and "are C1, C2 (220uF), but they return above the current shunt R1 and not at GND; they are electrolytic capacitors" in f.explanation
+    items = [x for x in driven_winding(r="0.1") if x[1] != "C1"]
+    f, = L.check_hot_loop(context(board(tmp_path, [*items, electro("C5", (14, 13), "TX_PH", "SRC", "220uF"), cap("C3", (2, 38), "TX_PH", "GND")])))
+    assert "C3 (10uF)" in f.explanation and "is C5 (220uF), but it returns above the current shunt R1 and not at GND; it is an electrolytic capacitor" in f.explanation
 
 
 def test_without_such_capacitors_nothing_is_said_of_the_shunt(tmp_path):
@@ -372,5 +383,5 @@ def test_a_nearer_capacitor_of_another_chip_is_said_to_be_one(tmp_path):
     items = [t, nfet("Q1", (24, 19), "DR", "G", "GND"), cap("C1", (22, 13), "VM", "GND"), chip("U2", (20, 13), ("VM", "VDD", "power_in"), ("GND", "GND", "power_in"), ("A", "IN"), ("B", "OUT"))]
     texts = [L.check_hot_loop(context(board(tmp_path, items + more, name=name)))[0].explanation for name, more in (("far", [cap("C4", (46, 10), "VM", "GND")]), ("alone", []))]
     assert all("that leads from there to GND and serves no other chip: " in t for t in texts)
-    assert "the nearest one that serves no other chip, C4" in texts[0] and "is C1 (10uF), but it sits closer to U2" in texts[0]
+    assert all("the nearest one, C1 (10uF), is 8 mm away and serves U2" in t for t in texts)  # a farther free one does not replace it
     assert "the nearest one, C1 (10uF), is 8 mm away and serves U2" in texts[1]

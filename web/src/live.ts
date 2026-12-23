@@ -45,6 +45,7 @@ export function shortcutsOff(e: KeyboardEvent): boolean {
   return (
     takesText(e.target as Element) ||
     takesText(document.activeElement) ||
+    (/^(Arrow|Home$|End$)/.test(e.key) && !!(e.target as Element).closest?.('[role="tablist"]')) || // they go from tab to tab there
     !!document.querySelector("dialog[open], .blocking:not([hidden])") ||
     performance.now() - typedAt < 1000
   );

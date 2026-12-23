@@ -113,6 +113,26 @@ def remove_items(text: str, uuids: list[str], group_uuid: str | None) -> tuple[s
     return text, n
 
 
+def _drawn_line(text: str, uid: str) -> tuple[int, int] | None:
+    """(start, end) of the drawn line with this id if it is on User.Comments."""
+    if (i := text.find(f'(uuid "{uid}")')) < 0 or (a := text.rfind("\n\t(", 0, i) + 1) < 1 or not text.startswith("\t(gr_line", a):
+        return None
+    end = text.find("\n\t)\n", i)
+    return (a, end + 4) if end > 0 and '(layer "Cmts.User")' in text[a:end] else None
+
+
+def guide_lines(text: str, ids: list[str]) -> list[str]:
+    """Those of these lines that are in the board."""
+    return [u for u in ids if _drawn_line(text, u)]
+
+
+def without_lines(text: str, ids: list[str]) -> str:
+    for u in ids:
+        if span := _drawn_line(text, u):
+            text = text[:span[0]] + text[span[1]:]
+    return text
+
+
 def _line_ending(path: Path) -> str:
     """The file's line ending. Boards are read with every ending as a newline, so a write must
     put the original one back; a file that mixes two cannot be kept as it is."""

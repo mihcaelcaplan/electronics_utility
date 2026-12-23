@@ -8,6 +8,7 @@ names from the board go through ``quoting``."""
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import math
@@ -27,12 +28,14 @@ from .analysis import _CHECK_NAMES, _fill_check, build_context, file_fingerprint
 from .board import Board, load_board
 from .checks import _check_decoupling, check_connector, check_io_ground, check_return_via, check_switch_node
 from .compare import NEAR_MM, STITCH_NOISE_MM2, TINY_SHARE, Baseline, _by_uuid, compare, match_names, stale_fills
+from .copper_path import of_loops
 from .drc import rules_key
 from .facts import Facts, about, look
 from .items import SETTINGS, Edit, Items, Reader, atoms, edits, net_of, points, prop
 from .items import lines as item_lines
-from .loops import check_hot_loop, loop_view
+from .loops import check_hot_loop, find_loops, loop_view
 from .orient import board_map, file_format, fills, kicad_runs, rules
+from .pace import MAX_PAUSE_S, Superseded
 from .project import load_setup
 from .quoting import prose, q, ref
 from .roles import is_ic
@@ -511,14 +514,78 @@ def blocks_of(before: Version, after: Version, roles: dict, watched: set[str]) -
 def written(path) -> tuple:
     """The records of the batches that were written to this board."""
     try:
-        return tuple(b for b in load_setup(path).batches if b.get("target") == "board")
+        setup = load_setup(path)
+        return tuple(b for b in setup.batches if b.get("target") == "board") + cap_batches(setup.stitch_caps)
     except Exception:  # an unreadable setup file is told elsewhere
         return ()
+
+
+def cap_batches(state: dict) -> tuple:
+    """The batches of stitching capacitors (stitch_caps.py), each with its capacitors."""
+    return tuple({**b, "stitch_caps": [c for c in state.get("caps", ()) if c.get("batch") == b["id"]]} for b in state.get("batches", ()))
+
+
+_SYMBOL = {"waiting": "its symbol waits for the schematic", "written": "its symbol is in the schematic", "writing": "its symbol is just being added to the schematic",
+           "gone": "its symbol is missing from the schematic", "deleted": "its symbol was deleted from the schematic"}
+
+
+def _of_caps(e: Edit, r: dict) -> str:
+    """What the advisor did in this edit, by its record of the capacitors: "added", "gone", "linked", or "" if someone else made it."""
+    parts = {c["footprint"]: c for c in r["stitch_caps"]}
+    if not {*parts, *r["items"], r.get("group")} - {None, ""} & set(e.uids):
+        return ""
+    if e.op != "~":
+        return {"+": "", "-": "gone"}[e.op] if r.get("undone") else {"+": "added", "-": ""}[e.op]
+    c = next((parts[u] for u in e.uids if u in parts), None)
+    heads = [f[0][0] if f[0] and isinstance(f[0][0], tuple) else f[1] or f[2] for f in e.fields]
+    only_link = all(isinstance(k, tuple) and (k[0] in ("path", "sheetname", "sheetfile") or k[0] == "property" and "Reference" in str(k[1])) for k in heads)
+    return "linked" if c and c.get("linked") and only_link and prop(e.item, "Reference") == c["ref"] else ""
+
+
+def caps_by_the_advisor(blocks: list[Block], r: dict) -> list[Block]:
+    for did in ("added", "gone", "linked"):
+        own = Block([], weighty=True)
+        for b in blocks:
+            if b.source or not (mine := [e for e in b.edits if _of_caps(e, r) == did]):
+                continue
+            uids = {u for e in mine for u in e.uids}
+            own.edits += mine
+            b.edits = [e for e in b.edits if e not in mine]
+            left = {u for e in b.edits for u in e.uids}
+            own.changes += [c for c in b.changes if uids & set(c.uuids)]
+            b.changes = [c for c in b.changes if not uids & set(c.uuids) or left & set(c.uuids)]
+        there = {u for e in own.edits if e.kind == "footprint" for u in e.uids}
+        caps = [c for c in r["stitch_caps"] if c["footprint"] in there]
+        if not own.edits:
+            continue
+        one, names = len(caps) == 1, _some([ref(c["ref"]) for c in caps], 6) or "traces and vias of a stitching capacitor"
+
+        def about_it(c: dict) -> str:
+            said = f"{ref(c['ref'])} between {' and '.join(map(q, c['nets']))} on finding {', '.join(f'f:{i}' for i in c['findings'][:3])}"
+            return said + (f", {_SYMBOL[c['status']]}" if did == "added" and c["status"] in _SYMBOL else "")
+        many = f"{len(caps)} stitching capacitors ({names})" if len(caps) > 1 else names
+        if did == "linked":
+            own.source = f"THE ADVISOR LINKED {names} to {'its symbol' if one else 'their symbols'} in the schematic: only the reference and the link changed"
+        else:
+            copper = _of_what(own.edits)
+            own.source = (f"THE ADVISOR {'ADDED' if did == 'added' else 'TOOK OUT'} {about_it(caps[0]) if one else many}, at the user's request on the page"
+                          + (f"; {copper} {'added' if did == 'added' else 'gone'} with {'it' if one else 'them'}" if copper else ""))
+            own.about = [] if one else [about_it(c) for c in caps]
+            own.fixes = {i for c in caps for i in c["findings"]} if did == "added" else set()
+        blocks = [own, *(b for b in blocks if b.edits or b.changes or b.rows)]
+    return blocks
+
+
+def _of_what(es: list[Edit]) -> str:
+    return ", ".join(f"{n} {w}{'s' if n > 1 else ''}" for n, w in ((sum(e.kind == "via" for e in es), "via"), (sum(e.kind in ("segment", "arc") for e in es), "trace piece"), (sum(e.kind == "zone" for e in es), "zone")) if n)
 
 
 def by_the_advisor(blocks: list[Block], batches: tuple) -> list[Block]:
     """Edits that the user had the advisor write, or take back, go into one block that says so."""
     for r in batches:
+        if "stitch_caps" in r:
+            blocks = caps_by_the_advisor(blocks, r)
+            continue
         ids = {*(r.get("vias") or ()), *(r.get("zones") or ()), *(u for t in r.get("track_edits") or () for u in [*t.get("segments", {}), *t.get("added", ())]), r.get("group")} - {None, ""}
         back = bool(r.get("rolled_back"))
         ours = lambda e: bool(ids & set(e.uids)) and (e.op != "+" if back else e.op != "-")  # noqa: E731
@@ -534,7 +601,7 @@ def by_the_advisor(blocks: list[Block], batches: tuple) -> list[Block]:
             continue
         found = [f for f in r.get("findings") or () if not f.get("move")]
         moves = len(r.get("findings") or ()) - len(found)
-        what = ", ".join(f"{n} {w}{'s' if n > 1 else ''}" for n, w in ((sum(e.kind == "via" for e in own.edits), "via"), (sum(e.kind in ("segment", "arc") for e in own.edits), "trace piece"), (sum(e.kind == "zone" for e in own.edits), "zone")) if n)
+        what = _of_what(own.edits)
         name = f"fix f:{found[0]['id']}" if len(found) == 1 and not moves else " and ".join([f"{len(found)} fixes"] * bool(found) + [f"{moves} moves"] * bool(moves)) or "batch"
         own.source = f"THE USER {'ROLLED BACK' if back else 'APPLIED'} THE ADVISOR'S {name}, on the page: {what or 'no copper'} {'gone' if back else 'written'}"
         own.fixes = {f["id"] for f in found}
@@ -900,14 +967,115 @@ def _clock(t) -> str:
     return time.strftime("%H:%M:%S", time.localtime(t)) if t else "?"
 
 
+# ---- the loops along the copper -------------------------------------------------------------------
+
+
+class CopperLengths:
+    """How long each hot loop is along the copper (copper_path.py), measured in the background, behind everything else. Each
+    result belongs to one saved file and one path: when either is another, it is not given out any more."""
+
+    def __init__(self, the_state, loop_ctx, loop_list) -> None:
+        self.the_state, self.loop_ctx, self.loop_list = the_state, loop_ctx, loop_list
+        self.lock = threading.Lock()
+        self.worker: threading.Thread | None = None
+        self.again = False
+        self.known: tuple = (None, {})  # (board file, what was measured: only what changed is measured again)
+        self.got: tuple = (None, {}, "")  # ((file, sha1), {loop id: (its path, data)}, what went wrong)
+
+    @staticmethod
+    def path_of(row: dict) -> str:
+        return json.dumps([[(s["ref"], s["pin"], s["pad"], s["at"]) for s in row["steps"]], row["return_net"], row["missing"]])
+
+    def start(self) -> None:
+        with self.lock:
+            if self.worker and self.worker.is_alive():
+                self.again = True
+                return
+            self.again = False
+            self.worker = threading.Thread(target=self._run, daemon=True)
+            self.worker.start()
+
+    def _run(self) -> None:
+        while True:
+            try:
+                self._measure()
+            except (Superseded, HTTPException):
+                pass  # saved again, or another board was opened: whoever sees to that asks anew
+            with self.lock:
+                if not self.again:
+                    self.worker = None
+                    return
+                self.again = False
+
+    def _measure(self) -> None:
+        state = self.the_state()
+        with self.loop_ctx() as (path, ctx):
+            view = self.loop_list(path)
+            loops = [copy.copy(l) for l in find_loops(ctx).loops]  # an answer given meanwhile changes the originals
+        if state.history.current.stale:
+            return
+        key, paths = (path, view["sha1"]), {r["id"]: self.path_of(r) for r in view["loops"]}
+        if self.known[0] != path:
+            self.known = (path, {})
+        try:
+            out, wrong = of_loops(ctx, loops, self.known[1], self._step(path, view["sha1"])), ""
+        except Superseded:
+            raise
+        except Exception as e:  # an extra: the loops themselves are not touched by it
+            out, wrong = {}, f"{type(e).__name__}: {e}"
+        self.got = (key, {i: (p, out.get(i)) for i, p in paths.items()}, wrong)
+
+    def _step(self, path, sha1):
+        """What the measuring calls every few milliseconds: it ends at once when the file changes, and waits while a save is looked at."""
+        pace = self.the_state().pace
+        look = lambda: (st := path.stat()) and (st.st_mtime_ns, st.st_size)  # noqa: E731
+
+        def step() -> None:
+            try:
+                same = look() == was
+            except OSError:
+                same = False
+            if not same:
+                raise Superseded(f"{path.name} was saved again")
+            if not pace.idle.is_set():
+                pace.idle.wait(MAX_PAUSE_S)
+        try:
+            was = look()
+        except OSError:
+            raise Superseded(f"{path.name} is gone") from None
+        pace.step(path, sha1)()  # is the file still the one that was analysed?
+        return step
+
+    def now(self) -> dict:
+        """{"sha1", "state": ready | working | fills_stale | failed, "loops": {id: data}}; asks for what is missing."""
+        state = self.the_state()
+        with self.loop_ctx() as (path, _):
+            view = self.loop_list(path)
+        if state.history.current.stale:
+            return {"sha1": view["sha1"], "state": "fills_stale", "loops": {}}
+        key, got, wrong = self.got
+        if key != (path, view["sha1"]):
+            got, wrong = {}, ""
+        loops, missing = {}, False
+        for r in view["loops"]:
+            p, data = got.get(r["id"], (None, None))
+            if p != self.path_of(r):
+                missing = True
+            elif data:
+                loops[r["id"]] = {**data, "confirmed": r["state"] in ("confirmed", "corrected", "drawn")}
+        if missing:
+            self.start()
+        return {"sha1": view["sha1"], "state": "working" if missing else "failed" if wrong else "ready", "loops": loops}
+
+
 # ---- watching the file ---------------------------------------------------------------------------
 
 
 class Watch:
     """Looks at the file ten times a second while an agent waits, and answers a save as soon as it is whole on disk."""
 
-    def __init__(self, the_state, loops_now, reanalyse) -> None:
-        self.the_state, self.loops_now, self.reanalyse = the_state, loops_now, reanalyse
+    def __init__(self, the_state, loops_now, reanalyse, copper: CopperLengths) -> None:
+        self.the_state, self.loops_now, self.reanalyse, self.copper = the_state, loops_now, reanalyse, copper
         self.lock = threading.Lock()
         self.worker: threading.Thread | None = None
         self.turn = 0  # counts the looks
@@ -1027,6 +1195,7 @@ class Watch:
         if go():
             with suppress(Exception):  # what went wrong is in the state of the advisor
                 self.reanalyse()
+                self.copper.start()  # last: nothing waits for it
 
 
 def now_sha(b: Baseline) -> str:
@@ -1044,12 +1213,13 @@ class PointReq(BaseModel):
 
 
 def add_routes(app, the_state, _require, _loop_ctx, _loop_list, reanalyse) -> None:
-    """GET /api/feed, POST /api/feed/local and POST /api/pointer. None of them writes a file or calls KiCad."""
+    """GET /api/feed, GET /api/loops/copper, POST /api/feed/local and POST /api/pointer. None of them writes a file or calls KiCad."""
     def loops_now() -> dict:
         with _loop_ctx() as (path, _):
             return _loop_list(path)
 
-    watch = Watch(the_state, loops_now, reanalyse)
+    copper = CopperLengths(the_state, _loop_ctx, _loop_list)
+    watch = Watch(the_state, loops_now, reanalyse, copper)
 
     def pointed(id: str) -> tuple[list, list | None, str, list, list]:
         """(uuids, box, label, nets, parts) of an f:, l: or b: id."""
@@ -1071,6 +1241,11 @@ def add_routes(app, the_state, _require, _loop_ctx, _loop_list, reanalyse) -> No
 
     pages = add_view_routes(app, the_state, _require, pointed)
     add_act_routes(app, _require)
+
+    @app.get("/api/loops/copper")
+    def loops_copper():
+        """How long the loops are along the copper. Ask again while it says "working"."""
+        return copper.now()
 
     @app.get("/api/feed")
     def feed(since: int = -1, detail: int = 0, part: int = 1, wait: float = 0, about: bool = False, look: str = ""):

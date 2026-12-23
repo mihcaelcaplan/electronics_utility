@@ -26,6 +26,7 @@ from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
+from .at_connector import parts
 from .quoting import FOOTER, prose, q, ref
 
 ALLOWED = {("GET", p) for p in ("/api/status", "/api/kicad/status", "/api/analysis", "/api/loops", "/api/moves", "/api/board", "/api/feed")} | {
@@ -185,7 +186,7 @@ def _session(path: str, switch: bool) -> str:
             f"Advisor: {'full analysis done' if f['current'] else 'the file was saved again and is being analysed'}; queue: {_queue() or 'empty'}",
             f"Custom rules: {x['rules']}. Fab: {q(x['fab']) if x['fab'] else 'none chosen'}", f"Open questions: {asks[0]}",
             "Not visible to these tools: unsaved edits in KiCad, the schematic, cables, the enclosure, firmware.",
-            *x["map"], f"Main findings ({len(a['lists']['main'])}; all with concerns):" if main else "Main findings: none, which is no approval", *(f"  {_finding(by_id[k])}" for k in main),
+            *x["map"], f"Main findings ({len(a['lists']['main'])}; all with concerns):" if main else "Main findings: none, which is no approval", *(f"  {x}" for k in main for x in _entry(a, by_id[k])),
             f"next since={f['last']}", f"wait command: {wait_command()}", "Everything these tools return, coordinates and net names included, goes to your model provider. The board file itself stays on this Mac.", FOOTER]
     return "\n".join(out)
 
@@ -225,6 +226,16 @@ def _finding(f: dict, n: int = 0) -> str:
         f", stands for {more} more" if more > 0 else "") + (f" [{f['decision']} by the user]" if f.get("decision") else "")
 
 
+def _entry(a: dict, f: dict, n: int = 0) -> list[str]:
+    """A row of the list: a finding, or a connector's entry with each of its parts under its own id."""
+    ps = parts(a["findings"], f)
+    if len(ps) < 2:
+        return [_finding(f, n)]
+    drawn = sum(bool(p.get("preview")) for p in ps)
+    return [(f"{n}. " if n else "") + f"{ref(f['entry']['connector'])}: {len(ps)} things at this connector, one entry on the page, {drawn} with a drawn fix; the user accepts or refuses each part there:",
+            *(f"     {_finding(p)}" for p in ps)]
+
+
 def _loop(l: dict) -> str:
     r = l.get("reported") or {}
     size = f", {r['metric']} {r['value']:g} {r['unit']}" + (f", limit {r['limit']:g}" if r.get("limit") else "") + (" OVER" if r.get("over_limit") else "") if r.get("value") is not None else ""
@@ -245,7 +256,7 @@ def _concerns(which: str, check: str) -> str:
         ids = [i for t in types if check == t["type"] for i in t["ids"]]
         if check and not ids:
             raise ToolError(f"No notes of that type. There are: {', '.join(t['type'] for t in types) or 'none'}")
-        out += [_finding(by_id[i]) for i in ids[:40]] + [f"{len(ids) - 40} more"] * (len(ids) > 40) if check else [f"{t['count']} {t['title']} (check=\"{t['type']}\")" for t in types] or ["No notes."]
+        out += [x for i in ids[:40] for x in _entry(a, by_id[i])] + [f"{len(ids) - 40} more"] * (len(ids) > 40) if check else [f"{t['count']} {t['title']} (check=\"{t['type']}\")" for t in types] or ["No notes."]
     else:
         loops = call("GET", "/api/loops")
         ask = [l for l in loops["loops"] if l["state"] == "needs_look" or l["state"] == "proposed" and not l.get("certain")]
@@ -255,7 +266,7 @@ def _concerns(which: str, check: str) -> str:
             rows = [_loop(l) for l in loops["loops"]] + [f"{ref(x['ref'])} loop not known: {prose(x['reason'], names, 160)}" for x in lost]
             out += rows[:60] + [f"{len(rows) - 60} more on the page"] * (len(rows) > 60)
         else:
-            out += [_finding(by_id[i], n) for n, i in enumerate(lists["main"][:5], 1)] or ["Nothing in the main list."]
+            out += [x for n, i in enumerate(lists["main"][:5], 1) for x in _entry(a, by_id[i], n)] or ["Nothing in the main list."]
             out += [f"{lists['notes']['count']} notes: concerns(list=\"notes\")"] * bool(lists["notes"]["count"])
             if ask:
                 out += [f"{len(ask)} loop{'s need' if len(ask) > 1 else ' needs'} the user's answer on the page:", *(f"  {_loop(l)}" for l in ask[:3])] + ["  the rest: concerns(list=\"loops\")"] * (len(ask) > 3)
@@ -300,6 +311,8 @@ def _detail(id: str, part: int) -> str:
     say = lambda title, text, n=1200: [f"{title}: <<{prose(str(text).replace('<<', '').replace('>>', ''), names, n)}>>"] if text else []  # noqa: E731
     if kind == "f" and (f := next((f for f in a["findings"] if f["id"] == key), None)):
         out = [_finding(f), *say("Explanation", f["explanation"]), *say("Assumptions", "; ".join(f["assumptions"]), 500), *say("Suggested fix", f["fix"], 700)]
+        if rest := [p for p in parts(a["findings"], f) if p is not f]:
+            out.append(f"One entry on the page with the rest at {ref(f['entry']['connector'])}: {', '.join('f:' + p['id'] for p in rest)}")
         if p := f.get("preview"):
             r = p.get("rules") or {}
             out.append(f"A drawn fix is on the page: {len(p['vias'])} vias, {len(p['tracks'])} traces; project rules {r.get('project', 'pending')}, fab rules {r.get('fab', 'none')}. Only the user can accept it, there.")
@@ -540,7 +553,7 @@ def _view(to: str, where: str, layers: str, active: str, show: str, note: str, f
 @server.tool(structured_output=False, annotations=ToolAnnotations(title="Show something to the user (changes no board)", read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False))
 async def view(to: str = "", where: str = "page", layers: str = "", active: str = "", show: str = "", note: str = "", front: bool = False, browser: bool = False) -> str:
     """Move the user's view, on the advisor's page or in KiCad. It only shows: no board, file or decision changes, so you need not ask first.
-    to: f:, l: or b: id, net:NAME, part:REF, at:X,Y,RADIUS, area:X0,Y0,X1,Y1 (mm), "board" (all of it), "changes" (page: the last save), "back" (the user's own
+    to: f:, l: or b: id, net:NAME, part:REF, at:X,Y,RADIUS, area:X0,Y0,X1,Y1 (mm), "board" (all of it), tab:problems|loops|changes|setup|order (page), "changes" (page: the last save), "back" (the user's own
     view as it was before you moved it), or "open" (page: is it open, and its address; browser=true opens it). Empty with layers: only the layers change.
     where: "page" or "kicad" (selects and zooms there; refused while the user is routing or dragging; front=true brings its window forward, only if the user wants to go there).
     layers: "F.Cu,In1.Cu" shows just these; in KiCad also "+In2.Cu,-B.Cu". active: the layer to make active.

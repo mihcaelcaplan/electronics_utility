@@ -5,16 +5,33 @@ import type { Analysis, Finding } from "./types";
 /** Not waived or skipped. */
 export const undecided = (f: Finding) => f.decision !== "waived" && f.decision !== "skipped";
 
-/** Stands for itself: not a member of another finding's group. */
-const isRow = (f: Finding) => !f.merged_into;
+/** The parts of one connector's entry, the most important first. None if this finding is in no entry, or if waiving left fewer than two. */
+export function partsOf(a: Analysis, f: Finding): Finding[] {
+  const ids = f.entry?.parts;
+  if (!ids?.length) return [];
+  const live = a.findings.filter((x) => ids.includes(x.id) && x.decision !== "waived");
+  return live.length > 1 ? live : [];
+}
+
+/** The part that stands for the entry in the lists: the first that you did not set aside. */
+const headOf = (parts: Finding[]) => parts.find(undecided) ?? parts[0];
+
+/** Stands for itself: not a member of another finding's group, nor a later part of a connector's entry. */
+const isRow = (a: Analysis) => (f: Finding) => {
+  if (f.merged_into) return false;
+  const parts = partsOf(a, f);
+  return !parts.length || headOf(parts) === f;
+};
 
 export const inMain = (f: Finding) => (f.list ? f.list === "main" : !f.folded);
 
-export const mainList = (a: Analysis) => a.findings.filter((f) => isRow(f) && inMain(f) && undecided(f));
-export const notesList = (a: Analysis) => a.findings.filter((f) => isRow(f) && !inMain(f) && undecided(f));
+export const mainList = (a: Analysis) => a.findings.filter((f) => undecided(f) && inMain(f) && isRow(a)(f));
+export const notesList = (a: Analysis) => a.findings.filter((f) => undecided(f) && !inMain(f) && isRow(a)(f));
 
 /** One check covers both decoupling and board edge; they are counted apart. */
-export function typeOf(f: Finding): string {
+export function typeOf(a: Analysis, f: Finding): string {
+  if (partsOf(a, f).length) return "at_connector";
+  if (f.check === "return_via" && (f.extra as { need?: string } | undefined)?.need === "cap") return "cap"; // these ask for a capacitor, not for a via
   return f.check !== "edge_decap" ? f.check : f.key.startsWith("decap:") ? "decap" : "edge";
 }
 
@@ -22,10 +39,10 @@ export interface NoteType { type: string; title: string; findings: Finding[] }
 
 export function noteTypes(a: Analysis): NoteType[] {
   const titles = new Map(a.lists?.notes.by_type.map((t) => [t.type, t.title]));
-  const own: Record<string, string> = { decap: "Decoupling", edge: "Runs near an edge" };
+  const own: Record<string, string> = { at_connector: "Several things at one connector", cap: "Needs a capacitor", decap: "Decoupling", edge: "Runs near an edge" };
   const by = new Map<string, NoteType>();
   for (const f of notesList(a)) {
-    const type = typeOf(f);
+    const type = typeOf(a, f);
     if (!by.has(type)) by.set(type, { type, title: titles.get(type) ?? own[type] ?? f.check_title, findings: [] });
     by.get(type)!.findings.push(f);
   }
@@ -35,11 +52,24 @@ export function noteTypes(a: Analysis): NoteType[] {
 /** The finding that stands for this one in the lists. */
 export function rowOf(a: Analysis, id: string | null): Finding | null {
   const f = a.findings.find((x) => x.id === id);
-  return (f?.merged_into && a.findings.find((x) => x.id === f.merged_into)) || f || null;
+  const lead = (f?.merged_into && a.findings.find((x) => x.id === f.merged_into)) || f || null;
+  const parts = lead ? partsOf(a, lead) : [];
+  return parts.length ? headOf(parts) : lead;
+}
+
+/** The same row in another analysis: another of its findings may stand for it there. */
+export const rowKey = (a: Analysis, f: Finding) => (partsOf(a, f).length ? f.entry!.id : f.group?.id) ?? f.id;
+
+export const titleOf = (a: Analysis, f: Finding) => (partsOf(a, f).length && f.entry!.title) || f.title;
+
+/** Everything a row stands for: its group, or all parts of a connector's entry with theirs. */
+export function membersOf(a: Analysis, f: Finding): Finding[] {
+  const parts = partsOf(a, f);
+  return parts.length ? parts.flatMap((p) => faultOf(a, p)) : faultOf(a, f);
 }
 
 /** Every finding of the group, the one that stands for it first. */
-export function membersOf(a: Analysis, f: Finding): Finding[] {
+export function faultOf(a: Analysis, f: Finding): Finding[] {
   const ids = f.group?.members?.map((m) => m.id) ?? [f.id];
   const all = ids.map((id) => a.findings.find((x) => x.id === id)).filter((x): x is Finding => !!x);
   return all.length ? all : [f];

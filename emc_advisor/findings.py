@@ -11,6 +11,7 @@ import shapely
 from shapely.geometry import LineString, MultiLineString, Point, Polygon
 from shapely.ops import unary_union
 
+from . import at_connector
 from .board import Board, quiet_branches, via_layers
 from .roles import AGGRESSOR_WEIGHT, Isolation, NetRole, aggressor_weight, short_name
 from .stackup import PRIMARY_SHARE, PlaneInfo, StackupReport, reference_layers, reference_shares
@@ -74,6 +75,8 @@ class Finding:
     list_reason: str = ""  # why it is in its list, for the user
     group: dict = field(default_factory=dict)  # one fault, one place: see ``_merge``
     merged_into: str | None = None  # id of the finding that stands for this one
+    entry: dict = field(default_factory=dict)  # several rows about one connector, shown as one: see ``at_connector``
+    turn: int = 0  # its place without entries: in this order the fixes are planned, so that an entry changes none
     place: int = 0  # position in the result: main list, its merged members, notes, theirs
     list: str = "notes"  # "main" | "notes". Last: the name hides the builtin in what follows
 
@@ -904,7 +907,7 @@ def _rank(findings: list[Finding], enclosure: str, idle: set[str] = frozenset())
             f"check #{meta['rank']} (weight {meta['weight']:.2f}) x severity {f.severity:.2f} "
             f"x aggressor {agg:.2f} x confidence {conf:.2f}" + (f" x {enclosure} enclosure {enc:.2f}" if enc != 1.0 else "")
         )
-        f.folded, f.merged_into, f.group = False, None, {}
+        f.folded, f.merged_into, f.group, f.entry = False, None, {}, {}
         groups[id(f)], f.list_reason = _main_group(f)
         if f.id in idle and groups[id(f)] is not None:
             groups[id(f)], f.list_reason = None, "the nets that cross it keep their own entries, or rank too low for the main list"
@@ -934,24 +937,35 @@ def _rank(findings: list[Finding], enclosure: str, idle: set[str] = frozenset())
         whole.setdefault(top(key), []).extend(fs)
     leads = [_merge(key, fs, groups) for key, fs in whole.items()]
     leads.sort(key=lambda f: (groups[id(f)] is None, groups[id(f)] or 0, -f.score, f.id))
-    main = [f for f in leads if groups[id(f)] is not None]
+    entries = at_connector.group(leads)
+    head = lambda f: entries.get(id(f), [f])[0]  # noqa: E731
+    main = [f for f in leads if groups[id(f)] is not None and head(f) is f]
     if ask := next((f for f in main[:MAIN_MAX] if f.check == "hot_loop" and f.extra.get("loop") == "question"), None):
         out = main[MAIN_MAX:MAIN_MAX + 1]
         if out and not out[0].extra.get("fix_waits_for") and not _worst_loop(ask):
             groups[id(ask)], ask.list_reason = None, "a question about a loop takes no place that a finding with a clear fix needs; you can still check it on the loop screen"
             main.remove(ask)
             leads.sort(key=lambda f: (groups[id(f)] is None, groups[id(f)] or 0, -f.score, f.id))
-    for i, f in enumerate(leads):
-        f.list = "main" if i < min(len(main), MAIN_MAX) else "notes"
-        f.folded = f.list != "main"
-        if f.folded and groups[id(f)] is not None:
+    first = {id(f) for f in main[:MAIN_MAX]}
+    for f in leads:
+        f.list = "main" if id(head(f)) in first else "notes"
+        f.folded = f.list != "main" or head(f) is not f
+        if f.list != "main" and groups[id(f)] is not None:
             f.list_reason = f"{f.list_reason}; {MAIN_MAX} others rank higher"
+        elif f.list == "main" and groups[id(f)] is None:
+            f.list_reason = f"it stands with a more important one at {at_connector.connector_of(f)}; alone it would be a note: {f.list_reason}"
     by_id = {f.id: f for f in leads}
     for f in findings:
         if f.merged_into:
             f.list, f.list_reason = by_id[f.merged_into].list, f"the same fault as \"{by_id[f.merged_into].title}\""
+    for fs in {id(fs): fs for fs in entries.values()}.values():
+        at_connector.mark(fs, lambda f: [f, *(m for m in findings if m.merged_into == f.id)])
     at = {f.id: i for i, f in enumerate(leads)}
-    findings.sort(key=lambda f: (f.list != "main", f.merged_into is not None, at[f.merged_into or f.id], -f.score, f.id))
+    five = {id(f) for f in [f for f in leads if groups[id(f)] is not None][:MAIN_MAX]}  # without entries
+    alone = lambda f: (id(by_id[f.merged_into or f.id]) not in five, f.merged_into is not None, at[f.merged_into or f.id], -f.score, f.id)  # noqa: E731
+    for i, f in enumerate(sorted(findings, key=alone)):
+        f.turn = i
+    findings.sort(key=lambda f: (f.list != "main", f.merged_into is not None, at[head(by_id[f.merged_into or f.id]).id], at[f.merged_into or f.id], -f.score, f.id))
     for i, f in enumerate(findings):
         f.place = i
     return findings
@@ -964,12 +978,12 @@ def list_summary(findings: list[dict], checks: list[dict]) -> dict:
     """What the view needs around the two lists. ``findings``: dicts as ``analyse`` returns them;
     ``checks``: the rows of ``coverage``. With an empty main list ``empty`` holds the sentence to show and what
     was not checked, always together: an empty list approves nothing."""
-    rows = [f for f in findings if not f["merged_into"] and f["decision"] != "waived"]
+    rows = at_connector.heads(findings)
     main, notes = ([f for f in rows if f["list"] == k] for k in ("main", "notes"))
     by_type: dict[str, dict] = {}
     for f in notes:
-        t = "decap" if f["key"].startswith("decap:") else "edge" if f["check"] == "edge_decap" else f["check"]
-        title = {"decap": "Decoupling", "edge": "Runs near an edge"}.get(t, f["check_title"])
+        t = at_connector.TYPE if len(at_connector.parts(findings, f)) > 1 else "decap" if f["key"].startswith("decap:") else "edge" if f["check"] == "edge_decap" else f["check"]
+        title = {"decap": "Decoupling", "edge": "Runs near an edge", at_connector.TYPE: at_connector.TYPE_TITLE}.get(t, f["check_title"])
         by_type.setdefault(t, {"type": t, "title": title, "count": 0, "ids": []})
         by_type[t]["count"] += 1
         by_type[t]["ids"].append(f["id"])

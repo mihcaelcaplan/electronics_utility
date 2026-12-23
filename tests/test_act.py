@@ -6,7 +6,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from emc_advisor import act, kicad_bridge
+from emc_advisor import act, fab_export, kicad_bridge
 
 from .test_facts import BOARD
 
@@ -46,6 +46,8 @@ def site(tmp_path, monkeypatch):
     p.write_text(BOARD)
     k = Kicad(p)
     monkeypatch.setattr(kicad_bridge, "_board_for", lambda path: k)
+    monkeypatch.setattr(fab_export, "_written_again", lambda data, project: data)  # KiCad's own Python cannot read this small board
+    monkeypatch.setattr(fab_export, "_told", {})
     app = FastAPI()
     act.add_act_routes(app, lambda: (p, {}))
     web = TestClient(app)
@@ -104,3 +106,15 @@ def test_saving_says_whether_the_file_changed(site):
     assert ask("save").json() == {"changed": False}
     k.live = MOVED
     assert ask("save").json() == {"changed": True}
+
+
+def test_what_the_api_adds_to_a_footprint_is_no_edit(tmp_path, monkeypatch):
+    """KiCad 9.0.1 hands some footprints out with the head of a library file. Right after a save that counted as 124 unsaved changes."""
+    monkeypatch.setattr(fab_export, "_written_again", lambda data, project: data)
+    p = tmp_path / "b.kicad_pcb"
+    p.write_text(BOARD)
+    i = BOARD.index("(at ", BOARD.index("(footprint "))
+    head = '(version 20241229) (generator "pcbnew") (generator_version "9.0") '
+    assert act.unsaved(p, BOARD[:i] + head + BOARD[i:]) == []
+    (one,) = act.unsaved(p, (BOARD[:i] + head + BOARD[i:]).replace("(at 15 5)", "(at 15 6)"))
+    assert "footprint R1" in one and "version" not in one

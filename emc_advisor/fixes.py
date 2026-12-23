@@ -686,6 +686,23 @@ class Placer:
             return False
         return True
 
+    def on_the_way(self, a, b, layer: str, net: str) -> list[dict]:
+        """What keeps a narrow track of ``net`` from running from a to b, as ``blockers`` says it. Pads count as well as pours."""
+        line = shapely.LineString([a, b])
+        idx = self.trees[layer].query(line, predicate="dwithin", distance=self.most(layer, net))
+        idx = idx[self.nets[layer][idx] != net]
+        short = self.gaps(layer, idx, net) - shapely.distance(line, self.geoms[layer][idx])
+        out: dict[tuple, dict] = {}
+        pads = {id(p.poly): p for p in [*self.ctx.board.pads, *self.ctx.board.loose]}
+        for i, miss in sorted(zip(idx.tolist(), short.tolist()), key=lambda x: -x[1]):
+            pad = pads.get(id(self.geoms[layer][i])) if self.ispad[layer][i] else None
+            kind = ("drawing" if pad and pad.kind == "drawn" else "pad") if self.ispad[layer][i] else "pour" if self.isfill[layer][i] else "trace"
+            b_ = {"kind": kind, "layer": layer, "net": str(self.nets[layer][i]), "part": f"{pad.footprint}.{pad.number}" if pad else "",
+                  "uuid": pad.uuid if pad else str(self.uids[layer][i]), "missing_mm": round(float(miss), 2)}
+            if miss > 1e-3:
+                out.setdefault((kind, b_["net"], b_["part"]), b_)
+        return list(out.values())
+
     def blockers(self, at, net: str, size: float, drill: float) -> list[dict]:
         """What keeps a ``net`` via from this centre, worst first: ``{"kind", "layer", "net", "part", "uuid", "missing_mm"}``.
         ``missing_mm`` is how much farther away it would have to be. The same rules as ``region``."""
@@ -738,12 +755,12 @@ class Placer:
             final.append(list(seen.values()))
         return final
 
-    def best_try(self, xs, ys, net: str, size: float, drill: float) -> tuple[list[float], list[dict]]:
+    def best_try(self, xs, ys, net: str, size: float, drill: float, first=lambda blocked: 0) -> tuple[list[float], list[dict]]:
         """Of these centres the one with the least in its way, and what that is. First one that only pours block:
-        those a person may let give way."""
+        those a person may let give way. Then the one with the least ``first``."""
         ats = list(zip(xs, ys))
         tries = [([round(float(x), 3), round(float(y), 3)], b) for (x, y), b in zip(ats, self.blockers_at(ats, net, size, drill))]
-        return min(tries, key=lambda t: (any(b["kind"] != "pour" for b in t[1]), len(t[1]), round(sum(b["missing_mm"] for b in t[1]), 2)))
+        return min(tries, key=lambda t: (any(b["kind"] != "pour" for b in t[1]), first(t[1]), len(t[1]), round(sum(b["missing_mm"] for b in t[1]), 2)))
 
     def check(self, at, net: str, size: float, drill: float, extra: list[NewVia]) -> bool:
         reg = self.region(at, 0.01, net, size, drill, extra)
@@ -866,9 +883,10 @@ class PourCuts:
     cut (``Mover._fill_cuts``) and the same new fill (``merged_zone_edits``).
 
     ``prior`` holds the cuts of other plans: a cut must also be sound together with those, since
-    any of them may be accepted too. Zones in ``busy`` (a trim gives them a new outline) are not cut."""
+    any of them may be accepted too. Zones in ``busy`` (a trim gives them a new outline) are not cut.
+    With ``careful`` only a quiet supply gives way, and only where it keeps a wide way (``pour_room.Room``)."""
 
-    def __init__(self, ctx: Context, placer: Placer, busy: set[str], prior: list):
+    def __init__(self, ctx: Context, placer: Placer, busy: set[str], prior: list, careful: bool = False):
         from .moves import Mover
 
         if getattr(placer, "_mover", None) is None:
@@ -876,6 +894,12 @@ class PourCuts:
         self.mover, self.busy, self.prior = placer._mover, busy, prior
         self.cuts: dict[str, list] = {}  # via key -> its FillCuts
         self.blocked = False  # a spot was lost only because a trim reshapes the zone
+        self.room = None
+        self.why: Counter = Counter()  # why ``room`` or the pour itself refused, since it was last cleared
+        if careful:
+            from .pour_room import Room
+
+            self.room = Room(ctx, placer._mover)
 
     def cut(self, v: NewVia) -> bool:
         have = self.prior + [c for cs in self.cuts.values() for c in cs]
@@ -883,13 +907,27 @@ class PourCuts:
         for l in self.mover.placer.cu:
             cs, why = self.mover._fill_cuts(l, v.net, [[v.at, (v.at[0] + 1e-6, v.at[1])]], v.size, [], have + new)
             if why:
+                self.why[f"it {why}"] += 1
                 return False
             new += cs
+        if self.room and (why := self.room(new, have)):
+            self.why[why] += 1
+            return False
         if any(c.zone_uuid in self.busy for c in new):
             self.blocked = True
             return False
         self.cuts[v.key] = new
         return True
+
+    def share(self, v: NewVia) -> None:
+        """``v`` is a via of another plan that serves this one too: its cuts belong to both."""
+        if made := self.placer_cuts.get(v.key):
+            self.cuts[v.key] = made
+
+    @property
+    def placer_cuts(self) -> dict:
+        """{via key: its cuts}, of all plans made so far."""
+        return self.mover.placer.__dict__.setdefault("_plan_cuts", {})
 
     def edits(self) -> list[ZoneEdit]:
         from types import SimpleNamespace
@@ -957,19 +995,39 @@ def drag_return_via(ctx: Context, placer: Placer, sig: list[dict], plan_vias: li
 
 def plan_return_vias(ctx: Context, f: Finding, placer: Placer, rejected: set[str], taken: list[NewVia],
                      spots: dict | None = None, busy: set[str] = frozenset(), prior: list | None = None) -> FixPlan | None:
-    """Vias for one finding. If KiCad rejected the pour cut they need, the vias behind that cut
+    return _with_cuts(ctx, placer, rejected, busy, prior, lambda no, cutter: _plan_return_vias(ctx, f, placer, no, taken, spots, cutter))
+
+
+def _with_cuts(ctx: Context, placer: Placer, rejected: set[str], busy: set[str], prior: list | None, make, careful: bool = False) -> FixPlan | None:
+    """The plan of ``make(rejected, cutter)``. If KiCad rejected the pour cut it needs, the vias behind that cut
     are planned again elsewhere."""
     lost: set[str] = set()
     prior = prior if prior is not None else []  # every plan's pour cuts; this one adds its own
     for _ in range(12):
-        cutter = PourCuts(ctx, placer, busy, prior)
-        plan = _plan_return_vias(ctx, f, placer, rejected | lost, taken, spots, cutter)
+        cutter = PourCuts(ctx, placer, busy, prior, careful)
+        plan = make(rejected | lost, cutter)
         bad = {e.zone_uuid for e in plan.zone_edits if e.key in rejected} if plan else set()
         if not bad:
-            prior += [c for cs in cutter.cuts.values() for c in cs]
+            prior += [c for cs in cutter.cuts.values() for c in cs if not any(c is p for p in prior)]
+            cutter.placer_cuts.update(cutter.cuts)
             return plan
         lost |= {k for k, cs in cutter.cuts.items() if any(c.zone_uuid in bad for c in cs)}
-    return _plan_return_vias(ctx, f, placer, rejected | lost, taken, spots, None)
+    return make(rejected | lost, None)
+
+
+def _cut_variant(ctx: Context, cutter: PourCuts | None, placed: list[NewVia], after: float) -> tuple[list[dict], str]:
+    """(the pour cuts these vias need, as the one variant of their plan, what the summary says about them)."""
+    edits = cutter.edits() if cutter else []
+    if not edits:
+        return [], ""
+    nets = " and ".join(sorted({ctx.name(e.net) for e in edits}))
+    width = max(v.size for v in placed if cutter.cuts.get(v.key)) + 2 * cutter.mover.placer.rules.clearance
+    left = cutter.room.words([c for cs in cutter.cuts.values() for c in cs]) if cutter.room else ""
+    return [{"label": "Pour cut back", "width": round(width, 2), "edits": edits, "after": after,
+             "saved": round(sum(e.old_area - e.new_area for e in edits), 2),
+             "note": f"The {nets} pour gives way around the new via(s), as KiCad's own zone refill would. " + (f"{left}. " if left else "") + "KiCad's DRC checks "
+                     "this cut fill, not a refilled board: refill zones (B) after applying, then run DRC"}], (
+        f". The {nets} pour is cut back around it" + (f" ({left})" if left else "") + ": refill zones in KiCad (B) after applying")
 
 
 def blocked_words(ctx: Context, blocked: list[dict], most: int = 3) -> str:
@@ -1066,16 +1124,8 @@ def _plan_return_vias(ctx: Context, f: Finding, placer: Placer, rejected: set[st
     summary = f"Add {n} {placed[0].net} via{'s' if n > 1 else ''}"
     if unplaced:
         summary += f"; {len(unplaced)} signal via(s) get none"
-    variants = []
-    edits = cutter.edits() if cutter else []
-    if edits:
-        nets = " and ".join(sorted({ctx.name(e.net) for e in edits}))
-        summary += f". The {nets} pour is cut back around it: refill zones in KiCad (B) after applying"
-        width = max(v.size for v in placed if cutter.cuts.get(v.key)) + 2 * rules.clearance
-        variants = [{"label": "Pour cut back", "width": round(width, 2), "edits": edits, "after": after,
-                     "saved": round(sum(e.old_area - e.new_area for e in edits), 2),
-                     "note": f"The {nets} pour gives way around the new via(s), as KiCad's own zone refill would. KiCad's DRC checks "
-                             "this cut fill, not a refilled board: refill zones (B) after applying, then run DRC"}]
+    variants, said = _cut_variant(ctx, cutter, placed, after)
+    summary += said
     return FixPlan(f.id, "return_vias", summary, placed, unplaced, f.metric_name, f.metric_value, after, f.metric_unit, variants=variants)
 
 
@@ -1143,21 +1193,68 @@ def fence_cover(ctx: Context, runs: list[dict]) -> tuple[float, float]:
 IO_GND_VIA_MM = 1.0  # via edge to pad edge; rule of thumb for a short path to the plane
 
 
-def _no_io_via(ctx: Context, placer: Placer, pad, rejected: set[str], no_copper: bool, no_track: bool) -> dict:
+def _io_tries(placer: Placer, pad, size: float) -> list[tuple[float, float]]:
+    """Centres around a ground pad, close enough to serve it, that its pour or a short track could reach."""
+    layer, R = pad.layers[0], size / 2
+    x0, y0, x1, y1 = pad.poly.bounds
+    xs, ys, _ = _ring_points(pad.center, 0.2, math.hypot(x1 - x0, y1 - y0) / 2 + IO_GND_VIA_MM + R, 0.15)
+    d = shapely.distance(pad.poly, shapely.points(np.c_[xs, ys])) - R
+    near = (d > 0) & (d <= IO_GND_VIA_MM)
+    ats = [(float(x), float(y)) for x, y in zip(xs[near], ys[near])]
+    pours = _poured(placer, pad, layer)
+    return [a for a in ats if any(shapely.contains_xy(g, *a) for g in pours) or _io_track(placer, pad, a, layer)] or ats
+
+
+def _too_close_to_own(ctx: Context, placer: Placer, pad, size: float, drill: float, cutter: PourCuts) -> str:
+    """The pads of the same net that alone keep a via from the spots where the other nets' pours could give way, or ""."""
+    ats = _io_tries(placer, pad, size)
+    tries = []
+    for at, bs in zip(ats, placer.blockers_at(ats, pad.net, size, drill)):
+        firm = [b for b in bs if b["kind"] != "pour"]
+        if firm and all(b["kind"] == "pad" and b["net"] == pad.net for b in firm):
+            tries.append((sum(b["missing_mm"] for b in firm), at, firm))
+    why, tries = Counter(cutter.why), sorted(tries, key=lambda t: (round(t[0], 3), t[1]))
+    found = ""
+    for _, at, firm in tries[:CUT_TRIES]:
+        v = NewVia((round(at[0], 3), round(at[1], 3)), size, drill, pad.net, placer.span)
+        if v.key not in cutter.cuts and cutter.cut(v):
+            del cutter.cuts[v.key]
+            found = " and ".join(sorted({b["part"] for b in firm}))
+            break
+    cutter.why.clear()
+    cutter.why.update(why)
+    return found
+
+
+def _no_io_via(ctx: Context, placer: Placer, pad, rejected: set[str], no: dict, cutter: PourCuts | None = None) -> dict:
     """Why this ground pad gets no via of its own."""
     name, near = f"{pad.footprint}.{pad.number}", f"within {IO_GND_VIA_MM:g} mm of"
     size, drill = min([(placer.rules.via_size, placer.rules.via_drill)] + [tuple(a) for a in placer.rules.alternates])
     x0, y0, x1, y1 = pad.poly.bounds
     out = {"uuid": pad.uuid, "at": [round(q, 3) for q in pad.center], "blocked_by": []}
+    if all(placer.ground_fill(l, pad.net).is_empty for l in placer.cu if l not in pad.layers):
+        return out | {"reason": f"no other layer has a {ctx.name(pad.net)} pour that a via at {name} could lead to"}
     if barred := _barred_near(rejected, pad.center, math.hypot(x1 - x0, y1 - y0) / 2 + IO_GND_VIA_MM + size / 2, pad.net):
         return out | {"reason": f"{name} is left out: {barred}"}
-    if no_track:
-        return out | {"reason": f"a via fits {near} {name}, but not the short track to it"}
-    if no_copper:
+    if cutter and cutter.why:  # there is room, but only in a pour that has to stay as it is
+        stays = "; ".join(w for w, _ in cutter.why.most_common(2))
+        own = _too_close_to_own(ctx, placer, pad, size, drill, cutter)
+        also = f". Where that pour could give way, the via would stand less than {placer.rules.clearance:g} mm from {own}, and its hole could draw the solder away" if own else ""
+        return out | {"only_pours": False, "reason": f"a via {near} {name} would have to cut another net's pour, and that is not done here: {stays}{also}"}
+    if "gain" in no:
+        return out | {"only_pours": False, "reason": f"a via {near} {name} would have to cut another net's pour, and {name} already has a ground via {no['gain']:.1f} mm away: too little gain for a cut"}
+    if "track" in no:
+        inway = placer.on_the_way(pad.center, no["track"], pad.layers[0], pad.net)
+        pour = next((b for b in inway if b["kind"] == "pour" and cutter and cutter.room.pour(b["net"])), None)
+        why = (f" would have to cut the {ctx.name(pour['net'])} pour on {pour['layer']}, and that pour stays as it is: {cutter.room.pour(pour['net'])}" if pour else
+               " does not" + (f": in its way {'are' if len(inway) > 1 else 'is'} {blocked_words(ctx, inway)}" if inway else ""))
+        return out | {"at": list(no["track"]), "blocked_by": inway, "only_pours": False, "reason": f"a via fits {near} {name}, but the short track to it{why}"}
+    if "copper" in no:
         return out | {"reason": f"a via fits {near} {name}, but there is no {ctx.name(pad.net)} copper under it on another layer"}
-    rim = pad.poly.buffer(size / 2 + placer.rules.clearance + 0.01), pad.poly.buffer(size / 2 + IO_GND_VIA_MM)
-    spots = np.concatenate([shapely.get_coordinates(shapely.line_interpolate_point(g.exterior, np.linspace(0, 1, 20, endpoint=False), normalized=True)) for g in rim])
-    at, blocked = placer.best_try(spots[:, 0], spots[:, 1], pad.net, size, drill)
+    ats = _io_tries(placer, pad, size)
+    # a spot that is free on the pad's own layer first: there the room beside the part is not the trouble, but what lies below
+    beside = lambda bs: sum(b["layer"] == pad.layers[0] and b["kind"] != "pour" for b in bs)  # noqa: E731
+    at, blocked = placer.best_try([a[0] for a in ats], [a[1] for a in ats], pad.net, size, drill, beside)
     if not blocked:
         return out | {"reason": f"the spots tried {near} {name} were rejected by KiCad's check, or another proposed via takes the room"}
     if only_pours(blocked):
@@ -1165,89 +1262,192 @@ def _no_io_via(ctx: Context, placer: Placer, pad, rejected: set[str], no_copper:
     return out | {"at": at, "blocked_by": blocked, "only_pours": False, "reason": f"no legal spot {near} {name}: in the way {'are' if len(blocked) > 1 else 'is'} {blocked_words(ctx, blocked)}"}
 
 
-def plan_io_ground(ctx: Context, f: Finding, placer: Placer, rejected: set[str], taken: list[NewVia]) -> FixPlan | None:
-    targets = f.extra.get("pads") or []
+CUT_TRIES = 24  # own choice: spots tried for a pour cut at one pad, each well apart from the last
+CUT_APART_MM = 0.25
+CUT_GAIN_MM = 1.0  # own choice: another net's pour is only cut for a via that shortens the pad's way to ground by this much
+SHARE_MM = 0.3  # own choice: how much farther from its pad a via may stand for each other pad it serves too
+
+
+def _io_track(placer: Placer, pad, at, layer: str) -> NewTrack | None:
+    """The short track from a ground pad to a via, where no pour joins them; None if it does not fit."""
+    x0, y0, x1, y1 = pad.poly.bounds
+    w = max(round(min(0.4, (min(x1 - x0, y1 - y0))), 3), placer.rules.track_width)
+    if not placer.track_ok(pad.center, at, w, layer, pad.net):
+        return None
+    return NewTrack((round(pad.center[0], 3), round(pad.center[1], 3)), at, w, layer, pad.net)
+
+
+def _poured(placer: Placer, pad, layer: str) -> list:
+    """The pieces of the pad's own pour that touch it on its layer."""
+    fill = placer.ground_fill(layer, pad.net)
+    return [g for g in getattr(fill, "geoms", [fill]) if not g.is_empty and g.intersects(pad.poly)]
+
+
+def _shared_via(placer: Placer, pad, layer: str, others: list[str], vias: list[NewVia], rejected: set[str]) -> tuple[NewVia, NewTrack | None] | None:
+    """A ground via that is planned already and serves this pad as well: near enough, on its net, and joined to it."""
+    here = [(d, v) for v in vias if v.net == pad.net and v.key not in rejected and (d := pad.poly.distance(Point(v.at)) - v.size / 2) <= IO_GND_VIA_MM]
+    for d, v in sorted(here, key=lambda x: x[0]):
+        on = [l for l in others if placer.ground_fill(l, pad.net).contains(Point(v.at))]
+        if not on:
+            continue
+        tr = None
+        if not any(g.contains(Point(v.at)) for g in _poured(placer, pad, layer)):
+            tr = _io_track(placer, pad, v.at, layer)
+            if tr is None or tr.key in rejected:
+                continue
+        return NewVia(v.at, v.size, v.drill, v.net, v.layers, [pad.uuid], on, float(max(0.0, d))), tr
+    return None
+
+
+def _io_via(placer: Placer, pad, layer: str, others: list[str], taken: list[NewVia], rejected: set[str], cutter: PourCuts | None,
+            no: dict, way: float = math.inf) -> tuple[NewVia, NewTrack | None] | None:
+    """The nearest legal ground via for this pad, and the track to it if no pour joins them. With a ``cutter`` other nets' pours give way,
+    but only for a clear gain over ``way``, the way this pad has to a via now.
+    ``no`` keeps the first legal spot that was not taken for want of "copper" to lead to, or of a "track" to it."""
+    net, rules = pad.net, placer.rules
+    x0, y0, x1, y1 = pad.poly.bounds
+    for size, drill in [(rules.via_size, rules.via_drill)] + [tuple(a) for a in rules.alternates]:
+        R = size / 2
+        reach = math.hypot(x1 - x0, y1 - y0) / 2 + IO_GND_VIA_MM + R
+        reg = placer.region(pad.center, reach, net, size, drill, taken, fills_give_way=cutter is not None)
+        if reg.is_empty:
+            continue
+        xs, ys, _ = _ring_points(pad.center, 0.2, reach, 0.06)
+        ok = shapely.contains_xy(reg, xs, ys)
+        if not ok.any():
+            continue
+        xs, ys = xs[ok], ys[ok]
+        dpad = shapely.distance(pad.poly, shapely.points(np.c_[xs, ys])) - R
+        near = dpad <= IO_GND_VIA_MM
+        if cutter is not None and near.any() and not (near := near & (dpad <= way - CUT_GAIN_MM + 1e-6)).any():
+            no["gain"] = way
+        if not near.any():
+            continue
+        xs, ys, dpad = xs[near], ys[near], dpad[near]
+        # linked to the pad through ground copper on the pad's layer, or needs a short track
+        linked = np.zeros(len(xs), bool)
+        for g in _poured(placer, pad, layer):
+            linked |= shapely.contains_xy(g, xs, ys)
+        score = dpad + np.where(linked, 0.0, 0.3)
+        for q in placer.__dict__.get("_io_pads", ()):  # a spot that serves the pad next to it as well saves a via
+            if q is not pad and q.net == net and layer in q.layers and q.poly.distance(pad.poly) < 2 * (IO_GND_VIA_MM + R):
+                score = score - np.where(shapely.distance(q.poly, shapely.points(np.c_[xs, ys])) - R <= IO_GND_VIA_MM, SHARE_MM, 0.0)
+        order = _best_first(score)
+        if cutter is None:
+            order = order[:60]
+        else:  # a cut is costly to judge: only spots that lead somewhere, and none beside one that was refused
+            lands = np.zeros(len(xs), bool)
+            for l in others:
+                lands |= shapely.contains_xy(placer.ground_fill(l, net), xs, ys)
+            order = order[lands[order]]
+        refused: list = []
+        for i in order:
+            if refused and min(math.hypot(xs[i] - x, ys[i] - y) for x, y in refused) < CUT_APART_MM:
+                continue
+            v = _pick(placer, xs[i : i + 1], ys[i : i + 1], np.array([0.0]), net, size, drill, rejected, others)
+            if v is None:
+                if _pick(placer, xs[i : i + 1], ys[i : i + 1], np.array([0.0]), net, size, drill, set(), others) is None:
+                    no.setdefault("copper", (float(xs[i]), float(ys[i])))
+                continue
+            tr = None
+            if not linked[i]:
+                tr = _io_track(placer, pad, v.at, layer)
+                if tr is None:
+                    no.setdefault("track", v.at)
+                    continue
+                if tr.key in rejected:
+                    continue
+            if cutter is not None and not cutter.cut(v):
+                refused.append((xs[i], ys[i]))
+                if len(refused) >= CUT_TRIES:
+                    break
+                continue
+            v.serves, v.reach = [pad.uuid], float(dpad[i])
+            return v, tr
+    return None
+
+
+def _way_now(ctx: Context, pad, straight: float) -> float:
+    """How far this pad has to a ground via along the copper; ``straight``, the straight line to it, where no way is found."""
+    from .checks import SHARED_WAY_MM, copper_ways, ground_holes
+
+    return max([straight, *copper_ways(ctx, pad, ground_holes(ctx, pad.net, pad.layers[0]), SHARED_WAY_MM)[:1]])
+
+
+def _without_spare(ctx: Context, targets: list, placed: list[NewVia], tracks: list[NewTrack], cutter: PourCuts | None) -> tuple[list[NewVia], list[NewTrack]]:
+    """Without the vias whose pads the other vias of this part reach within GOOD_WAY_MM of copper anyway. Those that serve the fewest
+    pads, and are farthest from them, go first."""
+    from .checks import GOOD_WAY_MM, copper_ways
+
+    pads = {p.uuid: p for p, _ in targets}
+    for v in sorted(placed, key=lambda v: (len(v.serves), -v.reach, v.at)):
+        rest = [w for w in placed if w is not v]
+        mine = [t for t in tracks if t.end == v.at]
+        new = [shapely.LineString([t.start, t.end]).buffer(t.width / 2) for t in tracks if t not in mine]
+        near = lambda p: copper_ways(ctx, p, np.array([Point(w.at).buffer(w.size / 2) for w in rest if w.net == p.net], dtype=object), GOOD_WAY_MM, new)  # noqa: E731,B023
+        if not rest or not all(near(pads[u]) for u in v.serves if u in pads):
+            continue
+        for u in v.serves:  # they now belong to the nearest of the others
+            w = min((w for w in rest if w.net == v.net), key=lambda w: pads[u].poly.distance(Point(w.at)))
+            w.serves.append(u)
+        placed, tracks = rest, [t for t in tracks if t not in mine]
+        if cutter:
+            cutter.cuts.pop(v.key, None)
+    return placed, tracks
+
+
+def plan_io_ground(ctx: Context, f: Finding, placer: Placer, rejected: set[str], taken: list[NewVia],
+                   busy: set[str] = frozenset(), prior: list | None = None) -> FixPlan | None:
+    """Ground vias beside the ground pads of one connector, clamp or filter capacitor. A supply pour gives way only where no via fits
+    otherwise, and pads close together share a via, also with another finding's plan."""
+    return _with_cuts(ctx, placer, rejected, busy, prior, lambda no, cutter: _plan_io_ground(ctx, f, placer, no, taken, cutter), careful=True)
+
+
+def _plan_io_ground(ctx: Context, f: Finding, placer: Placer, rejected: set[str], taken: list[NewVia], cutter: PourCuts | None) -> FixPlan | None:
     pads = {p.uuid: p for p in ctx.board.pads}
-    rules = placer.rules
+    targets = [(pads[t["uuid"]], t) for t in f.extra.get("pads") or [] if t["uuid"] in pads]
     placed: list[NewVia] = []
     tracks: list[NewTrack] = []
     unplaced = []
-    after = []
-    for t in targets:
-        pad = pads.get(t["uuid"])
-        if pad is None:
-            continue
+    for pad, t in targets:
         layer = t["layer"]
-        net = pad.net
         others = [l for l in placer.cu if l != layer]
-        best = None
-        no_copper = no_track = False  # why a legal spot was not taken
-        for size, drill in [(rules.via_size, rules.via_drill)] + [tuple(a) for a in rules.alternates]:
-            R = size / 2
-            x0, y0, x1, y1 = pad.poly.bounds
-            reach = math.hypot(x1 - x0, y1 - y0) / 2 + IO_GND_VIA_MM + R
-            reg = placer.region(pad.center, reach, net, size, drill, placed + taken)
-            if reg.is_empty:
+        near = [*placed, *(v for v in taken if cutter or not placer.__dict__.get("_plan_cuts", {}).get(v.key))]
+        best, no = _shared_via(placer, pad, layer, others, near, rejected), {}
+        if cutter:
+            cutter.why.clear()
+        if best and (same := next((v for v in placed if v.key == best[0].key), None)):
+            same.serves += best[0].serves
+            same.reach = max(same.reach, best[0].reach)
+        elif best:
+            if cutter:
+                cutter.share(best[0])
+            placed.append(best[0])
+        else:
+            for give in (None, cutter) if cutter else (None,):  # other nets' pours give way only if they must
+                best = _io_via(placer, pad, layer, others, placed + taken, rejected, give, no, _way_now(ctx, pad, t["d"]) if give else math.inf)
+                if best:
+                    break
+            if best is None:
+                unplaced.append(_no_io_via(ctx, placer, pad, rejected, no, cutter))
                 continue
-            xs, ys, _ = _ring_points(pad.center, 0.2, reach, 0.06)
-            ok = shapely.contains_xy(reg, xs, ys)
-            if not ok.any():
-                continue
-            xs, ys = xs[ok], ys[ok]
-            dpad = shapely.distance(pad.poly, shapely.points(np.c_[xs, ys])) - R
-            near = dpad <= IO_GND_VIA_MM
-            if not near.any():
-                continue
-            xs, ys, dpad = xs[near], ys[near], dpad[near]
-            # linked to the pad through ground copper on the pad's layer, or needs a short track
-            fill = placer.ground_fill(layer, net)
-            pieces = [g for g in getattr(fill, "geoms", [fill]) if not g.is_empty and g.intersects(pad.poly)]
-            linked = np.zeros(len(xs), bool)
-            for g in pieces:
-                linked |= shapely.contains_xy(g, xs, ys)
-            score = dpad + np.where(linked, 0.0, 0.3)
-            order = _best_first(score)
-            for i in order[:60]:
-                v = _pick(placer, xs[i : i + 1], ys[i : i + 1], np.array([0.0]), net, size, drill, rejected, others)
-                if v is None:
-                    no_copper = no_copper or _pick(placer, xs[i : i + 1], ys[i : i + 1], np.array([0.0]), net, size, drill, set(), others) is None
-                    continue
-                tr = None
-                if not linked[i]:
-                    w = max(round(min(0.4, (min(x1 - x0, y1 - y0))), 3), placer.rules.track_width)
-                    if not placer.track_ok(pad.center, v.at, w, layer, net):
-                        no_track = True
-                        continue
-                    tr = NewTrack((round(pad.center[0], 3), round(pad.center[1], 3)), v.at, w, layer, net)
-                    if tr.key in rejected:
-                        continue
-                v.serves = [pad.uuid]
-                v.reach = float(dpad[i])
-                best = (v, tr)
-                break
-            if best is not None:
-                break
-        if best is None:
-            unplaced.append(_no_io_via(ctx, placer, pad, rejected, no_copper, no_track))
-            after.append(t["d"])
-            continue
-        placed.append(best[0])
+            placed.append(best[0])
         if best[1] is not None:
             tracks.append(best[1])
-        after.append(max(0.0, best[0].reach))
     if not placed and not unplaced:
         return None
+    if len(placed) > 1:
+        placed, tracks = _without_spare(ctx, targets, placed, tracks, cutter)
     # a via placed for one pad may serve its neighbour too, also one with no room of its own
-    served = [min([d] + [max(0.0, pads[t["uuid"]].poly.distance(Point(v.at)) - v.size / 2) for v in placed if v.net == pads[t["uuid"]].net])
-              for t, d in zip([t for t in targets if t["uuid"] in pads], after)]
-    after = served
+    after = [min([t["d"]] + [max(0.0, pad.poly.distance(Point(v.at)) - v.size / 2) for v in placed if v.net == pad.net]) for pad, t in targets]
     n = len(placed)
     summary = f"Add {n} ground via(s) next to the ground pad(s)" + (f", {len(tracks)} with a short track" if tracks else "")
     if not placed:
         summary = "No legal spot for a ground via next to these pads."
     elif unplaced:
         summary += f"; {len(unplaced)} pad(s) have no room"
-    return FixPlan(f.id, "io_ground", summary, placed, unplaced, f.metric_name, f.metric_value, max(after) if after else 0.0, "mm", tracks=tracks)
+    variants, said = _cut_variant(ctx, cutter, placed, max(after, default=0.0))
+    return FixPlan(f.id, "io_ground", summary + said, placed, unplaced, f.metric_name, f.metric_value, max(after, default=0.0), "mm", tracks=tracks, variants=variants)
 
 
 # ---- ground stitching -------------------------------------------------------------------------
@@ -1643,8 +1843,10 @@ def plan_fixes(ctx: Context, findings: list[Finding], rejected: set[str], choice
     targets = [f for f in findings if f.check in PLANNERS and not f.extra.get("fix_waits_for")]  # a fix waits for its premise
     if not targets:
         return {}
-    placer = Placer(ctx, design_rules(ctx.board))
+    placer = ctx._placer = Placer(ctx, design_rules(ctx.board))  # kept for usb_esd.py: it holds nothing of the plans
     plans: dict[str, FixPlan] = {}
+    waiting = {p["uuid"] for f in targets if f.check == "io_ground" for p in f.extra.get("pads") or []}
+    placer._io_pads = [p for p in ctx.board.pads if p.uuid in waiting] if waiting else []
     taken: list[NewVia] = []
     prior: list = []
     # a zone that a trim gives a new outline is not cut as well
@@ -1653,6 +1855,8 @@ def plan_fixes(ctx: Context, findings: list[Finding], rejected: set[str], choice
         cuts = len(prior)
         if f.check == "return_via":
             plan = plan_return_vias(ctx, f, placer, rejected, taken, spots, busy, prior)
+        elif f.check == "io_ground":
+            plan = PLANNERS[f.check](ctx, f, placer, rejected, taken, busy, prior)
         else:
             plan = PLANNERS[f.check](ctx, f, placer, rejected, taken)
         plan = plan and _only_if_it_helps(f, plan)
@@ -1666,3 +1870,50 @@ def plan_fixes(ctx: Context, findings: list[Finding], rejected: set[str], choice
         taken += plan.vias
         plans[f.id] = plan
     return plans
+
+
+# ---- the place for a protection part (usb_esd.py) and the planned vias ----------------------------------------
+
+
+PLACE_GAP_MM = 0.2  # own choice: this much stays free around the place marked for a protection part
+
+
+def _marked(place: dict) -> tuple[object, object]:
+    """(the square of a place, that and the new ground via beside it)."""
+    square, via = shapely.Polygon(place["square"]["corners"]), place.get("ground_via")
+    return square, unary_union([square, Point(via["at"]).buffer(via["size"] / 2)]) if via and via["new"] else square
+
+
+def _meets(plan, place: dict) -> bool:
+    square, marked = _marked(place)
+    return any(marked.distance(Point(v.at)) < v.size / 2 + PLACE_GAP_MM - 1e-3 for v in plan.vias) or any(
+        t.layer == place["square"]["layer"] and square.distance(shapely.LineString([t.start, t.end])) < t.width / 2 + PLACE_GAP_MM - 1e-3 for t in plan.tracks)
+
+
+def clear_places(plans: dict, places: dict, rejected, again, turn: dict[str, int] | None = None) -> dict:
+    """The plans with no new copper on a place marked for a protection part. ``again(rejected)`` plans everything once more; it is asked
+    only if something meets. Where only one of the two fits, the one whose finding comes first (``turn``: {finding id: its order}) keeps the
+    room: the fix gives up that via, or the mark is taken back."""
+    found = {k: p for k, p in places.items() if p and p["status"] == "found"}
+    hit = {k: [i for i, p in found.items() if _meets(plan, p)] for k, plan in plans.items()}
+    hit = {k: ids for k, ids in hit.items() if ids}
+    if not hit:
+        return plans
+    widest = max((v.size for k in hit for v in plans[k].vias), default=0.0)
+    keys = {t.key for k in hit for t in plans[k].tracks}
+    served = lambda plan: {s for v in plan.vias for s in v.serves} if plan else set()  # noqa: E731
+    after = lambda k: (turn or {}).get(k, 0)  # noqa: E731
+    # first with every place kept; then without those that a more important fix would lose a via for
+    for keep in (found, {i: p for i, p in found.items() if not any(i in ids and after(k) <= after(i) for k, ids in hit.items())}):
+        areas = [(_marked(p)[1].buffer(widest / 2 + PLACE_GAP_MM), f"the place marked for a protection part at {p['connector']} is there") for p in keep.values()]
+        new = again(type(rejected)(set(rejected) | keys, [*rejected.areas, *areas], rejected.last)) if keep else plans
+        less = [k for k in plans if not served(new.get(k)) >= served(plans[k])]
+        if all(k in hit and all(after(k) > after(i) for i in hit[k] if i in keep) and any(i in keep for i in hit[k]) for k in less) and not any(_meets(plan, p) for plan in new.values() for p in keep.values()):
+            break
+    else:
+        keep, new = {}, plans
+    for i, p in found.items():
+        if i not in keep and any(_meets(plan, p) for plan in new.values()):
+            p.update(status="taken", square=None, ground_via=None,
+                     text=f"There is a place for a protection part at {p['connector']}, but a more important fix offered here puts a via or a trace in it. Write that fix first; the place is then worked out again around it.")
+    return new

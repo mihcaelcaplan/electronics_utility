@@ -5,8 +5,9 @@ import type { BoardGeom, LoopMove, LoopStep, XY } from "./types";
 export const LOOP = "#4cc9f0"; // the path; not the red, amber or green that mean problem, warning and fix
 export const RETURN = "#c3a6ff"; // its ground return
 export const LARGER = "#e6e9ee";
-const WARN = "#ffb454";
+export const WARN = "#ffb454";
 const BAD = "#ff6b6b";
+const NEW = "#46e08a"; // a new part, as everywhere on the page
 const BG = "#0b0e12";
 
 export interface Pad { u: string; ref: string; pin: string; net: string; at: XY; poly: number[]; layers: string[] }
@@ -113,6 +114,8 @@ export interface Scene {
   moving: string | null; // part whose ghost the keys act on
   overlaps: Set<string>;
   before: LoopStep[]; // the path before the change that is being tried
+  copper?: XY[][]; // the way along the copper
+  place?: { box: XY[]; path: XY[]; text: string } | null; // where a new capacitor would go
 }
 
 const poly = (ctx: CanvasRenderingContext2D, pts: XY[], close = true) => {
@@ -214,6 +217,11 @@ export function paintScene(ctx: CanvasRenderingContext2D, px: number, s: Scene, 
   }
   s.steps.forEach((st) => pad(parts.byId.get(st.pad), s.moves.get(st.ref), st.net === s.ret ? RETURN : LOOP, "#ffffff", 1));
 
+  if (s.copper?.length) {
+    ctx.globalAlpha = 0.6;
+    for (const run of s.copper) for (let i = 1; i < run.length; i++) cased(ctx, run[i - 1], run[i], "#e6e9ee", 1.3, px, []);
+    ctx.globalAlpha = 1;
+  }
   const n = pts.length;
   for (let i = 0; i < (s.closed ? n : n - 1); i++) {
     const a = s.steps[i], b = s.steps[(i + 1) % n];
@@ -231,6 +239,17 @@ export function paintScene(ctx: CanvasRenderingContext2D, px: number, s: Scene, 
     ctx.stroke();
   }
 
+  if (s.place) {
+    ctx.globalAlpha = 0.9;
+    s.place.path.forEach((p, i) => cased(ctx, p, s.place!.path[(i + 1) % s.place!.path.length], NEW, 1.8, px, [6, 4]));
+    poly(ctx, s.place.box);
+    ctx.fillStyle = "rgba(70,224,138,0.25)";
+    ctx.fill();
+    ctx.strokeStyle = NEW;
+    ctx.lineWidth = 2 * px;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
   if (s.picked != null && pts[s.picked]) {
     for (const [col, w] of [[BG, 5], ["#ffffff", 2.4]] as const) {
       ctx.beginPath();
@@ -293,6 +312,7 @@ export function sceneLabels(s: Scene, parts: Parts): Label[] {
     const p = o.pads[0];
     if (p) out.push({ x: p.at[0], y: p.at[1], text: o.text, col: o.warn ? WARN : "#ffffff" });
   }
+  if (s.place) out.push({ x: s.place.box[0][0], y: s.place.box[0][1], text: s.place.text, col: NEW });
   if (s.refused) out.push({ x: s.refused.pad.at[0], y: s.refused.pad.at[1], text: "does not join", col: BAD });
   if (s.hover) out.push({ x: s.hover.at[0], y: s.hover.at[1], text: `${s.hover.ref}.${s.hover.pin}${s.hover.net ? ` on ${s.hover.net.replace(/^\//, "")}` : ""}`, col: "#8c96a3", away: [0, 1] });
   return out;
