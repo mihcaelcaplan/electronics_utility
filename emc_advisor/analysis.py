@@ -83,8 +83,12 @@ def _setup_summary(board: Board, setup: Setup, roles: dict, guesses: dict, stack
     }
 
 
-def _finding_out(f: Finding, plans: dict, setup: Setup, skipped: set[str], held: set[str] = frozenset(), overruled: str = "") -> dict:
+def _finding_out(f: Finding, plans: dict, setup: Setup, skipped: set[str], held: set[str] = frozenset(), overruled: str = "", caps: dict | None = None, esd: dict | None = None) -> dict:
     d = f.to_dict()
+    if caps and f.id in caps:
+        d["stitch_cap"] = caps[f.id]
+    if esd and f.id in esd:
+        d["esd_place"] = esd[f.id]
     if f.id in held:
         d["fix"] += " Possible isolation here: no automatic fix is offered, and nothing should be added across the gap" + ("." if overruled else " until you have confirmed it.")
     plan = plans.get(f.id)
@@ -432,8 +436,11 @@ def analyse(
     drc: dict | None = None,
     skipped: set[str] | None = None,
     step=None,
+    board: Board | None = None,
+    fixes: bool = True,
 ) -> tuple[Board, dict]:
-    """One full run. ``step`` is called before each part of it and may stop it by raising. ``drc`` holds KiCad DRC verdicts per proposed via key (``{"ok", "errors",
+    """One full run. ``board``: this board in place of the one in the file, for a change that is not written yet. ``fixes=False``: findings
+    only, no fixes are planned for them. ``step`` is called before each part of it and may stop it by raising. ``drc`` holds KiCad DRC verdicts per proposed via key (``{"ok", "errors",
     "warnings"}``); proposals KiCad rejected are re-planned elsewhere, the rest are marked."""
     drc = drc or {}
     skipped = skipped or set()
@@ -444,7 +451,7 @@ def analyse(
     mtime = path.stat().st_mtime  # before the read: a save in between then shows as a changed file
     data = path.read_bytes()
     fingerprint = {**file_fingerprint(path, data), "mtime": mtime}
-    board = load_board(path, data)
+    board = board or load_board(path, data)
     if setup is None:
         setup = load_setup(path)
     t_load = time.perf_counter()
@@ -495,7 +502,7 @@ def analyse(
     try:
         rejected = Rejected((k for k, r in drc.items() if not r["ok"]), (r["avoid"] for r in drc.values() if r.get("avoid")),
                             (r["last"] for r in drc.values() if r.get("last")))
-        plans = plan_fixes(ctx, [f for f in findings if f.id not in waived], rejected, setup.choices, setup.via_spots)
+        plans = plan_fixes(ctx, [f for f in findings if f.id not in waived], rejected, setup.choices, setup.via_spots) if fixes else {}
     except Exception as e:
         errors.append({"check": "plan_fixes", "error": f"{type(e).__name__}: {e}", "trace": traceback.format_exc(limit=4)})
     held = barrier.withhold(ctx, findings, plans)
@@ -508,6 +515,25 @@ def analyse(
             plan.drc = "passed"
             plan.drc_notes = sorted({w for r in verdicts for w in r["warnings"]})
     timings["plan_fixes"] = round(time.perf_counter() - t, 3)
+    caps: dict = {}
+    if (setup.parts or {}).get("stitch_cap"):  # without a part picked there is nothing to offer
+        try:
+            from .stitch_caps import offers
+
+            caps = offers(ctx, [f for f in findings if f.id not in waived])
+        except Exception as e:
+            errors.append({"check": "stitch_caps", "error": f"{type(e).__name__}: {e}", "trace": traceback.format_exc(limit=4)})
+    t = time.perf_counter()
+    esd: dict = {}
+    try:  # only shown, never written
+        from . import usb_esd  # here: it needs what imports this module
+
+        esd = usb_esd.places(ctx, [f for f in findings if f.id not in waived]) if fixes else {}
+        for f in findings:
+            f.shapes = f.shapes + usb_esd.shapes(esd.get(f.id))
+    except Exception as e:
+        errors.append({"check": "usb_esd", "error": f"{type(e).__name__}: {e}", "trace": traceback.format_exc(limit=4)})
+    timings["usb_esd"] = round(time.perf_counter() - t, 3)
     timings["total_s"] = round(time.perf_counter() - t0, 3)
 
     result = {
@@ -535,7 +561,7 @@ def analyse(
         "cable_connectors": [c.ref for c in cable_connectors(ctx)],
         "setup": _setup_summary(board, setup, roles, guesses, stack, connectors, ctx.refused_roles),
         "provisional": stack.assumed,
-        "findings": [_finding_out(f, plans, setup, skipped, held, getattr(ctx.isolation, "overruled", "")) for f in findings],
+        "findings": [_finding_out(f, plans, setup, skipped, held, getattr(ctx.isolation, "overruled", ""), caps, esd) for f in findings],
         "warnings": warnings,
         "coverage": cover,
         "errors": errors,

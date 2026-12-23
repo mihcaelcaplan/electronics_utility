@@ -20,6 +20,7 @@ from .items import atoms, edits
 from .quoting import prose, q, ref
 
 KEEP_S = 600.0  # a command waits this long for a page that was open but not visible
+TABS = {"problems": "Problems", "loops": "Hot loops", "changes": "Changes", "setup": "Setup", "order": "Order"}  # of the page
 OPEN_S, HIDDEN_S, FRESH_S, REPLY_S = 3.0, 90.0, 10.0, 5.0  # a tab that asked this lately is open; may still be there, slowed down by the browser; a command goes stale; the wait for a report
 MIN_VIEW_MM, PAD, MAX_SHAPES, MAX_SELECT = 10.0, 0.25, 500, 2000
 
@@ -106,7 +107,9 @@ def resolve(to: str, board, pointed) -> dict:
         return {"kind": "area" if kind == "area" else "point", "id": "", "at": [x, y] if kind == "at" else None, "box": b, "label": f"({b[0]:.1f},{b[1]:.1f}) to ({b[2]:.1f},{b[3]:.1f})", "uuids": [], "nets": [], "parts": []}
     if to.strip() == "board":
         return {"kind": "board", "id": "", "box": None, "label": "the whole board", "uuids": [], "nets": [], "parts": []}
-    raise ValueError("go to f:, l:, b:, net:NAME, part:REF, at:X,Y,RADIUS, area:X0,Y0,X1,Y1 or board")
+    if kind == "tab" and key in TABS:
+        return {"kind": "tab", "id": key, "box": None, "label": f"the tab {TABS[key]}", "uuids": [], "nets": [], "parts": []}
+    raise ValueError(f"go to f:, l:, b:, net:NAME, part:REF, at:X,Y,RADIUS, area:X0,Y0,X1,Y1, board or, on the page, tab:{'|'.join(TABS)}")
 
 
 # ---- what the last save changed, as shapes ----------------------------------------------------------------
@@ -379,6 +382,8 @@ def add_view_routes(app, the_state, _require, pointed) -> Pages:
         return pages.send(cmd) | {"label": cmd["label"]}
 
     def _kicad(path, req: ViewReq, request: Request) -> dict:
+        if req.to.strip().startswith("tab:"):
+            raise ValueError("a tab is on the page, not in KiCad")
         if req.to in ("changes", "open") or req.show:
             raise ValueError("before and after can only be shown on the page, not in KiCad")
         if req.to == "back":

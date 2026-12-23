@@ -12,6 +12,7 @@ import json
 import os
 import re
 import tempfile
+import threading
 import time
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
@@ -41,6 +42,9 @@ class Setup:
     loops_left: dict[str, str] = field(default_factory=dict)  # part whose loop is not known -> the reason you left it at that
     asked: dict[str, dict] = field(default_factory=dict)  # question id -> your answer, as questions.answer writes it
     batches: list[dict] = field(default_factory=list)  # applied batches, newest last
+    # stitching capacitors on board and schematic, as stitch_caps.new_state writes it. Only ``save_caps`` changes it
+    stitch_caps: dict = field(default_factory=dict)
+    guides: list[str] = field(default_factory=list)  # ids of the reroute guide lines this tool drew in KiCad. Only ``save_guides`` changes it
 
     def to_dict(self) -> dict:
         return {"schema": SCHEMA, **asdict(self)}
@@ -66,13 +70,15 @@ def load_setup(board_path: str | Path) -> Setup:
     except (OSError, json.JSONDecodeError):
         return Setup()
     s = Setup()
-    for k in ("roles", "stackup", "connectors", "edge_ns", "confirmed", "waivers", "choices", "via_spots", "parts", "loops", "loops_left"):
+    for k in ("roles", "stackup", "connectors", "edge_ns", "confirmed", "waivers", "choices", "via_spots", "parts", "loops", "loops_left", "stitch_caps"):
         if isinstance(data.get(k), dict):
             setattr(s, k, data[k])
     if isinstance(data.get("asked"), dict):
         s.asked = {k: v for k, v in data["asked"].items() if isinstance(v, dict) and all(isinstance(v.get(x), str) for x in ("kind", "answer"))}
     if isinstance(data.get("accepted"), list):
         s.accepted = [x for x in data["accepted"] if isinstance(x, str)]
+    if isinstance(data.get("guides"), list):
+        s.guides = [x for x in data["guides"] if isinstance(x, str)]
     if isinstance(data.get("loop_notes"), list):
         s.loop_notes = [x for x in data["loop_notes"] if isinstance(x, dict) and all(isinstance(x.get(k), str) for k in ("id", "loop", "text"))]
     if isinstance(data.get("batches"), list):
@@ -90,15 +96,56 @@ def chosen_parts(board_path: str | Path) -> dict:
     return load_setup(board_path).parts
 
 
+_SAVING = threading.Lock()
+
+
 def save_setup(board_path: str | Path, setup: Setup) -> Path:
+    """Write it, with the capacitors and guide lines as the file has them: they are kept up to date in the background, and an answer that was
+    being worked out meanwhile must not put back how they were."""
+    with _SAVING:
+        kept = load_setup(board_path)
+        setup.stitch_caps, setup.guides = kept.stitch_caps, kept.guides
+        return _save(board_path, setup)
+
+
+def save_caps(board_path: str | Path, caps: dict) -> Path:
+    """Write the state of the stitching capacitors and leave everything else as it is."""
+    with _SAVING:
+        setup = load_setup(board_path)
+        setup.stitch_caps = caps
+        return _save(board_path, setup)
+
+
+def save_guides(board_path: str | Path, ids: list[str]) -> None:
+    """Write the ids of our guide lines and leave everything else as it is."""
+    with _SAVING:
+        setup = load_setup(board_path)
+        if setup.guides != ids:
+            setup.guides = ids
+            _save(board_path, setup)
+
+
+def save_loops(board_path: str | Path, change) -> dict:
+    """Let ``change`` make new loop items from the saved ones, and write them; everything else stays."""
+    from .loops import dump_loops, load_loops
+
+    with _SAVING:
+        setup = load_setup(board_path)
+        setup.loops = dump_loops(change(load_loops(setup.loops)))
+        _save(board_path, setup)
+        return setup.loops
+
+
+def _save(board_path: str | Path, setup: Setup) -> Path:
     p = sidecar_path(board_path)
     fd, tmp = tempfile.mkstemp(dir=p.parent, prefix=".emc-advisor-", suffix=".tmp")
     with os.fdopen(fd, "w") as f:
         d = setup.to_dict()
         # what a roll back needs is thousands of coordinates: one line per batch, the rest readable
-        batches = ",\n    ".join(json.dumps(b, sort_keys=True, separators=(",", ":")) for b in d.pop("batches"))
+        line = lambda b: json.dumps(b, sort_keys=True, separators=(",", ":"))  # noqa: E731
+        batches, caps = ",\n    ".join(map(line, d.pop("batches"))), line(d.pop("stitch_caps"))
         rest = json.dumps(d, indent=2, sort_keys=True)
-        f.write(f'{rest[:-2]},\n  "batches": [{batches}]\n}}\n')
+        f.write(f'{rest[:-2]},\n  "stitch_caps": {caps},\n  "batches": [{batches}]\n}}\n')
     os.replace(tmp, p)
     return p
 

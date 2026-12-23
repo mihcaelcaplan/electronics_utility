@@ -46,6 +46,7 @@ import shapely.affinity
 from shapely.geometry import LinearRing, LineString, MultiPoint, Point, Polygon
 from shapely.ops import unary_union
 
+from . import isolation
 from .board import Footprint, Pad, _rot, not_fitted, parse_ohms
 from .findings import Context, Finding, Shape, fill_small_holes, poly_shapes, r3, saturate
 from .roles import (_AMP_OUT_PIN, _AMP_SUPPLY_PIN, _BRIDGE_OUT_PIN, _MOTOR_OUT_PIN, _MOTOR_PIN, _PH_PIN, _SW_PIN, DEFAULT_EDGE_NS, SHUNT_OHM,
@@ -74,6 +75,10 @@ VIA_R_MM, VIA_NEAR_MM = 0.15, 1.5  # own choice: typical via radius; a via this 
 NEAR_SHARE = 0.1  # own choice: copper under less of the loop than this is not named as its closest plane
 PATH_HALF_MM = 0.5  # own choice: the plane is looked at under a strip this far each side of the path
 PARTS_SHARE = 0.5  # own choice: with less of its length than this outside the parts, a loop's size is set by the parts
+OWN_SIDE = " Keep it on its own side of the gap."
+PART_GAP_MM = 0.2  # own choice: what a moved part keeps from the outlines of others
+MOVE_TRIES, MOVE_APART_MM = 5, 1.0  # own choice: how many places for a part are tried, and how far apart they are at least
+NEW_CAP_MM = (3.4, 2.0, 0.95, 1.1, 1.4)  # an 0805 with its courtyard: width, height, half its pad pitch, pad width and height
 MOVE_GAIN = 0.2  # own choice: a move that shortens the loop by less than this is not worth redrawing for, unless it clears the limit
 MOVE_REACH_MM, MOVE_STEP_MM = 8.0, 0.5  # own choice: where a better place for a part is looked for
 ASK_MM = 20.0  # own choice: from here on the longest loop is worth a question
@@ -104,6 +109,7 @@ _LOGIC_IN = re.compile(r"^(?:[A-D]?_?IN_?[A-D1-4][12A-D]?|N?IN[HL]_?[A-CU-W1-3]|
 _ANALOG_IN = re.compile(r"^(?:[+-]|V-|IN[A-DLR1-4]?_?[+-]|[+-]IN[A-DLR1-4]?|[A-D1-4]?IN[+-]|IN[LR]\w?|(?:N?CS|SYNC|LDAC|SCLK|SCK|SDI|DIN))$", re.I)
 _DIGITAL_AUDIO = re.compile(r"^(?:[BLM]R?CLK|LRCK|BCK|WCLK|I2S\w*|SDATA\w*|FSYNC)$", re.I)
 _DCDC_WORDS = {"dcdc", "smps", "buck", "boost"}
+_BRICK = re.compile(r"^(?:TSRN?[-_ ]?\d|R-?78|OKI-?78|[KVP]78|VXO78|AMSR|LMO78)", re.I)  # replaces a 78xx regulator, its input capacitor included
 _FET_PIN = re.compile(r"^(?:(?:[GDS]|GATE|DRAIN|SOURCE)_?\d?(?:/|$))+$|^(?:EP|E?PAD|NC)$", re.I)
 _SAYS_SWITCH = re.compile(r"SW|LX|^PH|DC_?DC|DCC|BUCK|SMPS|REG_?\w*OUT|DRAIN|^D\d?$|OUT", re.I)
 _HIGH_RETURN = re.compile(r"^(?:VS|SH|HS)_?[A-CU-W]?\d?$", re.I)
@@ -340,6 +346,8 @@ class Loop:
     nets: set[str] = field(default_factory=set)  # every net this stage switches, where there are more than ``switch``
     legs: list[dict] = field(default_factory=list)  # {"net", "pins"} of each output that draws on this one loop, where there are several
     fine: float | None = None  # the length in mm you said is fine
+    placed: dict | None = None  # {"part", "at"}: its capacitor was put there by the search for a place, and has not moved since
+    way: list[Pad] = field(default_factory=list)  # the path without a capacitor, from the supply pad to the return pad, at its shortest; see ``way_of``
 
     @property
     def yours(self) -> bool:
@@ -567,9 +575,8 @@ class Finder:
         ok = [c for c in caps if self.enough(c)]
         near = [c for c in ok if c["d"] <= LOCAL_CAP_MM]
         free = [c for c in near if not c["serves"]]
-        for some in (free, near if share else []):
-            if fast := [c for c in some if c["type"] != "bulk"]:
-                return fast
+        if fast := [c for c in (near if share else free) if c["type"] != "bulk"]:
+            return fast
         if lent := [c for c in near if c["serves"] and c["d"] <= FAR_CAP_MM]:
             return lent
         return free + [c for c in ok if free and c["type"] != "bulk" and not c["serves"] and LOCAL_CAP_MM < c["d"] <= 1.5 * LOCAL_CAP_MM]
@@ -610,21 +617,24 @@ class Finder:
                         return l
 
         chosen, ring = best_of(good[:12])
+        if chosen is not None and not share:  # the current does not ask whose capacitor it is: one beside another chip counts if the way through it is clearly shorter
+            lent, way_ = best_of([c for c in caps if c["serves"] and c["type"] != "bulk" and self.enough(c) and c["d"] <= LOCAL_CAP_MM])
+            if lent and _long(way_) < (1 - MOVE_GAIN) * _long(ring):
+                chosen, ring = lent, way_
         l = Loop(id=self.ident(owner, what), owner=owner.ref, kind=kind, ring=ring, pin=pins[0], reason=reason, unsure=list(unsure), notes=notes, switch=switch,
-                 return_net=next((p.net for slot in reversed(path) for p in slot if p.net in returns), ""))
+                 return_net=next((p.net for slot in reversed(path) for p in slot if p.net in returns), ""), way=shortest_ring(path) if path and all(path) else [])
         if chosen is None:
             enough = [c for c in caps if self.enough(c)]
-            free = [c for c in enough if share or not c["serves"]]
             l.missing = need
-            if pick := (free or enough or caps):
-                c = pick[0]
-                l.nearest = (c["d"], c["cap"], c["plus"][0], c["serves"])
-                l.pin = min(pins, key=lambda p: p.poly.distance(c["plus"][0].poly))
-                if slow := _slow_type(c["cap"]):
+            pick = caps[0] if caps else None
+            if enough:  # drawn to where the current has to go today, even if that capacitor stands beside another chip
+                pick, l.ring = best_of([c for c in enough if c["type"] != "bulk"][:3] + [c for c in enough if c["type"] == "bulk"][:1])
+                l.cap, l.return_net = pick["cap"], l.ring[-1].net
+            if pick:
+                l.nearest = (pick["d"], pick["cap"], pick["plus"][0], None if share else pick["serves"])
+                l.pin = min(pins, key=lambda p: p.poly.distance(pick["plus"][0].poly))
+                if slow := _slow_type(pick["cap"]):
                     notes.append(slow[0].lower() + slow[1:] if slow.startswith("The ") else slow)
-            if free:  # drawn to where the current has to go today
-                chosen, l.ring = best_of([c for c in free if c["type"] != "bulk"][:3] + [c for c in free if c["type"] == "bulk"][:1])
-                l.cap, l.return_net = chosen["cap"], l.ring[-1].net
             return l
         l.cap, l.pin, l.return_net = chosen["cap"], ring[1], ring[-1].net
         ref = chosen["cap"].ref
@@ -998,6 +1008,8 @@ class Finder:
                    "a linear regulator, for example, does not switch")
         if supply and outs and gnd and by_library and not power and not idle:
             return self.skip(fp, no_word)
+        if supply and outs and gnd and _BRICK.match(fp.value) and not power and not {p.net for p in fp.pads if p.net and not p.net.startswith("unconnected-")} - {supply[0].net, outs[0].net} - returns:
+            return self.skip(fp, "it is a finished converter module: its switched loop runs inside, and hardly any switched current flows outside it")
         if supply and outs and gnd and (power or idle or says):
             why = "has power ground pins" if power else "has a switch pin that leads nowhere" if idle else "is called a converter"
             return [self.close(owner=fp, kind="buck", what=f"module:{supply[0].number}", pins=supply, path=[supply, gnd], returns=returns, switch="",
@@ -1370,11 +1382,23 @@ class Finder:
         high, low = self.bridge_parts(net)
         r = ctx.roles.get(net)
         sure = r is not None and r.role == "switch_node" and r.confidence >= 0.8 or bool(self.on(net, "L", "T")) or bool(self._behind_cap(net))
-        doubt = [] if sure else [MAYBE_STILL]
-        h, l = min(product(high, low), key=lambda x: _gap(x[0]["sw"], x[1]["sw"]))
+        pairs = sorted(product(high, low), key=lambda x: _gap(x[0]["sw"], x[1]["sw"]))
+        out = self._bridge_pair(net, *pairs[0], sure, len(high), len(low))
+        if len(pairs) > 1 and all(x.missing for x in out):
+            # several transistors side by side and no capacitor at the closest pair: the current takes the pair with the shortest way round.
+            # The loop keeps its id, which rests on the closest pair
+            for h, l in pairs[1:9]:
+                more = self._bridge_pair(net, h, l, sure, len(high), len(low))
+                if more[0].ring and (not out[0].ring or _long(more[0].ring) < _long(out[0].ring) - 1e-6):
+                    out = [replace(more[0], id=out[0].id)]
+        return out
+
+    def _bridge_pair(self, net: str, h: dict, l: dict, sure: bool, highs: int, lows: int) -> list[Loop]:
+        """The loops of one high-side and one low-side transistor on ``net``."""
+        ctx, doubt = self.ctx, [] if sure else [MAYBE_STILL]
         if not any(p.pinfunction for p in h["fp"].pads):
             doubt.append("the transistors have no pin names in the file")
-        notes = [f"{len(high)} high-side and {len(low)} low-side transistors share this node; the closest pair is shown"] if len(high) + len(low) > 2 else []
+        notes = [f"{highs} high-side and {lows} low-side transistors share this node; one pair is shown"] if highs + lows > 2 else []
         why = f"{h['fp'].ref} joins {ctx.name(net)} to {ctx.name(h['net'])}, {l['fp'].ref} joins it to ground"
         args = dict(owner=h["fp"], kind="bridge", pins=h["far"], switch=net, unsure=doubt, notes=notes, share=True)
         number = min(h["sw"], key=_order).number
@@ -1390,7 +1414,10 @@ class Finder:
         out = [self.close(what=f"bridge:{number}", path=[*path, *l["shunt"]], returns=set(ctx.ground_nets), reason=why + (" through a current shunt" if l["shunt"] else ""), **args)]
         if l["shunt"]:
             straight = self.close(what=f"direct:{number}", path=path, returns={l["net"]}, reason=f"{why}; this capacitor goes straight to its source and leaves the shunt out", **args)
-            out = [x for x in (*out, straight) if not x.missing] or out
+            if out[0].missing and straight.missing and straight.ring and (not out[0].ring or _long(straight.ring) < _long(out[0].ring) - 1e-6):
+                out = [replace(straight, id=out[0].id)]  # what there is returns above the shunt, on a shorter way
+            else:
+                out = [x for x in (*out, straight) if not x.missing] or out
         return out
 
     def bridges(self) -> list[Loop]:
@@ -1486,6 +1513,8 @@ class Finder:
                 return None
             owner, sw, back, shunt = f["fp"], f["sw"], f["far"], f["shunt"]
             returns = {(shunt[-1] if shunt else back)[0].net}
+            if turns := self._takes_turns(net, t):
+                return turns
         feeds = []
         for n in sorted({p.net for p in t.pads if p.net and p.net != net and p.net not in returns and not self.is_switch(p.net)}):
             pads = [p for p in t.pads if p.net == n]
@@ -1504,6 +1533,29 @@ class Finder:
                           path=[feed, [p for p in t.pads if p.net == net], sw, back, *shunt], returns=returns, switch=net,
                           reason=f"{owner.ref} rectifies a winding of {t.ref}, whose other side is switched elsewhere" if rectifies else f"{owner.ref} switches a winding of {t.ref}",
                           unsure=[*doubt, "which pins belong to one winding was read from the nets"], share=rectifies)
+
+    def _takes_turns(self, net: str, t: Footprint) -> Loop | None:
+        """Two transistors that take turns on a winding, the upper one on a supply of its own (a split one, or that of an active
+        clamp): the current jumps between them while the winding's runs on, so the winding is not in the fast loop. It closes
+        through one capacitor to ground, or through two in series."""
+        ctx, found = self.ctx, []
+        low = [x for x in self.valves(net) if not x["diode"] and (x["net"] in ctx.ground_nets or x["shunt"])]
+        for h, l in product(self.on(net, "Q"), low):
+            tops = sorted({p.net for p in h.pads if p.net and p.net != net and self._end(h, p.net, "D")} - ctx.ground_nets)
+            if h is l["fp"] or not_fitted(h) or not self._end(h, net, "S") or len(tops) != 1:
+                continue
+            top, back = [p for p in h.pads if p.net == tops[0]], (l["shunt"] or [l["far"]])[-1]
+            sw = [p for p in h.pads if p.net == net and re.match(r"^S", _pin(p), re.I)]
+            args = dict(owner=h, kind="bridge", what=f"bridge:{min(sw, key=_order).number}", pins=top, switch=net, share=True, hop=False, unsure=["the supply of its upper transistor was read from the capacitors on it"],
+                        reason=f"{h.ref} and {l['fp'].ref} take turns on a winding of {t.ref}: the current jumps between them, and the winding is not in the fast loop")
+            path, returns = [top, sw, l["sw"], l["far"], *l["shunt"]], {p.net for p in back}
+            found.append(self.close(path=path, returns=returns, **args))
+            for c in self.on(back[0].net, "C"):
+                mids = self._other(c, back[0].net) - ctx.ground_nets - {tops[0], net}
+                if len(mids) == 1 and self.enough({"farads": parse_farads(c.value)}):
+                    m = mids.pop()
+                    found.append(self.close(path=[*path, [p for p in c.pads if p.net == back[0].net], [p for p in c.pads if p.net == m]], returns={m}, skip=(c.ref,), **args))
+        return min((l for l in found if l.ring and not l.missing), key=lambda l: _long(l.ring), default=None)
 
     def _pair_loop(self, d: Footprint, n: str, t: Footprint) -> Loop | None:
         """Two diodes in series on a winding pin, as in a doubler, a half-bridge or a full-bridge rectifier: the current jumps
@@ -1815,6 +1867,8 @@ def _edge(ctx: Context, loop: Loop) -> float | None:
 
 
 def _uf(farads: float) -> str:
+    if farads < 0.99e-6:
+        return f"{farads * 1e9:g} nF"
     return f"{farads * 1e6:g} µF"
 
 
@@ -1915,8 +1969,12 @@ def _item(ctx: Context, loop: Loop, state: str, note: str = "") -> dict:
         return fp.uuid if fp else ""
 
     return {"id": loop.id, "state": state, "kind": loop.kind, "owner": {"ref": loop.owner, "part": uid(loop.owner)}, "switch": loop.switch,
-            "return_net": loop.return_net, "missing": loop.missing, "note": note[:500], "at": time.time(), **({"fine": loop.fine} if loop.fine else {}),
+            "return_net": loop.return_net, "missing": loop.missing, "note": note[:500], "at": time.time(), **({"fine": loop.fine} if loop.fine else {}), **({"placed": loop.placed} if loop.placed else {}),
             "steps": [{"ref": p.footprint, "pin": p.number, "net": p.net, "part": uid(p.footprint), "pad": p.uuid, "fitted": not not_fitted(f.part(p.footprint))} for p in ([loop.pin] if loop.missing or not loop.ring else loop.ring)]}
+
+
+def _where(fp: Footprint) -> dict:
+    return {"part": fp.uuid or fp.ref, "at": [r3(v) for v in fp.at], "turn": r3(fp.angle % 360), "side": fp.side}
 
 
 def resolve(ctx: Context, item: dict, finder: Finder | None = None) -> Loop:
@@ -1962,9 +2020,12 @@ def resolve(ctx: Context, item: dict, finder: Finder | None = None) -> Loop:
         near = [c["d"] for c in f.caps(owner.ref if owner else "", [pin], {back}) if c["type"] != "bulk" and f.enough(c) and not c["serves"]]
         slow = None if near and min(near) <= LOCAL_CAP_MM else round(min(near, default=99.0), 1)
     pin = pin or (pads[0] if pads else next((p for p in owner.pads), None) if owner else None)
+    placed = item.get("placed")  # by the part's id: its name can change when its symbol is pasted
+    if cap is None or placed != _where(cap):
+        placed = None
     return Loop(id=item["id"], owner=owner.ref if owner else item["owner"]["ref"], kind=item.get("kind") if item.get("kind") in KINDS else "drawn", ring=ring, pin=pin, cap=cap,
                 reason={"confirmed": "confirmed by you", "corrected": "corrected by you", "drawn": "drawn by you", "rejected": "you said it is not a switching loop"}[item["state"]],
-                notes=[f"your note: {item['note']}"] if item.get("note") else [], fine=item.get("fine"), missing=missing, ceramic_mm=slow, state=item["state"], look=list(dict.fromkeys(look)), return_net=back,
+                notes=[f"your note: {item['note']}"] if item.get("note") else [], fine=item.get("fine"), missing=missing, ceramic_mm=slow, placed=placed, state=item["state"], look=list(dict.fromkeys(look)), return_net=back,
                 switch=names.get(item.get("switch", ""), item.get("switch", "")))
 
 
@@ -2016,12 +2077,19 @@ def find_loops(ctx: Context) -> LoopSet:
             rejected.append(l)
             continue
         if own is not None and l.missing:
-            l.nearest = own.nearest
-            if not own.missing:  # you agreed that a capacitor was missing; there is one now
+            l.nearest, l.way = own.nearest, own.way
+            if own.missing:
+                l.ring, l.cap = own.ring, own.cap
+            else:  # you agreed that a capacitor was missing; there is one now
                 l.ring, l.pin, l.cap, l.missing, l.return_net = own.ring, own.pin, own.cap, "", own.return_net
                 l.look.append(f"{own.cap.ref} now closes this loop")
-        elif own is not None and own.ring and l.ring and not _same_ring(own.ring, l.ring):
-            l.tool_reads = [_label(p) for p in own.ring]
+        elif l.ring and not l.look and l.kind in _TOPS_UP and l.pin is not None and (fp := f.part(l.owner)):  # confirming the path does not add charge to the output
+            l.reserve = f._reserve(fp, [l.pin], {l.return_net}, f.caps(l.owner, [l.pin], {l.return_net}))
+        if own is not None and not l.missing and own.ring and l.ring:
+            if not _same_ring(own.ring, l.ring):
+                l.tool_reads = [_label(p) for p in own.ring]
+            elif not own.missing and l.pin is not None:  # of two capacitors in series the same one counts before and after your word on it
+                l.cap, l.pin = own.cap, own.pin
         if l.pin is not None:  # else nothing of it is left on the board
             mine.append(l)
         elif own is not None:
@@ -2265,7 +2333,7 @@ def _return_of(ctx: Context, steps: list[dict]) -> str:
 
 def _built(ctx: Context, base: Loop, ring: list[Pad], return_net: str) -> Loop:
     cap, pin = _cap_of(Finder(ctx), ring, return_net)
-    return replace(base, ring=ring, cap=cap, pin=pin or ring[0], return_net=return_net, missing="", nearest=None, ceramic_mm=None, larger=None, reserve=None, readings=[], unsure=[], notes=[], look=[], tool_reads=[], legs=[], fine=None, m={})
+    return replace(base, ring=ring, cap=cap, placed=None, pin=pin or ring[0], return_net=return_net, missing="", nearest=None, ceramic_mm=None, larger=None, reserve=None, readings=[], unsure=[], notes=[], look=[], tool_reads=[], legs=[], fine=None, m={})
 
 
 def correct(ctx: Context, items: list[dict], loop_id: str, steps: list[dict], return_net: str = "", note: str = "") -> list[dict]:
@@ -2321,8 +2389,8 @@ def forget(items: list[dict], loop_id: str) -> list[dict]:
     return [i for i in items if i["id"] != loop_id]
 
 
-def _placed(ctx: Context, loop: Loop, at: dict[str, Footprint]) -> tuple[Loop, Finder]:
-    """The loop with the parts of ``at`` in their new places."""
+def _placed(ctx: Context, loop: Loop, at: dict[str, Footprint], hold: bool = False) -> tuple[Loop, Finder]:
+    """The loop with the parts of ``at`` in their new places. ``hold``: with its own pads, as if you had confirmed it."""
     f = Finder(ctx, at)
 
     def now(p: Pad) -> Pad:
@@ -2330,7 +2398,7 @@ def _placed(ctx: Context, loop: Loop, at: dict[str, Footprint]) -> tuple[Loop, F
         return p if i is None else at[p.footprint].pads[i]
 
     new = None
-    if loop.state == "proposed":
+    if loop.state == "proposed" and not hold:
         owner = f.part(loop.owner)
         again = f.chip(owner) if f.chip_part(owner) else f.bridge(loop.switch) if loop.kind == "bridge" else []
         new = next((l for l in again if l.id == loop.id), None)
@@ -2380,8 +2448,12 @@ def _both_sides(fp: Footprint) -> bool:
 
 def _in_the_way(finder: Finder, fp: Footprint) -> list[Footprint]:
     """The parts that cannot share a place with ``fp``: those on its side, and those that go through the board."""
+    from .stitch_caps import outlines  # that module builds on this one
+
+    if (drawn := finder.__dict__.get("_drawn")) is None:  # the outline of a motor the board sits on is no body
+        drawn = finder.__dict__["_drawn"] = outlines(finder.ctx.board, "F") | outlines(finder.ctx.board, "B")
     through = _both_sides(fp)
-    return [o for o in finder.fps if o.ref != fp.ref and (o.pads or o.holes) and (o.side == fp.side or through or _both_sides(o))]
+    return [o for o in finder.fps if o.ref != fp.ref and o.ref not in drawn and (o.pads or o.holes) and (o.side == fp.side or through or _both_sides(o))]
 
 
 def _hits(box, others: np.ndarray, dx=0.0, dy=0.0, tol: float = 0.01) -> np.ndarray:
@@ -2415,14 +2487,69 @@ def _movable(finder: Finder, loop: Loop, others: list[Loop]) -> tuple[list[Footp
     return out, why
 
 
+def _kind_only(j: dict) -> bool:
+    """Is the kind or the value of the nearest capacitor the fault, and not the way round? Then moving it changes nothing."""
+    return j["metric"].startswith("pin to ceramic") or j["metric"].endswith(_uf(SMALL_CAP_F))
+
+
+def _bare(ctx: Context) -> list:
+    """The vias without any distance round them. A part on top of one needs it moved or filled, whatever its net."""
+    return [Point(v.at).buffer(v.size / 2 - 0.01, quad_segs=2) for v in ctx.board.vias]
+
+
+def _hot_nets(ctx: Context, finder: Finder) -> set[str]:
+    """Supplies, whatever a switched loop runs through, and the outputs of chips: no pad of another net may come to lie on their copper."""
+    if (kept := finder.__dict__.get("_hot")) is None:
+        kept = {n for n, x in ctx.roles.items() if x.role in ("power", "switch_node")} | {n for l in find_loops(ctx).loops for n in l.nets | {l.switch} | {p.net for p in l.ring}}
+        kept |= {p.net for fp in finder.fps if finder.chip_part(fp) for p in fp.pads if p.pintype == "power_out" or _OUT_PIN.match(_pin(p))}
+        kept |= {p.net for fp in finder.fps for p in fp.pads if p.net and finder.rail(p.net)}
+        kept = finder.__dict__["_hot"] = kept - ctx.ground_nets - {""}
+    return kept
+
+
+def _lands_on(ctx: Context, finder: Finder, new: Footprint) -> str:
+    """The net of a supply or of switched copper whose pour a pad would come to lie in, or "". Pours of the part's own two nets do not
+    count: ``_stands`` proves that each pad still gets to its net."""
+    hot = _hot_nets(ctx, finder) - {p.net for p in new.pads}
+    return next((z.net for z in ctx.board.zones if z.net in hot and not z.keepout
+                 for p in new.pads for y in p.layers if any(g.intersection(p.poly).area > 0.01 for g in z.fills.get(y, ()))), "")
+
+
+def _beside(finder: Finder, loop: Loop, but: str) -> tuple[Footprint, float] | None:
+    """The other ceramic capacitor that closes this loop on the shortest way: (it, the loop's length with it)."""
+    way = way_of(loop)
+    if len(way) < 2:
+        return None
+    rows = [(_long(shortest_ring([c["plus"], *[[p] for p in way], c["minus"]])), c["cap"].ref, c["cap"]) for c in finder.caps(loop.owner, [way[0]], {way[-1].net}, (but,)) if c["type"] != "bulk" and finder.enough(c)]
+    return (min(rows)[2], min(rows)[0]) if rows else None
+
+
+def _stands(ctx: Context, loop: Loop, fp: Footprint, dx: float, dy: float, turn: int) -> dict | None:
+    """What keeps the part from standing there, by the rules of the search for a new capacitor's place: {"code", "text", "at"}."""
+    from .loop_caps import can_stand  # that module builds on this one
+
+    return can_stand(ctx, loop, fp.ref, (round(fp.at[0] + dx, 3), round(fp.at[1] + dy, 3)), turn)
+
+
 def better_place(ctx: Context, loop: Loop, others: list[Loop], by_length: bool = False) -> tuple[dict | None, str]:
+    """``_better_place``, once per loop: {"ref", "dx", "dy", "turn", "before", "after", "metric", "unit", "clears"} and why there is none."""
+    kept = loop.__dict__.setdefault("_moves", {})
+    if by_length not in kept:
+        kept[by_length] = _better_place(ctx, loop, others, by_length)
+    row, why = kept[by_length]
+    return row and dict(row), why
+
+
+def _better_place(ctx: Context, loop: Loop, others: list[Loop], by_length: bool) -> tuple[dict | None, str]:
     """({"ref", "dx", "dy", "turn", "before", "after", "metric", "unit", "clears"}, why there is none).
 
     ``by_length``: judge the move by the loop's length, whatever limit applies to it. The smallest move of one part that comes within 5 % of the shortest loop its free places allow. Free: no other
-    part's box, inside the outline, and no pad on a via of another net. Traces are not looked at: they have to be redrawn."""
-    if ctx.isolation.status != "none":
+    part's box, inside the outline, and no via of any net under it. Of up to MOVE_TRIES
+    such places, the first where the part can stand wins (``_stands``: nothing in the way, and each pad gets to its own net there)."""
+    way = way_of(loop)
+    if ctx.isolation.status != "none" and (len(way) < 2 or isolation.may_join(ctx, way[0].net, way[-1].net)):
         return None, "circuits on this board may be isolated from each other"
-    if loop.missing or not loop.ring or not by_length and judge(ctx, loop)["metric"].startswith("pin to ceramic"):
+    if loop.missing or not loop.ring or not by_length and _kind_only(judge(ctx, loop)):
         return None, "there is no capacitor to move"
     f = Finder(ctx)
     parts, why = _movable(f, loop, others)
@@ -2430,18 +2557,21 @@ def better_place(ctx: Context, loop: Loop, others: list[Loop], by_length: bool =
     if by_length:
         now = {**now, "metric": "hot-loop length", "value": round(loop.m["length"], 1), "unit": "mm"}
     vias = [(v.net, Point(v.at).buffer(v.size / 2 + 0.2, quad_segs=2)) for v in ctx.board.vias]
-    tree = shapely.STRtree([g for _, g in vias])
+    tree, bare = shapely.STRtree([g for _, g in vias]), shapely.STRtree(_bare(ctx))
     inner = ctx.board.outline.buffer(-0.3) if ctx.board.outline is not None else None
     k = int(MOVE_REACH_MM / MOVE_STEP_MM)
     gx, gy = (g.ravel() * MOVE_STEP_MM for g in np.meshgrid(np.arange(-k, k + 1), np.arange(-k, k + 1)))
     key = {"hot-loop area": "area", "hot-loop length": "length"}.get(now["metric"], "cap_mm")
     best = None
+    keep = isolation.forbidden(ctx, way[0].net, way[-1].net, own=tuple(sorted({p.net for p in way}))) if ctx.isolation.status != "none" else Polygon()
     for fp in parts:
         i = next((i for i in range(n) if ring[i].footprint == ring[(i + 1) % n].footprint == fp.ref), None)
         if i is None:
             continue
         ia, ib = (next(x for x, q in enumerate(fp.pads) if q is p) for p in (ring[i], ring[(i + 1) % n]))
         before, after = np.array(ring[i - 1].center), np.array(ring[(i + 2) % n].center)
+        if {p.net for p in fp.pads if p.net} != {ring[i].net, ring[(i + 1) % n].net}:  # whether a third net gets there is not looked at
+            continue
         others_box, rows, turned = np.array([_box(o) for o in _in_the_way(f, fp)], float), [], {}
         for turn in (0, 90, 180, 270):
             t = turned[turn] = moved(fp, 0, 0, turn)
@@ -2449,11 +2579,15 @@ def better_place(ctx: Context, loop: Loop, others: list[Loop], by_length: bool =
             aim = (before + after) / 2 - (pa + pb) / 2
             dx, dy = np.round(aim[0] + gx, 1), np.round(aim[1] + gy, 1)
             d = np.hypot(pa[0] + dx - before[0], pa[1] + dy - before[1]) + np.hypot(pb[0] + dx - after[0], pb[1] + dy - after[1])
-            free = ~_hits(_box(t), others_box, dx, dy).any(axis=1)
+            free = ~_hits(_box(t), others_box, dx, dy, -PART_GAP_MM).any(axis=1)
             rows += [(float(d[q]), turn, float(dx[q]), float(dy[q])) for q in np.flatnonzero(free)]
         rows.sort(key=lambda r: (r[0], r[1]))
         was = math.dist(before, ring[i].center) + math.dist(ring[(i + 1) % n].center, after)
-        first, legal = None, []
+        def spot(turn, dx, dy):  # the middle between the two pads: a part's origin can lie at one of them
+            (ax, ay), (bx, by) = (turned[turn].pads[x].center for x in (ia, ib))
+            return turn, round((ax + bx) / 2 + dx, 1) + 0.0, round((ay + by) / 2 + dy, 1) + 0.0
+
+        first, legal, legs, beside = None, [], {}, _beside(f, loop, fp.ref)
         for d, turn, dx, dy in rows:
             if d > was - 0.1 or first is not None and d > first + 0.05 * loop.m["length"]:
                 break
@@ -2461,21 +2595,45 @@ def better_place(ctx: Context, loop: Loop, others: list[Loop], by_length: bool =
             x0, y0, x1, y1 = _box(t)
             if inner is not None and not inner.contains(shapely.box(x0 + dx, y0 + dy, x1 + dx, y1 + dy)):
                 continue
-            if any(vias[q][0] != p.net for p in t.pads for q in tree.query(shapely.affinity.translate(p.poly, dx, dy), predicate="intersects")):
+            if not keep.is_empty and (keep.intersects(shapely.box(x0 + dx, y0 + dy, x1 + dx, y1 + dy)) or not all(
+                    isolation.way_clear(ctx, way[0].net, way[-1].net, q.poly, t.pads[k_].center[0] + dx, t.pads[k_].center[1] + dy)[0] for k_, q in ((ia, ring[i - 1]), (ib, ring[(i + 2) % n])))):
+                continue
+            if any(vias[q][0] != p.net for p in t.pads for q in tree.query(shapely.affinity.translate(p.poly, dx, dy), predicate="intersects")) or len(
+                    bare.query(shapely.box(x0 + dx, y0 + dy, x1 + dx, y1 + dy), predicate="intersects")):
                 continue
             first = d if first is None else first
+            legs[spot(turn, dx, dy)] = d, next((math.dist((t.pads[x].center[0] + dx, t.pads[x].center[1] + dy), end) for x, end in ((ia, before), (ib, after)) if t.pads[x].net in loop.nets | {loop.switch}), 0.0)
             legal.append((round(math.hypot(dx, dy), 3) + (0.5 if turn else 0.0), turn, dx, dy))  # own choice: a turn is worth half a mm
-        for _, turn, dx, dy in sorted(legal)[:5]:
-            new, _ = _placed(ctx, loop, {fp.ref: moved(fp, dx, dy, turn)})
+        def turned_away(turn, dx, dy):
+            """At the same place, turned round, the loop is as short and the switched pad nearer to its pin."""
+            _, x, y = here = spot(turn, dx, dy)
+            (d, leg), (d2, leg2) = legs[here], legs.get(((turn + 180) % 360, x, y), (math.inf, 0.0))
+            return d2 < d + 0.1 and leg2 < leg - 0.5
+
+        tries, tried = [], sorted(r for r in legal if not turned_away(*r[-3:]))
+        while tried and len(tries) < MOVE_TRIES:  # not five times nearly the same place
+            tries.append(tried[0])
+            tried = [t for t in tried if t[1] != tries[-1][1] or math.dist(t[2:], tries[-1][2:]) >= MOVE_APART_MM]
+        for _, turn, dx, dy in tries:
+            new, _ = _placed(ctx, loop, {fp.ref: moved(fp, dx, dy, turn)}, hold=True)  # the same number before and after your word on it
             j, value = judge(ctx, new), new.m.get(key)
-            if value is None or new.missing or fp.ref not in {p.footprint for p in new.ring} or new.m["length"] > loop.m["length"] or now["value"] - value < max(0.1, (0.05 if j["severity"] == 0 and not by_length else MOVE_GAIN) * now["value"]):
+            if value is None or new.missing or fp.ref not in {p.footprint for p in new.ring} or new.m["length"] > loop.m["length"] or now["value"] - value < max(0.1, MOVE_GAIN * now["value"]):
+                continue
+            if new.m["length"] > (1 - MOVE_GAIN) * loop.m["length"] and beside and beside[1] <= new.m["length"] * 1.02:
+                why = f"{beside[0].ref} ({_value(beside[0])}) already closes this loop at {beside[1]:.0f} mm, and moving {fp.ref} gives no shorter one"
                 continue
             row = {"ref": fp.ref, "dx": round(dx, 1) + 0.0, "dy": round(dy, 1) + 0.0, "turn": turn, "before": now["value"], "after": round(value, 1), "metric": now["metric"], "unit": now["unit"],
                    "clears": j["severity"] == 0}
+            if stop := _stands(ctx, loop, fp, dx, dy, turn):
+                why = why or f"where {fp.ref} would do better, it cannot stand: {stop['text']}"
+                continue
+            if lands := _lands_on(ctx, f, moved(fp, dx, dy, turn)):
+                why = why or f"where {fp.ref} would do better, one of its pads would lie on the copper of {ctx.name(lands)}"
+                continue
             if best is None or (not row["clears"], row["after"]) < (not best["clears"], best["after"]):
                 best = row
             break
-    return best, "" if best else why or f"no free place was found that shortens it by {MOVE_GAIN:.0%}"
+    return best, "" if best else why or f"no move of one part was found that shortens it by {MOVE_GAIN:.0%}"
 
 
 def describe_move(mv: dict) -> str:
@@ -2484,6 +2642,236 @@ def describe_move(mv: dict) -> str:
     if not bits:
         return turn.replace("turn it", f"Turn {mv['ref']}")
     return f"Move {mv['ref']} {' and '.join(bits)}" + (f" and {turn}" if turn else "")
+
+
+# ---- the next step ------------------------------------------------------------------------------------------------
+
+
+def way_of(loop: Loop) -> list[Pad]:
+    """The path without its capacitor, from the supply pad to the return pad. For a loop of yours it is your path."""
+    ring, n = loop.ring, len(loop.ring)
+    if ring and loop.cap is not None and not (loop.missing and loop.way):
+        i = next((i for i in range(n) if ring[i].footprint == ring[(i + 1) % n].footprint == loop.cap.ref), None)
+        if i is not None:
+            rest = [ring[(i + 2 + k) % n] for k in range(n - 2)]
+            if rest and rest[0].net != loop.pin.net:
+                rest = rest[::-1]
+            pair = lambda x: len(rest) >= 4 and x[0].footprint == x[1].footprint and re.match(r"C\d", x[0].footprint)  # noqa: E731
+            if pair(rest[:2]):  # a second capacitor in series: a new one goes straight across both
+                rest = rest[2:]
+            if pair(rest[-2:]):
+                rest = rest[:-2]
+            return rest
+    return loop.way
+
+
+def _open_long(way: list[Pad]) -> float:
+    return sum(math.dist(a.center, b.center) for a, b in zip(way, way[1:]))
+
+
+def _best_spot(ctx: Context, way: list[Pad], apart: bool = True) -> float | None:
+    """The shortest this loop can become with an 0805 across the ends of ``way``: whole length in mm, with the way through the board
+    where the part sits on the other side. No promise that the spot is free: only the bodies of the loop's own parts are kept out, LOCAL_CAP_MM
+    from the first pin, and (``apart``) the distance to a circuit that may be isolated from this one. None if nothing is left within that."""
+    a, b = way[0], way[-1]
+    f, (w, h, half, pw, ph) = Finder(ctx), NEW_CAP_MM
+    cu, own = ctx.board.copper_layers, [f.part(ref) for ref in dict.fromkeys(p.footprint for p in way)]
+    nets = a.net, b.net
+    keep = isolation.forbidden(ctx, *nets, own=tuple(sorted({p.net for p in way}))) if apart else Polygon()
+    k = int(MOVE_REACH_MM / MOVE_STEP_MM)
+    gx, gy = (g.ravel() * MOVE_STEP_MM for g in np.meshgrid(np.arange(-k, k + 1), np.arange(-k, k + 1)))
+    part = min(0.5, LOCAL_CAP_MM / 2 / max(math.dist(a.center, b.center), 1e-6))  # between the two ends, but never far from the first
+    x, y = (p + part * (q - p) + g for p, q, g in zip(a.center, b.center, (gx, gy)))
+    around = lambda px, py, bw, bh: shapely.box(px - bw / 2, py - bh / 2, px + bw / 2, py + bh / 2)  # noqa: E731
+    best = math.inf
+    for layer in dict.fromkeys((cu[0], cu[-1])):
+        side = "F" if layer == cu[0] else "B"
+        boxes = np.array([b for o in own for b in ([_box(o)] if o.side == side else [p.poly.bounds for p in o.pads if layer in p.layers])], float).reshape(-1, 4)  # under a part that goes through the board only its pins are in the way
+        through = sum(layer not in p.layers for p in (a, b)) * ctx.board.thickness
+        for ux, uy in ((1, 0), (0, -1), (-1, 0), (0, 1)):  # from its supply pad to its other pad
+            bw, bh, qw, qh = (w, h, pw, ph) if ux else (h, w, ph, pw)
+            ok = ~_hits((-bw / 2, -bh / 2, bw / 2, bh / 2), boxes, x, y).any(axis=1)
+            px, py = x[ok], y[ok]
+            d = np.hypot(px - half * ux - a.center[0], py - half * uy - a.center[1]) + np.hypot(px + half * ux - b.center[0], py + half * uy - b.center[1]) + 2 * half + through
+            order = np.argsort(d, kind="stable")
+            for n in range(0, len(order), 200):  # the shortest ones first: mostly the first lot already has one
+                q = order[n:n + 200]
+                q = q[d[q] < best]
+                if not len(q):
+                    break
+                q = q[shapely.distance(around(px[q] - half * ux, py[q] - half * uy, qw, qh), a.poly) <= LOCAL_CAP_MM]
+                if len(q) and not keep.is_empty:
+                    q = q[~shapely.intersects(keep, around(px[q], py[q], bw, bh))]
+                    if len(q):
+                        q = q[isolation.way_clear(ctx, *nets, a.poly, px[q] - half * ux, py[q] - half * uy) & isolation.way_clear(ctx, *nets, b.poly, px[q] + half * ux, py[q] + half * uy)]
+                if len(q):
+                    best = float(d[q[0]])
+                    break
+    return None if best == math.inf else round(best + _open_long(way), 1)
+
+
+def _short(p: Pad) -> dict:
+    return {"ref": p.footprint, "number": p.number, "net": p.net, "at": [r3(c) for c in p.center], "layers": list(p.layers)}
+
+
+def _over(ctx: Context, loop: Loop) -> bool:
+    return bool(loop.ring or loop.missing) and not _quiet(loop) and judge(ctx, loop)["severity"] > 0
+
+
+def capacitor_need(ctx: Context, loop: Loop | str) -> dict:
+    """What a new capacitor for this loop has to do, for the part of the tool that places it: work/round5/API.md. "possible"
+    is true only for a loop you confirmed, corrected or drew; it never leads across a possible isolation gap."""
+    loop = get_loop(ctx, loop)
+    if (kept := loop.__dict__.get("_need")) is not None:
+        return kept
+    way, j = way_of(loop), judge(ctx, loop)
+    out = {"loop_id": loop.id, "owner": loop.owner, "kind": loop.kind, "possible": False, "reason": None, "supply": loop.pin.net, "return": way[-1].net if way else loop.return_net, "near": None, "also": None,
+           "path_mm": None, "today": None, "target": None, "best": None, "estimate": None, "min_farads": MIN_CAP_F, "size": "", "sheet": "", "rating": "", "volts": None, "layer": None, "both": False, "gap": ctx.isolation.status != "none"}
+    loop.__dict__["_need"] = out  # with the loop, so that it goes when the loop does
+
+    def no(code, text):
+        out["reason"] = {"code": code, "text": text}
+        return out
+
+    if not _over(ctx, loop):
+        return no("not_over", "This loop is over no limit.")
+    if len(way) < 2 or way[0].net == way[-1].net:
+        return no("no_return", "The way of the current back to the supply is not known.")
+    a, b = way[0], way[-1]
+    out |= {"supply": a.net, "path_mm": round(_open_long(way), 1), "layer": a.layers[0], "both": len(a.layers) > 1 and len(b.layers) > 1,
+            "near": {"supply": _short(a), "return": _short(b)}}
+    f = Finder(ctx)
+    out["also"] = {k: [_short(q) for q in f.part(p.footprint).pads if q.net == p.net and q is not p][:20] for k, p in (("supply", a), ("return", b))}
+    m, length = loop.m, None
+    if loop.ring:
+        length = m["length"]
+        out["today"] = {"length": round(length, 1), "area": round(m["area"], 1), "cap": loop.cap.ref if loop.cap else None, "cap_mm": m["cap_mm"]}
+    charge = j["metric"].endswith(_uf(SMALL_CAP_F))
+    close = [c for c in f.caps(loop.owner, [a], {b.net}) if c["type"] != "bulk" and c["d"] <= LOCAL_CAP_MM]
+    enough = any(c["farads"] is None for c in close) or sum(c["farads"] or 0 for c in close) >= SMALL_CAP_F * 0.99
+    chip = f.part(loop.owner)
+    out["min_farads"] = MIN_CAP_F if enough else SMALL_CAP_F
+    out["size"] = f"{_uf(MIN_CAP_F)} or more" if enough else "several µF"
+    whose = loop.owner if chip and f.kind(chip) not in ("Q", "D") else "the part that drives the transistors" if loop.kind == "bridge" else "the converter"
+    out["sheet"] = "" if enough else whose
+    out["rating"] = "" if enough else f"No larger ceramic one is near, so take the value from the data sheet of {whose}. "
+    out["target"] = {"length": None if charge or length is None else round((1 - MOVE_GAIN) * length, 1), "pin_mm": LOCAL_CAP_MM}
+    if (v := isolation.volts_between(ctx, a.net, b.net)) and v.get("value"):
+        out["volts"] = v
+    out["rating"] += isolation.rating_words(v, ctx.name(a.net), ctx.name(b.net))
+    bar = isolation.may_join(ctx, a.net, b.net)
+    if bar and bar["code"] == "gap":
+        return no("isolation", f"{ctx.barrier_note()}.")  # without "choose a part rated for it": no part belongs there
+    if bar:  # said in words only: which part it takes and how far away its copper has to stay is not the tool's to say
+        best = out["path_mm"] + math.dist(a.center, b.center)
+    elif (best := _best_spot(ctx, way)) is None:
+        if out["gap"] and _best_spot(ctx, way, apart=False) is not None:
+            return no("isolation", "The tool places no capacitor this close to a possible isolation gap. One that stays wholly on one side may be possible; check it yourself.")
+        best = out["path_mm"] + math.dist(a.center, b.center)  # its own parts lie all round the pin: then only the shortest there can be is known
+    out["best"] = {"length": round(best, 1)}
+    farads = parse_farads(loop.cap.value) if loop.cap else None
+    if loop.placed and not loop.missing and not charge:
+        return no("has_one", f"{loop.cap.ref} ({_value(loop.cap)}) stands at the best free place the search found for it; {out['path_mm']:.0f} of the loop's {length:.0f} mm do not depend on it.")
+    if loop.state in ("corrected", "drawn") and loop.yours and not loop.missing and not charge and cap_type(loop.cap) != "bulk" and farads and farads >= SMALL_CAP_F * 0.99 and m["cap_mm"] <= LOCAL_CAP_MM:
+        return no("has_one", f"{loop.cap.ref} ({_value(loop.cap)}), {m['cap_mm']:.1f} mm from {_label(a)}, is the capacitor you chose for this loop; {out['path_mm']:.0f} of its {length:.0f} mm do not depend on the capacitor.")
+    slow = j["metric"].startswith("pin to ceramic")  # the kind is the fault: a ceramic one is also worth it where the loop is short anyway
+    if slow and out["target"]["length"] is not None and best <= ASK_MM:
+        out["target"]["length"] = None
+    if out["target"]["length"] is not None and best > out["target"]["length"]:
+        digits = next((k for k in (0, 1) if round(best, k) >= (1 - MOVE_GAIN) * round(length, k)), 2)  # as many as it takes for the numbers to bear out the sentence
+        return no("too_little", f"A capacitor at {_label(a)} from {ctx.name(a.net)} to {ctx.name(b.net)} {'shortens this loop by less than a fifth' if best < length else 'does not shorten this loop'}: {length:.{digits}f} mm today, at best {best:.{digits}f} mm.")
+    if bar:
+        return no(bar["code"], bar["text"])
+    if not loop.certain:
+        return no("not_sure", "The tool is not sure of this loop. Confirm or correct it first.")
+    if not loop.yours:
+        return no("not_confirmed", "Confirm this loop first.")
+    out["possible"] = True
+    return out
+
+
+def with_capacitor(ctx: Context, items: list[dict], loop_id: str, ref: str, placed: bool = False) -> list[dict]:
+    """The saved loops with ``ref`` as the capacitor of a loop of yours; the rest of its path stays as you confirmed it. Also for
+    a loop that had none. ``placed``: the search for a place put it there; as long as it stays there, no step asks to clear another
+    place for it. ValueError if the part does not join the two ends, or if the loop is not yours."""
+    loop, f = get_loop(ctx, loop_id), Finder(ctx)
+    fp, way = f.part(ref), way_of(loop)
+    if loop.state not in USER_STATES:
+        raise ValueError("this loop is not confirmed")
+    if fp is None or f.kind(fp) != "C":
+        raise ValueError(f"there is no capacitor {ref} on this board")
+    if len(way) < 2:
+        raise ValueError("the way of this loop is not known")
+    ends = [[p for p in fp.pads if p.net == way[i].net] for i in (0, -1)]
+    if not all(ends):
+        raise ValueError(f"{ref} does not join {ctx.name(way[0].net)} and {ctx.name(way[-1].net)}")
+    ring = shortest_ring([ends[0], *[[p] for p in way], ends[1]])
+    note = next((i.get("note", "") for i in items if i["id"] == loop_id), "")
+    new = correct(ctx, items, loop_id, _refs(ring), way[-1].net, note)
+    return [{**i, "placed": _where(fp)} if placed and i["id"] == loop_id else i for i in new]
+
+
+def next_step(ctx: Context, loop: Loop | str) -> dict | None:
+    """The one next step for a loop over its limit, the first that works: move a part; the same with something in the way,
+    named; add a capacitor; or a plain no with the measured reason. {"kind", "text", "confirm_first", "move", "blockers",
+    "need", "why"}. None if the loop is over no limit, or if you called it fine."""
+    loop = get_loop(ctx, loop)
+    if not _over(ctx, loop):
+        return None
+    if loop.__dict__.get("_next") is None:
+        loop.__dict__["_next"] = _step(ctx, loop)
+    return loop.__dict__["_next"]
+
+
+def _step(ctx: Context, loop: Loop) -> dict:
+    others = find_loops(ctx).loops
+    out = {"kind": "none", "text": "", "confirm_first": not loop.certain, "move": None, "blockers": [], "need": None, "why": None, "notes": []}
+    move, why = better_place(ctx, loop, others)
+    need = None if move else capacitor_need(ctx, loop)
+    code = need["reason"]["code"] if need and need["reason"] else ""
+    if code in ("mains", "high"):
+        looks = need["reason"]["text"].split(" No place is offered")[0]
+        need["reason"]["text"] = f"{looks} A capacitor at {_label(way_of(loop)[0])} would shorten this loop, but it has to be rated for that, so no place is offered."
+    if move:
+        out["kind"] = "move"
+    elif code in ("", "not_confirmed", "not_sure"):
+        out |= {"kind": "add_capacitor", "confirm_first": not loop.yours}
+    if not loop.certain:
+        later = {"move": "to move a part", "add_capacitor": "to add a capacitor", "none": ""}[out["kind"]]
+        out["text"] = "Confirm or correct this loop first." + (f" If the path is right, the next step is {later}." if later else f" {need['reason']['text']}")
+        if not later:
+            out["why"] = {"code": code, "text": need["reason"]["text"], "numbers": {}}
+        return out
+    if move:
+        out |= {"move": move, "text": f"{describe_move(move)}: {move['before']:g} → {move['after']:g} {move['unit']}.", "notes": ["its old traces have to be redrawn"]}
+        return out
+    a = need["near"] and need["near"]["supply"]
+    if out["kind"] == "add_capacitor":
+        t, best = need["today"], need["best"]["length"]
+        cap, v = loop.cap, need["volts"]
+        gain = (f"Loop today {t['length']:.0f} mm through {cap.ref}, at best about {best:.0f} mm." if t and need["target"]["length"] is not None else
+                f"Loop today {t['length']:.0f} mm through {cap.ref} ({_value(cap)}): it lacks {'charge' if judge(ctx, loop)['metric'].endswith(_uf(SMALL_CAP_F)) else 'a fast capacitor'}, not a shorter way." if t else
+                f"No capacitor closes this loop today; with one, at best about {best:.0f} mm.")
+        out["notes"] = [f"{v['value']:g} V here: rated {math.ceil(v['value'] / isolation.RATED_SHARE - 1e-9):g} V or more" if v else "voltage not known: check it, and rate the part clearly above it",
+                        *([f"value from the data sheet of {need['sheet']}"] if need["sheet"] else []),
+                        *([f"{cap.ref} stands beside {loop.nearest[3]}"] if t and loop.missing and loop.nearest and loop.nearest[3] else []),
+                        *([f"{cap.ref} stays: the new one is added to it"] if t and cap_type(cap) == "bulk" else []),
+                        *([] if loop.yours else ["confirm this loop first"])]
+        out |= {"need": need, "text": f"Add a ceramic capacitor of {need['size']} at {a['ref']}.{_label(way_of(loop)[0]).split('.', 1)[1]}, from {ctx.name(need['supply'])} to {ctx.name(need['return'])}. {gain}"}
+        return out
+    text, numbers = need["reason"]["text"], {}
+    way = way_of(loop)
+    if code == "too_little":
+        legs = sorted(((math.dist(p.center, q.center), p, q) for p, q in zip(way, way[1:])), key=lambda x: -x[0])
+        d, p, q = legs[0]
+        numbers = {"length": need["today"]["length"], "with_capacitor": need["best"]["length"], "without_capacitor": need["path_mm"], "longest_leg": round(d, 1), "from": _label(p), "to": _label(q)}
+        out["notes"] = [f"{need['path_mm']:.0f} mm of it do not depend on the capacitor", f"longest stretch: {d:.0f} mm, {'inside ' + p.footprint if p.footprint == q.footprint else f'between {_label(p)} and {_label(q)}'}"]
+        if why and ("also serves" in why or "already closes" in why):
+            out["notes"].append(why)
+    elif code == "isolation" and need["path_mm"] and not isolation.may_join(ctx, need["supply"], need["return"]):
+        out["notes"] = ["only a capacitor was tried, not moving a transistor or a transformer"]
+    out |= {"text": text, "why": {"code": code, "text": text, "numbers": numbers}}
+    return out
 
 
 # ---- the check ----------------------------------------------------------------------------------------------------
@@ -2516,12 +2904,11 @@ def _finding(ctx: Context, loop: Loop, mine: list[Loop], everything: list[Loop],
     base = dict(check="hot_loop", key=name, metric_name=j["metric"], metric_value=j["value"], metric_unit=j["unit"], threshold=j["limit"], severity=j["severity"], confidence=conf,
                 fix_kind="suggest", aggressor=1.0, extra=extra)
     unsure = "" if loop.certain else " (to be confirmed)"
-    from .barrier import one_side
-
     # a capacitor with both pads in one circuit may be added on a board with an isolation gap; one across it may not
-    withheld = "" if one_side(ctx, pin.net, {loop.return_net} - {""}) else f"{ctx.barrier_note()}."
-    keep = " Keep it on its own side of the gap." if ctx.isolation.status == "likely" else ""  # a gap that is only possible has no entry that explains it
-    split = loop.kind == "bridge" and loop.return_net not in ctx.ground_nets | {""}  # between a positive and a negative supply
+    bar = isolation.may_join(ctx, pin.net, loop.return_net) if loop.return_net else {"code": "gap"} if ctx.isolation.status != "none" else None
+    withheld = f"{ctx.barrier_note()}." if bar and bar["code"] == "gap" else ""
+    keep = OWN_SIDE if ctx.isolation.status == "likely" else ""  # a gap that is only possible has no entry that explains it
+    split = loop.kind == "bridge" and loop.return_net not in ctx.ground_nets | {""} and not Finder(ctx).low_ohm(loop.return_net, ctx.ground_nets, zero=True)  # between a positive and a negative supply
     if loop.missing:
         near, phases = loop.nearest, [l for l in mine if l.missing and l.kind == "bridge" and l.pin.net == pin.net]
         many = len(phases) > 1
@@ -2623,7 +3010,7 @@ def _finding(ctx: Context, loop: Loop, mine: list[Loop], everything: list[Loop],
     elif move:
         extra["move"] = move
         label = {"hot-loop length": "loop length", "hot-loop area": "loop area"}.get(move["metric"], f"distance from {what} to {cap.ref if cap else 'its capacitor'}")
-        fix = f"{describe_move(move)}: {label} {move['before']:g} → {move['after']:g} {move['unit']}. That place is free of other parts; the traces there have to be redrawn."
+        fix = f"{describe_move(move)}: {label} {move['before']:g} → {move['after']:g} {move['unit']}. It can stand there; its old traces have to be redrawn."
         fix += "" if move["clears"] or not j["limit"] else f" It helps, but stays above the limit of {j['limit']:g} {j['unit']}."
     elif withheld:
         fix = withheld
@@ -2862,4 +3249,15 @@ def check_hot_loop(ctx: Context) -> list[Finding]:
         if any(f.key == q.key for _, f in rows):  # another loop of the same part is reported beside it
             q.key = f"{q.key} longest"
         rows.append((ask, q))
+    for l, f in rows:
+        if (step := next_step(ctx, l)) is None:
+            continue
+        f.extra["step"] = step
+        if l.missing and l.kind == "bridge":  # the other phases in this entry have a step of their own
+            f.extra["step_loops"] = [x.id for x in everything if x.missing and x.kind == "bridge" and x.pin.net == l.pin.net]
+        if l.certain and f.extra["loop"] != "question" and (step["kind"] == "none" or step["kind"] == "add_capacitor" and not f.fix.startswith("Add ")):
+            f.fix = " ".join([step["text"], *(f"{n[0].upper()}{n[1:]}." for n in step["notes"])])  # one text there, with nothing left out
+        elif l.certain and f.extra["loop"] != "question" and step["need"] and "rate it for" not in f.fix:  # whoever is told to add one is told which one
+            last = OWN_SIDE if f.fix.endswith(OWN_SIDE) else ""
+            f.fix = f"{f.fix.removesuffix(OWN_SIDE)} It takes {step['need']['size']}. {step['need']['rating']}{last}"
     return [f for _, f in rows]

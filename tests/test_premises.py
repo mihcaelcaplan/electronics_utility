@@ -181,6 +181,81 @@ def test_the_answer_or_a_single_ground_brings_the_fix_back(tmp_path):
     assert "fix_waits_for" not in f.extra and "Add a stitching capacitor" in f.fix
 
 
+TWO_SUPPLIES = {"In1.Cu": [("+5V", [(1, 1, 59, 39)])], "In2.Cu": [P3]}
+V5 = part("U8", (50, 30), (0, 0, "+5V", "VDD", "power_in"), (0, 1, "GND", "GND", "power_in"))
+
+
+def test_two_supplies_get_one_piece_of_advice(tmp_path):
+    f, = checked(make(tmp_path, C4, TWO_SUPPLIES, [*change(), V5]), "check_return_via")
+    assert f.fix.startswith("Keep the signal over one plane, or add two capacitors") and "one from +3V3 and one from +5V to GND" in f.fix.replace("one from +5V and one from +3V3", "one from +3V3 and one from +5V")
+    assert "only if you choose that" in f.fix and "Add a stitching capacitor" not in f.fix and "from each to GND" in f.explanation
+    assert f.extra["planes"] == [["+3V3"], ["+5V"]] and " between the " in f.title and f.extra["to_ground"] == ["GND"]
+    # the neighbours: one capacitor joins a ground and a supply, and two grounds of one circuit
+    f, = checked(make(tmp_path, C4, {"In1.Cu": [GND], "In2.Cu": [P3]}, change(), name="one"), "check_return_via")
+    assert f.fix.startswith("Add a stitching capacitor") and "only if you choose" not in f.fix and f.extra["planes"] == [["+3V3"], ["GND"]]
+
+
+TIE = part("R9", (50, 20), (-0.5, 0, "GND"), (0.5, 0, "AGND"), value="0R", lib="x:R_0402")
+
+
+def two_caps(a, b, ga="GND", gb="GND"):
+    return [cap("C1", a, "+5V", ga), cap("C2", b, "+3V3", gb)]
+
+
+@pytest.mark.parametrize("parts, left", [
+    (two_caps((30, 21.5), (30, 18)), False),
+    (two_caps((30, 21.5), (30, 18))[:1], True),  # only one of the two
+    (two_caps((30, 21.5), (30, 18), gb="AGND"), True),  # two different grounds, even if a 0R ties them somewhere
+    (two_caps((30, 21.5), (30, 16.5)), True),  # one too far away
+])
+def test_a_capacitor_from_each_supply_to_one_ground_clears_it(tmp_path, parts, left):
+    fs = checked(make(tmp_path, C4, TWO_SUPPLIES, [*change(), V5, *AG, TIE, *parts]), "check_return_via")
+    assert bool(fs) == left
+
+
+def test_the_pair_clears_a_reference_change_along_a_trace_too(tmp_path):
+    planes = {"In1.Cu": [("+5V", [(1, 1, 30, 39)]), ("+3V3", [(30.05, 1, 59, 39)])], "In2.Cu": [GND]}
+    run = [("seg", "F.Cu", SCK, (10, 20), (50, 20)), FAR, V5]
+    for name, extra in ("none", []), ("both", two_caps((30, 21.5), (30, 18))):
+        fs = [f for f in checked(make(tmp_path, C4, planes, [*run, *extra], name=name), "check_return_gap") if f.nets == [SCK]]
+        assert not any("add two capacitors" in f.fix for f in fs) if extra else "add two capacitors" in fs[0].fix
+
+
+def test_no_capacitor_where_the_supplies_share_no_ground(tmp_path):
+    """+1V8 returns to AGND and +3V3 to GND, tied by 0R and then not tied (a possible isolation); last a supply with a high voltage."""
+    planes = {"In1.Cu": [("+1V8", [(1, 1, 59, 39)])], "In2.Cu": [P3]}
+    own = [part("U8", (50, 30), (0, 0, "+1V8", "VDD", "power_in"), (0, 1, "AGND", "GND", "power_in")), cap("C5", (45, 30), "+1V8", "AGND"),
+           part("U7", (50, 10), (0, 0, "+3V3", "VDD", "power_in"), (0, 1, "GND", "GND", "power_in"))]
+    f, = checked(make(tmp_path, C4, planes, [*change(), *own, TIE]), "check_return_via")
+    assert f.fix == "Keep the signal over one plane." and f.extra["to_ground"] == [] and not [s for s in f.shapes if s.style == "fix"]
+    ctx = context(make(tmp_path, C4, planes, [*change(), *own], name="split"))
+    assert ctx.isolation.status == "possible" and not check_return_via(ctx) and checks._shared_grounds(ctx, {"+1V8", "+3V3"}) == []
+    ctx = context(make(tmp_path, C4, TWO_SUPPLIES, [*change(), V5], name="hv"))
+    assert checks._shared_grounds(ctx, {"+5V", "+3V3"}) == ["GND"]
+    ctx._high_voltage = {"+5V": "its name"}
+    f, = check_return_via(ctx)
+    assert f.fix == "Keep the signal over one plane."
+
+
+def test_two_shared_grounds_are_both_named(tmp_path):
+    both = [cap(f"C{i}", (45 + i, 34), n, g) for i, (n, g) in enumerate((n, g) for n in ("+5V", "+3V3") for g in ("GND", "AGND"))]
+    f, = checked(make(tmp_path, C4, TWO_SUPPLIES, [*change(), V5, *AG, TIE, *both]), "check_return_via")
+    assert "to the same ground (AGND or GND)" in f.fix
+
+
+def test_a_trace_from_one_supply_plane_to_another_gets_the_same_advice(tmp_path):
+    split = lambda n: {"In1.Cu": [(n, [(1, 1, 30, 39)]), ("+3V3", [(30.05, 1, 59, 39)])], "In2.Cu": [GND]}  # noqa: E731
+    texts = {}
+    for n in ("+5V", "GND"):
+        f, = [f for f in checked(make(tmp_path, C4, split(n), [("seg", "F.Cu", SCK, (10, 20), (50, 20)), FAR, V5], name=n.strip("+")), "check_return_gap") if f.nets == [SCK]]
+        assert f.extra["reference_change"]["stitch_spot"]
+        texts[n] = f.fix, [s.text for s in f.shapes if s.type == "label" and s.style == "fix"]
+    fix, labels = texts["+5V"]
+    assert "eep the signal over one plane, or add two capacitors" in fix and "dd a stitching capacitor" not in fix and labels == ["a capacitor from each supply to GND"]
+    fix, labels = texts["GND"]
+    assert "dd a stitching capacitor" in fix and "only if you choose" not in fix and labels[0].startswith("stitching cap ")
+
+
 # ---- B4. a fix waits for its premise --------------------------------------------------------------------------
 
 SLOTTED = {"In1.Cu": [("GND", [(1, 1, 28, 39), (32, 1, 59, 39)])], "In2.Cu": [GND]}

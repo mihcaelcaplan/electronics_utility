@@ -19,14 +19,14 @@ from emc_advisor import kicad_run
 from .test_kicad_run import FAKE, _gone
 
 ADVISOR = """
-import sys, threading, time
+import os, sys, threading, time
 from pathlib import Path
 from emc_advisor import kicad_run
 
 def check():
     with kicad_run.folder("emc-drc-") as d:
         (Path(d) / "x.kicad_pcb").write_text("")
-        kicad_run.run([sys.argv[1], "pcb", "drc", d + "/x.kicad_pcb"], 600)
+        kicad_run.run([sys.argv[1], *os.environ.get("RUNS", "pcb drc").split(), d + "/x.kicad_pcb"], 600)
 
 threading.Thread(target=check, daemon=True).start()
 if sys.argv[2] == "serve":
@@ -104,7 +104,9 @@ def test_a_normal_end_leaves_nothing(advisor):
     assert p.returncode == 0 and _gone(lambda: _alive(pids)) and os.listdir(advisor.temp) == []
 
 
-def test_the_next_start_ends_only_what_a_dead_advisor_left(advisor):
+@pytest.mark.parametrize("runs", ["pcb drc", "sch erc", "sch export netlist"])
+def test_the_next_start_ends_only_what_a_dead_advisor_left(advisor, monkeypatch, runs):
+    monkeypatch.setenv("RUNS", runs)
     dead, left = advisor("wait")
     other, its = advisor("wait")
     assert kicad_run.sweep() == 0 and len(_alive([*left, *its])) == 4  # both advisors run

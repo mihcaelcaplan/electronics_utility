@@ -79,7 +79,7 @@ def site(tmp_path, monkeypatch):
     path, k = tmp_path / "b.kicad_pcb", Kicad()
     monkeypatch.setattr(kicad_bridge, "_connect", lambda **kw: k)
     monkeypatch.setattr(kicad_bridge, "_board_for", lambda p: k)
-    monkeypatch.setattr(kicad_bridge, "bring_to_front", lambda: k.calls.append("front") or True)
+    monkeypatch.setattr(kicad_bridge, "raise_window", lambda p, w: k.calls.append("front") or {"app": True, "raised": False})
     now = Thing(board=facts.board, result={"board": {"fingerprint": {"sha1": "aa"}}})
     state = Thing(session="s1", history=Thing(current=now), feed=Thing(lock=threading.RLock(), past={}, newest={}))
 
@@ -276,3 +276,11 @@ def test_a_tab_that_can_be_seen_comes_before_a_hidden_one(site):
     site.pages.ask("hidden", 0, 0, True)
     got = tab(site, "seen", 60, SHOWN)
     assert site.go(to="part:R1").json()["result"] == "shown" and len(got) == 1
+
+
+def test_a_tab_is_a_place_on_the_page_only():
+    for key, name in view.TABS.items():
+        t = view.resolve(f"tab:{key}", None, None)
+        assert (t["kind"], t["id"], t["label"], t["box"]) == ("tab", key, f"the tab {name}", None)
+    with pytest.raises(ValueError, match="tab:problems"):
+        view.resolve("tab:billing", None, None)

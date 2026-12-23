@@ -15,6 +15,7 @@ export const notesList = (a: Analysis) => a.findings.filter((f) => isRow(f) && !
 
 /** One check covers both decoupling and board edge; they are counted apart. */
 export function typeOf(f: Finding): string {
+  if (f.check === "return_via" && (f.extra as { need?: string } | undefined)?.need === "cap") return "cap"; // these ask for a capacitor, not for a via
   return f.check !== "edge_decap" ? f.check : f.key.startsWith("decap:") ? "decap" : "edge";
 }
 
@@ -22,7 +23,7 @@ export interface NoteType { type: string; title: string; findings: Finding[] }
 
 export function noteTypes(a: Analysis): NoteType[] {
   const titles = new Map(a.lists?.notes.by_type.map((t) => [t.type, t.title]));
-  const own: Record<string, string> = { decap: "Decoupling", edge: "Runs near an edge" };
+  const own: Record<string, string> = { cap: "Needs a capacitor", decap: "Decoupling", edge: "Runs near an edge" };
   const by = new Map<string, NoteType>();
   for (const f of notesList(a)) {
     const type = typeOf(f);

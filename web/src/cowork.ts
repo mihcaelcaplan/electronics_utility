@@ -47,6 +47,8 @@ export interface CoworkHost {
   shape: () => Finding | null; // what the open finding highlights
   preview: (before: boolean) => boolean; // false: the open finding has no drawn fix
   loop: (id: string) => void;
+  tab: (id: string) => string; // open a tab of the page; its name, "" if there is none
+  hasTab: (id: string) => boolean;
   layersChanged: () => void;
   /** Everything about the page that Back brings back, beside the board view; returns how. */
   remember: () => () => void;
@@ -394,7 +396,7 @@ export class Cowork {
     for (const l of [...(show ?? []), ...(active ? [active] : [])]) if (!layers.includes(l)) throw new Cannot(`${text(l, 40)} is not a copper layer of this board`);
     if (show && !show.length) throw new Cannot("no layer would be left to see");
 
-    let box: number[] | null = null, card: Finding | null = null, loop = "", say = "";
+    let box: number[] | null = null, card: Finding | null = null, loop = "", tab = "", say = "";
     const spot = (b: number[]) => ((box = b), b);
     if (to) {
       const id = text(to.id, 200);
@@ -428,6 +430,9 @@ export class Cowork {
         if (!cmd.changes) shapes.push(frame(r));
         spot(r);
         say = `the area ${(r[2] - r[0]).toFixed(1)} by ${(r[3] - r[1]).toFixed(1)} mm`;
+      } else if (to.kind === "tab") {
+        if (!this.host.hasTab(id)) throw new Cannot(`there is no tab ${text(id, 40)}`);
+        tab = id;
       } else if (to.kind === "board") say = "the whole board";
       else throw new Cannot("this page does not know that kind of place");
     }
@@ -448,7 +453,8 @@ export class Cowork {
     if (!to && !box && nets.length) box = view.netBounds(nets);
 
     return () => {
-      const only = !to && !cmd.changes && !shapes.length && !nets.length; // layers alone: what is highlighted stays
+      if (tab) say = `the tab ${this.host.tab(tab)}`;
+      const only = !!tab || !to && !cmd.changes && !shapes.length && !nets.length; // layers alone: what is highlighted stays
       if (loop) {
         this.host.loop(loop);
         this.loopByUs = loop;

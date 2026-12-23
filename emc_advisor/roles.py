@@ -199,10 +199,22 @@ def is_ic(fp: Footprint) -> bool:
 _CONN_WORDS = {"conn", "connector", "header", "socket", "terminal", "terminalblock", "usb", "jack", "receptacle"}
 
 
+_USB_SOCKET = re.compile(r"(?<![a-z])usb[-_ ]?(?:\d(?:\.\d)?[-_ ]?)?(?:type[-_ ]?)?(?:a|b|c|micro|mini)(?![a-z0-9])", re.I)
+_USB_CONTACT = re.compile(r"^(?:VBUS|GND\w*|D(?:[+-]|[PMN])\d?|(?:STDA_|STDB_)?SS[RT]X\d?[+\-PN]\d?|[RT]X\d?[+\-PN]\d?|CC\d?|SBU\d?|ID|SH(?:IE)?LD\w*|S\d?|EP|NC|)$", re.I)
+
+
+def _usb_socket(fp: Footprint) -> bool:
+    """A USB socket that is called U or IC: its footprint is named after a plug type, and it has D+, D-, VBUS and nothing but USB contacts."""
+    names = {_clean(p.pinfunction).upper() for p in fp.pads}
+    return bool(_USB_SOCKET.search(fp.lib_id)) and "VBUS" in names and any(n in names for n in ("D+", "DP")) and any(n in names for n in ("D-", "DM", "DN")) and all(_USB_CONTACT.match(n) for n in names)
+
+
 def is_connector(fp: Footprint) -> bool:
     if fp.prefix in CONNECTOR_PREFIXES:
         return "testpoint" not in re.sub(r"[^a-z]", "", fp.lib_id.lower())
-    if fp.prefix in {"U", "IC"} | _NOT_ICS:
+    if fp.prefix in {"U", "IC"}:
+        return _usb_socket(fp)
+    if fp.prefix in _NOT_ICS:
         return False
     words = _part_text_words(fp)
     return bool(words & _CONN_WORDS) or any(w.endswith("jack") for w in words)

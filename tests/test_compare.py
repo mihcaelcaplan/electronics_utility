@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from emc_advisor.analysis import analyse
-from emc_advisor.compare import UNCHANGED_TEXT, Baseline, _judge, backups, commits, compare, match_names, stale_fills, worse_sign
+from emc_advisor.compare import UNCHANGED_TEXT, Baseline, Names, _judge, _pair, backups, commits, compare, made_worse, match_names, stale_fills, worse_sign
 from emc_advisor.findings import Finding
 from emc_advisor.project import Setup
 
@@ -334,3 +334,23 @@ def test_comparing_is_quick(tmp_path):
     t = time.perf_counter()
     compare(r, r, b, b)
     assert time.perf_counter() - t < 0.1
+
+
+# ---- several findings on one net --------------------------------------------------------------------
+
+
+def test_the_next_pair_of_planes_is_not_the_first_one_made_worse():
+    """The plain key goes to the next pair of planes once the first is solved."""
+    def f(key, value, *vias):
+        return finding("distance to nearest stitching cap", value, 3.0, check="return_via", key=key, extra={"need": "cap", "vias": [{"uuid": u} for u in vias]})
+    solved, still, moved = f("A#cap", 36.41, "v1"), f("A#cap:GND/amp", 77.23, "v2", "v3"), f("A#cap", 77.23, "v2", "v3")
+    pairs, gone, new = _pair([solved, still], [moved], Names({}, {}))
+    assert [(b["key"], a["key"]) for b, a, _ in pairs] == [("A#cap:GND/amp", "A#cap")] and gone == [solved] and new == []
+    assert made_worse([solved, still], [moved]) == []
+    (row,) = made_worse([solved, still], [f("A#cap", 80.0, "v3")])  # the same vias, and really farther
+    assert (row["before"], row["after"]) == (77.23, 80.0)
+    # a new via between another pair, beside the solved one, is new and not the old one made worse
+    old, other = ({**f("A#cap", v, u), "title": f"A changes layer between the GND and {p} planes with no stitching cap within 3 mm",
+                   "shapes": [{"type": "circle", "layer": None, "coords": [1, 1], "style": "problem"}]} for v, u, p in ((36.41, "v1", "opa"), (77.23, "v9", "amp")))
+    assert _pair([old], [other], Names({}, {})) == ([], [old], [other])
+    assert [(b, a) for b, a, _ in _pair([old], [{**other, "title": old["title"]}], Names({}, {}))[0]] == [(old, {**other, "title": old["title"]})]

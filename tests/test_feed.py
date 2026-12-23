@@ -19,6 +19,8 @@ from emc_advisor.project import Setup, load_setup
 from emc_advisor.quoting import prose, q, ref
 
 from .test_compare import BOARD, CLK, swap
+from .test_fixes import HAS_CLI
+from .test_stitch_caps import go, lock, paste, project  # noqa: F401  (a fixture)
 
 C1_FAR = ("(at 15 25 90)", "(at 30 25 90)")
 VIA2 = '  (via (at 20 25) (size 0.6) (drill 0.3) (layers "F.Cu" "B.Cu") (net 2) (uuid "via-x"))\n  (segment (start 5 13.095) (end 20 25) (width 0.2) (layer "F.Cu") (net 2) (uuid "seg-x"))\n'
@@ -435,6 +437,64 @@ def test_a_fix_the_user_applied_is_named_and_what_came_of_it(base, monkeypatch):
     record["rolled_back"] = {"at": 1}
     out, _ = blocks(done, plain)
     assert out[0].startswith("b:1 THE USER ROLLED BACK THE ADVISOR'S fix f:abc") and "2 vias gone" in out[0]
+
+
+@pytest.mark.skipif(not HAS_CLI, reason="kicad-cli not installed")
+def test_a_stitching_capacitor_is_the_advisors_own_change(project, monkeypatch):  # noqa: F811
+    from emc_advisor import schematic, stitch_caps
+    from emc_advisor.project import save_caps
+
+    monkeypatch.setattr(schematic, "kicad_running", lambda: True)
+    b = project()
+    sheet = b.with_suffix(".kicad_sch")
+
+    def now() -> Baseline:
+        board, result = analyse(b, Setup())
+        out = Baseline.of(board, result, Setup())
+        out.view = lp.loop_view(build_context(board, Setup())[0])
+        return out
+
+    plain, clean = now(), sheet.read_text()
+    lk = lock(b)
+    state, _ = go(b, save=lambda s: save_caps(b, s))
+    c, added = state["caps"][0], now()
+    fid = f"f:{c['findings'][0]}"
+    out, counted = blocks(plain, added)
+    assert len(out) == 1 and out[0].startswith(f'b:1 THE ADVISOR ADDED C2 between "+3V3" and "GND" on finding {fid}, its symbol waits for the schematic, at the user\'s request on the page; 2 vias, 2 trace pieces added with it'), out
+    assert "ground via" not in counted and "PART" not in out[0]
+
+    # what the user does to it afterwards is the user's
+    text = b.read_text()
+    x, y = c["at"]
+    at = next(line for line in text.splitlines() if line.strip().startswith(f"(at {x:g} {y:g}"))
+    b.write_text(text.replace(at, at.replace(f"{x:g}", f"{x + 3:g}", 1)))
+    out, _ = blocks(added, now())
+    assert out and "THE ADVISOR" not in "\n".join(out) and "PART C2" in out[0]
+    b.write_text(text)
+
+    # pasted with another number: the footprint follows, and that is the advisor's too
+    paste(sheet, stitch_caps.clipboard_text(b, state)["/"], "/00000000-0000-4000-8000-0000000a0000", False, {"C2": "C5"})
+    other = clean[clean.index('\t(symbol (lib_id "t:C")'):].splitlines(True)[0].replace('"C1"', '"C2"').replace("000000000012", "000000000400").replace("(at 152.4 101.6 0)", "(at 20.32 25.4 0)")
+    sheet.write_text(sheet.read_text().replace("\t(sheet_instances", other + "\t(sheet_instances", 1))
+    assert "relinked" in [e["kind"] for e in stitch_caps.sync(b, state, save=lambda s: save_caps(b, s))["events"]]
+    linked = now()
+    out, _ = blocks(added, linked)
+    assert out[0].startswith("b:1 THE ADVISOR LINKED C5 to its symbol in the schematic"), out
+
+    lk.unlink()
+    stitch_caps.undo(b, state, state["batches"][0]["id"], save=lambda s: save_caps(b, s))
+    out, _ = blocks(linked, now())
+    assert out[0].startswith(f'b:1 THE ADVISOR TOOK OUT C5 between "+3V3" and "GND" on finding {fid}, at the user\'s request on the page; 2 vias, 2 trace pieces gone with it') and "STILL THERE" not in out[0], out
+
+
+def test_several_capacitors_are_one_block_with_a_line_for_each():
+    caps = [{"ref": f"C{i}", "footprint": f"fp{i}", "nets": ["5V_A", "GND"], "findings": [f"id{i}"], "status": s, "batch": "s1"} for i, s in ((72, "waiting"), (73, "written"))]
+    (r,) = fd.cap_batches({"caps": caps, "batches": [{"id": "s1", "items": [], "group": "g", "undone": None}]})
+    es = [fd.Edit("+", "footprint", None, ("footprint", (), ()), [], (c["footprint"],)) for c in caps]
+    (one,) = fd.by_the_advisor([Block([], edits=es)], (r,))
+    text = "\n".join(render(one, 1, {})[0])
+    assert "THE ADVISOR ADDED 2 stitching capacitors (C72, C73), at the user's request" in text and one.fixes == {"id72", "id73"}
+    assert '@ C72 between "5V_A" and "GND" on finding f:id72, its symbol waits for the schematic' in text and "f:id73, its symbol is in the schematic" in text
 
 
 def test_another_value_is_never_a_small_change(base):

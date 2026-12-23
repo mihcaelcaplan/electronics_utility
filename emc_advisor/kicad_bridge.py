@@ -8,6 +8,9 @@ listing them instead.
 
 from __future__ import annotations
 
+import os
+import re
+import subprocess
 import time
 from pathlib import Path
 
@@ -22,14 +25,16 @@ class KiCadBusy(KiCadUnavailable):
     """The user is routing, dragging or in a dialog: KiCad takes no call then."""
 
 
-def _connect(timeout_ms: int = 1500):
+def _connect(timeout_ms: int = 1500, board_path: str | None = None):
+    """``board_path``: with several KiCads running, the one that has this board open; the usual one if none is known to."""
     try:
         from kipy import KiCad
         from kipy.errors import ApiError  # noqa: F401
     except ImportError as e:  # pragma: no cover
         raise KiCadUnavailable("kicad-python is not installed in this environment") from e
     try:
-        kicad = KiCad(client_name="emc-advisor", timeout_ms=timeout_ms)
+        sock = _home(board_path) if board_path else None
+        kicad = KiCad(client_name="emc-advisor", timeout_ms=timeout_ms, **({"socket_path": f"ipc://{sock}"} if sock else {}))
         kicad.ping()
         return kicad
     except Exception as e:
@@ -49,7 +54,7 @@ def _doc_path(b) -> str | None:
 
 def status(board_path: str | None) -> dict:
     try:
-        kicad = _connect()
+        kicad = _connect(board_path=board_path)
     except KiCadUnavailable as e:
         return {"connected": False, "message": str(e)}
     out = {"connected": True, "version": str(kicad.get_version())}
@@ -98,7 +103,7 @@ def reload_hook(board_path: str):
     otherwise None. Save is what Ctrl+S does; reload is File > Revert (reads the file again).
     Both wait while KiCad is busy and allow a large board 60 s."""
     try:
-        kicad = _connect(timeout_ms=60000)
+        kicad = _connect(timeout_ms=60000, board_path=board_path)
         b = kicad.get_board()
     except Exception:
         return None
@@ -112,7 +117,7 @@ def refill(board_path: str) -> dict:
     """Have KiCad refill every zone of this board and save it, so the file on disk has current
     fills (kicad-cli 9.0 cannot refill). Only when KiCad has exactly this board open."""
     try:
-        kicad = _connect(timeout_ms=60000)
+        kicad = _connect(timeout_ms=60000, board_path=board_path)
         b = kicad.get_board()
     except Exception as e:
         return {"ok": False, "reason": f"KiCad is not reachable ({e})"}
@@ -151,7 +156,7 @@ def _find_items(board, ids, wanted: set[str]) -> list:
 def select(board_path: str, uuids: list[str], zoom: bool = True) -> dict:
     from kipy.proto.common.types import KIID
 
-    kicad = _connect()
+    kicad = _connect(board_path=board_path)
     try:
         board = kicad.get_board()
     except Exception as e:
@@ -223,7 +228,7 @@ def look(board_path: str) -> dict:
 def show(board_path: str, select: list[str] | None, frame: list[str], whole: bool, layers: list[int] | None, active: int | str, highlight: bool, selection: list[str], front: bool, clear: bool = False) -> dict:
     """Only the view: layers, zoom, highlight, selection. ``frame``: items to zoom to; ``select``: what is selected at the end, or None or [] to
     keep ``selection``, what the user had. No commit, no item is made or changed."""
-    kicad = _now(lambda: _connect(timeout_ms=10000))
+    kicad = _now(lambda: _connect(timeout_ms=10000, board_path=board_path))
     board = _now(lambda: _board_for(board_path))
     out = {"zoomed": False, "selected": 0, "asked": len(select or []), "highlighted": False, "layers_set": layers is not None, "active_set": active != "", "front": False}
     if layers is not None:
@@ -248,7 +253,7 @@ def show(board_path: str, select: list[str] | None, frame: list[str], whole: boo
         if highlight and got:
             out["highlighted"] = _done(kicad, HIGHLIGHT_ACTIONS[0])
     if front:
-        out["front"] = bring_to_front()
+        out["front"] = raise_window(board_path, "board")["app"]
     return out | {k: v for k, v in zip(("layers", "active"), ([int(x) for x in _now(board.get_visible_layers)], int(_now(board.get_active_layer))))}
 
 
@@ -256,15 +261,99 @@ GUIDE_LAYER = "BL_Cmts_User"  # User.Comments: never fabricated
 
 
 def bring_to_front() -> bool:
-    """Bring KiCad's windows forward (no Accessibility permission needed)."""
-    import subprocess
-
+    """Bring KiCad's windows forward (no Accessibility permission needed). Whether they came is not looked at."""
     try:
         subprocess.run(["osascript", "-e", 'tell application id "org.kicad.kicad" to activate'],
                        capture_output=True, timeout=5)
         return True
     except Exception:
         return False
+
+
+SCHEMATIC_WINDOW = "pcbnew.EditorControl.showEeschema"  # the board editor's "Switch to Schematic Editor"
+FRONT_S = 3.0  # later than this after the click, the user may be typing somewhere else
+CLICK_S = 8.0  # own choice: the same where KiCad has work to do first (select, draw the guide) and the user waits for its window
+
+
+def sockets() -> list[Path]:
+    """The API socket of every KiCad that runs: api.sock, and api-<process>.sock for further ones."""
+    return sorted(Path("/tmp/kicad").glob("api*.sock"))
+
+
+def _pid(sock: Path) -> int | None:
+    """The process behind a socket."""
+    if m := re.fullmatch(r"api-(\d+)\.sock", sock.name):
+        return int(m[1])
+    try:
+        got = subprocess.run(["lsof", "-t", str(sock)], capture_output=True, text=True, timeout=2).stdout.split()
+        return int(got[0]) if len(got) == 1 else None
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+def _kicad_at(sock: Path):
+    from kipy import KiCad
+
+    return KiCad(socket_path=f"ipc://{sock}", client_name="emc-advisor", timeout_ms=700)
+
+
+def _home(board_path: str) -> Path | None:
+    """The socket of the KiCad that has this board open, if several run and one is known to."""
+    if "KICAD_API_SOCKET" in os.environ or len(socks := sockets()) < 2:
+        return None
+    return next((s for s in socks if _has(s, board_path)), None)
+
+
+def _has(sock: Path, board_path: str) -> bool:
+    try:
+        p = _doc_path(_kicad_at(sock).get_board())
+        return bool(p) and Path(p).resolve() == Path(board_path).resolve()
+    except Exception:  # busy, another program's socket, or no board open there
+        return False
+
+
+def _activate(pid: int, every: bool = False) -> bool:
+    """Bring exactly this process forward, and look whether it came. ``every``: all its windows, not only the one used last. No Accessibility
+    permission: that is only needed to touch single windows from outside."""
+    js = ("ObjC.import('AppKit'); function run(a) { const p = $.NSRunningApplication.runningApplicationWithProcessIdentifier(parseInt(a[0]));"
+          " if (!p || p.isNil()) return 'no'; p.activateWithOptions(parseInt(a[1])); for (let i = 0; i < 10; i++) { $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(0.05));"
+          " if ($.NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier == parseInt(a[0])) return 'yes'; } return 'no'; }")
+    try:
+        return subprocess.run(["osascript", "-l", "JavaScript", "-e", js, str(pid), "3" if every else "2"], capture_output=True, text=True, timeout=3).stdout.strip() == "yes"
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def _program(pid: int) -> str:
+    """"kicad" (the project window and all its editors), "pcbnew" (a board editor of its own), or what else it is."""
+    try:
+        return Path(subprocess.run(["ps", "-o", "comm=", "-p", str(pid)], capture_output=True, text=True, timeout=2).stdout.strip()).name
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def raise_window(board_path: str, window: str, since: float | None = None, within: float | None = None) -> dict:
+    """Bring the "schematic" or the "board" window of the KiCad that has this board open to the front. Only for a click of the user, right after
+    it: not later than ``within`` seconds after ``since`` (now). With two KiCads, only the one with this board moves; if none can be told to be
+    it, nothing does. Returns {"app": that KiCad came forward, "raised": and this window is surely on top of its others}. KiCad has an action that
+    raises the schematic, none for the board: of the board that is only sure where the program has no other editor."""
+    t0, within, no = time.monotonic() if since is None else since, FRONT_S if within is None else within, {"app": False, "raised": False}
+    socks = sockets()
+    for sock in socks:
+        if time.monotonic() - t0 > within:
+            return no
+        if not _has(sock, board_path) or (pid := _pid(sock)) is None:
+            continue
+        try:
+            if window == "schematic" and not _done(_kicad_at(sock), SCHEMATIC_WINDOW) or time.monotonic() - t0 > within:
+                return no
+        except Exception:
+            return no
+        app = _activate(pid, every=window == "board")
+        if not app and len(socks) == 1 and _program(pid) == "kicad":  # the other way starts the main program if it is not the one that runs
+            app = bring_to_front() and _activate(pid, every=window == "board")
+        return {"app": app, "raised": app and (window == "schematic" or _program(pid) == "pcbnew")}
+    return no
 
 
 def _ids(uuids):
@@ -279,11 +368,13 @@ def _ids(uuids):
 
 
 def clear_guides(board_path: str, guide_ids: list[str]) -> int:
-    """Remove guide lines this advisor drew in KiCad earlier (by uuid). Returns how many went."""
+    """Remove guide lines this advisor drew in KiCad earlier (by uuid). Returns how many went.
+    One that was put on another layer is the user's now and stays."""
     if not guide_ids:
         return 0
     board = _board_for(board_path)
-    items = _find_items(board, _ids(guide_ids), set(guide_ids))
+    ours = layer_id("User.Comments")
+    items = [i for i in _find_items(board, _ids(guide_ids), set(guide_ids)) if int(i.layer) == ours]
     if not items:
         return 0
     c = board.begin_commit()
@@ -293,7 +384,7 @@ def clear_guides(board_path: str, guide_ids: list[str]) -> int:
 
 
 def _board_for(board_path: str):
-    kicad = _connect(timeout_ms=60000)
+    kicad = _connect(timeout_ms=60000, board_path=board_path)
     try:
         board = kicad.get_board()
     except Exception as e:
@@ -332,7 +423,7 @@ def _run(kicad, actions) -> bool:
 
 def restore_view(board_path: str, layers: list[int] | None) -> dict:
     """Undo what a hand-off did to KiCad's view: the layers it showed and the net it highlighted."""
-    kicad = _connect(timeout_ms=60000)
+    kicad = _connect(timeout_ms=60000, board_path=board_path)
     board = _patient(lambda: _board_for(board_path), "find the board")()
     if layers:
         board.set_visible_layers(layers)
@@ -348,7 +439,8 @@ def handoff(board_path: str, rip: list[str], focus: list[str], guide_rings: list
     from kipy.geometry import Vector2
     from kipy.proto.board import board_types_pb2 as bt
 
-    kicad = _connect(timeout_ms=60000)
+    since = time.monotonic()
+    kicad = _connect(timeout_ms=60000, board_path=board_path)
     board = _patient(lambda: _board_for(board_path), "find the board")()
     guide = []
     for ring in guide_rings:
@@ -417,6 +509,6 @@ def handoff(board_path: str, rip: list[str], focus: list[str], guide_rings: list
             except Exception:
                 continue
         board.clear_selection()
-    bring_to_front()
-    return {"guide_ids": [str(m.id.value) for m in made], "ripped": ripped, "guide_lines": len(made),
+    front = raise_window(board_path, "board", since, CLICK_S)
+    return {"front": front, "guide_ids": [str(m.id.value) for m in made], "ripped": ripped, "guide_lines": len(made),
             "shown_before": shown_before, "shown": shown, "highlighted": highlighted}

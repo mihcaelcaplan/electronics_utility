@@ -744,9 +744,11 @@ export class BoardView {
     this.canvas.height = Math.round(h * dpr);
     if (this.geom && this.fitted) this.fit();
     else if (this.size) {
-      // same zoom, same spot in the middle
-      this.ox += (w - this.size[0]) / 2;
-      this.oy += (h - this.size[1]) / 2;
+      // the same spot in the middle, and the same zoom, unless the picture got much smaller or larger (it moves above the list in a narrow window)
+      const [w0, h0] = this.size, by = Math.min(w / w0, h / h0), k = by > 0.8 && by < 1.25 ? 1 : by;
+      this.ox = w / 2 - (w0 / 2 - this.ox) * k;
+      this.oy = h / 2 - (h0 / 2 - this.oy) * k;
+      this.scale *= k;
     }
     this.size = [w, h];
     this.draw();

@@ -1,4 +1,4 @@
-import type { Analysis, BoardGeom, Loop, LoopCheck, LoopDetail, LoopList, LoopMove, RulesPassed, SentStep, SetupPatch, Status, BatchRecord, Versions } from "./types";
+import type { Analysis, BoardGeom, Loop, LoopCheck, CopperReply, LoopDetail, LoopList, LoopMove, RulesPassed, SentStep, SetupPatch, Status, BatchRecord, Versions } from "./types";
 
 /** The server has one open board. Every call names the one this window shows, and is refused if another window changed it. */
 export const conn = {
@@ -67,7 +67,9 @@ export interface Hit { kind: "track" | "zone" | "via"; uuid: string; edge?: numb
 
 const post = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
 
-export interface Handoff { ripped: number; guide_lines: number; segments: number; layer: string; net: string; length: number; ripped_up: boolean; shown?: string[]; highlighted?: boolean }
+/** What became of a KiCad window that was to come to the front. ``text``: what is left for the user to do, "" if nothing is. */
+export interface Front { raised: boolean; app?: boolean; window: string; text: string }
+export interface Handoff { ripped: number; guide_lines: number; segments: number; layer: string; net: string; length: number; ripped_up: boolean; shown?: string[]; highlighted?: boolean; front?: Front }
 export const kicadRefill = () => call<{ ok: boolean; analysis: unknown }>("/api/kicad/refill", { method: "POST", body: "{}" });
 
 export const moveApi = {
@@ -89,10 +91,31 @@ export const partsApi = {
   choose: (c: PartsChoice) => call<unknown>("/api/parts", { method: "POST", body: JSON.stringify({ gnd_via: c.gnd_via ?? null, stitch_cap: c.stitch_cap ?? null }) }),
 };
 
+export interface LoopCapReq { loop: string; part: { lib_id: string; value: string; footprint: string }; volts: number | null }
+/** Stitching capacitors. Every call but ``get`` and ``cancel`` starts a job; /api/status says how it goes. */
+export const capsApi = {
+  get: () => call<import("./caps").Caps>("/api/caps"),
+  /** What KiCad has and the file has not; it compares the board, up to 2 s. */
+  unsaved: () => call<{ unsaved: number | null; text: string }>("/api/caps/unsaved"),
+  plan: (ids: string[] | null = null, between: string[] = []) => call<unknown>("/api/caps/plan", post({ ids, between })),
+  accept: (ids: string[]) => call<unknown>("/api/caps/accept", post({ ids })),
+  restore: (refs: string[]) => call<unknown>("/api/caps/restore", post({ refs })),
+  loopPlan: (r: LoopCapReq) => call<unknown>("/api/caps/loop/plan", post(r)),
+  loopAccept: (r: LoopCapReq) => call<unknown>("/api/caps/loop/accept", post(r)),
+  sync: () => call<unknown>("/api/caps/sync", post({})),
+  undo: (batch: string) => call<unknown>("/api/caps/undo", post({ batch })),
+  cancel: () => call<unknown>("/api/caps/cancel", post({})),
+  move: (refs: string[], cancel = false) => call<unknown>("/api/caps/move", post({ refs, cancel })), // their symbols, to the sheet they belong on
+  dropSymbols: (refs: string[], cancel = false) => call<unknown>("/api/caps/drop_symbols", post({ refs, cancel })),
+  putBack: (refs: string[]) => call<unknown>("/api/caps/put_back", post({ refs })),
+};
+
 export const loopApi = {
   list: () => call<LoopList>("/api/loops"),
   pins: () => call<{ sha1: string; pins: Record<string, string> }>("/api/loops/pins"),
+  copper: () => call<CopperReply>("/api/loops/copper"),
   detail: (id: string) => call<LoopDetail>("/api/loops/detail", post({ id })),
+  step: (id: string) => call<{ step: LoopDetail["step"] }>("/api/loops/detail", post({ id, step: true })),
   validate: (b: { id?: string; steps?: SentStep[]; return_net?: string; whole?: boolean; swap?: [string, string] }) => call<LoopCheck>("/api/loops/validate", post(b)),
   tryMove: (id: string, moves: LoopMove[]) => call<Loop>("/api/loops/try", post({ id, moves })),
   decide: (b: { action: string; id?: string; steps?: SentStep[]; return_net?: string }) => call<{ loops: LoopList; id: string }>("/api/loops/decide", post(b)),
@@ -126,7 +149,7 @@ export const api = {
       body: JSON.stringify({ beside }),
     }),
   kicadSwitchConfirm: () => call<{ done: string }>("/api/kicad/switch/confirm", { method: "POST", body: "{}" }),
-  kicadStatus: () => call<{ connected: boolean; message?: string; open_board?: string; same_board?: boolean; version?: string }>("/api/kicad/status"),
+  kicadStatus: () => call<{ connected: boolean; message?: string; open_board?: string; open_path?: string | null; same_board?: boolean; version?: string }>("/api/kicad/status"),
   decide: (id: string, action: string, reason = "", variant: number | null = null, ids: string[] = []) =>
     call<Analysis>("/api/decide", { method: "POST", body: JSON.stringify({ id, action, reason, variant, ids }) }),
   applyBatch: (target: "board" | "copy", overwrite = false) =>
@@ -141,9 +164,36 @@ export const api = {
     call<{ layers: boolean; highlight_cleared: boolean }>("/api/kicad/view/restore", { method: "POST", body: "{}" }),
   kicadClearGuides: (save = false) =>
     call<{ removed: number; saved: boolean }>("/api/kicad/guides/clear", { method: "POST", body: JSON.stringify({ save }) }),
+  /** Only straight from a click or key of the user: KiCad comes to the front. */
   kicadSelect: (uuids: string[]) =>
-    call<{ selected: number; requested: number; zoomed: boolean }>("/api/kicad/select", {
+    call<{ selected: number; requested: number; zoomed: boolean; front?: Front | null }>("/api/kicad/select", {
       method: "POST",
-      body: JSON.stringify({ uuids, zoom: true }),
+      body: JSON.stringify({ uuids, zoom: true, front: true }),
     }),
 };
+
+/** A KiCad window to the front. Only straight from a click of the user. */
+export const kicadFront = (window: "schematic" | "board") => call<Front>("/api/kicad/front", post({ window }));
+
+export interface FabWarning { code: string; message: string }
+export interface Unsaved { state: "none" | "edits" | "unknown"; count: number | null; lines: string[]; text: string }
+export interface FabExport {
+  done?: boolean;
+  needs?: "choice"; choices?: { value: string; label: string }[]; // KiCad has edits that are not saved
+  unsaved: Unsaved;
+  zip: { path: string; name: string; folder: string; bytes: number; files: { name: string; layer: string; what: string; bytes: number }[] };
+  board: { name: string; sha1: string; saved_at: number };
+  exported_at: number;
+  fab_check: { state: string; message: string };
+  warnings: FabWarning[];
+  site: string; notice: string; pours?: string;
+}
+export const fabApi = {
+  export: (unsaved = "", paste = false) => call<FabExport>("/api/fab/export", post({ unsaved, paste })),
+  show: (name: string) => call<{ shown: string }>("/api/fab/export/show", post({ name })),
+};
+
+let calls: Promise<Set<string>> | null = null;
+/** Does this server have the call? Read from its own list, as asking for the call itself would put an error in the console. */
+export const known = async (path: string): Promise<boolean> =>
+  (await (calls ??= fetch("/api/openapi.json").then(async (r) => new Set(Object.keys((await r.json()).paths))).catch(() => ((calls = null), new Set<string>())))).has(path);

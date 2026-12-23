@@ -160,3 +160,24 @@ def test_a_fine_length_is_quiet_kept_and_taken_back(client):
     assert decide(client, "confirm", id=l["id"]).status_code == 200
     r = decide(client, "not_fine", id=l["id"]).json()["loops"]["loops"][0]
     assert r["fine"] is None and not r["quiet"]
+
+
+def test_each_phase_has_its_own_next_step_and_a_new_one_after_confirm(tmp_path, client):
+    from .test_loops import bridge
+    from .test_rules import part
+
+    items = [x for i in range(3) for x in bridge(2 * i + 1, (15 + 8 * i, 15), f"PH{i}_SW")]
+    items.append(part("J1", (55, 30), *((0, i, f"PH{i}_SW") for i in range(3))))
+    path = board(tmp_path, items, "phases")
+    client.post("/api/open", json={"path": str(path)}).raise_for_status()
+    f, = (f for f in client.get("/api/analysis").json()["findings"] if f["check"] == "hot_loop")
+    ids = f["extra"]["step_loops"]
+    detail = lambda i, **kw: client.post("/api/loops/detail", json={"id": i, **kw}).json()  # noqa: E731
+    assert len(ids) == 3 and "step" not in detail(ids[0])  # not worked out yet: the loop is not kept waiting
+    steps = [detail(i, step=True)["step"] for i in ids]
+    assert len({s["text"] for s in steps}) == 3 and all(s["kind"] == "add_capacitor" and s["confirm_first"] for s in steps)
+    assert detail(ids[1])["step"] == steps[1]
+    decide(client, "confirm", id=ids[1]).raise_for_status()
+    now = detail(ids[1], step=True)["step"]  # without waiting for the findings
+    assert now["kind"] == "add_capacitor" and not now["confirm_first"] and now["need"]["possible"] and now["need"]["loop_id"] == ids[1]
+    assert detail(ids[0], step=True)["step"]["confirm_first"]

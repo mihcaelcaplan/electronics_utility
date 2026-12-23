@@ -17,6 +17,7 @@ from . import sexpr as sx
 from .quoting import q, ref
 
 IDS = {"uuid", "tstamp", "tedit"}
+FILE_HEAD = {"version", "generator", "generator_version"}  # KiCad's API hands some footprints out with the head of a library file
 FILLS = {"filled_polygon", "fill_segments"}
 ORDERED = {"pts", "stackup", "layers"}  # here the order means something
 TRACKS = ("segment", "arc")
@@ -167,7 +168,7 @@ def canon(node: list, nets: dict) -> tuple:
     for x in node[1:]:
         if not isinstance(x, list):
             atoms.append(str(x) if isinstance(x, sx.QStr) else number(x))
-        elif x and not isinstance(x[0], list) and x[0] not in IDS and x[0] not in FILLS:
+        elif x and not isinstance(x[0], list) and x[0] not in IDS and x[0] not in FILLS and not (head == "footprint" and x[0] in FILE_HEAD):
             kids.append(canon(x, nets))
     if head not in ORDERED:
         kids.sort()

@@ -150,6 +150,7 @@ class Board:
     # rule areas inside footprints: [(outline, copper layers, what is not allowed: {"tracks", "vias", "pads", ...})]
     part_keepouts: list = field(default_factory=list)
     drawn: list[Pad] = field(default_factory=list)  # copper drawn without a net, texts too: see ``loose``
+    mask: tuple[float, float] = (0.0, 0.0)  # the narrowest strip of solder mask the board setup allows, and how far the openings reach past the pads
 
     # --- convenience --------------------------------------------------------
 
@@ -1103,6 +1104,7 @@ def load_board(path: str | Path, data: bytes | None = None, root: list | None = 
         netclasses=_netclasses(path.with_suffix(".kicad_pro"), nets),
         part_keepouts=part_keepouts,
         drawn=_drawn_loose(root, copper, net_names),
+        mask=tuple(fvalue(child(root, "setup") or [], k, 0.0) for k in ("solder_mask_min_width", "pad_to_mask_clearance")),
     )
 
 

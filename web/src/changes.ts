@@ -10,13 +10,13 @@ interface Host {
   show: (id: string | null, bbox: number[] | null) => void; // open this finding, or only go to the spot
   selected: () => string | null;
   adopt: (a: Analysis) => Promise<void>;
+  waiting: () => string; // what waits for you, in a word or two, for the title of the browser tab
 }
 
 const GROUPS = [["worse", "Worse"], ["new", "New"], ["better", "Better"], ["gone", "Gone"], ["no_longer_checked", "No longer checked"]] as const;
 const MAX_ROWS = 6;
 const PER_CHECK = 3; // while others wait: twelve worse switch nodes must not hide the one new finding
 const SEEN_MS = 3000;
-const ROOM_FOR_FINDINGS = 130; // px: their heading and the first one
 
 const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 
@@ -101,6 +101,7 @@ export class Changes {
     this.title();
     if (inUse(el, () => this.render())) return;
     if (!a || !d) return void setHtml(el, "");
+    el.classList.toggle("idle", !d.compared && !d.refill && !d.pending && !d.error && !this.failed && !this.menu); // nothing to tell yet: below the list
     const key = `${a.session}|${a.board.path}|${d.seq}`;
     if (key !== this.key) {
       this.key = key;
@@ -137,7 +138,7 @@ export class Changes {
       ${this.menu ? this.menuHtml(d) : ""}${notes}${
         open ? `<ul class="crows">${shown.map(({ r, g }, i) => this.row(r, g, i ? shown[i - 1].g[0] : "")).join("")}</ul>` : ""
       }${open && (small || rows.length > shown.length) ? `<div class="cfoot muted">${rows.length > shown.length ? `<button class="linkbtn" data-all>${rows.length - shown.length} more</button> · ` : ""}${small}</div>` : ""}`;
-    const tall = el.offsetHeight, panel = el.closest(".panel")!, at = document.activeElement;
+    const tall = el.offsetHeight, panel = el.closest(".view")!, at = document.activeElement;
     if (setHtml(el, html)) this.bind(rows);
     this.fit();
     // you are typing further down (a waiver's reason): what you type into stays where it is
@@ -147,12 +148,9 @@ export class Changes {
 
   /** The rows scroll in what is left of the panel once the first finding below has its place. */
   private fit() {
-    const list = this.el.querySelector<HTMLElement>(".crows"), panel = this.el.closest<HTMLElement>(".panel")!;
+    const list = this.el.querySelector<HTMLElement>(".crows"), panel = this.el.closest<HTMLElement>(".view")!;
     if (!list) return;
-    const bar = document.getElementById("batchBar")!;
-    const others = this.el.offsetTop - panel.offsetTop + this.el.offsetHeight - list.offsetHeight + (bar.hidden ? 0 : bar.offsetHeight);
-    const room = panel.clientHeight - others - ROOM_FOR_FINDINGS;
-    const max = `${Math.round(Math.min(Math.max(room, 96), panel.clientHeight * 0.4))}px`;
+    const max = `${Math.round(Math.max(96, panel.clientHeight * 0.35))}px`;
     if (list.style.maxHeight !== max) list.style.maxHeight = max;
   }
 
@@ -163,7 +161,7 @@ export class Changes {
     const limit = r.limit != null ? ` <span class="muted">limit ${num(r.limit)} ${esc(r.unit)}</span>` : "";
     const edge = r.top && (g[0] === "worse" || g[0] === "new") ? ` ${g[0]}` : "";
     const on = !!r.id && r.id === this.host.selected();
-    return `<li><button class="crow${edge}" data-row="${esc(r.id ?? r.before_id ?? "")}" aria-pressed="${on}" title="${on ? "Go to its text below" : r.id ? "Show it on the board" : "Show where it was"}">
+    return `<li><button class="crow${edge}" data-row="${esc(r.id ?? r.before_id ?? "")}" aria-pressed="${on}" title="${on ? "It is open" : r.id ? "Show it on the board" : "Show where it was"}">
       <span class="cgroup">${g[0] === before ? "" : g[1]}</span>
       <span class="cwhat">${esc(r.title)}<span class="cval">${esc(r.change)}${esc(worst)}${limit}</span>${r.note ? `<span class="muted">${esc(r.note)}</span>` : ""}</span></button></li>`;
   }
@@ -235,7 +233,7 @@ export class Changes {
   /** Seen: on screen for three seconds in a row, in a page that has the focus. */
   private watch() {
     if (this.seen === this.key || !this.key) return;
-    const box = this.el.getBoundingClientRect(), panel = this.el.closest(".panel")!.getBoundingClientRect();
+    const box = this.el.getBoundingClientRect(), panel = this.el.closest(".view")!.getBoundingClientRect();
     const there = document.hasFocus() && box.height > 0 && box.top < panel.bottom - 20 && box.bottom > panel.top + 20;
     if (!there) this.visibleSince = 0;
     else if (!this.visibleSince) this.visibleSince = performance.now();
@@ -248,9 +246,10 @@ export class Changes {
     this.title();
   }
 
-  private title() {
+  title() {
     const a = this.host.analysis(), h = this.diff?.headline;
-    const t = !a ? "EMC routing advisor" : h && this.seen !== `${a.session}|${a.board.path}|${this.diff!.seq}` ? `${h} · ${a.board.name}` : a.board.name;
+    const wait = a ? this.host.waiting() : "";
+    const t = wait ? `${wait} · ${a!.board.name}` : !a ? "EMC routing advisor" : h && this.seen !== `${a.session}|${a.board.path}|${this.diff!.seq}` ? `${h} · ${a.board.name}` : a.board.name;
     if (document.title !== t) document.title = t;
   }
 }

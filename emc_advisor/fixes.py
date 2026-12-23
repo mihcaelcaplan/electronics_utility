@@ -1643,7 +1643,7 @@ def plan_fixes(ctx: Context, findings: list[Finding], rejected: set[str], choice
     targets = [f for f in findings if f.check in PLANNERS and not f.extra.get("fix_waits_for")]  # a fix waits for its premise
     if not targets:
         return {}
-    placer = Placer(ctx, design_rules(ctx.board))
+    placer = ctx._placer = Placer(ctx, design_rules(ctx.board))  # kept for usb_esd.py: it holds nothing of the plans
     plans: dict[str, FixPlan] = {}
     taken: list[NewVia] = []
     prior: list = []

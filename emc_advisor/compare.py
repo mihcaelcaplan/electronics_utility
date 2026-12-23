@@ -257,11 +257,36 @@ def _place(f: dict):
     return shapely.GeometryCollection(out)
 
 
+def _cap_vias(f: dict) -> set[str]:
+    """The signal vias of a "no stitching capacitor" finding. One net can have several, each for another pair of planes, and the key does not
+    say which: the plain one goes to the next pair once the first is solved. A via lies between one pair, so the vias tell."""
+    x = f.get("extra") or {}
+    return {v["uuid"] for v in x.get("vias") or () if v.get("uuid")} if f["check"] == "return_via" and x.get("need") == "cap" else set()
+
+
+def _other_planes(b: dict, a: dict, names: Names) -> bool:
+    """Do two such findings want a capacitor between different pairs of planes? Not told if nets were renamed. Reports
+    saved before the finding listed its planes name the pair in the title only."""
+    if (old := (b.get("extra") or {}).get("planes")) and (new := (a.get("extra") or {}).get("planes")):
+        return not names.nets and old != new
+    pb, pa = (re.search(r" between the (.+) planes with no stitching cap", f["title"]) for f in (b, a))
+    return bool(pb and pa and not names.nets and pb[1] != pa[1])
+
+
 def _pair(before: list[dict], after: list[dict], names: Names) -> tuple[list[tuple[dict, dict, str]], list[dict], list[dict]]:
     """([(before, after, how)], left over before, left over after)."""
     by_key = {(f["check"], f["key"]): f for f in after}
     pairs, left, used = [], [], set()
+    caps = [(a, v) for a in after if (v := _cap_vias(a))]
     for b in before:
+        if mine := _cap_vias(b):  # like with like: only the same vias, or (below) others at the same place
+            n, a = max(((len(mine & v), a) for a, v in caps if a["id"] not in used), key=lambda x: x[0], default=(0, None))
+            if n:
+                used.add(a["id"])
+                pairs.append((b, a, "id" if a["key"] == b["key"] else "near"))
+            else:
+                left.append(b)
+            continue
         a = by_key.get((b["check"], _new_key(b, names)))
         if a is not None and a["id"] not in used:
             used.add(a["id"])
@@ -272,7 +297,7 @@ def _pair(before: list[dict], after: list[dict], names: Names) -> tuple[list[tup
     options = []
     for i, b in enumerate(left):
         for j, a in enumerate(new):
-            if a["check"] != b["check"] or a["key"][:1] == "#" or b["key"][:1] == "#" or _subject(b, names) != _subject(a):
+            if a["check"] != b["check"] or a["key"][:1] == "#" or b["key"][:1] == "#" or _subject(b, names) != _subject(a) or _other_planes(b, a, names):
                 continue
             gb, ga = _place(b), _place(a)
             d = 0.0 if a["key"].startswith("decap:") else (math.inf if gb.is_empty or ga.is_empty else gb.distance(ga))
@@ -560,6 +585,17 @@ def _regrouped(gone: list[dict], new: list[dict], before: list[dict], after: lis
     out |= {f["id"] for f, ref, net in decap(gone) if any(_asks_for_cap(a, names.ref(ref), names.net(net)) for a in after)}
     out |= {f["id"] for f, ref, net in decap(new) if any(_asks_for_cap({**b, "key": names.ref(b["key"]), "nets": [names.net(n) for n in b["nets"]]}, ref, net) for b in before)}
     return out
+
+
+def made_worse(before: list[dict], after: list[dict]) -> list[dict]:
+    """What a change that is not written yet makes new or worse, as rows, from the findings of the same checks without and with it."""
+    pairs, _, new = _pair(before, after, Names({}, {}))  # a question about a loop is no harm, so it is left out below
+
+    def left_over(a) -> bool:
+        """One entry stood for several loops, and only the others are left of it."""
+        return a["check"] == "hot_loop" and any(b["check"] == "hot_loop" and b["metric_name"] == a["metric_name"] and set(a["refs"]) < set(b["refs"])
+                                                and (b["metric_value"] is None if a["metric_value"] is None else a["metric_value"] <= (b["metric_value"] or 0)) for b in before)
+    return [_row(None, a, {}) for a in new if not left_over(a) and (a.get("extra") or {}).get("loop") != "question"] + [_row(b, a, {}, by=by, how=how) for b, a, how in pairs for verdict, by in [_judge(b, a)] if verdict == "worse"]
 
 
 def compare(before: dict, after: dict, before_board: Board | None = None, after_board: Board | None = None,

@@ -1,4 +1,5 @@
 // The fab's published rules: which one is picked, what a fix has passed, and the board as it is.
+import { fabApi, type FabExport } from "./api";
 import { inUse, setHtml } from "./live";
 import type { Analysis, FabCategory, RuleNote, RulesPassed } from "./types";
 
@@ -102,11 +103,12 @@ export function openFab(dlg: HTMLDialogElement, a: Analysis, save: (build: strin
   });
 }
 
-// ---- before ordering --------------------------------------------------------------------------------
+// ---- the tab Order: the board against the fab --------------------------------------------------------------------------------
 
 interface OrderHost {
   analysis: () => Analysis | null;
   pick: () => void;
+  setup: () => void; // where the choice is kept
   retry: () => void;
   show: (at: [number, number], label: string) => void;
 }
@@ -118,13 +120,19 @@ const GROUP: [FabCategory["kind"], (fab: string) => string][] = [
   ["unclear", () => "The page does not say which limit applies"],
 ];
 
-/** The section "Before ordering": the board as saved, against the fab picked in Setup. */
+/** The board as saved, against the fab picked in Setup. */
 export class Ordering {
-  private open = false;
   private spot: Record<string, number> = {}; // limit -> the example shown last
   private board = "";
 
-  constructor(private host: OrderHost, private el: HTMLElement) {}
+  private unfolded = new Set<string>();
+
+  constructor(private host: OrderHost, private el: HTMLElement) {
+    el.addEventListener("toggle", (e) => {
+      const d = e.target as HTMLDetailsElement, k = d.dataset.group;
+      if (k) d.open ? this.unfolded.add(k) : this.unfolded.delete(k);
+    }, true);
+  }
 
   render() {
     const a = this.host.analysis();
@@ -133,39 +141,29 @@ export class Ordering {
     if (this.board !== a.board.path) {
       this.board = a.board.path;
       this.spot = {};
-      this.open = false;
     }
     const f = a.fab;
     const s = f.order?.summary;
     const fab = f.fab ?? "";
     const unchecked = s?.not_checked ?? f.not_checked ?? [];
-    let line: string, dot: string, body = "";
+    const { dot, line } = this.line()!;
+    let body = "";
     if (!f.build) {
-      [dot, line] = ["idle", "not checked against a fab"];
-      body = `<p>Fixes pass this project's rules only, and nothing is known about what a fab would accept. <button class="linkbtn" data-pick>Pick a fab…</button></p>`;
+      body = `<p>Fixes pass this project's rules only, and nothing is known about what a fab would accept.</p><div class="capacts"><button class="btn primary" data-pick>Pick a fab…</button><span class="small muted">The choice is kept in Setup.</span></div>`;
     } else if (!s) {
-      [dot, line] = ["warn", `checking the board against ${esc(fab)}'s published rules…`];
-      body = `<p>This can take a few minutes on a large board. <button class="linkbtn" data-stop-check>Stop</button></p>`;
+      body = `<p><span class="spinner tiny"></span> This can take a few minutes on a large board.</p><div class="capacts"><button class="btn" data-stop-check title="It then counts as not checked, never as passed">Stop</button></div>`;
     } else {
-      const [hard, ...rest] = GROUP.map(([k]) => s.categories.filter((c) => c.kind === k));
-      const more = rest.reduce((t, c) => t + c.length, 0);
-      [dot, line] = !s.ran
-        ? ["off", "could not be checked, which is not a pass"]
-        : s.meets === false
-          ? ["bad", `${hard.some((c) => c.at_least) ? "at least " : ""}${s.hard_count} place${s.hard_count === 1 ? "" : "s"} under ${esc(fab)}'s published limits`]
-          : s.meets
-            ? ["good", `passes the published rules we check${more ? ", with notes" : ""}`]
-            : ["warn", "nothing found, but part of the board could not be checked"];
-      body = `<p>${esc(s.message)}${s.ran ? "" : ` <button class="linkbtn" data-retry>Check again</button>`}</p>
+      body = `<p>${esc(s.message)}${s.ran ? "" : ` <button class="btn" data-retry>Check again</button>`}</p>
         ${s.incomplete?.length ? `<ul class="assume">${s.incomplete.map((x) => `<li><b>Not checked: ${esc(x.title)}</b>${x.value ? ` (${esc(x.value)})` : ""}. ${esc(x.why)}</li>`).join("")}</ul>` : ""}
         ${s.ran && !s.notes_ran ? `<p class="warn-text">Cost notes, recommendations and unclear rules could not be checked this time.</p>` : ""}
         ${GROUP.map(([k, title]) => this.group(title(fab), s.categories.filter((c) => c.kind === k))).join("")}
-        ${unchecked.length ? `<details><summary class="muted">${unchecked.length} published rules are not checked here</summary><ul class="assume">${unchecked.map((x) => `<li><b>${esc(x.title)}</b>${x.value ? ` ${esc(x.value)}` : ""}${x.why ? `: ${esc(x.why)}` : ""}</li>`).join("")}</ul></details>` : ""}`;
+        ${unchecked.length ? `<details class="fold" data-group="unchecked" ${this.unfolded.has("unchecked") ? "open" : ""}><summary>${unchecked.length} published rules are not checked here</summary><ul class="assume">${unchecked.map((x) => `<li><b>${esc(x.title)}</b>${x.value ? ` ${esc(x.value)}` : ""}${x.why ? `: ${esc(x.why)}` : ""}</li>`).join("")}</ul></details>` : ""}`;
     }
-    const html = `<details ${this.open ? "open" : ""} data-order><summary><span class="dot ${dot}"></span><b>Before ordering</b> <span class="muted">${line}</span></summary>
-      <div class="obody">${body}<p class="muted">${esc(f.last_gate)}</p></div></details>`;
+    const html = `<h2>Before ordering: the fab's limits</h2>
+      <div class="card ${{ good: "ok", bad: "bad", idle: "dash", off: "dash", warn: s ? "dash" : "" }[dot]}"><b>${line[0].toUpperCase()}${line.slice(1)}</b>${f.build ? `<div class="small muted">${esc(f.name ?? fab)}, the board as saved. <button class="linkbtn" data-setup>Change the fab in Setup</button></div>` : ""}</div>
+      <div class="obody">${body}<p class="muted small">${esc(f.last_gate)}</p></div>`;
     if (!setHtml(this.el, html)) return;
-    this.el.querySelector<HTMLDetailsElement>("[data-order]")!.addEventListener("toggle", (e) => (this.open = (e.target as HTMLDetailsElement).open));
+    this.el.querySelector("[data-setup]")?.addEventListener("click", () => this.host.setup());
     this.el.querySelector("[data-pick]")?.addEventListener("click", () => this.host.pick());
     this.el.querySelector("[data-retry]")?.addEventListener("click", () => this.host.retry());
     this.el.querySelectorAll<HTMLButtonElement>("[data-spot]").forEach((b) =>
@@ -180,16 +178,129 @@ export class Ordering {
     );
   }
 
+  /** How the board stands, in a few words (HTML). ``dot`` is green only after a whole check that found nothing. */
+  line(): { dot: "good" | "warn" | "bad" | "off" | "idle"; line: string } | null {
+    const a = this.host.analysis(), f = a?.fab, s = f?.order?.summary, fab = f?.fab ?? "";
+    if (!f) return null;
+    if (!f.build) return { dot: "idle", line: "not checked against a fab" };
+    if (!s) return { dot: "warn", line: `checking the board against ${esc(fab)}'s published rules…` };
+    if (!s.ran) return { dot: "off", line: "could not be checked, which is not a pass" };
+    if (s.meets === false) return { dot: "bad", line: `${s.categories.some((c) => c.kind === "hard" && c.at_least) ? "at least " : ""}${s.hard_count} place${s.hard_count === 1 ? "" : "s"} under ${esc(fab)}'s published limits` };
+    return s.meets ? { dot: "good", line: `passes the published rules we check${s.categories.some((c) => c.kind !== "hard") ? ", with notes" : ""}` } : { dot: "warn", line: "nothing found, but part of the board could not be checked" };
+  }
+
   private group(title: string, cats: FabCategory[]): string {
     if (!cats.length) return "";
+    const open = cats[0].kind === "hard"; // what the fab may refuse; the rest is one click away
     const row = (c: FabCategory) => {
       const small = c.smallest != null ? ` · smallest ${c.smallest.toFixed(3)} ${esc(c.unit ?? "mm")}` : "";
       const ask = c.kind === "cost" ? "" : ` · ${c.kind === "recommended" ? "recommended" : "limit"} ${c.required} ${esc(c.unit ?? "mm")}`;
       const spots = c.examples.some((x) => x.items.some((i) => i.pos));
       return `<li><b>${esc(c.title)}</b> ${c.at_least ? "at least " : ""}${c.count}×<span class="muted">${small}${ask}</span>
-        ${spots ? `<button class="linkbtn" data-spot="${esc(c.limit)}">Show${c.examples.length > 1 ? " the worst" : ""}</button>` : ""}
+        ${spots ? `<button class="btn sm" data-spot="${esc(c.limit)}">Show${c.examples.length > 1 ? " the worst" : ""}</button>` : ""}
         ${c.note ? `<div class="muted">${esc(c.note)}</div>` : ""}</li>`;
     };
-    return `<h4>${esc(title)}</h4><ul class="olist">${cats.map(row).join("")}</ul>`;
+    const list = `<ul class="olist">${cats.map(row).join("")}</ul>`;
+    return open ? `<h4>${esc(title)}</h4>${list}` : `<details class="fold" data-group="${cats[0].kind}" ${this.unfolded.has(cats[0].kind) ? "open" : ""}><summary>${esc(title)}: ${cats.length}</summary>${list}</details>`;
+  }
+}
+
+// ---- the tab Order: Gerbers, and the way to the fab's own check ------------------------------------------------
+
+const DFM = "https://jlcdfm.com/";
+
+interface GerberHost {
+  analysis: () => Analysis | null;
+  toast: (msg: string, kind?: "info" | "error") => void;
+  soon: () => void; // KiCad may have saved: look now
+}
+
+/** One click makes a zip of the board as saved, the next shows it in Finder. You drag it onto the fab's page: nothing here uploads anything,
+ *  and what the fab's check says is not known here. */
+export class Gerbers {
+  there = false; // does this server make Gerbers?
+  private busy = "";
+  private since = 0;
+  private failed = "";
+  private got: FabExport | null = null; // the zip that was made last
+  private asked: FabExport | null = null; // KiCad has unsaved edits: your choice first
+  private board = "";
+
+  constructor(private host: GerberHost, private el: HTMLElement) {
+    el.addEventListener("click", (e) => {
+      const b = (e.target as Element).closest<HTMLElement>("[data-gerber]");
+      if (!b) return;
+      const act = b.dataset.gerber!;
+      if (act === "show") void this.show();
+      else if (act === "no") (this.asked = null), this.render();
+      else void this.make(act === "make" ? "" : act);
+    });
+  }
+
+  /** Being made, or waiting for your choice. */
+  get working(): boolean {
+    return !!this.busy || !!this.asked;
+  }
+
+  private async make(unsaved: string) {
+    if (this.busy) return;
+    this.busy = unsaved === "save" ? "KiCad saves the board, then the Gerbers are made…" : "Making the Gerbers and drill files…";
+    this.failed = "";
+    this.asked = null;
+    this.since = Date.now();
+    const tick = setInterval(() => this.render(), 1000);
+    this.render();
+    const of = this.host.analysis()?.board.path;
+    try {
+      const r = await fabApi.export(unsaved);
+      if (this.host.analysis()?.board.path !== of) this.host.toast(`The Gerbers of ${of?.split("/").pop()} are done. Another board is open now.`);
+      else if (r.needs === "choice") this.asked = r;
+      else this.got = r;
+    } catch (e) {
+      const m = (e as Error).message;
+      this.failed = `${m[0].toUpperCase()}${m.slice(1)}${/[.!?]$/.test(m) ? "" : "."}`;
+    }
+    clearInterval(tick);
+    this.busy = "";
+    this.render();
+    if (unsaved === "save") this.host.soon();
+  }
+
+  private async show() {
+    try {
+      await fabApi.show(this.got!.zip.name);
+    } catch (e) {
+      this.host.toast((e as Error).message, "error");
+    }
+  }
+
+  render() {
+    const a = this.host.analysis();
+    if (!a) return void setHtml(this.el, "");
+    if (this.board !== a.board.path) {
+      this.board = a.board.path;
+      this.got = this.asked = null;
+      this.failed = "";
+    }
+    if (inUse(this.el, () => this.render())) return;
+    const g = this.got, old = !!g && g.board.sha1 !== a.board.fingerprint.sha1, u = this.asked?.unsaved;
+    const time = (t: number) => new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const site = `<a class="btn ${g && !old ? "primary" : ""}" href="${DFM}" target="_blank" rel="noreferrer">Open JLCDFM in a new tab</a>`;
+    const make = (cls: string, text: string) => `<button class="btn ${cls}" data-gerber="make" ${this.busy ? "disabled" : ""}>${text}</button>`;
+    const step = (n: number, title: string, body: string) => `<li class="card ${this.there ? "" : "plain"}"><span class="snum">${n}</span><div><b>${title}</b>${body}</div></li>`;
+    const first = `<div class="small muted">Of ${esc(a.board.name)}.kicad_pcb as it is saved now, beside the board.</div>
+      ${this.busy ? `<div class="capjob" role="status"><span class="spinner tiny"></span><div>${esc(this.busy)} <span class="muted">${Math.round((Date.now() - this.since) / 1000)} s, usually under 20 s</span></div></div>` : ""}
+      ${this.failed ? `<div class="card bad" role="alert">${esc(this.failed)}</div>` : ""}
+      ${u ? `<div class="card need" role="alert">${esc(u.text)}${u.lines.length ? `<ul class="assume">${u.lines.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}<div class="capacts">${this.asked!.choices!.filter((c) => c.value === "save" || c.value === "without").map((c, i) => `<button class="btn ${i ? "" : "primary"}" data-gerber="${c.value}">${esc(c.label)}</button>`).join("")}<button class="btn quiet" data-gerber="no">Cancel</button></div></div>` : ""}
+      ${g ? `<div class="gmade"><b>${esc(g.zip.name)}</b><div class="small muted">${g.zip.files.length} files, ${(g.zip.bytes / 1000).toFixed(0)} kB, of the save of ${time(g.board.saved_at)}</div>
+        ${old ? `<div class="card need">This zip is older than the board: it was saved again since.</div>` : ""}
+        ${g.warnings.map((w) => `<div class="card need">${esc(w.message === a.fab.order?.summary?.message && w.message.includes(". ") ? `${w.message.split(". ")[0]}. The list above says which.` : w.message)}</div>`).join("")}
+        ${g.fab_check?.message && !g.warnings.some((w) => w.message === g.fab_check.message) ? `<div class="small muted">The fab's limits: ${esc(g.fab_check.message)}</div>` : ""}
+        ${g.pours ? `<div class="small muted">${esc(g.pours)}</div>` : ""}
+        <details class="small"><summary>What is in it</summary><ul class="assume">${g.zip.files.map((x) => `<li>${esc(x.name)}: ${esc(x.what || x.layer)}</li>`).join("")}</ul></details></div>` : ""}
+      ${u ? "" : `<div class="capacts">${make(g && !old ? "" : "primary", g ? "Export again" : "Export the Gerbers")}${g ? `<button class="btn ${old ? "" : "primary"}" data-gerber="show">Show the zip in Finder</button>` : ""}</div>`}`;
+    const upload = `<div>Drag the zip onto the page. <b>Uploading hands your design to JLCPCB.</b> The advisor uploads nothing and does not see what JLCDFM says.</div><div class="capacts">${site}</div>`;
+    setHtml(this.el, `<h2>JLCPCB's own check</h2><ol class="gsteps">${
+      this.there ? step(1, "Make the files", first) + step(2, "Hand them to JLCDFM", upload) : step(1, "Make the files", `<div class="small muted">Export Gerbers and drill files in KiCad (File, Fabrication Outputs) and zip them. This advisor cannot make them yet.</div>`) + step(2, "Hand them to JLCDFM", upload)}</ol>`);
   }
 }

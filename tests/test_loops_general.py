@@ -339,12 +339,15 @@ def test_a_power_ground_alone_is_no_power_stage(tmp_path, coiled):
     assert not v.loops and [s["ref"] for s in v.skipped] == (["U1"] if coiled else [])
 
 
-def test_a_clearly_nearer_capacitor_of_another_chip_is_offered_first(tmp_path):
+def test_a_clearly_nearer_capacitor_of_another_chip_closes_the_loop(tmp_path):
     items = [driver(), *PADS[:2], *(cap(f"C{i}", (28, 21 + 1.5 * i), "RAIL", "GND") for i in (1, 2, 3, 4)), cap("C9", (18, 26), "RAIL", "GND"), part("U5", (18, 27.5), (0, 0, "RAIL", "VIN"), (0, 2, "GND", "GND"), (2, 0, "+5V", "VOUT"))]
     ctx = context(board(tmp_path, items))
     l, = [l for l in L.find_loops(ctx).loops if l.owner == "U1"]
-    opts = next(a for a in L.alternatives(ctx, l) if a["ref"] == l.cap.ref)["options"]
-    assert l.cap.ref != "C9" and opts[0]["ref"] == "C9" and "U5" in opts[0]["warning"]
+    assert l.cap.ref == "C9" and not l.missing
+    near = [*items[:-2], cap("C9", (20, 29), "RAIL", "GND"), part("U5", (20, 30.5), (0, 0, "RAIL", "VIN"), (0, 2, "GND", "GND"), (2, 0, "+5V", "VOUT"))]
+    ctx = context(board(tmp_path, near, name="near"))  # hardly shorter than the free ones: then those that serve no other chip count
+    l, = [l for l in L.find_loops(ctx).loops if l.owner == "U1"]
+    assert l.cap.ref != "C9"
 
 
 def test_an_uncertain_bridge_without_a_capacitor_is_held_down(tmp_path):

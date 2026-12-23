@@ -326,12 +326,13 @@ def test_handoff_plan_picks_the_segments_over_a_gap(tmp_path: Path, monkeypatch)
 
     def fake(board_path, rip, focus, rings, layer, label, view_layers=None):
         seen.update(rip=rip, rings=len(rings), layer=layer, view=view_layers)
-        return {"guide_ids": ["g1", "g2"], "ripped": len(rip), "guide_lines": 2, "shown_before": [1, 2, 3]}
+        return {"guide_ids": ["g1", "g2"], "ripped": len(rip), "guide_lines": 2, "shown_before": [1, 2, 3], "front": {"app": True, "raised": False}}
 
     monkeypatch.setattr(kicad_bridge, "handoff", fake)
     monkeypatch.setattr(kicad_bridge, "clear_guides", lambda p, ids: len(ids))
     r = c.post("/api/kicad/handoff", json={"finding_id": f["id"], "rip_up": False}).json()
     assert seen["rip"] == [] and r["ripped_up"] is False and r["segments"] == len(plan["rip"])
+    assert "PCB Editor window of" in r["front"]["text"]
     assert server.state.guides == ["g1", "g2"]
     # KiCad shows the trace's layer and the plane it returns on, and can go back to how it was
     assert seen["view"][0] == plan["layer"] and len(seen["view"]) >= 2
@@ -342,6 +343,61 @@ def test_handoff_plan_picks_the_segments_over_a_gap(tmp_path: Path, monkeypatch)
     assert restored["layers"] == [1, 2, 3] and server.state.view_before is None
     assert c.post("/api/kicad/guides/clear", json={}).json()["removed"] == 2
     assert server.state.guides == []
+
+
+def _guide(uid: str, layer="Cmts.User") -> str:
+    return f'\t(gr_line\n\t\t(start 1 1)\n\t\t(end 2 2)\n\t\t(stroke\n\t\t\t(width 0.12)\n\t\t\t(type solid)\n\t\t)\n\t\t(layer "{layer}")\n\t\t(uuid "{uid}")\n\t)\n'
+
+
+def _with(path, *lines) -> str:
+    """The board with these drawn lines; returns it as it was before."""
+    old = path.read_text()
+    path.write_text(old.rstrip()[:-1] + "".join(lines) + ")\n")
+    return old
+
+
+def test_saved_guide_lines_are_told_and_taken_out_only_when_asked(tmp_path: Path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from emc_advisor import kicad_bridge, server
+    from emc_advisor.project import load_setup, save_setup
+
+    monkeypatch.setattr(server, "state", server.State())
+    monkeypatch.setattr(kicad_bridge, "reload_hook", lambda p: None)
+    path = _write(tmp_path, BOARD)
+    c = TestClient(server.app, base_url="http://127.0.0.1")
+    c.post("/api/open", json={"path": str(path)}).raise_for_status()
+    server.state.guides = ["g1", "g2", "g3"]
+    assert c.get("/api/status").json()["guides"] is None  # drawn, not saved
+    _with(path, _guide("g1"), _guide("mine"), _guide("g2", "Dwgs.User"), _guide("g3"))
+    theirs = path.read_text().replace(_guide("g1"), "").replace(_guide("g3"), "")
+    save_setup(path, load_setup(path).__class__())  # an answer that was being worked out does not lose them
+    monkeypatch.setattr(server, "state", server.State())  # a restart
+    c.post("/api/open", json={"path": str(path)}).raise_for_status()
+    g = c.get("/api/status").json()["guides"]
+    assert g["saved"] == 2 and g["label"] == "Remove guide lines" and _guide("g1") in path.read_text()
+    assert c.post(g["path"], json=g["body"]).json() == {"removed": 2, "saved": True}
+    assert path.read_text() == theirs and server.state.guides == [] and list(path.parent.glob("*-emc-restore/*.kicad_pcb"))
+    c.post("/api/reanalyse")
+    assert c.get("/api/status").json()["guides"] is None
+
+
+def test_guide_lines_stay_when_kicad_has_the_board_and_cannot_be_reached(tmp_path: Path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from emc_advisor import kicad_bridge, server
+
+    monkeypatch.setattr(server, "state", server.State())
+    monkeypatch.setattr(kicad_bridge, "reload_hook", lambda p: None)
+    path = _write(tmp_path, BOARD)
+    c = TestClient(server.app, base_url="http://127.0.0.1")
+    c.post("/api/open", json={"path": str(path)}).raise_for_status()
+    server.state.guides = ["g1"]
+    _with(path, _guide("g1"))
+    now = path.read_text()
+    monkeypatch.setattr(server, "lock_file", lambda p: p)
+    assert c.post("/api/kicad/guides/clear", json={"save": True}).status_code == 409
+    assert path.read_text() == now and server.state.guides == ["g1"]
 
 
 def test_a_partial_undo_never_takes_a_moves_jogs_and_leaves_an_open_net(tmp_path: Path):
@@ -509,3 +565,53 @@ def test_a_trace_already_too_close_may_move_away_but_not_closer(rules_board):
     from .test_fab_rules import u
     back = m2.plan_track(u(90), (20, y - 0.1), (20, y), [], "m2", push=False)
     assert back.after[0][0][1] == pytest.approx(y)
+
+
+def test_in_kicad_only_our_lines_on_the_comments_layer_go(monkeypatch):
+    from types import SimpleNamespace as N
+
+    from emc_advisor import kicad_bridge
+
+    ours, moved = N(layer=kicad_bridge.layer_id("User.Comments")), N(layer=kicad_bridge.layer_id("F.Cu"))
+    gone = []
+    b = N(begin_commit=lambda: 1, remove_items=gone.extend, push_commit=lambda c, m: None)
+    monkeypatch.setattr(kicad_bridge, "_board_for", lambda p: b)
+    monkeypatch.setattr(kicad_bridge, "_ids", lambda ids: ids)
+    monkeypatch.setattr(kicad_bridge, "_find_items", lambda b, ids, want: [ours, moved])
+    assert kicad_bridge.clear_guides("x", ["g1", "g2"]) == 1 and gone == [ours]
+
+
+def test_guide_lines_go_through_kicad_when_it_has_the_board(tmp_path: Path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from emc_advisor import kicad_bridge, server
+
+    monkeypatch.setattr(server, "state", server.State())
+    path = _write(tmp_path, BOARD)
+    c = TestClient(server.app, base_url="http://127.0.0.1")
+    c.post("/api/open", json={"path": str(path)}).raise_for_status()
+    server.state.guides = ["g1"]
+    before = _with(path, _guide("g1"))
+    monkeypatch.setattr(kicad_bridge, "reload_hook", lambda p: (lambda: path.write_text(before), lambda: None))
+    for n in (0, 1):  # 0: taken out by hand in KiCad, not saved yet
+        path.write_text(before)
+        _with(path, _guide("g1"))
+        server.state.guides = ["g1"]
+        monkeypatch.setattr(kicad_bridge, "clear_guides", lambda p, ids: n)
+        assert c.post("/api/kicad/guides/clear", json={"save": True}).json() == {"removed": n, "saved": True}
+        assert path.read_text() == before and server.state.guides == []
+
+
+def test_a_reroute_brings_the_right_kicad_forward(monkeypatch, tmp_path: Path):
+    from types import SimpleNamespace as N
+
+    from emc_advisor import kicad_bridge as kb
+
+    asked, raised = [], []
+    k = N(run_action=lambda a: None)
+    b = N(clear_selection=lambda: None, set_active_layer=lambda l: None)
+    monkeypatch.setattr(kb, "_connect", lambda timeout_ms=0, board_path=None: (asked.append(board_path), k)[1])
+    monkeypatch.setattr(kb, "_board_for", lambda p: b)
+    monkeypatch.setattr(kb, "raise_window", lambda *a: (raised.append(a), {"app": True, "raised": False})[1])
+    out = kb.handoff("/x/b.kicad_pcb", [], [], [], "F.Cu", "x")
+    assert asked == ["/x/b.kicad_pcb"] and out["front"]["app"] and raised[0][:2] == ("/x/b.kicad_pcb", "board") and raised[0][3] == kb.CLICK_S

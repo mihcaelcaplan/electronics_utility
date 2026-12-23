@@ -36,7 +36,7 @@ _FOLDERS: set[str] = set()  # our temporary folders that exist now
 _starting: list[int] = []  # one entry per KiCad that is just being started
 _closing = threading.Event()  # the advisor is ending: nothing is started any more
 _OWNER, _STARTED = ".emc-owner.json", ".emc-run-"  # in each folder: which advisor made it, and each KiCad started in it
-_CHECKS = (" pcb drc ", " sch erc ", " sch export netlist ")  # what is started here
+_CHECKS = (" pcb drc ", " pcb export ", " sch erc ", " sch export netlist ")  # what is started here
 _SAME_S = 3.0  # how far a start time read from the system may be from the one written down
 SEARCH_RUNS = 30  # per check: one cause among 100 changes takes about 8
 

@@ -37,6 +37,9 @@ export class QuestionBlock {
     return this.q && this.q.state !== "idle" ? this.q.open.filter((q) => !this.onCard(q)) : [];
   }
 
+  /** Does this problem carry a question? */
+  on = (f: Finding) => !!this.q?.open.some((q) => this.onCard(q) === f.id);
+
   /** The question that belongs on this finding's own card. */
   private onCard(q: OpenQuestion): string | null {
     return q.kind === "loop" ? (q.waiting.find((id) => this.host.shown(id)) ?? null) : null;
@@ -120,7 +123,7 @@ export class QuestionBlock {
             : !n
               ? `No open questions${unsure ? `, apart from ${unsure === 1 ? "one" : unsure} you answered “Not sure”` : ""}: no ${unsure ? "other " : ""}answer would change the main list as it is now. That says nothing about how good the board is.`
               : n > rows.length && !rows.length
-                ? "One open question, on the finding below."
+                ? "One open question, on the problem it is about."
                 : "";
     const answered = Q.answered.length
       ? `<details class="qdone" ${this.openAnswers ? "open" : ""}><summary class="small muted">Your answers (${Q.answered.length})</summary><ul>${Q.answered
@@ -128,7 +131,7 @@ export class QuestionBlock {
             ${this.changing === e.id ? this.choices(e.id, e.answers, off, e.answer) : ""}</li>`)
           .join("")}</ul></details>`
       : "";
-    return `${rows.length ? `<h3>${n === 1 ? "One question" : `${n} questions`}${n > rows.length ? ` <span class="muted small">one of them on the finding below</span>` : ""}</h3><ul class="qlist">${rows.map((q) => this.row(q, q.id === this.opened)).join("")}</ul>` : ""}
-      ${last}${line ? `<div class="small muted">${esc(line)}</div>` : ""}${answered}`;
+    return `${rows.length ? `<h2>${n === 1 ? "One question" : `${n} questions`}${n > rows.length ? ` <button class="linkbtn small" data-goto="${Q.open.find((q) => !rows.includes(q))!.id}">one is on the problem it is about</button>` : ""}</h2><p class="small muted">Answers change the order of the problems. "Not sure" is fine.</p><ul class="qlist">${rows.map((q) => this.row(q, q.id === this.opened)).join("")}</ul>` : ""}
+      ${last}${line ? `<div class="small muted">${esc(line)}${n && !rows.length ? ` <button class="linkbtn" data-goto="${Q.open[0].id}">Go to it</button>` : ""}</div>` : ""}${answered}`;
   }
 }

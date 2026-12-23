@@ -540,7 +540,7 @@ def _view(to: str, where: str, layers: str, active: str, show: str, note: str, f
 @server.tool(structured_output=False, annotations=ToolAnnotations(title="Show something to the user (changes no board)", read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False))
 async def view(to: str = "", where: str = "page", layers: str = "", active: str = "", show: str = "", note: str = "", front: bool = False, browser: bool = False) -> str:
     """Move the user's view, on the advisor's page or in KiCad. It only shows: no board, file or decision changes, so you need not ask first.
-    to: f:, l: or b: id, net:NAME, part:REF, at:X,Y,RADIUS, area:X0,Y0,X1,Y1 (mm), "board" (all of it), "changes" (page: the last save), "back" (the user's own
+    to: f:, l: or b: id, net:NAME, part:REF, at:X,Y,RADIUS, area:X0,Y0,X1,Y1 (mm), "board" (all of it), tab:problems|loops|changes|setup|order (page), "changes" (page: the last save), "back" (the user's own
     view as it was before you moved it), or "open" (page: is it open, and its address; browser=true opens it). Empty with layers: only the layers change.
     where: "page" or "kicad" (selects and zooms there; refused while the user is routing or dragging; front=true brings its window forward, only if the user wants to go there).
     layers: "F.Cu,In1.Cu" shows just these; in KiCad also "+In2.Cu,-B.Cu". active: the layer to make active.
