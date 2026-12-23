@@ -493,7 +493,8 @@ def analyse(
     t = time.perf_counter()
     plans: dict = {}
     try:
-        rejected = Rejected((k for k, r in drc.items() if not r["ok"]), (r["avoid"] for r in drc.values() if r.get("avoid")))
+        rejected = Rejected((k for k, r in drc.items() if not r["ok"]), (r["avoid"] for r in drc.values() if r.get("avoid")),
+                            (r["last"] for r in drc.values() if r.get("last")))
         plans = plan_fixes(ctx, [f for f in findings if f.id not in waived], rejected, setup.choices, setup.via_spots)
     except Exception as e:
         errors.append({"check": "plan_fixes", "error": f"{type(e).__name__}: {e}", "trace": traceback.format_exc(limit=4)})

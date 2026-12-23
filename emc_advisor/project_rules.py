@@ -8,7 +8,11 @@ kicad-cli says nothing about a rule it cannot use. Seen with KiCad 9.0.1:
 - an unknown property (``A.NetNam``) keeps the rule, which then never matches;
 - a layer this board does not have keeps the rule, which then never matches;
 - so do a word that means nothing (``NetName`` for ``A.NetName``), an item other than A, B and AB, and an
-  ``assertion`` with any of these in it; a clearance without a ``min`` asks for nothing.
+  ``assertion`` with any of these in it.
+
+A constraint without a ``min`` is fine: KiCad keeps the smallest value that held before it and takes over only the
+rule's severity (drc_engine.cpp; tried with 9.0.1 for every constraint in ``_KINDS``). With ``(severity ignore)`` it
+switches that check off, so ``strict`` leaves such constraints out of the check of our own fixes.
 
 So KiCad is asked, once per rules file, on a small board of our own: every condition is repeated in a
 rule that must fire if the condition can be read, and every property is compared with itself on one item
@@ -80,8 +84,8 @@ def parse_rules(text: str) -> list[CustomRule] | None:
         return None
 
 
-def _blocks(text: str) -> list[str]:
-    """The source text of each top-level ``(rule ...)``."""
+def _blocks(text: str, head: str = "rule") -> list[str]:
+    """The source text of each top-level ``(rule ...)``, or ``(head ...)``."""
     out, depth, start, quoted, i = [], 0, 0, False, 0
     while i < len(text):
         c = text[i]
@@ -100,7 +104,7 @@ def _blocks(text: str) -> list[str]:
             depth -= 1
             if depth < 0:
                 raise ValueError("unbalanced")
-            if depth == 0 and re.match(r"\(\s*rule\b", text[start:i]):
+            if depth == 0 and re.match(rf"\(\s*{head}\b", text[start:i]):
                 out.append(text[start:i + 1])
         i += 1
     if depth or quoted:
@@ -336,15 +340,48 @@ def _bad_condition(condition: str, have: set[str]) -> str:
     return ""
 
 
-def _bad_constraint(r: CustomRule) -> str:
-    """A constraint that KiCad reads and that asks for nothing."""
-    cs = list(children(r.node, "constraint"))
-    if not cs:
-        return "has no constraint, so it asks for nothing"
-    for c in cs:
-        if len(c) > 1 and (str(c[1]).endswith("clearance") or str(c[1]) in ("hole_to_hole", "creepage")) and child(c, "min") is None:
-            return f'gives no smallest value for "{c[1]}", so it asks for nothing'
-    return ""
+# constraint with a smallest value -> the kinds of violation KiCad reports for it
+_KINDS = {
+    "clearance": ("clearance", "shorting_items", "tracks_crossing"), "hole_clearance": ("hole_clearance",), "edge_clearance": ("copper_edge_clearance",),
+    "hole_to_hole": ("hole_to_hole",), "courtyard_clearance": ("courtyards_overlap",), "silk_clearance": ("silk_overlap", "silk_over_copper", "silk_edge_clearance"),
+    "physical_clearance": ("clearance",), "physical_hole_clearance": ("hole_clearance",), "creepage": ("creepage",), "track_width": ("track_width",),
+    "annular_width": ("annular_width",), "via_diameter": ("via_diameter",), "hole_size": ("drill_out_of_range", "microvia_drill_out_of_range"),
+}
+
+
+def strict(dru: str) -> tuple[str, set[str]]:
+    """(the rules without the constraints that can only loosen a check, the kinds of violation to treat as errors).
+
+    Without a ``min`` a constraint changes nothing but the severity. Left out, the board's normal rule holds, which our
+    fixes have to keep. A rule that says ``error`` could have made a warning an error: then that kind is one everywhere."""
+    out, errors, changed = ["(version 1)"], set(), False
+    for r in parse_rules(dru) or []:
+        severity, cs = str(value(r.node, "severity", "") or ""), list(children(r.node, "constraint"))
+        loose = [str(c[1]) in _KINDS and child(c, "min") is None
+                 and (str(c[1]).endswith("clearance") or str(c[1]) in ("hole_to_hole", "creepage") or child(c, "max") is None or severity not in ("", "error"))
+                 for c in cs]
+        if any(loose):
+            changed = True
+            if severity == "error":
+                errors |= {k for c, x in zip(cs, loose) if x for k in _KINDS[str(c[1])]}
+        out += _less(r, loose)
+    return ("\n".join(out) + "\n", errors) if changed else (dru, set())
+
+
+def _less(r: CustomRule, gone: list[bool]) -> list[str]:
+    """The rule's text without these of its constraints; nothing if none is left."""
+    text = r.text
+    for clause, x in zip(_blocks(text[1:-1], "constraint"), gone):
+        text = text.replace(clause, "", 1) if x else text
+    return [] if all(gone) else [text]
+
+
+def without_creepage(dru: str) -> str:
+    """The rules without creepage, which KiCad can take minutes to measure between large pours (uverter-microinverter: 223 s of
+    227 s). For the rounds that look for good spots only: nothing passes before a run with every rule. The same text if there is none."""
+    rules = parse_rules(dru) or []
+    gone = [[str(c[1]) == "creepage" for c in children(r.node, "constraint")] for r in rules]
+    return "\n".join(["(version 1)", *(t for r, g in zip(rules, gone) for t in _less(r, g))]) + "\n" if any(map(any, gone)) else dru
 
 
 def problem(dru: str, board_text: str) -> str:
@@ -356,8 +393,8 @@ def problem(dru: str, board_text: str) -> str:
         return ""
     have = board_layers(board_text)
     for r in rules:
-        if why := _bad_constraint(r):
-            return f"{_where(r)} {why}"
+        if child(r.node, "constraint") is None:
+            return f"{_where(r)} has no constraint, so it asks for nothing"
         for c in r.conditions:
             if why := _bad_condition(c, have):
                 return f"KiCad cannot read the condition of {_where(r)}: {why}, so the rule is dropped or never applies"
@@ -399,6 +436,8 @@ def edge_limits(board_path: Path, layer: str) -> list[tuple[float, str, str]]:
     dru = board_path.with_suffix(".kicad_dru")
     for r in (parse_rules(dru.read_text()) or []) if dru.exists() else []:
         mins = [_mm(m[1]) for c in children(r.node, "constraint") if str(c[1]) == "edge_clearance" for m in children(c, "min")]
+        if not mins and str(value(r.node, "severity", "")) == "error" and any(str(c[1]) == "edge_clearance" for c in children(r.node, "constraint")):
+            severity, maybe = "error", [(v, "error", w) for v, _, w in maybe]  # it asks for no value of its own, but it may make this an error
         if not mins or mins[-1] is None:
             continue
         on = lambda n: {"outer": layer in ("F.Cu", "B.Cu"), "inner": layer.startswith("In")}.get(n, fnmatch.fnmatchcase(layer, n))  # noqa: E731

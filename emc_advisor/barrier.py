@@ -437,7 +437,7 @@ def check_isolation(ctx) -> list:
         title=(f"Two circuits that {contact} may join come within {at['gap_mm']:.2f} mm of each other" if contacts else
                f"{_some(k['parts'])} {'separate' if many else 'separates'} two circuits whose copper comes within {at['gap_mm']:.2f} mm"),
         explanation=(
-            f"The circuit of {sides[0]} and that of {sides[1]} meet at {_some(k['parts'])} ({_some(sorted(set(k['kinds'])))}), made to separate two circuits. "
+            f"The circuit of {sides[0]} and that of {sides[1]} meet at {_some([f'{r} ({kind})' for r, kind in zip(k['parts'], k['kinds'])])}, made to separate two circuits. "
             + ("But " + "; ".join(f"{x['kind']} {x['ref']} has contacts on both sides (pins {x['pins'][0]} and {x['pins'][1]}, on {ctx.name(x['nets'][0])} and {ctx.name(x['nets'][1])})" for x in contacts)
                + ", so the two may be joined at times. " if contacts else "No conducting path was found between them. ")
             + across_words(ctx, k) + f"On {at['layer']}, near ({x:.1f}, {y:.1f}), {names[0]} and {names[1]} are "

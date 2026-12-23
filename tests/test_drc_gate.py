@@ -82,11 +82,48 @@ def test_a_newer_function_needs_a_kicad_that_has_it(monkeypatch):
 
 
 @pytest.mark.parametrize("clause, says", [
-    ('(constraint assertion "!A.isPlatd()")', '"isPlatd"'), ("(condition \"A.NetName == 'SIG'\")", "no constraint"), ("(constraint clearance (max 1mm))", "no smallest value"),
-    ("(constraint clearance (opt 1mm))", "no smallest value")])
+    ('(constraint assertion "!A.isPlatd()")', '"isPlatd"'), ("(condition \"A.NetName == 'SIG'\")", "no constraint")])
 def test_a_rule_that_asks_for_nothing_is_no_rule(monkeypatch, clause, says):
     monkeypatch.setattr(pr, "_ask_kicad", lambda *_: "")
     assert says in pr.problem("(version 1)\n" + rule(clause), board())
+
+
+@cli
+@pytest.mark.parametrize("clause", ["(constraint clearance (opt 0.05mm))", "(constraint clearance (max 1mm))", "(severity ignore) (constraint clearance)",
+                                    "(severity warning) (constraint clearance)", "(severity ignore) (constraint hole_size) (constraint clearance) (condition \"A.Type == 'Via'\")"])
+def test_a_rule_without_a_min_neither_stops_the_check_nor_loosens_it(write, clause):
+    """KiCad keeps the value that held before such a rule and takes over its severity: with "ignore" the check is off
+    (esp-iradio, antmicro-poe-usbc-pd). Our own copper keeps the normal limit of 0.2 mm all the same."""
+    p, near = write(dru="(version 1)\n" + rule(clause)), gnd(20, 14.45)  # 0.15 mm from the SIG track
+    r = drc.verify(p, [CLOSE])[CLOSE.key]
+    assert r["ok"] and r["project"] == "passed"
+    r = drc.verify(p, [near])[near.key]
+    assert not r["ok"] and "clearance 0.2000 mm; actual 0.1500 mm" in r["errors"][0]
+
+
+@cli
+def test_a_rule_with_a_min_beside_one_without_still_counts(write):
+    dru = one_mm("A.NetName == 'SIG'") + rule("(severity ignore) (constraint courtyard_clearance)", "sockets") + rule("(severity ignore) (constraint clearance)", "off")
+    assert not drc.verify(write(dru=dru), [CLOSE])[CLOSE.key]["ok"]
+
+
+@cli
+def test_a_rule_without_a_min_can_make_a_warning_an_error(write):
+    old, new = gnd(20, 8), gnd(20.52, 8)  # holes 0.22 mm apart
+    for dru, ok in ((None, True), ("(version 1)\n" + rule("(severity error) (constraint hole_to_hole)"), False)):
+        p = write(via(30, *old.at), rules={"min_hole_to_hole": 0.25}, dru=dru, severities={"hole_to_hole": "warning"})
+        r = drc.verify(p, [new])[new.key]
+        assert r["ok"] is ok and any("hole_to_hole" in m for m in r["warnings" if ok else "errors"])
+
+
+def test_only_what_can_loosen_is_left_out():
+    keep = rule("(constraint track_width (max 2mm))", "max") + rule("(constraint clearance (min 0.3mm))", "min") + rule("(severity ignore) (constraint skew (max 1mm))", "skew")
+    dru = "(version 1)\n" + keep
+    assert pr.strict(dru) == (dru, set())
+    text, errors = pr.strict(dru + rule('(severity error) (constraint silk_clearance) (constraint hole_size (min 0.3mm)) (condition "A.NetName == \'(constraint x)\'")', "both"))
+    assert "silk_clearance" not in text and "hole_size (min 0.3mm)" in text and "'(constraint x)'" in text and len(pr.parse_rules(text)) == 4
+    assert errors == {"silk_overlap", "silk_over_copper", "silk_edge_clearance"}
+    assert len(pr.parse_rules(pr.strict(dru + rule("(severity ignore) (constraint track_width (max 2mm))", "off"))[0])) == 3
 
 
 @cli
@@ -278,6 +315,8 @@ def _reshaped(x0: float) -> ZoneEdit:
     ({"rules": {"min_copper_edge_clearance": 0.05}, "dru": "(version 1)\n" + rule("(constraint edge_clearance (min 20mil))", "edge")}, False),
     ({"rules": {"min_copper_edge_clearance": 0.5}, "dru": "(version 1)\n" + rule("(constraint edge_clearance (min 0.05mm))", "edge")}, True),
     ({"rules": {"min_copper_edge_clearance": 0.5}, "severities": {"copper_edge_clearance": "ignore"}}, True),
+    # without a value of its own a rule changes nothing here, but it can make the limit an error
+    ({"rules": {"min_copper_edge_clearance": 0.5}, "dru": "(version 1)\n" + rule("(severity ignore) (constraint edge_clearance)", "sockets")}, False),
     # a condition is not worked out for a pour: the limit counts, and the rule is named
     ({"dru": "(version 1)\n" + rule("(constraint edge_clearance (min 0.5mm)) (condition \"A.NetName == 'GND'\")", "edge")}, False),
 ])
@@ -286,7 +325,7 @@ def test_a_pour_at_the_edge_meets_the_projects_own_rule(write, own, ok):
     r = drc.verify(write(**own), [], [], [z])[z.key]
     assert r["ok"] is ok
     if not ok:
-        assert "pour on In1.Cu" in r["errors"][0] and "actual 0.1000 mm" in r["errors"][0] and ("rule 'edge'" in r["errors"][0]) == ("dru" in own)
+        assert "pour on In1.Cu" in r["errors"][0] and "actual 0.1000 mm" in r["errors"][0] and ("rule 'edge'" in r["errors"][0]) == ('"edge"' in own.get("dru", ""))
 
 
 @cli
@@ -384,3 +423,44 @@ def test_a_fab_error_that_names_nothing_new_is_still_held_against_someone(monkey
     monkeypatch.setattr(drc, "baseline", lambda *_: [])
     r = drc._judge({"violations": [item], "unconnected_items": []}, None, [v], [], [], [], {}, B)[v.key]
     assert not r["ok"] and r["fab"] == "failed"
+
+
+EDGE_FX = "(effects (font (size 2 2) (thickness 0.3)))"
+
+
+@cli
+@pytest.mark.parametrize("note", [
+    f'(gr_text "V-CUT" (at 1.2 8) (layer "Edge.Cuts") (uuid "{u(90)}") {EDGE_FX})',
+    f'(gr_text_box "V-CUT" (start 0.5 6) (end 5 9) (layer "Edge.Cuts") (uuid "{u(90)}") {EDGE_FX} (border yes) (stroke (width 0.1) (type solid)))',
+    f'(footprint "t:n" (layer "F.Cu") (uuid "{u(91)}") (at 1.2 8) (fp_text user "V-CUT" (at 0 0) (layer "Edge.Cuts") (uuid "{u(90)}") {EDGE_FX}))'])
+def test_a_text_on_the_outlines_layer_is_a_note(write, note):
+    """cm5-minima, robomotor-gim6010-v2: a text there once stopped every check of a pour. KiCad warns about it and measures nothing to it."""
+    p, v = write(note + "\n", rules={"min_copper_edge_clearance": 0.5}, severities=QUIET), gnd(3, 8)
+    seen = [x["type"] for x in drc.run_drc(p)["violations"]]
+    assert "text_on_edge_cuts" in seen and "invalid_outline" not in seen
+    assert drc.verify(p, [v], [], [_reshaped(1.05)])[v.key]["ok"]
+    z = _reshaped(0.1)
+    assert not drc.verify(p, [], [], [z])[z.key]["ok"]  # the outline itself still counts
+
+
+def test_an_outline_that_cannot_be_read_still_stops_the_check():
+    from emc_advisor.sexpr import parse
+
+    with pytest.raises(fr.FabCheckUnavailable, match="outline could not be read"):
+        fr._edge_shapes(parse(board('  (gr_spiral (start 1 1) (end 2 2) (layer "Edge.Cuts"))\n')))
+    assert len(fr._edge_shapes(parse(board('  (gr_text "x" (at 1 1) (layer "Edge.Cuts"))\n')))) == 1
+
+
+@cli
+def test_a_light_run_leaves_out_only_creepage(write):
+    from emc_advisor import kicad_run
+
+    p = write(dru="(version 1)\n" + rule('(constraint creepage (min 2mm)) (constraint clearance (min 0.3mm)) (condition "A.NetName == \'SIG\'")', "hv"))
+    assert drc.slow_rules(p) and not drc.slow_rules(write(dru=one_mm("A.NetName == 'SIG'")).with_name("none.kicad_pcb"))
+    p = write(dru="(version 1)\n" + rule('(constraint creepage (min 2mm)) (constraint clearance (min 0.3mm)) (condition "A.NetName == \'SIG\'")', "hv"))
+    near = gnd(20, 14.35)  # 0.25 mm
+    with (job := kicad_run.Run()):
+        for light, via_, kinds in ((True, CLOSE, set()), (True, near, {"clearance"}), (False, CLOSE, {"creepage"})):
+            job.light = light
+            assert {e.split(":")[0] for e in drc.verify(p, [via_])[via_.key]["errors"]} == kinds
+    assert pr.without_creepage(one_mm("A.NetName == 'SIG'")) == one_mm("A.NetName == 'SIG'")

@@ -300,7 +300,7 @@ def moved(fp: Footprint, dx: float, dy: float, turn: float = 0.0) -> Footprint:
         return x0 + dx + rx, y0 + dy + ry
 
     pads = []
-    for p in fp.pads:
+    for p in [*fp.pads, *fp.rings]:
         # shapely turns counter-clockwise with y up; the board's y grows downwards
         poly = shapely.affinity.translate(shapely.affinity.rotate(p.poly, -turn, origin=(x0, y0)) if turn else p.poly, dx, dy)
         pads.append(replace(p, at=go(*p.at), offset=_rot(*p.offset, turn), angle=(p.angle + turn) % 360, poly=poly))
@@ -308,7 +308,7 @@ def moved(fp: Footprint, dx: float, dy: float, turn: float = 0.0) -> Footprint:
     if box:
         c = [go(x, y) for x in (box[0], box[2]) for y in (box[1], box[3])]
         box = (min(x for x, _ in c), min(y for _, y in c), max(x for x, _ in c), max(y for _, y in c))
-    return replace(fp, at=(x0 + dx, y0 + dy), angle=(fp.angle + turn) % 360, pads=pads, bbox=box, holes=[(go(*c), r) for c, r in fp.holes])
+    return replace(fp, at=(x0 + dx, y0 + dy), angle=(fp.angle + turn) % 360, pads=pads[:len(fp.pads)], rings=pads[len(fp.pads):], bbox=box, holes=[(go(*c), r) for c, r in fp.holes])
 
 
 # ---- the loop ------------------------------------------------------------------------------------------
@@ -327,7 +327,6 @@ class Loop:
     notes: list[str] = field(default_factory=list)  # worth knowing; no doubt about the loop
     missing: str = ""  # "input" | "output": no capacitor within LOCAL_CAP_MM; the ring then runs to the nearest free one
     nearest: tuple | None = None  # (distance, capacitor, its pad, the other chip it serves or None) when missing
-    above: list[dict] = field(default_factory=list)  # capacitors nearer than ``nearest`` that return above the current shunt: {"mm", "cap", "shunt"}
     ceramic_mm: float | None = None  # set when only an electrolytic is near: the distance to the nearest other one (99: none)
     larger: dict | None = None  # the next larger capacitor, where a small one closes the loop
     reserve: dict | None = None  # {"ref", "value", "mm", "power"}: where the next SMALL_CAP_F is, for an output with less than that nearby
@@ -623,10 +622,6 @@ class Finder:
                 l.pin = min(pins, key=lambda p: p.poly.distance(c["plus"][0].poly))
                 if slow := _slow_type(c["cap"]):
                     notes.append(slow[0].lower() + slow[1:] if slow.startswith("The ") else slow)
-            for a, b in zip(path, path[1:]):  # a shunt is part of the path: capacitors may return on its other side
-                if a and b and a[0].footprint == b[0].footprint and b[0].net in returns and self.kind(self.part(a[0].footprint)) == "R":
-                    l.above = [{"mm": x["d"], "cap": x["cap"], "shunt": a[0].footprint} for x in self.caps(owner.ref, pins, {a[0].net}, skip)
-                               if self.enough(x) and (l.nearest is None or x["d"] < l.nearest[0])]
             if free:  # drawn to where the current has to go today
                 chosen, l.ring = best_of([c for c in free if c["type"] != "bulk"][:3] + [c for c in free if c["type"] == "bulk"][:1])
                 l.cap, l.return_net = chosen["cap"], l.ring[-1].net
@@ -635,7 +630,7 @@ class Finder:
         ref = chosen["cap"].ref
         if chosen["type"] == "bulk":
             known = _type_words(chosen["cap"])
-            notes.append(f"only {known} ({ref}) is near; it is slower than a ceramic one" if known else f"only {ref} is near, and the file does not show what type it is")
+            notes.append(f"the capacitor it uses, {ref}, is {known}, slower than a ceramic one" if known else f"the file does not show what type {ref} is")
             l.ceramic_mm = round(min((c["d"] for c in caps if c["type"] != "bulk" and self.enough(c) and (share or not c["serves"])), default=99.0), 1)
         if chosen["farads"] is None:
             notes.append(f"the value of {ref} could not be read ({_value(chosen['cap'])}); it is counted as large enough")
@@ -652,11 +647,11 @@ class Finder:
             b, b_ring = best_of(bigger[:12])
             l.larger = {"ref": b["cap"].ref, "value": b["cap"].value, "mm": round(b["d"], 1), "length": round(_long(b_ring), 1), "type": b["type"], "serves": b["serves"]}
         if l.reserve:
-            far = f"the next {_uf(SMALL_CAP_F)} or more, {l.reserve['ref']} ({l.reserve['value']}), is {l.reserve['mm']:.0f} mm away" if l.reserve["ref"] else f"no capacitor of {_uf(SMALL_CAP_F)} or more is on it"
+            far = f"the next {_uf(SMALL_CAP_F)} or more, {l.reserve['ref']} ({l.reserve['value']}), is {l.reserve['mm']:.0f} mm away" if l.reserve["ref"] else f"no capacitor of {_uf(SMALL_CAP_F)} or more leads from it to its ground"
             notes.append(f"less than {_uf(SMALL_CAP_F)} is within {LOCAL_CAP_MM:g} mm of this output: {far}")
         elif f and f < SMALL_CAP_F * 0.99 and (not bigger or l.larger["mm"] > LOCAL_CAP_MM):
-            notes.append(f"{ref} ({_value(chosen['cap'])}) is the only capacitor within {LOCAL_CAP_MM:g} mm; "
-                         + (f"the next larger one, {l.larger['ref']} ({l.larger['value']}), is {l.larger['mm']:.0f} mm away" if bigger else "no larger one is on this supply"))
+            notes.append(f"{ref} ({_value(chosen['cap'])}) is the only capacitor within {LOCAL_CAP_MM:g} mm that leads to {self.ctx.name(l.return_net)}; "
+                         + (f"the next larger one, {l.larger['ref']} ({l.larger['value']}), is {l.larger['mm']:.0f} mm away" if bigger else "no larger one on this supply does"))
         return l
 
     def _reserve(self, owner: Footprint, pins: list[Pad], returns: set[str], caps: list[dict]) -> dict | None:
@@ -2036,7 +2031,7 @@ def find_loops(ctx: Context) -> LoopSet:
     for l in out.loops:
         measure(ctx, l)
         if l.ring and not l.missing and (l.m["cap_mm"] or 0) > FAR_CAP_MM:
-            l.notes.append(f"no capacitor within {FAR_CAP_MM:g} mm of {_label(l.pin)}: the nearest, {l.cap.ref if l.cap else '?'}, is {l.m['cap_mm']:.1f} mm away, {l.m['length']:.0f} mm round")
+            l.notes.append(f"no capacitor within {FAR_CAP_MM:g} mm of {_label(l.pin)} closes this loop: the one that does, {l.cap.ref if l.cap else '?'}, is {l.m['cap_mm']:.1f} mm away, {l.m['length']:.0f} mm round")
         out.setdefault(l.owner, []).append(_plain(l))
     yours = [l for l in [*out.loops, *rejected] if l.state != "proposed"]
     settled = {l.owner for l in yours} | {p.footprint for l in yours for p in l.ring}
@@ -2270,7 +2265,7 @@ def _return_of(ctx: Context, steps: list[dict]) -> str:
 
 def _built(ctx: Context, base: Loop, ring: list[Pad], return_net: str) -> Loop:
     cap, pin = _cap_of(Finder(ctx), ring, return_net)
-    return replace(base, ring=ring, cap=cap, pin=pin or ring[0], return_net=return_net, missing="", nearest=None, above=[], ceramic_mm=None, larger=None, reserve=None, readings=[], unsure=[], notes=[], look=[], tool_reads=[], legs=[], fine=None, m={})
+    return replace(base, ring=ring, cap=cap, pin=pin or ring[0], return_net=return_net, missing="", nearest=None, ceramic_mm=None, larger=None, reserve=None, readings=[], unsure=[], notes=[], look=[], tool_reads=[], legs=[], fine=None, m={})
 
 
 def correct(ctx: Context, items: list[dict], loop_id: str, steps: list[dict], return_net: str = "", note: str = "") -> list[dict]:
@@ -2533,12 +2528,17 @@ def _finding(ctx: Context, loop: Loop, mine: list[Loop], everything: list[Loop],
         refs = list(dict.fromkeys(l.owner for l in phases)) if many else [name]
         base["key"] = refs[0]
         if near is None:
-            far = f"none of {MIN_CAP_F * 1e9:g} nF or more on {ctx.name(pin.net)} leads to {ctx.name(loop.return_net) if split else 'its ground'}"
+            far = "there is none farther away either"
+            passed = _passed(ctx, phases if many else [loop], LOCAL_CAP_MM)
         else:
-            far = f"the nearest one, {near[1].ref} ({_value(near[1])}), is {near[0]:.0f} mm away" + (f" and serves {near[3]}" if near[3] else "")
+            passed = _passed(ctx, phases if many else [loop], near[0])
+            which = "nearest one that serves no other chip" if not near[3] and any(x["serves"] for x in passed) else "nearest one"
+            small = " and is too small to carry the edges" if not Finder.enough({"farads": parse_farads(near[1].value)}) else ""
+            far = f"the {which}, {near[1].ref} ({_value(near[1])}), is {near[0]:.0f} mm away" + (f" and serves {near[3]}" if near[3] else "") + small
             if slow := _slow_type(near[1]):
                 far += f". {slow}"
-        above = _above(phases if many else [loop], near)
+        own = " and serves no other chip" if near and near[3] and near[0] <= LOCAL_CAP_MM or any(x["serves"] and x["mm"] <= LOCAL_CAP_MM for x in passed) else ""
+        above = _elsewhere(ctx, loop, passed, "Nearer, at {}," if near else "On this net, at {},")
         shapes = []
         for l in phases if many else [loop]:
             shapes += poly_shapes(l.pin.poly, l.pin.layers[0], "problem") + [Shape("circle", None, [r3(q) for q in l.pin.center], "fix", width=3.0)]
@@ -2553,7 +2553,7 @@ def _finding(ctx: Context, loop: Loop, mine: list[Loop], everything: list[Loop],
         return Finding(
             title=((who := _stage(ctx, loop, everything))[0].upper() + who[1:] + " has no output capacitor nearby" if loop.kind == "flyback-secondary" else
                    f"{', '.join(refs)} {'switch' if many else 'switches'} with no {loop.missing} capacitor nearby") + ("" if loop.kind == "bridge" else unsure),
-            explanation=(f"{name} draws its switched current at {what} ({ctx.name(pin.net)}) and has no capacitor of {MIN_CAP_F * 1e9:g} nF or more there within {LOCAL_CAP_MM:g} mm: {far}.{above} "
+            explanation=(f"{name} draws its switched current at {what} ({ctx.name(pin.net)}) and has no capacitor of {MIN_CAP_F * 1e9:g} nF or more within {LOCAL_CAP_MM:g} mm that leads from there to {ctx.name(loop.return_net) if loop.return_net else 'ground'}{own}: {far}.{above} "
                          f"The switched current then flows through the supply copper across the board, and that large loop radiates.{_least(loop)}" + (f" {' and '.join(x['pins'][0] for x in loop.legs)} both draw on this pin." if len(loop.legs) == 2 else "") + ("" if loop.kind == "bridge" else _ask(loop))),
             nets=[pin.net], refs=refs + ([] if pin.footprint in refs else [pin.footprint]), layers=pin.layers[:1], item_uuids=[l.pin.uuid for l in (phases if many else [loop]) if l.pin.uuid],
             shapes=shapes, fix=fix,
@@ -2585,23 +2585,28 @@ def _finding(ctx: Context, loop: Loop, mine: list[Loop], everything: list[Loop],
     slow = j["metric"].startswith("pin to ceramic")
     if slow:
         need = j["metric"].split()[3]
-        other = f"The nearest ceramic one is {j['value']:g} mm away" if j["value"] < 99 else f"There is no ceramic one on {ctx.name(pin.net)} for it"
+        passed, back = _passed(ctx, [loop], LOCAL_CAP_MM), ctx.name(loop.return_net)
+        free = " that serves no other chip" if any(x["serves"] for x in _passed(ctx, [loop], math.inf)) else ""
+        other = (f"The nearest one from {ctx.name(pin.net)} to {back}{free} that is not of such a type is {j['value']:g} mm away" if j["value"] < 99 else
+                 f"There is no ceramic one from {ctx.name(pin.net)} to {back}{free}")
+        also = sorted((x["cap"].ref for x in passed if x["same"]), key=_natural)
         known = _type_words(cap)
         return Finding(
-            title=f"{name} has only {known.removesuffix(' capacitor')} {need} capacitor nearby" if known else f"The only {need} capacitor near {name} is {cap.ref}, of unknown type",
-            explanation=(f"{name} draws its switched current at {what} ({ctx.name(pin.net)}), and {cap.ref} ({_value(cap)}){f', {known},' if known else ''} is the only one of "
-                         f"{MIN_CAP_F * 1e9:g} nF or more within {LOCAL_CAP_MM:g} mm. {other}. {_slow_type(cap)}, and their current then looks for a longer way.{_ask(loop)}"),
+            title=f"{name} has only {known.removesuffix(' capacitor')} {need} capacitor nearby" if known else f"{name}'s {need} capacitor {cap.ref} is of unknown type, and no ceramic one is nearby",
+            explanation=(f"{name} draws its switched current at {what} ({ctx.name(pin.net)}), and {cap.ref} ({_value(cap)}){f', {known},' if known else ''} {f'and {', '.join(also)} are the only ones' if also else 'is the only one'} of "
+                         f"{MIN_CAP_F * 1e9:g} nF or more within {LOCAL_CAP_MM:g} mm that {'lead' if also else 'leads'} from there to {back}{' and serves no other chip' * any(x['serves'] for x in passed)}.{_elsewhere(ctx, loop, passed, 'Also there, at {},')} {other}. {_slow_type(cap)}, and their current then looks for a longer way.{_ask(loop)}"),
             nets=[pin.net], refs=[name, cap.ref], layers=pin.layers[:1], item_uuids=[p.uuid for p in ring if p.uuid], shapes=shapes,
             fix=withheld or f"Add a ceramic {need} capacitor right at {what}, and keep {cap.ref}.{keep}",
             assumptions=[*j["caps"], "electrolytic and tantalum capacitors are recognised by their footprint and value"
                          if known else f"the type of {cap.ref} is unknown and was guessed from its footprint: please confirm it", f"{LOCAL_CAP_MM:g} mm and {MIN_CAP_F * 1e9:g} nF are our own choice, not cited limits"], **base)
     if loop.reserve and j["metric"].endswith(_uf(SMALL_CAP_F)):
         r, size = loop.reserve, _uf(SMALL_CAP_F)
-        far = f"The next one of {size} or more, {r['ref']} ({r['value']}), is {r['mm']:.0f} mm away" if r["ref"] else f"No capacitor of {size} or more is on {ctx.name(pin.net)}"
+        far = f"The next one of {size} or more, {r['ref']} ({r['value']}), is {r['mm']:.0f} mm away" if r["ref"] else f"No capacitor of {size} or more leads from {ctx.name(pin.net)} to {ctx.name(loop.return_net)}"
+        passed = [x for x in _passed(ctx, [loop], r["mm"] if r["ref"] else LOCAL_CAP_MM, SMALL_CAP_F) if x["net"]]
         return Finding(
             title=f"{name} has less than {size} at its output" + unsure,
-            explanation=(f"{name} feeds {ctx.name(pin.net)} at {what} in pulses, and between them a capacitor carries the load. Within {LOCAL_CAP_MM:g} mm there is only {cap.ref} ({_value(cap)}) or the like, "
-                         f"less than {size} together. {far}. The loop through {cap.ref} is {m['length']:.0f} mm round and carries only the fast edges; the pulses themselves flow through the supply copper.{_ask(loop)}"),
+            explanation=(f"{name} feeds {ctx.name(pin.net)} at {what} in pulses, and between them a capacitor carries the load. Within {LOCAL_CAP_MM:g} mm, all that leads from there to {ctx.name(loop.return_net)} is {cap.ref} ({_value(cap)}) or the like, "
+                         f"less than {size} together. {far}.{_elsewhere(ctx, loop, passed, 'Nearer, at {},' if r['ref'] else 'On this net, at {},')} The loop through {cap.ref} is {m['length']:.0f} mm round and carries only the fast edges; the pulses themselves flow through the supply copper.{_ask(loop)}"),
             nets=[pin.net], refs=[name, cap.ref, *([r["ref"]] if r["ref"] else [])], layers=pin.layers[:1], item_uuids=[p.uuid for p in ring if p.uuid], shapes=shapes,
             fix=(withheld if withheld else f"Confirm this loop first; then add the capacitor.{keep}" if not loop.certain else
                  f"Add a ceramic output capacitor of {size} or more right at {what}, with its other pad next to {name}'s ground, and keep {cap.ref}. The data sheet of {name} says how much it needs.{keep}"),
@@ -2706,23 +2711,57 @@ def _least(loop: Loop) -> str:
         " Its ground ends are not joined on one layer, so the real way is longer still." if (loop.m.get("return") or {}).get("vias") and loop.m["return"]["on_layer"] is None else "")
 
 
-def _above(loops: list[Loop], near: tuple | None) -> str:
-    """The capacitors nearby that return on the other side of a current shunt, or ""."""
-    rows: dict[str, dict] = {}
-    for x in (x for l in loops for x in l.above):
-        if x["cap"].ref not in rows or x["mm"] < rows[x["cap"].ref]["mm"]:
-            rows[x["cap"].ref] = x
-    if not rows:
-        return ""
-    refs, shunts = sorted(rows, key=_natural), sorted({x["shunt"] for x in rows.values()}, key=_natural)
-    lo, hi, one = min(x["mm"] for x in rows.values()), max(x["mm"] for x in rows.values()), len(rows) == 1
-    values = {_value(x["cap"]) for x in rows.values()}
-    kinds = {_type_words(x["cap"]) for x in rows.values()}
-    known = kinds.pop() if len(kinds) == 1 else ""
-    slow = "" if not known else f"; {'it is' if one else 'they are'} {known if one else re.sub('^an? ', '', known) + 's'}, too slow for the edges"
-    span = f"{lo:.0f} mm" if round(lo) == round(hi) else f"{lo:.0f} to {hi:.0f} mm"
-    return (f" Nearer, at {span}, {'is' if one else 'are'} {', '.join(refs)}{f' ({values.pop()})' if len(values) == 1 else ''}, but {'it returns' if one else 'they return'} above the current "
-            f"shunt{'s' * (len(shunts) > 1)} {', '.join(shunts)} and not at ground{slow}.")
+def _passed(ctx: Context, loops: list[Loop], within: float, least: float = MIN_CAP_F) -> list[dict]:
+    """The capacitors of ``least`` farads or more on the supply of these loops, nearer than ``within``, that do not close
+    them: {"cap", "mm", "net" (it returns to this other net, or ""), "shunt" (a current shunt lies between there and the
+    loop's return, or ""), "serves" (another chip it sits closer to, or ""), "same" (it could close the loop as well)}.
+    A text that says "the only one" or "the nearest" has to name them."""
+    f, rows = Finder(ctx), {}
+    for l in loops:
+        fp = f.part(l.pin.footprint)
+        pins = [p for p in fp.pads if p.net == l.pin.net] if fp else [l.pin]
+        used = {p.footprint for p in l.ring}
+        for c in f.on(l.pin.net, "C"):
+            other, farads = next(iter(f._other(c, l.pin.net)), None), parse_farads(c.value)
+            if other is None or c is l.cap or l.nearest and c is l.nearest[1] or farads is not None and farads < least * 0.99:
+                continue
+            mm = min(p.poly.distance(q.poly) for p in pins for q in c.pads if q.net == l.pin.net)
+            if mm >= within or c.ref in rows and rows[c.ref]["mm"] <= mm:
+                continue
+            same = other == l.return_net or not l.return_net and other in ctx.ground_nets
+            shunt = "" if same else next((x.ref for x in f.on(other, "R") if (l.return_net in f._other(x, other) or not l.return_net and f._other(x, other) & ctx.ground_nets)
+                                          and (x.ref in used or (o := parse_ohms(x.value)) is not None and 0 < o < SHUNT_OHM)), "")
+            serves = (f.serves(c, l.pin.net, mm, l.owner) or "") if same and cap_type(c) != "bulk" else ""
+            rows[c.ref] = {"cap": c, "mm": mm, "net": "" if same else other, "shunt": shunt, "serves": serves, "same": same and not serves}
+    return [rows[k] for k in sorted(rows, key=_natural)]
+
+
+def _elsewhere(ctx: Context, loop: Loop, passed: list[dict], lead: str) -> str:
+    """Sentences about capacitors that are near and still do not close the loop, by the reason why; "" if there are none."""
+    goal = ctx.name(loop.return_net) if loop.return_net else "ground"
+    groups: dict[tuple, list[dict]] = {}
+    for x in passed:
+        if x["shunt"] or x["net"]:
+            groups.setdefault(("shunt",) if x["shunt"] else ("net", x["net"]), []).append(x)
+        elif x["serves"] and x["mm"] <= LOCAL_CAP_MM:
+            groups.setdefault(("serves", x["serves"]), []).append(x)
+    text = ""
+    for key, rows in groups.items():
+        one, lo, hi = len(rows) == 1, min(x["mm"] for x in rows), max(x["mm"] for x in rows)
+        span = f"{lo:.0f} mm" if round(lo) == round(hi) else f"{lo:.0f} to {hi:.0f} mm"
+        values, types = {_value(x["cap"]) for x in rows}, {_type_words(x["cap"]) for x in rows}
+        names = ", ".join(x["cap"].ref for x in rows) + (f" ({values.pop()})" if len(values) == 1 else "")
+        known = types.pop() if len(types) == 1 else ""
+        slow = f"; {'it is' if one else 'they are'} {known if one else re.sub('^an? ', '', known) + 's'}, too slow for the edges" if known else ""
+        if key[0] == "shunt":
+            shunts = sorted({x["shunt"] for x in rows}, key=_natural)
+            why = f"{'it returns' if one else 'they return'} above the current shunt{'s' * (len(shunts) > 1)} {', '.join(shunts)} and not at {goal}"
+        elif key[0] == "net":
+            why = f"{'it returns' if one else 'they return'} to {ctx.name(key[1])} and not to {goal}"
+        else:
+            why = f"{'it sits' if one else 'they sit'} closer to {key[1]} and {'is' if one else 'are'} counted as that chip's"
+        text += f" {lead.format(span)} {'is' if one else 'are'} {names}, but {why}{slow}."
+    return text
 
 
 def _rating(ctx: Context, plus: str, minus: str) -> str:

@@ -98,6 +98,7 @@ class Footprint:
     pads: list[Pad] = field(default_factory=list)
     bbox: tuple[float, float, float, float] | None = None  # from courtyard, else pads
     holes: list = field(default_factory=list)  # non-plated holes: [((x, y), radius), ...]
+    rings: list[Pad] = field(default_factory=list)  # copper around non-plated holes: no net and no pin, so not among ``pads``
     net_tie: bool = False  # the footprint joins nets on purpose (net_tie_pad_groups)
     dnp: bool = False  # marked "do not populate"
 
@@ -148,12 +149,18 @@ class Board:
     netclasses: dict[str, str]  # net name -> netclass (from .kicad_pro), "Default" omitted
     # rule areas inside footprints: [(outline, copper layers, what is not allowed: {"tracks", "vias", "pads", ...})]
     part_keepouts: list = field(default_factory=list)
+    drawn: list[Pad] = field(default_factory=list)  # copper drawn without a net, texts too: see ``loose``
 
     # --- convenience --------------------------------------------------------
 
     @property
     def pads(self) -> list[Pad]:
         return [p for fp in self.footprints for p in fp.pads]
+
+    @property
+    def loose(self) -> list[Pad]:
+        """Copper without a net: rings of non-plated holes, and what is drawn. It carries no return current, but new copper has to keep clear of it."""
+        return [p for fp in self.footprints for p in fp.rings] + self.drawn
 
     def footprint(self, ref: str) -> Footprint | None:
         for fp in self.footprints:
@@ -411,14 +418,17 @@ def _parse_footprint(node: list, copper: list[str], net_names: dict[str, str]) -
     )
     for pn in children(node, "pad"):
         kind, shape = str(pn[2]), str(pn[3])
-        if kind == "np_thru_hole":
+        bare = kind == "np_thru_hole"
+        if bare:
             pat = child(pn, "at")
             dx, dy = _rot(float(pat[1]), float(pat[2]), fp_angle)
             dn = child(pn, "drill")
             nums = [float(x) for x in (dn[1:] if dn is not None else []) if not isinstance(x, list) and x != "oval"]
             if nums:
                 fp.holes.append(((at[0] + dx, at[1] + dy), max(nums) / 2))
-            continue
+            if not nums or child(pn, "size") is None:
+                continue
+            bore = nums[0], nums[-1]
         pat = child(pn, "at")
         lx, ly = float(pat[1]), float(pat[2])
         pad_angle = float(pat[3]) if len(pat) > 3 else 0.0
@@ -439,12 +449,14 @@ def _parse_footprint(node: list, copper: list[str], net_names: dict[str, str]) -
         off = child(drill_node, "offset") if drill_node is not None else None
         shift = _rot(float(off[1]), float(off[2]), pad_angle) if off is not None else (0.0, 0.0)
         poly = _transform(_pad_local_poly(shape, w, h, pn), pad_angle, (pos[0] + shift[0], pos[1] + shift[1]))
-        fp.pads.append(
+        if bare and _transform(_pad_local_poly("oval", *bore, pn), pad_angle, pos).buffer(1e-3).covers(poly):
+            continue  # the usual mounting hole: the drill takes all of it, and no copper is left
+        (fp.rings if bare else fp.pads).append(
             Pad(
                 uuid=str(_uuid(pn)),
                 footprint=ref,
                 number=str(pn[1]),
-                net=_net_name(pn, net_names),
+                net="" if bare else _net_name(pn, net_names),
                 kind=kind,
                 shape=shape,
                 at=pos,
@@ -604,48 +616,120 @@ def _filled(node: list) -> bool:
     """``(fill yes)`` or ``(fill solid)``. A polygon without the entry is filled: so KiCad 6 and 7 read it."""
     f = child(node, "fill")
     if f is None:
-        return node[0] == "gr_poly"
+        return node[0] in ("gr_poly", "fp_poly")
     f = child(f, "type") or f  # (fill (type solid)) in some files
     return str(f[1]) not in ("no", "none") if len(f) > 1 else False
+
+
+def _copper_of(g: list, copper: list[str]) -> str:
+    """The copper layer a graphic is on, or "". One that opens the mask as well names both layers."""
+    on = [str(x) for x in (child(g, "layers") or ["", value(g, "layer", "")])[1:]]
+    return next((x for x in on if x in copper), "")
+
+
+def _drawn_shape(g: list) -> tuple[float, list, bool]:
+    """(line width, points, is it filled) of a ``gr_`` or ``fp_`` shape, in its own frame. No points: nothing that can be read."""
+    kind = str(g[0])[3:]
+    width = fvalue(child(g, "stroke") or g, "width", 0.0) or 0.0
+    s, e, pts = xy(child(g, "start")), xy(child(g, "end")), []
+    if kind == "line":
+        pts = [s, e]
+    elif kind == "arc":
+        m = xy(child(g, "mid"))
+        pts = arc_points(s, m, e) if s and m and e else _circle_arc_from_center(s, e, fvalue(g, "angle", 0.0)) if s and e and child(g, "angle") else []
+    elif kind == "curve":
+        pts = _pts(child(g, "pts"))
+        pts = _bezier(pts) if len(pts) == 4 else []
+    elif kind == "rect":
+        pts = [s, (e[0], s[1]), e, (s[0], e[1]), s] if s and e else []
+    elif kind == "circle":
+        c = xy(child(g, "center"))
+        pts = [*(Point(c).buffer(math.dist(c, e), quad_segs=16).exterior.coords)] if c and e and math.dist(c, e) > 0 else []
+    elif kind == "poly":
+        pts = _pts(child(g, "pts"))
+        pts = [*pts, pts[0]] if len(pts) >= 3 else []
+    return width, [] if any(p is None for p in pts) else pts, kind in ("rect", "circle", "poly") and _filled(g)
+
+
+def _filled_polys(pts: list, width: float) -> list[Polygon]:
+    polys = _valid_polys(Polygon(pts))
+    return _valid_polys(unary_union([p.buffer(width / 2, quad_segs=8) for p in polys])) if width else polys
+
+
+def _text_room(node: list, text: str) -> tuple[Polygon, float] | None:
+    """The box that holds a text in KiCad's stroke font, around (0, 0), and its angle. The widest letter, W, takes 1.1 times its size.
+    None for a hidden or empty one."""
+    fx = child(node, "effects") or []
+    if not text.strip() or any("hide" in n or str(value(n, "hide", "no")) == "yes" for n in (node, fx)):
+        return None
+    font, just, lines = child(fx, "font") or [], child(fx, "justify") or [], text.split("\n")
+    size, thick = child(font, "size") or ["size", "1", "1"], float(value(font, "thickness", 0.15) or 0.15)
+    w, h = 1.12 * max(map(len, lines)) * float(size[2]) + thick, float(size[1]) * (1.05 + 1.62 * (len(lines) - 1)) + thick
+    x = 0.0 if "left" in just else -w if "right" in just else -w / 2
+    y = 0.0 if "top" in just else -h if "bottom" in just else -h / 2
+    x = -x - w if "mirror" in just else x
+    at = child(node, "at") or []
+    up = float(size[1])
+    room = shapely.box(x, y - 0.15 * up, x + w, y + h + 0.3 * up)  # "|" and "j" reach out of the line (measured with KiCad 9.0.1)
+    return room.buffer(up / 4) if "knockout" in (child(node, "layer") or []) else room, float(at[3]) if len(at) > 3 and not isinstance(at[3], list) else 0.0
+
+
+def _drawn_loose(root: list, copper: list[str], net_names: dict[str, str]) -> list[Pad]:
+    """Copper drawn without a net: every shape and text on a copper layer of a part (a logo, an aerial, a net tie), and the
+    board's own shapes and texts that have none. Pictures are left out: KiCad does not make them of copper."""
+    out: list[Pad] = []
+
+    def add(g: list, ref: str, polys: list, layer: str) -> None:
+        out.extend(Pad(uuid=str(_uuid(g)), footprint=ref, number="", net="", kind="drawn", shape="custom", at=(p.centroid.x, p.centroid.y), angle=0.0,
+                       size=(0.0, 0.0), layers=[layer], drill=None, pinfunction="", pintype="", poly=p) for p in polys)
+
+    def read(node: list, prefix: str, ref: str, val: str, at: tuple[float, float], turn: float) -> None:
+        for g in node:
+            if not isinstance(g, list) or not g or not str(g[0]).startswith((prefix, "property")) or not (layer := _copper_of(g, copper)):
+                continue
+            kind = str(g[0]).removeprefix(prefix)
+            if prefix == "gr_" and _net_name(g, net_names):
+                continue  # see _drawn_copper
+            if kind in ("text", "property"):
+                text = str(g[1] if prefix == "gr_" else g[2]).replace("${REFERENCE}", ref).replace("${VALUE}", val)
+                if room := _text_room(g, text):
+                    x, y = _rot(*xy(child(g, "at")), turn)
+                    add(g, ref, [_transform(room[0], room[1], (at[0] + x, at[1] + y))], layer)
+                continue
+            if kind == "text_box":
+                s, e = xy(child(g, "start")), xy(child(g, "end"))
+                width, pts, filled = 0.0, [s, (e[0], s[1]), e, (s[0], e[1]), s] if s and e else _pts(child(g, "pts")), True
+            else:
+                width, pts, filled = _drawn_shape(g)
+            if len(pts) < (4 if filled else 2) or not filled and (width <= 0 or LineString(pts).length == 0):
+                continue
+            shape = _filled_polys(pts, width) if filled else _valid_polys(LineString(pts).buffer(width / 2 + (0.005 if len(pts) > 5 else 0), quad_segs=8))  # chords lie inside a curve
+            add(g, ref, [_transform(p, turn, at) for p in shape], layer)
+
+    read(root, "gr_", "", "", (0.0, 0.0), 0.0)
+    for f in children(root, "footprint"):
+        at, names = child(f, "at"), {str(p[1]): str(p[2]) for p in children(f, "property")} | {str(t[1]).capitalize(): str(t[2]) for t in children(f, "fp_text")}
+        read(f, "fp_", names.get("Reference", ""), names.get("Value", ""), (float(at[1]), float(at[2])), float(at[3]) if len(at) > 3 else 0.0)
+    return out
 
 
 def _drawn_copper(root: list, copper: list[str], net_names: dict[str, str]) -> tuple[list[Track], list[Zone]]:
     """Graphics on a copper layer that have a net: (lines and outlines as tracks, filled shapes as fills of that net).
 
-    KiCad treats them as copper of the net. Graphics without a net, and texts, are left out as before: they
-    are copper too, but of no net."""
+    KiCad treats them as copper of the net. Those without a net, and texts, are in ``_drawn_loose``."""
     tracks, shapes = [], []
     for g in root:
-        if not isinstance(g, list) or not g or g[0] not in ("gr_line", "gr_arc", "gr_circle", "gr_rect", "gr_poly", "gr_curve"):
+        if not isinstance(g, list) or not g or not str(g[0]).startswith("gr_"):
             continue
-        layer, net = str(value(g, "layer", "")), _net_name(g, net_names)
-        if layer not in copper or not net:
+        layer, net = _copper_of(g, copper), _net_name(g, net_names)
+        if not layer or not net:
             continue
-        kind, uid = g[0], str(_uuid(g))
-        width = fvalue(child(g, "stroke") or g, "width", 0.0) or 0.0
-        s, e = xy(child(g, "start")), xy(child(g, "end"))
-        if kind == "gr_line":
-            pts = [s, e]
-        elif kind == "gr_arc":
-            m = xy(child(g, "mid"))
-            pts = arc_points(s, m, e) if s and m and e else []
-        elif kind == "gr_curve":
-            pts = _pts(child(g, "pts"))
-            pts = _bezier(pts) if len(pts) == 4 else []
-        elif kind == "gr_rect":
-            pts = [s, (e[0], s[1]), e, (s[0], e[1]), s] if s and e else []
-        elif kind == "gr_circle":
-            c = xy(child(g, "center"))
-            pts = [*(Point(c).buffer(math.dist(c, e), quad_segs=16).exterior.coords)] if c and e and math.dist(c, e) > 0 else []
-        else:
-            pts = _pts(child(g, "pts"))
-            pts = [*pts, pts[0]] if len(pts) >= 3 else []
-        if len(pts) < 2 or any(p is None for p in pts):
+        uid = str(_uuid(g))
+        width, pts, filled = _drawn_shape(g)
+        if len(pts) < 2:
             continue
-        if kind in ("gr_rect", "gr_circle", "gr_poly") and _filled(g):
-            polys = _valid_polys(Polygon(pts))
-            if width:
-                polys = _valid_polys(unary_union([p.buffer(width / 2, quad_segs=8) for p in polys]))
+        if filled:
+            polys = _filled_polys(pts, width)
             if polys:
                 shapes.append(Zone(uuid=uid, net=net, layers=[layer], priority=0, keepout=False, outline=None, fills={layer: polys}, graphic=True))
         elif width > 0 and LineString(pts).length > 0:
@@ -1018,6 +1102,7 @@ def load_board(path: str | Path, data: bytes | None = None, root: list | None = 
         stackup=_stackup(root),
         netclasses=_netclasses(path.with_suffix(".kicad_pro"), nets),
         part_keepouts=part_keepouts,
+        drawn=_drawn_loose(root, copper, net_names),
     )
 
 

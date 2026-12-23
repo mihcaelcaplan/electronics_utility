@@ -35,6 +35,7 @@ _FOLDERS: set[str] = set()  # our temporary folders that exist now
 _starting: list[int] = []  # one entry per KiCad that is just being started
 _closing = threading.Event()  # the advisor is ending: nothing is started any more
 _OWNER, _STARTED = ".emc-owner.json", ".emc-run-"  # in each folder: which advisor made it, and each KiCad started in it
+_CHECKS = (" pcb drc ", " sch erc ", " sch export netlist ")  # what is started here
 _SAME_S = 3.0  # how far a start time read from the system may be from the one written down
 SEARCH_RUNS = 30  # per check: one cause among 100 changes takes about 8
 
@@ -72,7 +73,9 @@ class Run:
         self.since = time.time()
         self.expected = expected  # seconds; 0: not known
         self.spare = SEARCH_RUNS  # KiCad runs left for finding what causes an error that names nothing we added (drc.py)
+        self.light = False  # leave out creepage rules (drc.py). What such a run finds clean has not passed yet
         self.stopped = ""  # why, once it is
+        self.step = ""  # what it is doing, in words for the page, where that is more than KiCad
         self._lock = threading.Lock()
         self._procs: dict[subprocess.Popen, str] = {}
         self._tokens: list = []
@@ -255,7 +258,7 @@ def _processes() -> dict[int, tuple[int, int, float, str]]:
 def sweep() -> int:
     """End the KiCads that an advisor left behind when it crashed or was killed, and remove their folders. Returns how
     many it ended. One is ended only if all of this holds: the advisor that made the folder no longer runs, the number
-    and the start time are the ones written down there, and its command line is a check of a board in that folder."""
+    and the start time are the ones written down there, and its command line is a check of a board or schematic in that folder."""
     ended = 0
     try:
         now = _processes()
@@ -278,7 +281,7 @@ def sweep() -> int:
                 if pid not in now:
                     continue
                 group, user, since, command = now[pid]
-                if group == pid and user == os.getuid() and abs(since - run["at"]) <= _SAME_S and " pcb drc " in command and f" {d}/" in command:
+                if group == pid and user == os.getuid() and abs(since - run["at"]) <= _SAME_S and any(c in command for c in _CHECKS) and f" {d}/" in command:
                     os.killpg(pid, signal.SIGKILL)
                     ended += 1
                     del now[pid]

@@ -183,6 +183,18 @@ def _rules_of(board_path: Path) -> str:
     return text if any(ln.strip() and not ln.lstrip().startswith("#") for ln in text.splitlines()) else "(version 1)\n"
 
 
+def slow_rules(board_path: Path) -> bool:
+    """Has the project a creepage rule? KiCad can take minutes to measure one."""
+    from .project_rules import strict, without_creepage
+
+    rules = strict(_rules_of(board_path))[0]
+    return without_creepage(rules) != rules
+
+
+def _light() -> bool:
+    return bool((job := kicad_run.current()) and job.light)
+
+
 def rules_key(board_path: Path) -> str:
     """Changes whenever the project's own rules do: Board Setup, net classes, custom rules. The rest
     of a ``.kicad_pro`` (open sheets, plot settings) does not count."""
@@ -205,13 +217,26 @@ def _severities(board_path: Path) -> dict | None:
     return got if isinstance(got, dict) and got else None
 
 
+def _raise_to_errors(pro: Path, kinds: set[str]) -> None:
+    """Every violation of these kinds counts as an error, in this copy of a project file."""
+    try:
+        d = json.loads(pro.read_text()) if pro.exists() else {"meta": {"version": 3}}
+        d.setdefault("board", {}).setdefault("design_settings", {}).setdefault("rule_severities", {}).update(dict.fromkeys(kinds, "error"))
+    except (OSError, ValueError, TypeError, AttributeError) as e:
+        raise DrcUnavailable(f"the check against the project's rules could not run: its .kicad_pro cannot be read ({e}). Nothing is marked as passed.") from e
+    pro.write_text(json.dumps(d))
+
+
 def _run_project(board_path: Path, text: str, allow_cut: bool, root: list | None = None) -> dict:
     """KiCad's DRC on a temporary copy of the board, with the project's rules."""
-    from .project_rules import problem
+    from .project_rules import problem, strict, without_creepage
 
     rules = _rules_of(board_path)
     if why := problem(rules, text):
         raise DrcUnavailable(f"the check against the project's rules could not run: {why}. Nothing is marked as passed. Fix it in KiCad under Board Setup, Custom Rules.")
+    rules, raised = strict(rules)
+    if _light():
+        rules = without_creepage(rules)
     body, sentinel = _with_sentinel(text)
     with kicad_run.folder("emc-drc-") as d:
         dst = Path(d) / board_path.name
@@ -219,6 +244,8 @@ def _run_project(board_path: Path, text: str, allow_cut: bool, root: list | None
         pro = board_path.with_suffix(".kicad_pro")
         if pro.exists():
             shutil.copy2(pro, dst.with_suffix(".kicad_pro"))
+        if raised:
+            _raise_to_errors(dst.with_suffix(".kicad_pro"), raised)
         dst.with_suffix(".kicad_dru").write_text(
             f'{rules}\n(rule "emc_advisor_sentinel"\n\t(severity error)\n\t(constraint track_width (min {SENTINEL_MIN_MM}mm))\n'
             f'\t(condition "A.NetName == \'{SENTINEL_NET}\'"))\n')
@@ -307,7 +334,7 @@ def baseline(board_path: Path, build: str | None = None) -> list[dict]:
         rep = _run_project(board_path, text, allow_cut=True)
         return [i for i in rep.get("violations", []) + rep.get("unconnected_items", []) if not i.get("excluded")]
 
-    own = _once(("project", str(board_path), sha, rules_key(board_path)), project)
+    own = _once(("project", str(board_path), sha, rules_key(board_path), _light()), project)
     return [*own, *fab_on_board(board_path, build, text)["violations"]] if build else own
 
 

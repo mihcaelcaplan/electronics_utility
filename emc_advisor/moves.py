@@ -332,6 +332,8 @@ class Mover:
                 continue  # other nets' pour fills give way: see _fill_cuts
             if ignore and pl.uids[layer][i] in ignore:
                 continue  # a trace that moves too (pushed): checked where it goes
+            if id(pl.geoms[layer][i]) in pl.drawn and pl.geoms[layer][i].intersects(old_copper):
+                continue  # drawn copper without a net that the trace already joins, such as an aerial or a net tie
             need = float(pl.gaps(layer, i, net))
             if g.distance(pl.geoms[layer][i]) < need - 1e-4 and self._too_close(pieces, pl.geoms[layer][i], need):
                 return "too close to another net" if need <= base else f"closer to another net than the {need:.2f} mm its net class asks for"

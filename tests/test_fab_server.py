@@ -345,3 +345,74 @@ def test_the_stricter_limit_wins(tmp_path, own, build, hole, dia):
     r = design_rules(load_board(p))
     assert r.via_drill >= hole - 1e-9 and r.via_size >= dia - 1e-9 and ("JLCPCB" in r.source) == bool(build)
     print(r)
+
+
+# ---- the last round ------------------------------------------------------------------------------------
+
+
+@pytest.fixture()
+def wide(c):
+    """The board with a second ground pour, so that one fix has many stitching vias."""
+    from .test_more_fixes import FRONT_GND
+
+    text = BOARD.replace("  (zone (net 1)", FRONT_GND.replace("xy 19", "xy 39") + "  (zone (net 1)", 1)
+    c.board.write_text(text)
+    c.post("/api/open", json={"path": str(c.board)}).raise_for_status()
+    return c
+
+
+def _stitch(a: dict) -> dict:
+    return next(f["preview"] for f in a["findings"] if f["check"] == "stitching")
+
+
+def _places(p: dict) -> set:
+    return {tuple(v["at"]) for v in p["vias"]}
+
+
+def test_a_spot_that_never_works_is_left_out_and_the_other_vias_pass(wide, gate):
+    """jellyfish-opp: one or two bad spots once sank a fix with 80 good vias."""
+    first = _stitch(settled(wide))
+    bad = min(_places(first))
+    near = lambda at: abs(at[0] - bad[0]) < 3 and abs(at[1] - bad[1]) < 3  # noqa: E731
+    at = lambda key: tuple(float(x) for x in key.split("@")[1].split("/")[0].split(","))  # noqa: E731
+    gate.say = lambda key, build: verdict(ok=not ("@" in key and near(at(key))), build=build, text="Items shorting two nets")
+    ran = []
+    verify = gate.verify
+    server.verify = lambda *a, **k: ran.append({x.key for x in a[1]}) or verify(*a, **k)  # the fixture puts the real one back
+    pick(wide, "jlcpcb-2l-1oz").raise_for_status()
+    a = settled(wide)
+    p = _stitch(a)
+    assert p["drc"] == "passed" and len(p["vias"]) >= 2 and not any(near(q) for q in _places(p))
+    out = [u for u in p["unplaced"] if u["reason"].startswith("left out")]
+    assert out and near(out[0]["at"]) and 'KiCad rejected every via tried here, the last one with "Items shorting two nets"' in out[0]["reason"] and "left out" in p["summary"]
+    assert {v["key"] for v in p["vias"]} <= ran[-1] and not any(near(at(k)) for k in ran[-1])  # exactly this set was clean in a last run
+    assert len(ran) > server.ROUNDS and wide.get("/api/status").json()["check"]["state"] == "done"
+
+
+def test_a_fix_with_mostly_bad_spots_is_still_set_aside(wide, gate):
+    settled(wide)
+    gate.say = lambda key, build: verdict(ok=False, build=build)
+    pick(wide, "jlcpcb-2l-1oz").raise_for_status()
+    p = _stitch(settled(wide))
+    assert p["drc"] == "unavailable" and "stops after" in p["rules"]["reason"]
+
+
+def test_creepage_is_measured_in_a_last_run_and_nothing_passes_before_it(c, gate, monkeypatch):
+    settled(c)
+    runs, fail = [], [1]
+    verify = gate.verify
+
+    def spy(path, *a, **k):
+        light = server.kicad_run.current().light
+        runs.append((light, {p["drc"] for p in fixes(c.get("/api/analysis").json())}, c.get("/api/status").json()["check"]["message"]))
+        ok = light or not fail or fail.pop() is None  # the first run with the creepage rule finds something
+        gate.say = lambda key, build: verdict(ok=ok, build=build)
+        return verify(path, *a, **k)
+
+    monkeypatch.setattr(server, "verify", spy)
+    c.board.with_suffix(".kicad_dru").write_text('(version 1)\n(rule "hv" (constraint creepage (min 6.3mm)))\n')
+    c.post("/api/open", json={"path": str(c.board)}).raise_for_status()
+    a = settled(c)
+    assert [light for light, *_ in runs] == [True, False, False]  # once it failed, it stays in
+    assert all("passed" not in seen for _, seen, _ in runs) and all(p["drc"] == "passed" for p in fixes(a))
+    assert "left out while spots are searched for" in runs[0][2] and "includes it" in runs[1][2]

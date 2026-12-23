@@ -38,6 +38,9 @@ def board_geometry(board: Board) -> dict:
                 entry["poly"] = _poly(max(geoms, key=lambda g: g.area)) if geoms else []
             for l in p.layers:
                 layers[l]["pads"].append(entry)
+    for p in board.loose:
+        for l in p.layers:
+            layers[l]["pads"].append({"poly": _poly(p.poly), "n": -1, "u": p.uuid, "r": p.footprint})
     for z in board.zones:
         if z.keepout:
             continue

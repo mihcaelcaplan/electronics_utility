@@ -213,6 +213,13 @@ def test_a_change_of_reference_net_is_reported_without_a_gap(tmp_path: Path):
     assert (rc["from"], rc["to"]) == ("GND", "3v3")
     assert f["extra"]["gap_mm"] == 0
     assert abs(rc["at"][0] - 20) < 0.5
+    assert f["metric_value"] == 2.0 and "counts the reference change as 2 mm over a gap." in f["explanation"]
+    # with a gap as well, the figure of the finding is more than the length in the text, and the text says why
+    f, = _gap(analyse(_with_fill(tmp_path, split.replace("xy 20 0.5) (xy 39.5", "xy 21 0.5) (xy 39.5").replace("(xy 20 29.5)))\n    (filled_polygon", "(xy 21 29.5)))\n    (filled_polygon")
+                                 .replace("(xy 39.5 29.5) (xy 20 29.5)", "(xy 39.5 29.5) (xy 21 29.5)"), "both.kicad_pcb"))[1])
+    gap = f["extra"]["gap_mm"]
+    assert gap > 0.5 and f["metric_value"] == pytest.approx(gap + 2, abs=2e-3) and "plus 2 mm counted" in f["metric_name"]
+    assert f"{gap:.2f} mm of" in f["explanation"] and f"on top of the {gap:.2f} mm: {f['metric_value']:.2f} mm in all" in f["explanation"]
 
 
 def _decap_titles(tmp_path: Path, text: str) -> list[str]:

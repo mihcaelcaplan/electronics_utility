@@ -306,3 +306,10 @@ def test_a_row_of_slide_switches_joins_only_opposite_pins(tmp_path):
 
     assert across(context(flyback(tmp_path, far="GND_OUT", extra=[dip("GND", "WIND", "GND_OUT", "FB")])))["SW1"] == ("switch", "")
     assert across(context(flyback(tmp_path, far="GND_OUT", extra=[dip("GND", "FB", "WIND", "GND_OUT")], name="n")))["SW1"] == ("switch", "may")
+
+
+def test_each_separating_part_is_given_its_own_kind(tmp_path):
+    ctx = context(flyback(tmp_path))
+    f, (k,) = found(ctx), ctx.isolation.known
+    assert dict(zip(k["parts"], k["kinds"])) == {"T1": "transformer", "U2": "optocoupler"}
+    assert "T1 (transformer)" in f.explanation and "U2 (optocoupler)" in f.explanation

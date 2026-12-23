@@ -601,6 +601,8 @@ def _edge_shapes(root: list) -> list[tuple[str, LineString]]:
             if not (isinstance(c, list) and c and str(c[0]).startswith(prefix)) or value(c, "layer") != "Edge.Cuts":
                 continue
             kind = str(c[0])[3:]
+            if kind in ("text", "text_box"):
+                continue  # a note: KiCad takes no text into the outline, and measures nothing to it
             s, e, m, ctr = (xy(child(c, k)) if child(c, k) else None for k in ("start", "end", "mid", "center"))
             if kind == "line":
                 pts = [s, e]

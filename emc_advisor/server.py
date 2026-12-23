@@ -33,7 +33,7 @@ from .analysis import analyse, batch_summary, file_fingerprint, resolve_board_pa
 from .board import UnsupportedBoardFormat
 from .board_view import board_geometry
 from .compare import Baseline, History, backups, commits
-from .drc import apply_moves_text, DrcUnavailable, fab_on_board, kicad_cli, rules_key, verify, verify_moves, warning_line
+from .drc import apply_moves_text, DrcUnavailable, fab_on_board, kicad_cli, rules_key, slow_rules, verify, verify_moves, warning_line
 from .fab_rules import LAST_GATE, FabCheckUnavailable, board_summary, get_build, list_builds
 from .feed import Feed, add_routes
 from .fixes import NewTrack, NewVia, Placer, ZoneEdit, design_rules
@@ -506,6 +506,7 @@ class State:
         again: dict[tuple, list] = {}  # errors that named nothing of ours -> where their causes were
         rounds = 0  # runs in which something failed
         gave_up = False
+        whole = True  # with every rule. A creepage rule is left out while spots are searched for, then all is checked with it
 
         def say(state: str, message: str, **extra) -> None:
             with self.lock:
@@ -515,6 +516,8 @@ class State:
         started = time.time()
         try:
             with run:
+                slow = slow_rules(path)
+                whole = not slow
                 while True:
                     with self.lock:  # nothing new can be offered between this look and the end
                         if not current():
@@ -532,9 +535,12 @@ class State:
                     n = len(items)
                     started = time.time()
                     text = path.read_text()
-                    run.stage(self.took.get((path, build)) or kicad_run.seconds(text) * (1.5 if build else 1))
+                    run.light = not whole
+                    run.stage(self.took.get((path, build, whole)) or kicad_run.seconds(text) * (1.5 if build else 1))
                     say("running", f"Checking {n} proposed change{'s' if n != 1 else ''} together against {rules}"
-                        + (f", round {rounds + 1}" if rounds else ""))
+                        + (f", round {rounds + 1}" if rounds else "")
+                        + ("" if not slow else ". This project has a creepage rule, which KiCad can take minutes to measure, so this board takes longer: "
+                           + ("it is left out while spots are searched for, and nothing passes before a last run with it" if not whole else "this run includes it")))
                     verdicts = verify(path, *_by_kind(items), build=build, **({"again": again} if again else {}))
                     if not current() or file_fingerprint(path)["sha1"] != sha1 or rules_key(path) != at[2][1]:
                         return  # the board, the build or the rules changed under us: these verdicts are for neither version
@@ -550,9 +556,9 @@ class State:
                         if not current():
                             return
                         if not searched:
-                            self.took[(path, build)] = time.time() - started
+                            self.took[(path, build, whole)] = time.time() - started
                         self.drc.update(verdicts)
-                        if not bad:
+                        if not bad and whole:
                             self.clean = [*self.clean[-30:], _signs(items)]
                         for f in result["findings"]:
                             p = f.get("preview")
@@ -560,11 +566,15 @@ class State:
                                 notes = [x for k in mine for x in verdicts[k]["notes"] if x["kind"] in ("fab_error", "project_error")]
                                 old = self.rejected.setdefault(f["id"], [])
                                 old += [x for x in {x["text"]: x for x in notes}.values() if x not in old][:6]
+                        rounds += bool(bad)
+                        dropped = bool(bad) and rounds >= ROUNDS and self._drop_spots(result, verdicts, bad)
                         drc = dict(self.drc)
                     seen |= set(verdicts)
                     broke |= bad
-                    rounds += bool(bad)
-                    if rounds <= ROUNDS:
+                    if not bad and not whole:
+                        whole = True  # and it stays: if the creepage rule fails now, the next rounds have to keep it
+                        continue
+                    if rounds <= ROUNDS or dropped:
                         _, new = analyse(path, drc=drc, skipped=self.skipped)
                         if new["board"]["fingerprint"]["sha1"] != sha1:
                             return  # saved meanwhile: this result belongs to copper that is not loaded yet
@@ -575,9 +585,9 @@ class State:
                         self.patch_decisions(load_setup(path))
                     if bad and rounds >= ROUNDS:
                         # no more spots: set aside what fails or has only just been planned, and check the rest without it
-                        gave_up = True
                         with self.lock:
                             ks = [k for p in self.offered(self.result) if not all((self.drc.get(k) or {}).get("ok") for k in _keys_of(p)) or rounds >= 2 * ROUNDS for k in _keys_of(p)]
+                        gave_up = gave_up or bool(ks)
                         self._could_not(at, ks, f"every version tried so far broke a rule, and the check stops after {ROUNDS} rounds", {})
         except Exception as e:  # never take the server down
             if run.stopped or _sha1_or_none(path) == sha1:  # else a half-written file: checked again with the next version
@@ -594,6 +604,23 @@ class State:
                 # another board was loaded while this ran, and found nothing to do yet
                 self._thread = None
                 self.start_check()
+
+    def _drop_spots(self, result: dict, verdicts: dict[str, dict], bad: set[str]) -> bool:
+        """No more rounds: a stitching fix keeps the vias that passed and leaves out the spots that failed. One bad spot
+        must not sink a fix with eighty good vias. The rest is still checked again, as one board, before it counts."""
+        any_ = False
+        for f in result["findings"]:
+            p = f.get("preview")
+            if f["check"] != "stitching" or not p or p.get("tracks") or p.get("variants"):
+                continue
+            vias = {v.key: v for v in _vias_of(p)}
+            drop, keep = [k for k in vias if k in bad], [k for k in vias if k in verdicts and k not in bad]
+            if drop and len(keep) > len(drop):
+                why = lambda k: (verdicts[k]["errors"] or ["it broke a rule"])[0]  # noqa: E731
+                self.drc[drop[0]] = {**verdicts[drop[0]], "last": {
+                    "finding": f["id"], "keep": keep, "drop": [(vias[k].at, f'KiCad rejected every via tried here, the last one with "{why(k)}"') for k in drop]}}
+                any_ = True
+        return any_
 
     def start_order(self) -> None:
         """Hold the board as it is against the fab's published limits, in the background."""

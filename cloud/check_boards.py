@@ -36,7 +36,21 @@ def kicad(pcb, out):
     d = json.loads(out.read_text())
     c = collections.Counter(f"{v['severity']}:{v['type']}" for v in d["violations"])
     c["error:unconnected"] = len(d["unconnected_items"])
-    return c
+    return c, d
+
+
+def cap(kind):  # KiCad stops listing a kind of violation at about this many
+    return 499 if kind.endswith(":clearance") else 199
+
+
+def places(d):
+    """Each error by kind and the items it names, so that one gone and one new do not cancel out. (Open connections can be paired
+    differently in each run on an unrouted board: compare them net by net before believing them.)"""
+    got = collections.defaultdict(list)
+    for v in [*d["violations"], *d["unconnected_items"]]:
+        if v["severity"] == "error":
+            got[v["type"], tuple(sorted(i.get("uuid", "") for i in v["items"]))].append(v)
+    return got
 
 
 def check(row, out):
@@ -77,6 +91,9 @@ def check(row, out):
                 st = call("/api/status", timeout=30)
             except OSError:
                 continue
+            if st.get("refused"):
+                r["state"], r["why"] = "not checked", "refused: " + st["refused"]["reason"]
+                return r
             calm = calm + 1 if st.get("open") and st["check"]["state"] != "running" and not st["writing"] else 0
         r["check"], r["check_s"] = st["check"], round(time.time() - t0, 1)
         a = call("/api/analysis")
@@ -89,6 +106,9 @@ def check(row, out):
         if st["check"]["state"] not in ("done", "error"):
             r["state"], r["why"] = "not checked", st["check"]["message"]
             return r
+        if r["not_passed"] and not good:
+            r["state"], r["why"] = "not checked", r["not_passed"][0]["why"]
+            return r
         if not good:
             r["state"] = "nothing to write"
             return r
@@ -100,11 +120,23 @@ def check(row, out):
         shutil.copytree(board, after)
         call("/api/batch/rollback", {"batch_id": rec["id"]})
         r["undo_exact"] = pcb.read_bytes() == before
-        a0, a1 = kicad(pcb, work / "a0.json"), kicad(after / pcb.name, work / "a1.json")
+        keep = out / "keep" / row["slug"]
+        shutil.rmtree(keep, ignore_errors=True)
+        shutil.copytree(board, keep / "before")
+        shutil.copytree(after, keep / "after")
+        with concurrent.futures.ThreadPoolExecutor(2) as two:
+            x0, x1 = two.submit(kicad, pcb, work / "a0.json"), two.submit(kicad, after / pcb.name, work / "a1.json")
+            (a0, d0), (a1, d1) = x0.result(), x1.result()
+        p0, p1 = places(d0), places(d1)
+        r["new_errors"] = [v for k, vs in p1.items() for v in vs[len(p0.get(k, [])):]]
+        r["at_limit"] = {k: [a0[k], a1[k]] for k in sorted(a0 | a1) if max(a0[k], a1[k]) >= cap(k)}
+        blind = [k for k in r["at_limit"] if k.startswith("error:")]
         r["kicad"] = {k: [a0[k], a1[k]] for k in sorted(a0 | a1) if a0[k] != a1[k]}
         more = [k for k, (x, y) in r["kicad"].items() if k.startswith("error:") and y > x]
-        r["state"] = "passed" if not more and r["undo_exact"] else "look at this"
-        r["why"] = ", ".join(more) + ("" if r["undo_exact"] else " undo is not exact")
+        r["state"] = "passed" if not more and not r["new_errors"] and not blind and r["undo_exact"] else "look at this"
+        if r["state"] == "passed" and r["not_passed"]:
+            r["state"] = "partly checked"
+        r["why"] = ", ".join(more) + f"; {len(r['new_errors'])} new by place" * bool(r["new_errors"]) + (f"; list may be cut off: {', '.join(blind)}" if blind else "") + ("" if r["undo_exact"] else " undo is not exact")
         return r
     except Exception as e:
         r["why"] = f"{type(e).__name__}: {e}"
@@ -119,7 +151,7 @@ def check(row, out):
                 os.killpg(server.pid, signal.SIGKILL)
         r["seconds"] = round(time.time() - t0, 1)
         (out / f"{row['slug']}.json").write_text(json.dumps(r, indent=1))
-        if r["state"] in ("passed", "nothing to write"):
+        if r["state"] != "failed":
             shutil.rmtree(work, ignore_errors=True)
         print(f"{r['state']:17} {row['slug']:34} {r['seconds']:6.0f} s  fixes {r.get('fixes')}  written {r.get('written')}  {r['why'][:200]}", flush=True)
 

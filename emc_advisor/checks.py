@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 import re
 
+import numpy as np
 import shapely
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
@@ -232,6 +233,9 @@ def check_return_gap(ctx: Context) -> list[Finding]:
         # a reference change counts as a gap of REF_CHANGE_PENALTY_MM: what matters is that it is ranked
         bridged = bool(stitch and stitch["near"])
         metric = unc_len + (REF_CHANGE_PENALTY_MM if change and not bridged else 0.0)
+        if metric > unc_len:
+            parts.append(f"To rank it, the tool counts the reference change as {REF_CHANGE_PENALTY_MM:g} mm over a gap"
+                         + (f", on top of the {unc_len:.2f} mm: {metric:.2f} mm in all." if gap_pieces else "."))
         shapes = []
         for t in ctx.tracks_by_net[net]:
             shapes += line_shapes(t.line, t.layer, "context", t.width)
@@ -267,7 +271,7 @@ def check_return_gap(ctx: Context) -> list[Finding]:
             key=net,
             title=title,
             explanation=" ".join(parts),
-            metric_name="length over a gap" if not change or bridged else "length over a gap (+%g mm for a reference change)" % REF_CHANGE_PENALTY_MM,
+            metric_name="length over a gap" if not change or bridged else "length over a gap, plus %g mm counted for the reference change" % REF_CHANGE_PENALTY_MM,
             metric_value=r3(metric),
             metric_unit="mm",
             threshold=0.0,
@@ -1688,12 +1692,17 @@ def _check_decoupling(ctx: Context) -> list[Finding]:
 TVS_HINT = re.compile(r"TVS|ESD|PESD|SMAJ|SMBJ|SMF\d|USBLC|PRTR|TPD\d|ESDA|SP0\d|D_TVS", re.I)
 
 
-def ground_holes(ctx: Context, net: str, layer: str) -> list:
+def ground_holes(ctx: Context, net: str, layer: str):
     """Where ``net`` leaves ``layer`` for its other copper: the outlines of its vias, and of plated pads that really reach a
-    pour of the net on another layer. A plated pad that meets only traces is no way into a plane."""
-    out = [Point(v.at).buffer(v.size / 2) for v in ctx.vias_by_net.get(net, [])]
-    pours = [g for l in ctx.board.copper_layers if l != layer and not (g := ctx.fill(l, frozenset({net}))).is_empty]
-    return out + [p.poly for p in ctx.pads_by_net.get(net, []) if p.kind == "thru_hole" and any(g.distance(p.poly) <= 0.01 for g in pours)]
+    pour of the net on another layer. A plated pad that meets only traces is no way into a plane. An array, kept for the next pad."""
+    made = ctx.__dict__.setdefault("_ground_holes", {})
+    if (net, layer) not in made:
+        vias = ctx.vias_by_net.get(net, [])
+        out = shapely.buffer(shapely.points(np.array([v.at for v in vias], dtype=float).reshape(-1, 2)), np.array([v.size / 2 for v in vias], dtype=float), quad_segs=16)
+        pours = [g for l in ctx.board.copper_layers if l != layer and not (g := ctx.fill(l, frozenset({net}))).is_empty]
+        pads = [p.poly for p in ctx.pads_by_net.get(net, []) if p.kind == "thru_hole" and any(g.distance(p.poly) <= 0.01 for g in pours)]
+        made[net, layer] = np.concatenate([out, np.array(pads + [None], dtype=object)[:-1]])
+    return made[net, layer]
 
 
 def _across_two_supplies(ctx: Context, fp, pad) -> bool:
@@ -1717,7 +1726,7 @@ def check_io_ground(ctx: Context) -> list[Finding]:
             if p.net not in ctx.ground_nets or p.kind != "smd" or what != "cable connector" and _across_two_supplies(ctx, fp, p):
                 continue
             # pad edge to via edge, over every via and plated ground pad of the pad's net: the planner's measure
-            d = min((p.poly.distance(h) for h in ground_holes(ctx, p.net, p.layers[0])), default=math.inf)
+            d = min(shapely.distance(p.poly, ground_holes(ctx, p.net, p.layers[0])).tolist(), default=math.inf)
             if d > IO_GND_VIA_MM:
                 far.append((p, d))
         if not far:

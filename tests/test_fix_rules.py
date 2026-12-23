@@ -14,9 +14,10 @@ from emc_advisor import drc
 from emc_advisor.analysis import build_context
 from emc_advisor.board import load_board
 from emc_advisor.fixes import NewTrack, NewVia, Placer, design_rules
+from emc_advisor.parts import via_options
 from emc_advisor.project import Setup
 
-from .test_fab_rules import board, cli, pour, seg, u, write  # noqa: F401  (write is a fixture)
+from .test_fab_rules import board, cli, pour, seg, u, via, write  # noqa: F401  (write is a fixture)
 
 CLASSES = {"classes": [{"name": "Default", "clearance": 0.2, "priority": 2147483647}, {"name": "HV", "clearance": 0.6, "priority": 0}],
            "netclass_patterns": [{"netclass": "HV", "pattern": "SIG"}], "meta": {"version": 4}}
@@ -97,6 +98,36 @@ def test_a_track_never_crosses_a_bare_hole(write):
     for y, ok in ((8, False), (8.8, False), (8.95, True)):
         assert q.track_ok((17, y), (23, y), 0.3, "F.Cu", "GND") is ok
         assert ("hole_clearance" in kicad(p, NewTrack((17, y), (23, y), 0.3, "F.Cu", "GND"))) is not ok
+
+
+@cli
+@pytest.mark.parametrize("layers, size, copper", [('"*.Cu" "*.Mask"', "4 4", True), ('"B.Cu"', "4 4", True), ('"*.Cu" "*.Mask"', "2.3 2.3", False), ('"F.Mask"', "4 4", False)])
+def test_copper_around_a_bare_hole_is_in_the_way(write, layers, size, copper):
+    """A 4 mm ring around a 2.3 mm hole without plating (tokay-lite): vias once landed on it."""
+    p = write(npth(20, 8).replace("(size 1.0 1.0) (drill 1.0)", f"(size {size}) (drill 2.3)").replace('"*.Cu" "*.Mask"', layers), rules={"min_hole_clearance": 0.25})
+    b, q = load_board(p), placer(p)
+    assert len(b.loose) == copper and not b.pads and b.footprints[0].holes == [((20.0, 8.0), 1.15)]
+    assert legal(q, 21.9, 8) is not copper and (kicad(p, gnd(21.9, 8)) != []) is copper
+    assert ([x["kind"] for x in q.blockers((21.9, 8), "GND", 0.6, 0.3)][:1] == ["pad"]) is copper
+    assert legal(q, 22.55, 8) and kicad(p, gnd(22.55, 8)) == []
+    side = "F.Cu" if "*" in layers else "B.Cu"
+    assert q.track_ok((17, 9.8), (23, 9.8), 0.3, side, "GND") is not copper and q.track_ok((17, 10.4), (23, 10.4), 0.3, side, "GND")
+
+
+@cli
+def test_a_size_is_never_rounded_under_the_boards_minimum(write):
+    """0.4572 mm (18 mil) became 0.457, and KiCad refused the via (ecp5-sbc-pd-booster)."""
+    ground = "".join(via(30 + k, 5 + 3 * k, 5, 0.4572, 0.2032) for k in range(3)) + via(40, 5, 9, 0.6096, 0.3048)
+    p = write(ground, rules={"min_via_diameter": 0.4572, "min_through_hole_diameter": 0.2032, "min_via_annular_width": 0.127, "min_track_width": 0.2032})
+    r = design_rules(b := load_board(p))
+    assert (r.via_size, r.via_drill, r.track_width) == (0.4572, 0.2032, 0.2032)
+    v = NewVia((20, 8), r.via_size, r.via_drill, "GND", ("F.Cu", "B.Cu"))
+    assert kicad(p, v) == [] and kicad(p, NewVia((20, 8), 0.457, 0.203, "GND", ("F.Cu", "B.Cu"))) != []
+    assert {(0.4572, 0.2032, True), (0.6096, 0.3048, False)} <= {(o["size"], o["drill"], o["default"]) for o in via_options(b, r)}
+    # the other way round: the smaller size is the way out where the usual one does not fit
+    p = write(ground + via(41, 8, 9, 0.6096, 0.3048) + via(42, 11, 9, 0.6096, 0.3048) + via(43, 14, 9, 0.6096, 0.3048), rules={"min_via_diameter": 0.4572, "min_through_hole_diameter": 0.2, "min_via_annular_width": 0.1})
+    r = design_rules(load_board(p))
+    assert r.via_size == 0.6096 and [0.4572, 0.2032] in r.alternates
 
 
 @cli

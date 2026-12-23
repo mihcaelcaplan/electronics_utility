@@ -218,7 +218,7 @@ def test_a_power_boost_with_its_next_capacitor_far_away_is_reported(tmp_path):
 
 def test_without_any_larger_capacitor_it_says_so(tmp_path):
     f, = L.check_hot_loop(context(board(tmp_path, booster())))
-    assert "No capacitor of 1 µF or more is on +12V" in f.explanation
+    assert "No capacitor of 1 µF or more leads from +12V to GND" in f.explanation
 
 
 @pytest.mark.parametrize("feeds", ["display", "chip"])
@@ -298,7 +298,7 @@ def test_a_missing_capacitor_across_two_circuits_is_not_advised(tmp_path, monkey
 def test_a_capacitor_across_two_supplies_is_rated_for_both(tmp_path, pos, neg, volts):
     f, = L.check_hot_loop(context(board(tmp_path, rails(pos, neg, caps="none"))))
     assert f"across {pos} and {neg}, so rate it for the full voltage between them" in f.fix and (volts in f.fix if volts else "by their names" not in f.fix)
-    assert f"leads to {neg}" in f.explanation
+    assert f"leads from there to {neg}: there is none farther away either" in f.explanation
 
 
 def shunted(*caps):
@@ -308,7 +308,7 @@ def shunted(*caps):
 def test_capacitors_above_the_shunt_are_named(tmp_path):
     bulk = [part(r, (12, y), (-1, 0, "VM"), (1, 0, "LOW"), value="220uF", lib="Capacitor_SMD:C_Elec_10x10.2") for r, y in (("C1", 14), ("C2", 26))]
     f, = L.check_hot_loop(context(board(tmp_path, shunted(*bulk, cap("C3", (2, 38), "VM", "GND")))))
-    assert "C3 (10uF)" in f.explanation and "are C1, C2 (220uF), but they return above the current shunt R1 and not at ground; they are electrolytic capacitors" in f.explanation
+    assert "C3 (10uF)" in f.explanation and "are C1, C2 (220uF), but they return above the current shunt R1 and not at GND; they are electrolytic capacitors" in f.explanation
 
 
 def test_without_such_capacitors_nothing_is_said_of_the_shunt(tmp_path):
@@ -337,3 +337,40 @@ def test_the_closest_plane_is_named_with_its_share_of_the_path(tmp_path):
     (near, text), (alone, plain) = texts
     assert near["plane"] == "In1.Cu" and 0.2 < near["path_share"] < 0.8 and "on In1.Cu" in text and "of the path" in text and "In2.Cu" in text
     assert alone["plane"] == "In2.Cu" and "In1.Cu" not in plain
+
+
+def electro(ref, at, a, b, value="47uF"):
+    return part(ref, at, (-1, 0, a), (1, 0, b), value=value, lib="Capacitor_SMD:CP_Elec_6.3x7.7")
+
+
+def test_the_only_one_names_a_nearer_capacitor_that_returns_elsewhere(tmp_path):
+    items = [nfet("Q1", (30, 14), "VM", "GH", "PH_A"), nfet("Q2", (30, 18), "PH_A", "GL", "GND"), coil("L1", (38, 16), "PH_A", "OUT"), electro("C1", (24, 14), "VM", "GND")]
+    texts = {}
+    for name, more in (("plain", []), ("elsewhere", [cap("C2", (28, 11), "VM", "RAW_MINUS", "100nF")]), ("small", [cap("C2", (28, 11), "VM", "RAW_MINUS", "1nF")]), ("two", [electro("C3", (24, 19), "VM", "GND")])):
+        f, = L.check_hot_loop(context(board(tmp_path, items + more, name=name)))
+        assert "only an electrolytic" in f.title
+        texts[name] = f.explanation
+    assert "is the only one of 100 nF or more within 10 mm that leads from there to GND" in texts["plain"] and "C2" not in texts["plain"]
+    assert "is C2 (100nF), but it returns to RAW_MINUS and not to GND" in texts["elsewhere"]
+    assert "C2" not in texts["small"]  # it is no capacitor of 100 nF or more, so the sentence holds without it
+    assert "are the only ones" in texts["two"] and "C1" in texts["two"] and "C3" in texts["two"]
+
+
+def test_the_nearest_one_names_a_nearer_capacitor_of_another_net(tmp_path):
+    items = [nfet("Q1", (30, 14), "VM", "GH", "PH_A"), nfet("Q2", (30, 18), "PH_A", "GL", "GND"), coil("L1", (38, 16), "PH_A", "OUT"), cap("C3", (2, 38), "VM", "GND"), cap("C2", (27, 12), "VM", "RAW_MINUS", "100nF")]
+    f, = L.check_hot_loop(context(board(tmp_path, items)))
+    assert "within 10 mm that leads from there to GND: the nearest one, C3 (10uF)" in f.explanation and "is C2 (100nF), but it returns to RAW_MINUS and not to GND" in f.explanation
+
+
+def test_a_boost_output_names_a_larger_capacitor_that_returns_elsewhere(tmp_path):
+    f, = L.check_hot_loop(context(board(tmp_path, booster(FAR, cap("C7", (28, 10), "+12V", "RAW_MINUS", "22uF")))))
+    assert "less than 1 µF" in f.title and "is C7 (22uF), but it returns to RAW_MINUS and not to GND" in f.explanation
+
+
+def test_a_nearer_capacitor_of_another_chip_is_said_to_be_one(tmp_path):
+    t = part("T1", (30, 15), (0, 0, "VM", "AA"), (0, 4, "DR", "AB"), (8, 0, "S1"), (8, 4, "S2"), value="TRAFO", lib="Transformer:EE16")
+    items = [t, nfet("Q1", (24, 19), "DR", "G", "GND"), cap("C1", (22, 13), "VM", "GND"), chip("U2", (20, 13), ("VM", "VDD", "power_in"), ("GND", "GND", "power_in"), ("A", "IN"), ("B", "OUT"))]
+    texts = [L.check_hot_loop(context(board(tmp_path, items + more, name=name)))[0].explanation for name, more in (("far", [cap("C4", (46, 10), "VM", "GND")]), ("alone", []))]
+    assert all("that leads from there to GND and serves no other chip: " in t for t in texts)
+    assert "the nearest one that serves no other chip, C4" in texts[0] and "is C1 (10uF), but it sits closer to U2" in texts[0]
+    assert "the nearest one, C1 (10uF), is 8 mm away and serves U2" in texts[1]

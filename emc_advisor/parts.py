@@ -35,7 +35,7 @@ def via_options(board: Board, rules) -> list[dict]:
     seen: dict[tuple, dict] = {}
 
     def add(size, drill, source, count=0):
-        k = (round(float(size), 3), round(float(drill), 3))
+        k = (round(float(size), 6), round(float(drill), 6))  # as in design_rules
         if k[0] <= k[1]:
             return
         o = seen.setdefault(k, {"size": k[0], "drill": k[1], "sources": [], "count": 0})
@@ -43,7 +43,7 @@ def via_options(board: Board, rules) -> list[dict]:
             o["sources"].append(source)
         o["count"] += count
 
-    for k, n in Counter((round(v.size, 3), round(v.drill, 3)) for v in board.vias if v.net and _looks_ground(v.net)).items():
+    for k, n in Counter((round(v.size, 6), round(v.drill, 6)) for v in board.vias if v.net and _looks_ground(v.net)).items():
         add(*k, "ground vias on the board", n)
     try:
         pro = json.loads(board.path.with_suffix(".kicad_pro").read_text())
