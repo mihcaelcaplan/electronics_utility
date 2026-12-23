@@ -524,6 +524,30 @@ def test_an_item_on_several_layers_does_not_tell_which(write, fresh, monkeypatch
 
 
 @cli
+@pytest.mark.parametrize("front, back", [("B.Cu", "F.Cu"), ("SIGNALS", "GROUND"), ("Same", "Same")])
+def test_layers_are_read_by_the_names_the_user_gave_them(write, fresh, front, back):
+    """KiCad reports the user's names. With F.Cu called "B.Cu" the other layer was measured, and a via 0.6 mm away passed."""
+    p, near = write(via(20, 20, 14.2), dru=_creep()), gnd(30, 14.0)
+    text = p.read_text()
+    for l, name in (("F.Cu", front), ("B.Cu", back)):
+        text, n = re.subn(rf'(\(\d+ "{re.escape(l)}" signal)\)', rf'\1 "{name}")', text, count=1)
+        assert n == 1
+    p.write_text(text)
+    assert drc._layer_names(text)["F.Cu"] == front
+    assert not drc.verify(p, [near])[near.key]["ok"]
+
+
+@cli
+def test_a_moved_via_that_broke_the_rule_before_is_measured_again(write, fresh):
+    """KiCad lists its shortest path only. That it is listed must not hide what it comes too near to at the new place."""
+    p = write(via(20, 20, 14.2), dru=_creep(), severities=QUIET)
+    now = p.read_text().replace(via(20, 20, 14.2), via(20, 25, 14.1))
+    assert now != p.read_text()
+    hidden = drc._hidden_creepage(p, now, [v for v in drc.run_drc(p)["violations"] if v["type"] == "creepage"])
+    assert u(20) in {i["uuid"] for v in hidden for i in v["items"]}
+
+
+@cli
 def test_an_excluded_path_hides_others_too(write, fresh, monkeypatch):
     p, near = write(via(20, 20, 14.2), dru=_creep()), gnd(30, 14.0)
     run = drc.run_drc

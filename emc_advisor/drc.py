@@ -315,6 +315,10 @@ def _hidden_creepage(board_path: Path, text: str, listed: list[dict]) -> list[di
         for a, b in _UNESCAPED.items():
             shown = shown.replace(a, b)
         names.setdefault(shown, []).append(n)
+    called: dict[str, str] = {}  # KiCad writes the names the user gave the layers, and one may be called like another
+    for l, name in _layer_names(text).items():
+        called[name] = l if name not in called else ""
+    called = {name: l for name, l in called.items() if l in now.copper_layers}
     asked: dict[tuple, dict] = {}  # (net, other net, layer) -> what is asked for
     for v in found:
         said = [str(i.get("description", "")) for i in v.get("items", [])]
@@ -323,15 +327,14 @@ def _hidden_creepage(board_path: Path, text: str, listed: list[dict]) -> list[di
         if len(ends) != 2 or not all(ends) or ends[0] == ends[1] or not need:
             raise DrcUnavailable(f"KiCad lists only the shortest creepage path of two nets, and its report does not tell which nets or how far apart they must be ({v.get('description')}), "
                                  "so a new problem could go unseen. Nothing is marked as passed")
-        on = {m[1] for d in said if (m := re.search(r"\] on ([^,\]]+)(,[^\]]*)?$", d)) and m[1] in now.copper_layers and " and " not in (m[2] or "")}
+        on = {called[m[1]] for d in said if (m := re.search(r"\] on ([^,\]]+)(,[^\]]*)?$", d)) and m[1] in called and " and " not in (m[2] or "")}
         for l in on if len(on) == 1 else now.copper_layers:  # an item on one layer tells which: another layer has a line of its own. "B.Cu, In1.Cu and In2.Cu" does not
             for a in names[ends[0]]:
                 for b in names[ends[1]]:
-                    x = {"need": float(need[1]), "rule": v["description"].split(";")[0].split("(", 1)[-1], "severity": "warning" if v.get("severity") == "warning" else "error", "named": set()}
+                    x = {"need": float(need[1]), "rule": v["description"].split(";")[0].split("(", 1)[-1], "severity": "warning" if v.get("severity") == "warning" else "error"}
                     for pair in ((a, b, l), (b, a, l)):
                         x = asked.setdefault(pair, x)
                         x["need"], x["severity"] = max(x["need"], float(need[1])), min(x["severity"], "warning" if v.get("severity") == "warning" else "error")
-                        x["named"] |= {i.get("uuid") for i in v["items"] if str(i.get("description", "")).startswith("Via ")}  # held to it already; a pour may break it in a second place
     nets = {a for a, _, _ in asked}
     old, new = _copper(was, nets), _copper(now, nets)
     out: dict[tuple, tuple] = {}  # the worst per item and other net
@@ -342,13 +345,18 @@ def _hidden_creepage(board_path: Path, text: str, listed: list[dict]) -> list[di
         shapes, half = np.array([g for _, g, _ in theirs], object), np.array([r for *_, r in theirs])
         for uid, g, r in fresh:
             gap = float((shapely.distance(shapes, g) - half).min()) - r
-            if gap < x["need"] + OUTLINE_MM and uid not in x["named"] and gap < out.get((uid, other), (math.inf,))[0]:
+            if gap < x["need"] + OUTLINE_MM and gap < out.get((uid, other), (math.inf,))[0]:
                 at = g.representative_point()
                 out[uid, other] = gap, {"type": "creepage", "severity": x["severity"], "items": [{"uuid": uid, "description": f"[{net}] on {l}", "pos": {"x": at.x, "y": at.y}}],
                                         "description": f"KiCad lists only the shortest creepage path of two nets, and that one is too short already, so this one counts as broken too ({x['rule']}; "
                                                        f"actual {max(gap, 0.0):.4f} mm in a straight line, to {other})",
                                         "near": (net, other, x["need"], theirs)}
     return [v for _, v in out.values()]
+
+
+def _layer_names(text: str) -> dict[str, str]:
+    """Copper layer -> the name KiCad shows for it."""
+    return {l: name or l for l, name in re.findall(r'\(\d+\s+"?([^\s"()]+\.Cu)"?\s+\w+(?:\s+"([^"]*)")?\s*\)', text[:text.find("(setup")])}
 
 
 def _copper(board, nets: set[str]) -> dict[tuple[str, str], list[tuple]]:
