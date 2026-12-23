@@ -719,12 +719,25 @@ class Spots:
             joined = [j for j in jobs if j.ok and self._joined(c, net, j)]
             for n in range(self.vias_each):
                 self._add_vias(net, c.planes[net], [j for j in jobs if j.ok and j not in joined], n + 1)
+            joined += [j for j in jobs if j.ok and j not in joined and self._idle(net, self._layers(j.layer[0]), j)]
             for j in jobs:
                 if j.ok and j not in joined and not any(v.net == net for v in j.vias) and not self._in_pour(net, j.layer, j.pads[net], c.planes[net]):
                     self.why[f"no room for a via to {self.ctx.name(net)}"] += 1
                     j.ok = False
         cost = lambda j: sum(0.5 * _line(t).length for t in j.tracks) + 0.6 * sum(self.silk[j.layer[0]].under(g) for g in [*j.pads.values(), *(_disc(v) for v in j.vias)])  # noqa: E731
         return [(cost(j), j.pads, j.vias, j.tracks) if j.ok else None for j in jobs]
+
+    def _idle(self, net: str, own: list[str], j) -> bool:
+        """The net has copper there on the capacitor's own layer only: its vias lead nowhere new and are left out. The pad lies in that copper, or keeps
+        the trace into it. True if that was so."""
+        vias = [v for v in j.vias if v.net == net]
+        if not vias or any(set(v.connects) - set(own) for v in vias):
+            return False
+        inside = any(self._fill(l, net).intersection(j.pads[net]).area >= 0.9 * j.pads[net].area for l in own)
+        ours = [t for t in j.tracks if t.net == net]
+        j.vias = [v for v in j.vias if v.net != net]
+        j.tracks = [t for t in j.tracks if t.net != net] + ([] if inside else ours[:1])
+        return True
 
     def _cuts(self, layer: str, pads: dict, vias: list, tracks: list) -> list | None:
         """How the pours give way to it, or None if one must not."""
@@ -995,6 +1008,9 @@ def plan(board: Path, setup, only: set[str] | None = None, between: set[str] = f
     done = {_key(c) for f in keep for c in f.serves} | set(skip)
     todo = [c for c in todo if _key(c) not in done]
     limit, fixes = rated(chosen, part.fields), list(keep)
+    house = House(sch, part, names, _next_refs(sch, board.read_text(), len(fixes) + len(todo), new_state()))
+    for f in keep:
+        house.take(f.nets, house.room(f.nets))
     no = lambda c, why: refused.append({"finding": c.finding, "title": c.title, "at": list(c.at), "reason": why})  # noqa: E731
     while todo:
         _step()
@@ -1012,10 +1028,10 @@ def plan(board: Path, setup, only: set[str] | None = None, between: set[str] = f
             no(c, f"the chosen capacitor is rated {limit:g} V, and there are {across:g} V between {ctx.name(c.nets[0])} and {ctx.name(c.nets[1])}")
             continue
         try:
-            _where(sch, names, c.nets)
+            home = house.room(c.nets)
         except SchematicRefused as e:
             no(c, str(e))
-            refused[-1]["why"] = "name"
+            refused[-1]["why"] = "room" if isinstance(e, sc.NoRoom) else "name"
             continue
         old = next((f for f in hold if f.nets == c.nets and any(_key(s) == _key(c) for s in f.serves)), None)
         spots.only = (old.side, int(old.angle), old.at) if old else None
@@ -1032,6 +1048,7 @@ def plan(board: Path, setup, only: set[str] | None = None, between: set[str] = f
         if kind.warn_between and not set(c.nets) & ctx.ground_nets:
             fix.notes.append(f"it joins two supplies, {ctx.name(c.nets[0])} and {ctx.name(c.nets[1])}, as you asked; noise can pass from one to the other")
         spots.take(fix)
+        house.take(c.nets, home)
         fixes.append(fix)
         todo = [o for o in todo if o not in fix.serves]
     p = Plan(board, chosen, part, fixes, refused, shas, models, build=getattr(setup, "fab_build", "") or None, base=base, bans={k: list(v) for k, v in (bans or {}).items()}, held=bool(hold))
@@ -1191,8 +1208,8 @@ def _zone_edits(board, fixes: list[Fix]) -> list:
     return merged_zone_edits(board, [SimpleNamespace(kind="via", zone=None, fill_cuts=cuts)]) if cuts else []
 
 
-def _where(sch: Schematic, names: dict, nets) -> tuple[sc.Place, tuple]:
-    """The sheet on which both nets can be reached by name, and how each is reached there. The root if both are known everywhere."""
+def _where(sch: Schematic, names: dict, nets) -> list[tuple[sc.Place, tuple]]:
+    """The sheets on which both nets can be reached by name, and how each is reached there, the best first: the root if both are known everywhere."""
     def ways(net, path):
         got = names.get(net, {})
         leaf = net.rsplit("/", 1)[-1]
@@ -1205,17 +1222,55 @@ def _where(sch: Schematic, names: dict, nets) -> tuple[sc.Place, tuple]:
     for n in nets:
         if n not in names:
             raise SchematicRefused(f"{n} has no name in the schematic (no label or power symbol), so a new symbol cannot be connected to it")
-    reused = None
+    reused, out = None, []
     for place in sch.places:
         got = tuple(ways(n, place.path) for n in nets)
         if all(got):
             if len(uses := sch.uses(place.sheet)) > 1:
                 reused = place.sheet.file.name, len(uses)
                 continue
-            return place, got
+            out.append((place, got))
+    if out:
+        return out
     if reused:
         raise SchematicRefused(f"the net lives on the sheet {reused[0]}, which is used {reused[1]} times: a capacitor there would appear {reused[1]} times. Add it by hand")
     raise SchematicRefused(f"no sheet has both {nets[0]} and {nets[1]} by name, so the tool cannot connect one symbol to both. Lead one of them to the other's sheet first")
+
+
+def _ways_at(sch: Schematic, names: dict, nets, place: sc.Place) -> tuple:
+    """How the two nets are reached on this sheet."""
+    got = next((w for p, w in _where(sch, names, nets) if p.path == place.path), None)
+    if got is None:
+        raise SchematicRefused(f"{nets[0]} and {nets[1]} cannot both be reached by name on {caps_repair.sheet_words(place.name)} any more")
+    return got
+
+
+class House:
+    """Which sheet each new symbol goes on: the best one that has both nets and room for it beside those that came before."""
+
+    def __init__(self, sch: Schematic, part: Part, names: dict, refs: list[str] = ()):
+        self.sch, self.part, self.names, self.refs = sch, part, names, list(refs)
+        self.on: dict[str, list[Cap]] = defaultdict(list)
+
+    def _cap(self, ways) -> Cap:
+        n = sum(map(len, self.on.values()))
+        return Cap(self.refs[n] if n < len(self.refs) else "C9999", "", ways)
+
+    def room(self, nets, first: str = "") -> sc.Place:
+        """The sheet for one more. ``first``: the path of a sheet to try before the others. Raises ``SchematicRefused``, ``NoRoom`` where they are all full."""
+        full, some = None, _where(self.sch, self.names, nets)
+        for place, ways in sorted(some, key=lambda x: x[0].path != first):
+            try:
+                sc.fit(self.part, [*self.on[place.path], self._cap(ways)], self.sch, place)
+                return place
+            except sc.NoRoom as e:
+                full = full or e
+        if len(some) > 1:
+            raise sc.NoRoom(f"{full}. Nor is there on the other {'sheet' if len(some) == 2 else f'{len(some) - 1} sheets'} with both nets")
+        raise full
+
+    def take(self, nets, place: sc.Place) -> None:
+        self.on[place.path].append(self._cap(_ways_at(self.sch, self.names, nets, place)))
 
 
 # ---- KiCad's word for it --------------------------------------------------------------------------------------
@@ -1366,13 +1421,18 @@ def _checks(sch: Schematic, board_text: str, sheets: dict[Path, str], also=None)
         return {"parity": parity.result(), "net": both.result()[0], "erc": both.result()[1], "also": rest.result() if rest else None}
 
 
+def _same(part: dict) -> dict:
+    """A part of the netlist to compare: KiCad lists the units of a part in no fixed order."""
+    return {**part, "path": sorted(part["path"])}
+
+
 def netlist_changes(before: Netlist, after: Netlist, added: dict[str, dict], gone: set[str] = frozenset()) -> list[str]:
     """What differs besides the capacitors in ``added`` ({reference: {"pins": {number: net}, "path", "fields"}}) and ``gone``."""
     out = []
     for r in sorted((set(before.parts) ^ set(after.parts)) - set(added) - set(gone)):
         out.append(f"{r} {'is new' if r in after.parts else 'is missing'}")
     out += [f"{r} is still there" for r in sorted(set(gone) & set(after.parts))]
-    out += [f"{r} changed" for r in sorted(set(before.parts) & set(after.parts)) if r not in added and before.parts[r] != after.parts[r]]
+    out += [f"{r} changed" for r in sorted(set(before.parts) & set(after.parts)) if r not in added and _same(before.parts[r]) != _same(after.parts[r])]
     ours = set(added) | set(gone)
     strip = lambda nets: {n: s for n, x in nets.items() if (s := frozenset(p for p in x if p[0] not in ours))}  # noqa: E731
     a, b = strip(before.nets), strip(after.nets)
@@ -1636,7 +1696,7 @@ def _blocks(sch: Schematic, part: Part, caps: list[dict], names: dict) -> tuple[
     for path in dict.fromkeys(c["sheet"] for c in caps):
         here = [c for c in caps if c["sheet"] == path]
         place = next(p for p in sch.places if p.path == path)
-        draw = [Cap(c["ref"], c["symbol"], _where(sch, names, c["nets"])[1]) for c in here]
+        draw = [Cap(c["ref"], c["symbol"], _ways_at(sch, names, c["nets"], place)) for c in here]
         try:
             blocks[path] = sc.fit(part, draw, sch, place)
         except sc.NoRoom as e:
@@ -1687,9 +1747,14 @@ def accept(board: Path, setup, state: dict, only: set[str] | None = None, betwee
         sch, src = Schematic(board), board.read_text()
         names = sch.names(_netlist(sch))
         places = {x.path: x for x in sch.places}
-        caps = []
-        for f, ref in zip(p.fixes, _next_refs(sch, src, len(p.fixes), state)):
-            place, _ = _where(sch, names, f.nets)
+        caps, refs = [], _next_refs(sch, src, len(p.fixes), state)
+        house = House(sch, p.part, names, refs)
+        for f, ref in zip(p.fixes, refs):
+            try:
+                place = house.room(f.nets)
+                house.take(f.nets, place)
+            except sc.NoRoom:  # ``_blocks`` finds the same and leaves out those of that sheet
+                place = _where(sch, names, f.nets)[0][0]
             sym = new_id()
             caps.append({"id": f.id, "ref": ref, "symbol": sym, "footprint": new_id(), "sheet": place.path, "path": place.board_path + ("" if place.board_path == "/" else "/") + sym,
                          "nets": list(f.nets), "value": p.part.fields["Value"], "at": list(f.at), "findings": sorted({c.finding for c in f.serves}), "status": "writing", "accepted_at": time.time()})
@@ -1742,6 +1807,7 @@ def accept(board: Path, setup, state: dict, only: set[str] | None = None, betwee
             c["status"] = "written" if direct else "waiting"
         if not direct:
             batch["sheets"] = {}
+            batch["defs"] = {k: v for k, v in libs.items() if v}  # what a paste brings along: it goes again with the capacitors
         said = kind.written(board, batch, caps)
         save(state)
     unseen = record["unseen"]
@@ -1826,7 +1892,7 @@ def to_paste(board: Path, state: dict) -> list[dict]:
         place = next((p for p in sch.places if p.path == path), None)
         for b in _by_part(state, [c for c in caps if c["sheet"] == path]) if place else ():
             part = _part_of(sch, b[0])
-            draw = [Cap(c["ref"], c["symbol"], _where(sch, names, c["nets"])[1]) for c in b[1]]
+            draw = [Cap(c["ref"], c["symbol"], _ways_at(sch, names, c["nets"], place)) for c in b[1]]
             block = sc.draw(part, draw, sch, place, max(math.ceil(math.sqrt(len(draw) * 2)), 1), set(sch.refs()))
             out.append({"sheet": place.name, "refs": [c["ref"] for c in b[1]], "text": sc.clipboard(block)})
     words = [caps_repair.sheet_words(x["sheet"]) for x in out]
@@ -1888,6 +1954,9 @@ def sync(board: Path, state: dict, save=None, write_board=None, write: bool = Tr
     for c in live:
         if c["status"] == "writing":  # the advisor ended while it wrote: the files tell how far it came
             c["status"] = "written" if sch.find(c["symbol"]) else "waiting"
+        elif c["status"] == "written" and (g := sch.find(c["symbol"])) and len(sch.uses(g[0].sheet)) > 1:  # it is there as often as the sheet is used
+            c["status"] = "waiting"
+            c.pop("twins", None), c.pop("note", None)
     taken = {c["footprint"] for c in state["caps"]}
     for c in live:  # "Update PCB from Schematic" brought it back, as a new footprint
         if _link(text, c["footprint"]) is None and (new := caps_repair.linked_to(text, c["path"])) and new not in taken:
@@ -1903,7 +1972,8 @@ def sync(board: Path, state: dict, save=None, write_board=None, write: bool = Tr
         for c in out:
             c["status"] = "removed"
             c.pop("note", None)
-        say("removed", out, f"{_refs(out)} {'is' if len(out) == 1 else 'are'} not on the board any more")
+        rest = caps_repair.left_over(text, out)
+        say("removed", out, f"{_refs(out)} {'is' if len(out) == 1 else 'are'} not on the board any more{'. ' + rest if rest else ''}")
     if new := [c for c in left if c["status"] != "off_board"]:
         for c in left:
             c["status"] = "off_board"
@@ -1977,8 +2047,16 @@ def _find_pasted(sch: Schematic, text: str, caps: list[dict], say) -> None:
         if c.pop("misplaced", None):
             c.pop("note", None)
 
+    uid_of = lambda path: path.rsplit("/", 1)[-1]  # noqa: E731
+    copies = defaultdict(list)  # symbol -> the references it has: several on a sheet that is used several times
+    for p, r in where.items():
+        copies[uid_of(p)].append(r)
+
     def take(c, ref, path):
         nets = set(net.of(ref).values())
+        if len(copies[uid_of(path)]) > 1:
+            wrong.append((c, ref, nets, uid_of(path)))
+            return
         if nets != set(c["nets"]):
             wrong.append((c, ref, nets, path.rsplit("/", 1)[-1]))
             return
@@ -2005,7 +2083,7 @@ def _find_pasted(sch: Schematic, text: str, caps: list[dict], say) -> None:
                 take(c, r, free[r]["path"][0])
     name = lambda path: caps_repair.sheet_words(caps_repair.name_at(sch, path))  # noqa: E731
     for c, ref, nets, uid in list(wrong):  # pasted wrongly, and then once more where it belongs: that one counts
-        right = [r for r, d in free.items() if r != ref and r.startswith("C") and like(c, d, r)]
+        right = [r for r, d in free.items() if r not in copies[uid] and len(copies[uid_of(d["path"][0])]) == 1 and r.startswith("C") and like(c, d, r)]
         if len(right) == 1:
             wrong = [w for w in wrong if w[0] is not c]
             take(c, right[0], free[right[0]]["path"][0])
@@ -2020,15 +2098,17 @@ def _find_pasted(sch: Schematic, text: str, caps: list[dict], say) -> None:
         place, _ = sch.find(uid)
         c["status"] = "waiting"
         c["misplaced"] = {"symbol": uid, "sheet": place.path}
-        if place.path != c["sheet"]:
+        if place.path != c["sheet"] or len(copies[uid]) > 1:
             away[place.path, c["sheet"]].append(c)
         else:
             say("wrong_nets", [c], f"{ref} is on {name(place.path)} but joins {' and '.join(sorted(nets)) or 'nothing'}, not {' and '.join(c['nets'])}. Was one of its labels or wires changed?")
     for (now, home), some in away.items():
-        one = len(some) == 1
-        say("wrong_sheet", some, f"{_refs(some)} {'is' if one else 'are'} on {name(now)}, {'it belongs' if one else 'they belong'} on {name(home)}", sheet=caps_repair.name_at(sch, home), sheet_now=caps_repair.name_at(sch, now))
+        one, uses = len(some) == 1, len(sch.uses(next(p.sheet for p in sch.places if p.path == now)))
+        each = ", ".join(sorted({r for c in some for r in copies[c["misplaced"]["symbol"]]}, key=_natural))
+        often = f". That sheet is used {uses} times, so {'it' if one else 'each of them'} would exist {uses} times ({each})" if uses > 1 else ""
+        say("wrong_sheet", some, f"{_refs(some)} {'is' if one else 'are'} on {name(now)}, {'it belongs' if one else 'they belong'} on {name(home)}{often}", sheet=caps_repair.name_at(sch, home), sheet_now=caps_repair.name_at(sch, now))
     if found:
-        twins = [r for r, d in free.items() if any(like(c, d, r) for c in found)]
+        twins = [r for r, d in free.items() if any(like(c, d, r) and uid_of(d["path"][0]) != c["symbol"] for c in found)]
         if twins:
             say("twice", found, f"{', '.join(sorted(twins, key=_natural))} join the same nets and have no footprint: a second copy, if you pasted twice")
             for c in found:
@@ -2081,19 +2161,20 @@ def _write_waiting(sch: Schematic, state: dict, caps: list[dict], save, write_bo
     text, old_text = sch.board.read_text(), sch.board.read_text()
     shas, disk, moved = _shas(sch.board, sch), sch, set()
     if cleaned:
-        moved, sch = {sch.ref(*sch.find(c["misplaced"]["symbol"])) for c in caps}, caps_repair.overlay(sch.board, cleaned)
+        moved, sch = {r for c in caps for r in sch.refs_of(c["misplaced"]["symbol"])}, caps_repair.overlay(sch.board, cleaned)
     names = sch.names(_netlist(disk, cleaned))
     taken = sch.refs() | {r for r in re.findall(r'\(property "Reference" "([^"]+)"', text) if r not in {c["ref"] for c in caps}}
     fresh = [dict(c) for c in caps]
     for c, ref in zip([c for c in fresh if c["ref"] in taken], _next_refs(sch, text, len(fresh), state)):
         c["ref"] = ref  # someone else has it by now; the board follows
-    by = {p.path: p for p in sch.places}
+    part = _part_of(sch, _by_part(state, fresh)[0][0])
+    house = House(sch, part, names, [c["ref"] for c in fresh])
     for c in fresh:
-        place, _ = _where(sch, names, c["nets"])
+        place = house.room(c["nets"], c["sheet"])
+        house.take(c["nets"], place)
         c["sheet"], c["path"] = place.path, place.board_path + ("" if place.board_path == "/" else "/") + c["symbol"]
         if _link(text, c["footprint"]) != {"ref": c["ref"], "path": c["path"]}:
             text, c["linked"] = _relink(text, c["footprint"], c["ref"], c["path"], (place.name, place.sheet.file.name)), True
-    part = _part_of(sch, _by_part(state, fresh)[0][0])
     sheets, blocks, libs = _blocks(sch, part, fresh, names)
     sheets = {**(cleaned or {}), **sheets}
     v = prove(disk, text, sheets, _expected(part, fresh), moved - {c["ref"] for c in fresh})
@@ -2164,9 +2245,9 @@ def undo(board: Path, state: dict, batch: str, save=None, write_board=None, writ
         ids = {c["symbol"] for c in caps} | set(rec.get("ids", ()))
         if not ids & place.sheet.ids:
             continue
-        gone |= {sch.ref(place, s) for s in children(place.sheet.tree, "symbol") if ident(s) in {c["symbol"] for c in caps}}
+        gone |= {r for c in caps for r in sch.refs_of(c["symbol"])}
         ids |= _pasted_with(place, [c for c in caps if c["symbol"] in place.sheet.ids])
-        new, _ = sc.remove(place.sheet.text, ids & place.sheet.ids, rec.get("libs", []))
+        new, _ = sc.remove(place.sheet.text, ids & place.sheet.ids, _defs(b, place.path))
         sheets[place.sheet.file] = new
     if sheets:
         _closed(sch)
@@ -2199,6 +2280,11 @@ def undo(board: Path, state: dict, batch: str, save=None, write_board=None, writ
     return {"left": left, "notes": notes}
 
 
+def _defs(b: dict | None, path: str) -> list[str]:
+    """The definitions that came onto this sheet with a batch, written or pasted."""
+    return ((b or {}).get("sheets") or {}).get(path, {}).get("libs") or ((b or {}).get("defs") or {}).get(path, [])
+
+
 def _drop_group(text: str, uid: str) -> str:
     i = text.find(f'(uuid "{uid}")') if uid else -1
     a = text.rfind("\n\t(group ", 0, i) + 2 if i > 0 else 1
@@ -2219,7 +2305,7 @@ def _pasted_with(place: sc.Place, caps: list[dict]) -> set[str]:
         elif n[0] in sc._LABELS:
             ends[sc._pt(*child(n, "at")[1:3])].append((ident(n), "label"))
         elif n[0] == "symbol" and (lib := sc.lib_of(place.sheet, n)):
-            for p in sc.pins_of(lib, int(value(n, "unit", 1))):
+            for p in sc.pins_of(lib, sc.unit_of(n, place.path)):
                 ends[sc._pt(*sc._turn(*p["at"], n))].append((ident(n), "ours" if ident(n) in ours else "power" if sc.is_power(lib) and p["type"] == "power_in" else "part"))
     todo = [p for p, xs in ends.items() if any(k == "ours" for _, k in xs)]
     for start in todo:
@@ -2234,7 +2320,7 @@ def _pasted_with(place: sc.Place, caps: list[dict]) -> set[str]:
                             stack.append(q)
         if "part" not in items.values():
             out |= {i for i, k in items.items() if k != "ours"}
-    others = [n for n in children(tree, "text") if str(n[1]) in sc.HEADINGS]
+    others = [n for n in children(tree, "text") if sc.is_heading(n[1])]
     blocks = shapely.MultiPoint([sc._pt(*child(n, "at")[1:3]) for n in children(tree, "symbol") if ident(n) in ours])
     if len(others) == 1 and not blocks.is_empty and blocks.distance(Point(sc._pt(*child(others[0], "at")[1:3]))) < 30:
         out.add(ident(others[0]))

@@ -183,3 +183,29 @@ def test_a_fix_elsewhere_never_loses_a_via_to_a_mark():
     was, place = {"a": plan((11, 11)), "b": plan((30, 30))}, {**PLACE}
     out = clear_places(was, {"x": place}, Rejected(), lambda rejected: {"a": plan((13, 11))}, {"x": 1, "a": 2, "b": 3})
     assert out is was and place["status"] == "taken"  # the new round would have cost b its via
+
+
+def test_the_return_via_of_a_fast_line_stays_within_its_limit():
+    def back(*at_reach):
+        return FixPlan("f", "return_vias", "", [NewVia(at, 0.6, 0.3, "GND", ("F.Cu", "B.Cu"), ["via1"], reach=r) for at, r in at_reach], [], "", 3.0, 0.2, "mm")
+
+    was, order = {"a": back(((11, 11), 0.8))}, {"x": 1, "a": 2}  # the mark's own finding comes first in the list
+    place = {**PLACE}
+    assert clear_places(was, {"x": place}, Rejected(), lambda rejected: {"a": back(((13, 11), 1.6))}, order) is was
+    assert place["status"] == "taken" and place["square"] is None
+    place = {**PLACE}  # another spot within the limit: both stay
+    new = clear_places(was, {"x": place}, Rejected(), lambda rejected: {"a": back(((13, 11), 1.4))}, order)
+    assert new["a"].vias[0].reach == 1.4 and place["status"] == "found"
+
+
+def test_only_the_place_in_the_way_is_given_up():
+    far = {**PLACE, "connector": "J2", "square": {"layer": "F.Cu", "corners": [[30, 30], [32, 30], [32, 32], [30, 32]]}}
+    was, places = {"a": plan((11, 11)), "b": plan((31, 31))}, {"x": {**PLACE}, "y": far}
+
+    def both(rejected):
+        out = {"b": plan((33, 31)) if "GND@31,31/0.600" in rejected else plan((31, 31))}
+        return out if "GND@11,11/0.600" in rejected else {"a": plan((11, 11)), **out}
+
+    new = clear_places(was, places, Rejected(), both, {"a": 1, "x": 2, "y": 3, "b": 4})
+    assert new["a"].vias[0].at == (11, 11) and new["b"].vias[0].at == (33, 31)
+    assert places["x"]["status"] == "taken" and places["y"]["status"] == "found"

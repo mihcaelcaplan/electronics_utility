@@ -14,7 +14,7 @@ from shapely.ops import unary_union
 
 from .board import Board, format_warning, load_board, net_bridges, via_layers
 from . import barrier
-from .checks import ALL_CHECKS, cable_connectors
+from .checks import ALL_CHECKS, ROLE_WORDS, SURE, cable_connectors
 from .drc import newer_than_cli
 from .fixes import Rejected, clear_places, plan_fixes
 from .findings import Context, Finding, list_summary, rank
@@ -135,9 +135,23 @@ def batch_summary(setup: Setup, findings: list[dict]) -> dict:
     }
 
 
+def _own_guesses(board: Board, roles: dict) -> dict[str, str]:
+    """What the tool only guessed is held against the same facts as your answers, so that it never asks you to confirm what it would then turn down.
+    A line on an audio jack that looked fast by its name becomes an analog one. Returns {net: why} for the guesses that stay and are ruled out."""
+    unsure = {n: r.role for n, r in roles.items() if r.confidence < SURE and not r.confirmed and r.role in ROLE_WORDS}
+    out = refused_roles(board, unsure)
+    fast = [n for n in out if unsure[n] in ("clock", "fast_digital", "rf")]
+    other = refused_roles(board, dict.fromkeys(fast, "analog"))
+    for n in fast:
+        if n not in other:
+            roles[n].role, roles[n].reason, roles[n].edge_ns = "analog", out.pop(n), None
+    return out
+
+
 def build_context(board: Board, setup: Setup):
     """The analysis context for a board and its confirmed setup."""
     roles = infer_roles(board)
+    ruled_out = _own_guesses(board, roles)
     guesses = {n: {"role": r.role, "confidence": r.confidence, "reason": r.reason} for n, r in roles.items()}
     refused = refused_roles(board, setup.roles)  # {net: reason}: the pins rule out what you said
     apply_user_roles(roles, {n: r for n, r in setup.roles.items() if n not in refused}, setup.edge_ns)
@@ -152,6 +166,7 @@ def build_context(board: Board, setup: Setup):
         connectors.append({**c, "kind": mark or c["guess"], "confirmed": mark is not None})
     ctx = Context(board, roles, stack, planes, connectors, setup.enclosure)
     ctx.refused_roles = refused
+    ctx.ruled_out = {n: why for n, why in ruled_out.items() if not roles[n].confirmed}
     # what counts as return copper, and what the checks and fixes should know about the board's wiring
     ctx.return_nets, ctx.unknown_pours = reference_nets(board, roles)
     ctx.bridges = net_bridges(board)

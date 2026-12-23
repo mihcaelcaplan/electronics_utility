@@ -87,7 +87,7 @@ export interface ViaOpt { size: number; drill: number; sources: string[]; count:
 export interface CapOpt { lib_id: string; value: string; footprint: string; description: string; used: number; source: string; farads: number | null; size: string; suits: boolean }
 export interface PartsChoice { gnd_via?: { size: number; drill: number }; stitch_cap?: { lib_id: string; value: string; footprint: string } }
 export const partsApi = {
-  options: () => call<{ vias: ViaOpt[]; caps: CapOpt[]; chosen: PartsChoice }>("/api/parts"),
+  options: () => call<{ vias: ViaOpt[]; caps: CapOpt[]; caps_note?: string | null; chosen: PartsChoice }>("/api/parts"),
   choose: (c: PartsChoice) => call<unknown>("/api/parts", { method: "POST", body: JSON.stringify({ gnd_via: c.gnd_via ?? null, stitch_cap: c.stitch_cap ?? null }) }),
 };
 

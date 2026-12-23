@@ -375,7 +375,7 @@ def test_both_files_or_neither(project, monkeypatch):
 def test_a_wrong_connection_does_not_pass(project, monkeypatch):
     b = project()
     before, real = files(b), caps._where
-    monkeypatch.setattr(caps, "_where", lambda s, n, nets: (real(s, n, nets)[0], real(s, n, nets)[1][::-1]))
+    monkeypatch.setattr(caps, "_where", lambda s, n, nets: [(p, w[::-1]) for p, w in real(s, n, nets)])
     with pytest.raises(caps.Refused, match="connected to"):
         go(b)
     assert files(b) == before
@@ -950,3 +950,147 @@ def test_a_layer_change_between_two_supplies_follows_its_finding(tmp_path, monke
     (o,) = caps.offers(ctx, found).values()
     assert o["nets"] == [] and [r.get("choice") for r in o["refused"]] == (["between_supplies"] if shared else [None])
     assert ("two capacitors by hand" if shared else "share no ground") in o["refused"][0]["reason"]
+
+
+# ---- found on 26 public projects -------------------------------------------------------------------------------------
+
+
+def _pasted_on_a_sheet_used_twice(project):
+    """The nets are known everywhere, so it belongs on the main sheet; it was pasted on the sheet that is there two times: one symbol, two references."""
+    b = project("twice")
+    lk = lock(b)
+    state, r = go(b)
+    assert list(r["clipboard"]) == ["/"]
+    sub = b.parent / "sub.kicad_sch"
+    clean = sub.read_text()
+    paste(sub, r["clipboard"]["/"], f"/{ROOT}/{SUB}")
+    second = f'(path "/{ROOT}/{SUB}"\n\t\t\t\t\t(reference "C12")\n\t\t\t\t\t(unit 1)\n\t\t\t\t)'
+    text = sub.read_text()
+    assert text.count(second) == 1
+    sub.write_text(text.replace(second, second + "\n\t\t\t\t" + second.replace(SUB, SUB2).replace("C12", "C13")))
+    return SimpleNamespace(b=b, state=state, c=state["caps"][0], sub=sub, clean=clean, lock=lk)
+
+
+def test_pasted_on_a_sheet_that_is_used_several_times(project):
+    x = _pasted_on_a_sheet_used_twice(project)
+    assert {"C12", "C13"} <= set(netlist(x.b).parts)
+    (e,) = caps.sync(x.b, x.state)["events"]
+    assert e["kind"] == "wrong_sheet" and "used 2 times" in e["text"] and "would exist 2 times (C12, C13)" in e["text"] and "belongs on the main sheet" in e["text"] and "second copy" not in e["text"]
+    assert x.c["status"] == "waiting" and "twins" not in x.c
+    x.c.update(status="written", twins=[x.c["symbol"]])  # as an earlier version kept it
+    assert [e["kind"] for e in caps.sync(x.b, x.state)["events"]] == ["wrong_sheet"] and x.c["status"] == "waiting" and "twins" not in x.c
+    x.lock.unlink()
+    x.c["wish"] = "move"
+    assert [e["kind"] for e in caps.sync(x.b, x.state)["events"]][-1] == "moved"
+    assert x.sub.read_text() == x.clean and x.c["status"] == "written" and "C13" not in netlist(x.b).parts
+    assert netlist(x.b).of(x.c["ref"]) == {"1": "+3V3", "2": "GND"} and linked(x.b, x.c["ref"]) == x.c["path"]
+
+
+def test_the_order_of_the_units_in_the_netlist_is_no_change():
+    part = lambda path: {"value": "4x33", "footprint": "t:RN", "fields": {}, "path": path}  # noqa: E731
+    net = lambda *path: sc.Netlist({"RN12": part(list(path))}, {})  # noqa: E731
+    assert caps.netlist_changes(net("/a", "/b", "/c"), net("/c", "/a", "/b"), {}) == []
+    assert caps.netlist_changes(net("/a", "/b", "/c"), net("/a", "/b"), {}) == ["RN12 changed"]
+
+
+def test_each_use_of_a_sheet_has_its_own_unit():
+    lib = '(symbol "t:Q" (symbol "Q_1_1" (pin passive line (at -5.08 0 0) (length 0) (name "A") (number "1"))) (symbol "Q_2_1" (pin passive line (at 5.08 0 0) (length 0) (name "B") (number "2"))))'
+    inst = "".join(f'(path "/r/{s}" (reference "U1") (unit {n}))' for s, n in (("a", 1), ("b", 2)))
+    text = f'(kicad_sch (version 20250114) (lib_symbols {lib}) (symbol (lib_id "t:Q") (at 100 100 0) (unit 1) (uuid "s") (instances (project "t" {inst}))))'
+    sheet = sc.Sheet(Path("x"), text.encode())
+    sch = object.__new__(sc.Schematic)
+    pins = lambda s: {w for g in sch._clusters(sc.Place(f"/r/{s}", s, sheet))[1].values() for w in g}  # noqa: E731
+    assert pins("a") == {("pin", "U1\x001")} and pins("b") == {("pin", "U1\x002")}
+    xs = [b.bounds for b in sc.item_boxes(sheet.tree[3], sheet.libs)]
+    assert min(b[0] for b in xs) < 95 and max(b[2] for b in xs) > 105  # the room of both
+
+
+def _filled(n: int, x0, y0, x1, y1) -> str:
+    return f'\t(rectangle (start {x0} {y0}) (end {x1} {y1}) (stroke (width 0) (type default)) (fill (type none)) (uuid "{u(n)}"))\n'
+
+
+def test_one_capacitor_needs_no_more_width_than_itself(project):
+    b = project(extra=_filled(300, 5, 5, 240, 200) + _filled(301, 268, 5, 292, 200) + _filled(302, 5, 120, 292, 205))  # 28 mm are free, margins included
+    before = files(b)
+    state, r = go(b)
+    assert r["status"] == "written", r
+    root = b.with_suffix(".kicad_sch")
+    assert sc.HEADING not in root.read_text() and [n for n in children(sexpr.parse(root.read_text()), "text") if sc.is_heading(n[1])]
+    assert caps.undo(b, state, state["batches"][0]["id"])["left"] == [] and files(b) == before
+
+
+FULL = _filled(300, 5, 5, 292, 205)
+
+
+def test_another_sheet_with_both_nets_is_taken_when_the_first_is_full(project):
+    b = project("hier", extra=FULL)
+    before = files(b)
+    state, r = go(b)
+    assert r["status"] == "written" and r["caps"][0]["sheet"] == f"/{ROOT}/{SUB}", r
+    assert files(b)["t.kicad_sch"] == before["t.kicad_sch"] and netlist(b).of("C2") == {"1": "+3V3", "2": "GND"} and linked(b, "C2") == f"/{SUB}/{r['caps'][0]['symbol']}"
+    assert caps.sync(b, state)["events"] == []
+    caps.undo(b, state, state["batches"][0]["id"])
+    assert files(b) == before
+
+
+def test_a_full_schematic_is_told_before_a_place_is_offered(project):
+    b = project("hier", extra=FULL)
+    sub = b.parent / "sub.kicad_sch"
+    sub.write_text(sub.read_text().replace("\t(embedded_fonts", FULL.replace(u(300), u(301)) + "\t(embedded_fonts"))
+    p = caps.plan(b, setup(b))
+    assert not p.fixes and p.refused[0]["why"] == "room" and "no free space" in p.refused[0]["reason"] and "other sheet with both nets" in p.refused[0]["reason"]
+
+
+def test_what_a_paste_brought_along_goes_with_it(project):
+    b = project("hier")
+    root = b.with_suffix(".kicad_sch")
+    root.write_text(root.read_text().replace("(lib_symbols\n" + LIBS + "\t)", "(lib_symbols)"))
+    clean, lk = root.read_text(), lock(b)
+    state, r = go(b)
+    paste(root, r["clipboard"]["/"], f"/{ROOT}")
+    root.write_text(root.read_text().replace("(lib_symbols)", "(lib_symbols\n" + C_LIB + LIBS[LIBS.index('(symbol "power:GND"'):] + "\t)", 1))
+    assert [e["kind"] for e in caps.sync(b, state)["events"]] == ["pasted"]
+    lk.unlink()
+    caps.undo(b, state, state["batches"][0]["id"])
+    assert root.read_text() == clean
+
+
+def test_copper_left_of_one_of_several_is_said(project):
+    b = project()
+    state, _ = go(b)
+    c = state["caps"][0]
+    state["caps"].append({**c, "ref": "C9", "symbol": u(980), "footprint": u(981), "on_board": {}})  # another one of the same click
+    _delete(b, c, all_of_it=False)
+    c["status"] = "off_board"
+    r = caps_repair.drop_symbols(b, state, ["C2"])
+    n = len(c["on_board"]["items"])
+    assert n > 1 and r["notes"] == [f"{n} vias or traces that came with C2 are still on the board; delete them there"] and not state["batches"][0]["undone"]
+
+
+def test_no_via_where_the_net_is_only_on_the_layer_of_the_capacitor():
+    pad, area = shapely.box(0, 0, 0.5, 0.5), shapely.box(-1, -1, 3, 3)
+    spots = SimpleNamespace(_fill=lambda l, n: area if l == "F.Cu" else shapely.Polygon())
+    job = lambda *on: SimpleNamespace(pads={"V": pad}, vias=[NewVia((1.0, 0.25), 0.4, 0.2, "V", ("F.Cu", "B.Cu"), connects=list(on))], tracks=[NewTrack((0.25, 0.25), (1.0, 0.25), 0.2, "F.Cu", "V")])  # noqa: E731
+    j = job("F.Cu")
+    assert caps.Spots._idle(spots, "V", ["F.Cu"], j) and not j.vias and not j.tracks  # it lies in the pour
+    area = shapely.box(0.8, -1, 3, 3)
+    j = job("F.Cu")
+    assert caps.Spots._idle(spots, "V", ["F.Cu"], j) and not j.vias and len(j.tracks) == 1  # a trace leads into it
+    j = job("F.Cu", "In2.Cu")
+    assert not caps.Spots._idle(spots, "V", ["F.Cu"], j) and len(j.vias) == 1
+
+
+def test_only_capacitors_that_can_be_used_are_offered(project):
+    from emc_advisor.parts import cap_options, usable
+
+    b = project()
+    (b.parent / "sym-lib-table").unlink()
+    offer = lambda: usable(load_board(b), cap_options(load_board(b)))  # noqa: E731
+    assert [o["value"] for o in offer()[0]] == ["100nF"] and offer()[1] == ""
+    text = b.read_text()
+    b.write_text(text.replace('"t:C_0402"', '"other:C_0402"').replace('"C1"', '"C_BYP1"'))  # the footprint's library has another name on the board, and the reference is unusual
+    (o,), why = offer()
+    assert o["footprint"] == "other:C_0402" and why == "" and sc.find_part(sc.Schematic(b), o).lib_id == "t:C"
+    b.write_text(text.replace('"100nF"', '"47nF"'))
+    some, why = offer()
+    assert some == [] and "1 capacitor of this project is not offered" in why and "47nF" in why

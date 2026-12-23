@@ -62,7 +62,7 @@ def pasted_items(sch: Schematic, state: dict, names: dict, c: dict, uid: str) ->
     if home is None:
         raise Unclear(f"the sheet that {c['ref']} belongs on is not in the schematic any more")
     part = caps_._part_of(sch, caps_._by_part(state, [c])[0][0])
-    block = sc.draw(part, [sc.Cap(c["ref"], uid, caps_._where(sch, names, c["nets"])[1])], sch, home, 1, set())
+    block = sc.draw(part, [sc.Cap(c["ref"], uid, caps_._ways_at(sch, names, c["nets"], home))], sch, home, 1, set())
     drawn = next(n for n in block.nodes if n[0] == "symbol" and sc.ident(n) == uid)
     dx, dy = (a - b for a, b in zip(_at(sym), _at(drawn)))
     cannot = f"it can't be told for sure what belongs to the paste of {c['ref']}"
@@ -83,7 +83,7 @@ def pasted_items(sch: Schematic, state: dict, names: dict, c: dict, uid: str) ->
         elif n[0] == "symbol":
             hit = [x for x in free if near(_at(x), on(_at(n))) and str(value(x, "lib_id", "")) == str(value(n, "lib_id", ""))]
         elif n[0] == "text":  # how high it stands depends on the labels of the whole row
-            above = [x for x in free if str(x[1]) == str(n[1]) and abs(_at(x)[0] - on(_at(n))[0]) < 0.002 and 0 < _at(sym)[1] - _at(x)[1] < 60]
+            above = [x for x in free if sc.is_heading(x[1], str(n[1])) and abs(_at(x)[0] - on(_at(n))[0]) < 0.002 and 0 < _at(sym)[1] - _at(x)[1] < 60]
             heading = sc.ident(above[0]) if len(above) == 1 else ""
             continue
         else:
@@ -99,7 +99,7 @@ def pasted_items(sch: Schematic, state: dict, names: dict, c: dict, uid: str) ->
             line = LineString(e)
             touches = [p for p in points if line.distance(Point(p)) < 0.002] or [p for p in e if any(LineString((a, b)).distance(Point(p)) < 0.002 for a, b in zip(points[::2], points[1::2]))]
         elif x[0] == "symbol" and (lib := sc.lib_of(place.sheet, x)):
-            touches = [q for p in sc.pins_of(lib, int(value(x, "unit", 1))) if any(near(q := sc._pt(*sc._turn(*p["at"], x)), r) for r in points)]
+            touches = [q for p in sc.pins_of(lib, sc.unit_of(x, place.path)) if any(near(q := sc._pt(*sc._turn(*p["at"], x)), r) for r in points)]
         elif x[0] in (*sc._LABELS, "junction", "no_connect") and child(x, "at"):
             touches = [p for p in [_at(x)] if any(LineString((a, b)).distance(Point(p)) < 0.002 for a, b in zip(points[::2], points[1::2]))]
         if touches:
@@ -153,7 +153,7 @@ def move(board: Path, state: dict, refs: list[str], save=None, write_board=None,
     if stray := [c for c in mine if c.get("stray")]:
         names = sch.names(caps_._netlist(sch))
         sheets = _without(sch, state, names, [(c, c["stray"]["symbol"]) for c in stray])
-        gone = {sch.ref(*sch.find(c["stray"]["symbol"])) for c in stray}
+        gone = {r for c in stray for r in sch.refs_of(c["stray"]["symbol"])}
         shas, text = caps_._shas(sch.board, sch), sch.board.read_text()
         _proved(sch, text, sheets, gone=gone)
         with writing():
@@ -197,6 +197,14 @@ def keep(text: str, fixes: list, caps: list[dict]) -> None:
         c["on_board"] = {"side": f.side, "angle": f.angle, "footprint": item_text(text, c["footprint"]), "items": {x.uuid: item_text(text, x.uuid) for x in [*f.vias, *f.tracks]}}
 
 
+def left_over(text: str, caps: list[dict]) -> str:
+    """What to say about vias and traces that came with these capacitors and are still on the board."""
+    n = sum(bool(item_text(text, u)) for c in caps for u in (c.get("on_board") or {}).get("items", ()))
+    if not n:
+        return ""
+    return f"{n} {'vias or traces' if n > 1 else 'via or trace'} that came with {_refs(caps)} {'are' if n > 1 else 'is'} still on the board; delete {'them' if n > 1 else 'it'} there"
+
+
 def drop_symbols(board: Path, state: dict, refs: list[str], save=None, write_board=None, writing=nullcontext) -> dict:
     """Take the symbols of capacitors that are not on the board any more out of the schematic, with what hangs on nothing else. The board is not touched.
     Returns {"caps", "notes"}."""
@@ -216,12 +224,14 @@ def drop_symbols(board: Path, state: dict, refs: list[str], save=None, write_boa
             others = [c for c in state["caps"] if b and c["batch"] == b["id"] and c["symbol"] not in symbols and c["symbol"] in place.sheet.ids]
             ids |= caps_._pasted_with(place, [c for c in here if b and c["batch"] == b["id"]]) - ({sc.ident(n) for n in children(place.sheet.tree, "text")} if others else set())
             ids |= set() if others else set(rec.get("ids", ()))
-            libs += rec.get("libs", [])
+            libs += caps_._defs(b, place.path)
         sheets[place.sheet.file], _ = sc.remove(sheets.get(place.sheet.file, place.sheet.text), ids & place.sheet.ids, libs)
-    gone = {sch.ref(*g) for c in mine if (g := sch.find(c["symbol"]))}
+    gone = {r for c in mine for r in sch.refs_of(c["symbol"])}
     shas, text = caps_._shas(sch.board, sch), sch.board.read_text()
     _proved(sch, text, sheets, gone=gone)
-    notes = []
+    # a batch that goes as a whole says so below
+    whole = {b["id"] for b in state["batches"] if all(c in mine or c["status"] == "removed" for c in state["caps"] if c["batch"] == b["id"])}
+    notes = [said] if (said := left_over(text, [c for c in mine if c["batch"] not in whole])) else []
     with writing():
         caps_._write(sch, shas, None, sheets, write_board)
         for c in mine:

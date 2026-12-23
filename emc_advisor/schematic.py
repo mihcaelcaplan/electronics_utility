@@ -20,6 +20,7 @@ from __future__ import annotations
 import base64
 import getpass
 import hashlib
+import itertools
 import json
 import math
 import os
@@ -44,6 +45,7 @@ GRID = 1.27  # KiCad's 50 mil connection grid
 OLDEST = 20231120  # KiCad 8: older sheets keep fields and references in another form
 HEADING = "EMC stitching capacitors"
 HEADINGS = {HEADING, "EMC loop capacitor"}
+WRAPS = (1, 2, 3)  # lines the heading may take: a block of one capacitor is narrower than its heading in one line
 MARGIN = 2.54  # own choice: kept free around the new block
 _PAPER = {"A5": (210, 148), "A4": (297, 210), "A3": (420, 297), "A2": (594, 420), "A1": (841, 594), "A0": (1189, 841), "A": (279.4, 215.9),
           "B": (431.8, 279.4), "C": (558.8, 431.8), "D": (863.6, 558.8), "E": (1117.6, 863.6), "USLetter": (279.4, 215.9),
@@ -161,6 +163,7 @@ def autosaves(files: list[Path]) -> list[Path]:
 class Sheet:
     file: Path
     data: bytes
+    taken: list | None = field(default=None, repr=False)  # the room its items take, once it was asked for
 
     @cached_property
     def text(self) -> str:
@@ -214,6 +217,15 @@ def lib_of(sheet: Sheet, sym: list) -> list | None:
 
 def props(node: list) -> dict[str, str]:
     return {str(p[1]): str(p[2]) for p in children(node, "property") if len(p) > 2 and not isinstance(p[2], list)}
+
+
+def unit_of(sym: list, path: str) -> int:
+    """Which part of a multi-unit symbol it is there: on a sheet used several times each use has its own."""
+    for proj in children(child(sym, "instances") or [], "project"):
+        for p in children(proj, "path"):
+            if str(p[1]) == path and value(p, "unit") is not None:
+                return int(value(p, "unit"))
+    return int(value(sym, "unit", 1))
 
 
 def pins_of(lib: list, unit: int = 1) -> list[dict]:
@@ -282,6 +294,7 @@ class Schematic:
         self.board, self.root = Path(board), Path(board).with_suffix(".kicad_sch")
         self.sheets: dict[Path, Sheet] = {}
         self.places: list[Place] = []
+        self._refs: tuple | None = None
         if not self.root.exists():
             raise SchematicRefused(f"there is no schematic {self.root.name} beside the board")
         self._load(self.root, "", "/", ())
@@ -327,12 +340,19 @@ class Schematic:
                     return str(value(p, "reference", ""))
         return props(sym).get("Reference", "")
 
+    def refs_of(self, uuid: str) -> set[str]:
+        """The references of one symbol: one per use of its sheet."""
+        return {r for _, s, r in self.symbols() if ident(s) == uuid}
+
     def refs(self) -> set[str]:
         """Every reference in use, those of other uses of a sheet included."""
-        out = set()
-        for sheet in self.sheets.values():
-            out |= set(re.findall(r'\(reference "([^"]+)"\)', sheet.text))
-        return out | {r for *_, r in self.symbols()}
+        key = tuple(map(id, self.sheets.values()))
+        if self._refs is None or self._refs[0] != key:
+            out = {r for *_, r in self.symbols()}
+            for sheet in self.sheets.values():
+                out |= set(re.findall(r'\(reference "([^"]+)"\)', sheet.text))
+            self._refs = key, out
+        return set(self._refs[1])
 
     def find(self, uuid: str) -> tuple[Place, list] | None:
         for place, s, _ in self.symbols():
@@ -369,7 +389,7 @@ class Schematic:
                 marks += [(_pt(*child(p, "at")[1:3]), ("sheet", f"{ident(n)}/{p[1]}")) for p in children(n, "pin")]
             elif n[0] == "symbol" and (lib := lib_of(place.sheet, n)):
                 kind = "power" if is_power(lib) else "pin"
-                for p in pins_of(lib, int(value(n, "unit", 1))):
+                for p in pins_of(lib, unit_of(n, place.path)):
                     if kind == "power" and p["type"] != "power_in":
                         continue  # PWR_FLAG: it names no net
                     what = props(n).get("Value", "") if kind == "power" else f"{self.ref(place, n)}\0{p['number']}"
@@ -518,10 +538,10 @@ def _symbol_boxes(sym: list, lib: list | None) -> list:
     at = child(sym, "at")
     x, y = float(at[1]), float(at[2])
     out = [shapely.box(x - 1.27, y - 1.27, x + 1.27, y + 1.27)]
-    unit = int(value(sym, "unit", 1))
+    units = {0, int(value(sym, "unit", 1)), *(int(value(p, "unit", 1)) for j in children(child(sym, "instances") or [], "project") for p in children(j, "path"))}
     for u in children(lib or [], "symbol"):
         m = re.search(r"_(\d+)_(\d+)$", str(u[1]))
-        if not m or int(m[1]) not in (0, unit):
+        if not m or int(m[1]) not in units:
             continue
         for g in u[2:]:
             if not isinstance(g, list):
@@ -749,8 +769,19 @@ def facing(part: Part) -> tuple[int, list[tuple[float, float, str]]]:
     return rot, ends
 
 
-def draw(part: Part, caps: list[Cap], sch: Schematic, place: Place, per_row: int, taken_refs: set[str]) -> Block:
-    """The heading and the capacitors in rows, around the origin."""
+def is_heading(text: str, *which: str) -> bool:
+    """One of the tool's headings (or of ``which``), in however many lines."""
+    return " ".join(str(text).split()) in (which or HEADINGS)
+
+
+def _wrapped(text: str, lines: int) -> str:
+    words = text.split()
+    rows = lambda cut: [" ".join(words[a:b]) for a, b in zip((0, *cut), (*cut, len(words)))]  # noqa: E731
+    return "\n".join(min(map(rows, itertools.combinations(range(1, len(words)), min(lines, len(words)) - 1)), key=lambda r: max(map(len, r))))
+
+
+def draw(part: Part, caps: list[Cap], sch: Schematic, place: Place, per_row: int, taken_refs: set[str], lines: int = 1) -> Block:
+    """The heading (in this many ``lines``) and the capacitors in rows, around the origin."""
     rot, ends = facing(part)
     own = place.sheet.libs.get(part.lib_id)  # KiCad draws with the sheet's own definition
     if own is not None and pins_of(own) != part.pins:
@@ -789,7 +820,7 @@ def draw(part: Part, caps: list[Cap], sch: Schematic, place: Place, per_row: int
             else:
                 nodes.append(["label", QStr(name), ["at", num(end[0]), num(end[1]), "0"], _font(["justify", "left", "bottom"]), ["uuid", QStr(new_id())]])
     head = min(b.bounds[1] for nd in nodes for b in item_boxes(nd, libs))
-    nodes.insert(0, ["text", QStr(part.heading), ["exclude_from_sim", "no"], ["at", num(-2.54), num(math.floor(head / GRID) * GRID - GRID), "0"],
+    nodes.insert(0, ["text", QStr(_wrapped(part.heading, lines)), ["exclude_from_sim", "no"], ["at", num(-2.54), num(math.floor(head / GRID) * GRID - GRID), "0"],
                      _font(["justify", "left", "bottom"]), ["uuid", QStr(new_id())]])
     return Block(nodes, libs, [ident(nd) for nd in nodes])
 
@@ -816,21 +847,23 @@ def block_bounds(block: Block) -> tuple:
 
 
 def fit(part: Part, caps: list[Cap], sch: Schematic, place: Place) -> Block:
-    """The block in a free corner of the sheet: one row if it fits, else more. Raises ``NoRoom``."""
+    """The block in a free corner of the sheet: one row if it fits, else more; the heading in one line if that fits, else wrapped. Raises ``NoRoom``."""
     sheet = place.sheet
-    taken = [b for n in sheet.tree[1:] if isinstance(n, list) for b in item_boxes(n, sheet.libs)] + title_boxes(sch.board, sheet.size)
+    if sheet.taken is None:
+        sheet.taken = [b for n in sheet.tree[1:] if isinstance(n, list) for b in item_boxes(n, sheet.libs)]
+    taken = sheet.taken + title_boxes(sch.board, sheet.size)
     for rows in range(1, len(caps) + 1):
         per = math.ceil(len(caps) / rows)
         if rows > 1 and per == math.ceil(len(caps) / (rows - 1)):
             continue
-        block = draw(part, caps, sch, place, per, set(sch.refs()))
-        b = block_bounds(block)
-        if at := free_spot(sheet, taken, b):
-            for n in block.nodes:
-                shift(n, *at)
-            block.at = at
-            return block
-    b = block_bounds(draw(part, caps, sch, place, len(caps), set()))
+        for lines in WRAPS:
+            block = draw(part, caps, sch, place, per, set(sch.refs()), lines)
+            if at := free_spot(sheet, taken, block_bounds(block)):
+                for n in block.nodes:
+                    shift(n, *at)
+                block.at = at
+                return block
+    b = block_bounds(draw(part, caps, sch, place, len(caps), set(), WRAPS[-1]))
     raise NoRoom(f"there is no free space of {b[2] - b[0]:.0f} x {b[3] - b[1]:.0f} mm for {len(caps)} capacitor{'s' if len(caps) > 1 else ''} on the sheet "
                  f"{sheet.file.name}: make room, or give it a larger paper size, and try again")
 
@@ -964,12 +997,14 @@ def find_part(sch: Schematic, chosen: dict) -> Part:
         else:
             lib = next((s.libs[lib_id] for s in sch.sheets.values() if lib_id in s.libs), None)
             fields = props(lib) if lib else None
-    if lib is None:
-        for place, s, _ in sch.symbols():
+    leaf = lambda f: (f or "").rpartition(":")[2]  # noqa: E731
+    wanted = lib_id
+    for same in (str, leaf):  # board and schematic may name the footprint's library differently
+        for place, s, _ in sch.symbols() if lib is None else ():
             p = props(s)
-            if (lib_id and str(value(s, "lib_id")) == lib_id) or (not lib_id and p.get("Value") == chosen.get("value") and p.get("Footprint") == chosen.get("footprint")):
-                lib, fields, lib_id = lib_of(place.sheet, s), p, str(value(s, "lib_id"))
-                if lib is not None:
+            if (str(value(s, "lib_id")) == wanted if wanted else p.get("Value") == chosen.get("value") and p.get("Footprint") and same(p["Footprint"]) == same(chosen.get("footprint") or "")):
+                if (lib := lib_of(place.sheet, s)) is not None:
+                    fields, lib_id = p, str(value(s, "lib_id"))
                     break
     if lib is None:
         what = lib_id or f"{chosen.get('value')} in {chosen.get('footprint')}"

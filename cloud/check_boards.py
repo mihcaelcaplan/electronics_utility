@@ -6,7 +6,7 @@ For each board, in a copy of its own: fetch it with its project and rules files,
 KiCad has checked every fix offered, accept all that passed, write them to the board, let kicad-cli check the board as it
 was and as it is now, and roll back. One JSON file per board in OUT, and one line on the screen. A board that fails or runs
 out of time is reported as such, never as passed. What is done already is skipped, so it can be started again."""
-import collections, concurrent.futures, contextlib, csv, hashlib, json, os, pathlib, shutil, signal, socket, subprocess, sys, tempfile, time, traceback, urllib.error, urllib.request
+import collections, concurrent.futures, contextlib, csv, hashlib, json, os, pathlib, re, shutil, signal, socket, subprocess, sys, tempfile, time, traceback, urllib.error, urllib.request
 
 from emc_advisor import kicad_run
 
@@ -45,13 +45,21 @@ def cap(kind):  # KiCad stops listing a kind of violation at about this many
     return 499 if kind.endswith(":clearance") else 199
 
 
+def open_net(v):
+    """The net of an open connection, from "Pad 1 [GND] of C3 on F.Cu". Which two ends KiCad names differs from run to run."""
+    nets = {m[1] for i in v["items"] if (m := re.search(r"\[([^\]]*)\]", i.get("description", "")))}
+    return nets.pop() if len(nets) == 1 else None
+
+
 def places(d):
-    """Each error by kind and the items it names, so that one gone and one new do not cancel out. (Open connections can be paired
-    differently in each run on an unrouted board: compare them net by net before believing them.)"""
+    """Each error by kind and the items it names, so that one gone and one new do not cancel out. Open connections go by their net."""
     got = collections.defaultdict(list)
-    for v in [*d["violations"], *d["unconnected_items"]]:
+    for v in d["violations"]:
         if v["severity"] == "error":
             got[v["type"], tuple(sorted(i.get("uuid", "") for i in v["items"]))].append(v)
+    for v in d["unconnected_items"]:
+        if v["severity"] == "error":
+            got[v["type"], ("net", n) if (n := open_net(v)) is not None else tuple(sorted(i.get("uuid", "") for i in v["items"]))].append(v)
     return got
 
 

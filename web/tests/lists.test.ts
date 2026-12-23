@@ -1,7 +1,7 @@
 // One entry per connector: its parts stay findings of their own.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mainList, membersOf, noteTypes, partsOf, rowKey, rowOf, titleOf } from "../src/lists.ts";
+import { drawnOf, mainList, membersOf, noteTypes, partsOf, rowKey, rowOf, titleOf } from "../src/lists.ts";
 import type { Analysis, Finding } from "../src/types.ts";
 
 const entry = { id: "e1", connector: "J1", title: "J1: two things", parts: ["a", "b", "c"] };
@@ -26,6 +26,16 @@ test("a part set aside leaves the others, and the entry goes only with its last 
   assert.equal(partsOf(three({ a: "skipped" }), three().findings[1]).length, 3);
   assert.equal(ids(mainList(three({ a: "skipped", b: "skipped", c: "waived" }))), "x");
   assert.equal(rowKey(three(), three().findings[0]), rowKey(three({ a: "skipped" }), three().findings[1]));
+});
+
+test("a part you unticked is not drawn, and is again once ticked", () => {
+  const all = three(), one = three({ b: "skipped" });
+  assert.equal(ids(drawnOf(all, all.findings[0])), "a,b,c");
+  assert.equal(ids(drawnOf(one, one.findings[0])), "a,c");
+  const none = three({ a: "skipped", b: "skipped", c: "skipped" });
+  assert.equal(ids(drawnOf(none, none.findings[0])), "");
+  const alone = board(f("x", { decision: "skipped" }));
+  assert.equal(ids(drawnOf(alone, alone.findings[0])), "x"); // no entry: opened to be looked at
 });
 
 test("a single part left is a plain finding again", () => {

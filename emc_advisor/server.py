@@ -1052,13 +1052,14 @@ class PartsReq(BaseModel):
 def parts_options():
     """Via sizes and capacitors to build fixes from, and what you picked."""
     from .board import load_board
-    from .parts import cap_options, via_options
+    from .parts import cap_options, usable, via_options
 
     path, _ = _require()
     with state.geo:
         board = load_board(path)
         rules_default = design_rules(board, use_pick=False)
-    return {"vias": via_options(board, rules_default), "caps": cap_options(board), "chosen": load_setup(path).parts}
+    caps, why = usable(board, cap_options(board))
+    return {"vias": via_options(board, rules_default), "caps": caps, "caps_note": why, "chosen": load_setup(path).parts}
 
 
 @app.post("/api/parts")

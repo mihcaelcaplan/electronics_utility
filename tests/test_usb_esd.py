@@ -233,6 +233,9 @@ def test_the_other_side_counts_only_where_the_lines_run(tmp_path, monkeypatch):
     p = only(board(tmp_path))
     assert p["status"] == "no_room" and "no good place" in p["text"]  # the lines are on the front only: a detour to the back gains nothing
     p = only(board(tmp_path, tracks=on_the_back()))
+    assert p["status"] == "taken" and p["square"] is None  # there it would push the pair's return via beyond 1.5 mm
+    monkeypatch.setattr("emc_advisor.analysis.clear_places", lambda plans, *a: plans)  # the choice by itself
+    p = only(board(tmp_path, tracks=on_the_back()))
     assert p["square"]["layer"] == "B.Cu" and p["other_side"] and not p["reroute"]
     assert "other side of the board" in words(p) and "already run on B.Cu" in words(p)
 

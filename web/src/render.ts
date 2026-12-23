@@ -1,36 +1,17 @@
 import type { LayerPieces } from "./api";
+import { Copper, layerColor, pieceShapes, ringPath, type Cam, type PieceShape } from "./copper";
 import type { BoardGeom, Finding, Shape } from "./types";
 
-const LAYER_COLORS: Record<string, string> = {
-  "F.Cu": "#e0675c",
-  "B.Cu": "#5b8fe6",
-  "In1.Cu": "#d4b04e",
-  "In2.Cu": "#4fbf8a",
-  "In3.Cu": "#b67ee0",
-  "In4.Cu": "#e0955a",
-};
+export { layerColor };
+
 const STYLE = {
   problem: "#ff4d4d",
   context: "#ffcf5a",
   fix: "#46e08a",
   measure: "#e8eaed",
 };
-/** Plane pieces. Chosen by search: at least 0.09 apart in OKLab in normal, protan, deutan and tritan
- *  vision, and clear of the red, amber and green that mean problem, warning and fix. */
-export const PIECE_COLORS = ["#5ba4ba", "#a64ba0", "#4057da", "#a2a8fc", "#7f1094", "#8d77e5", "#d6d4f1"];
-const OTHER_COPPER = "#4d5560";
 const BG = "#0b0e12";
 const SUBSTRATE = "#12171e";
-
-function rgb(hex: string): [number, number, number] {
-  const n = parseInt(hex.slice(1), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
-/** a over b, opaque: pours as a dark tint of their layer colour, so overlaps never turn to mud. */
-function mix(a: string, b: string, t: number): string {
-  const x = rgb(a), y = rgb(b);
-  return `rgb(${x.map((v, i) => Math.round(v * t + y[i] * (1 - t))).join(",")})`;
-}
 
 export interface Label {
   x: number; // board mm
@@ -67,23 +48,6 @@ export interface MarkCandidate {
 
 const SNAP_PX = 28;
 
-export function layerColor(layer: string): string {
-  return LAYER_COLORS[layer] ?? "#9aa3ad";
-}
-
-interface LayerPaths {
-  zones: Path2D;
-  pads: Path2D;
-  tracks: Map<number, Path2D>; // width -> path
-}
-
-function ringPath(p: Path2D, ring: number[]) {
-  if (ring.length < 4) return;
-  p.moveTo(ring[0], ring[1]);
-  for (let i = 2; i < ring.length; i += 2) p.lineTo(ring[i], ring[i + 1]);
-  p.closePath();
-}
-
 function pairsPath(p: Path2D, ring: number[][]) {
   if (!ring.length) return;
   p.moveTo(ring[0][0], ring[0][1]);
@@ -94,7 +58,7 @@ function pairsPath(p: Path2D, ring: number[][]) {
 export class BoardView {
   private ctx: CanvasRenderingContext2D;
   private geom: BoardGeom | null = null;
-  private paths = new Map<string, LayerPaths>();
+  private copper = new Copper(() => this.next());
   private vias = new Path2D();
   private holes = new Path2D();
   private outline = new Path2D();
@@ -214,7 +178,6 @@ export class BoardView {
   dragPreview: { ok: boolean; after?: number[][][]; after_w?: number[]; width?: number; cuts?: number[][][]; plane_gaps?: number[][][];
     via_to?: [number, number] | null; via_size?: number; new_vias?: { at: [number, number]; size: number; drill: number }[] } | null = null;
   onMoveDrop: (grab: [number, number], drop: [number, number]) => void = () => {};
-  private layerCanvas = document.createElement("canvas");
   private labels: Label[] = [];
 
   toBoard(e: MouseEvent): [number, number] {
@@ -392,28 +355,15 @@ export class BoardView {
 
   /** What is joined on the active layer; null: layers in their own colours. */
   pieces: LayerPieces | null = null;
-  private pieceShapes: { fill: Path2D; edge: Path2D; tracks: Map<number, Path2D> }[] = [];
+  private pieceShapes: PieceShape[] = [];
   private hoverPiece = -1;
 
   setPieces(p: LayerPieces | null) {
     const lg = this.active ? this.geom?.layers[this.active] : null;
     this.pieces = lg ? p : null;
     this.hoverPiece = -1;
-    this.pieceShapes = !lg || !p ? [] : p.pieces.map((q) => {
-      const s = { fill: new Path2D(), edge: new Path2D(), tracks: new Map<number, Path2D>() };
-      for (const i of q.fills) {
-        lg.zones[i].poly.forEach((ring) => ringPath(s.fill, ring));
-        ringPath(s.edge, lg.zones[i].poly[0]);
-      }
-      for (const i of q.tracks) {
-        const t = lg.tracks[i];
-        let path = s.tracks.get(t.w);
-        if (!path) s.tracks.set(t.w, (path = new Path2D()));
-        path.moveTo(t.p[0], t.p[1]);
-        for (let k = 2; k < t.p.length; k += 2) path.lineTo(t.p[k], t.p[k + 1]);
-      }
-      return s;
-    });
+    this.pieceShapes = lg && p ? pieceShapes(lg, p) : [];
+    if (lg) this.copper.setPieces(this.active!, p);
     this.draw();
   }
 
@@ -430,26 +380,6 @@ export class BoardView {
   setPieceHover(i: number) {
     this.hoverPiece = i;
     this.draw();
-  }
-
-  /** The active layer with its pieces in colour and everything else on it grey. */
-  private paintPieces(c: CanvasRenderingContext2D, lp: LayerPaths, px: number) {
-    c.lineCap = "round";
-    c.lineJoin = "round";
-    const tracks = (m: Map<number, Path2D>) => m.forEach((path, w) => ((c.lineWidth = Math.max(w, px)), c.stroke(path)));
-    c.fillStyle = c.strokeStyle = OTHER_COPPER;
-    c.globalAlpha = 0.45;
-    if (this.showZones) c.fill(lp.zones, "evenodd");
-    c.globalAlpha = 1;
-    tracks(lp.tracks);
-    if (this.showZones)
-      this.pieceShapes.forEach((s, i) => {
-        c.fillStyle = c.strokeStyle = PIECE_COLORS[this.pieces!.pieces[i].colour];
-        c.fill(s.fill, "evenodd");
-        tracks(s.tracks);
-      });
-    c.fillStyle = mix("#ffffff", OTHER_COPPER, 0.15);
-    c.fill(lp.pads, "nonzero");
   }
 
   /** Over the copper: dashed outlines of the pieces with one tie or none, and the ties of the piece under the pointer. */
@@ -485,23 +415,14 @@ export class BoardView {
 
   setBoard(geom: BoardGeom, keepView = false) {
     this.geom = geom;
+    this.copper.setBoard(geom, !keepView);
+    if (!keepView) this.baseKey = "";
     this.setPieces(null); // they point into the lists of the board they were worked out for
     this.rev = geom.sha1;
     this.trackLayer.clear();
-    this.paths.clear();
     for (const layer of geom.copper_layers) {
       const lg = geom.layers[layer];
-      const lp: LayerPaths = { zones: new Path2D(), pads: new Path2D(), tracks: new Map() };
-      for (const z of lg.zones) for (const ring of z.poly) ringPath(lp.zones, ring);
-      for (const p of lg.pads) for (const ring of p.poly) ringPath(lp.pads, ring);
-      for (const t of lg.tracks) {
-        let path = lp.tracks.get(t.w);
-        if (!path) lp.tracks.set(t.w, (path = new Path2D()));
-        path.moveTo(t.p[0], t.p[1]);
-        for (let i = 2; i < t.p.length; i += 2) path.lineTo(t.p[i], t.p[i + 1]);
-        this.trackLayer.set(t.u, layer);
-      }
-      this.paths.set(layer, lp);
+      for (const t of lg.tracks) this.trackLayer.set(t.u, layer);
       if (!keepView) this.visible.add(layer);
     }
     this.vias = new Path2D();
@@ -698,42 +619,17 @@ export class BoardView {
     this.quickDraw();
   }
 
-  // While zooming or panning, stretch the last full frame (one bitmap copy) and repaint sharp
-  // once the gesture pauses: a full paint redraws every pour polygon.
-  private shot: HTMLCanvasElement | null = null;
-  private shotAt = { scale: 1, ox: 0, oy: 0 };
+  // While zooming or panning, the copper as last drawn is stretched and the marks are drawn anew on it;
+  // once the gesture pauses the copper is drawn sharp, beside the page.
   private settle = 0;
+  private moving = false;
+  private early = false;
 
   private quickDraw() {
     clearTimeout(this.settle);
-    this.settle = window.setTimeout(() => this.draw(), 120);
-    if (!this.shot || this.frame) {
-      if (!this.shot) this.draw();
-      return;
-    }
-    this.frame = requestAnimationFrame(() => {
-      if (this.full) return this.fullFrame(); // asked for since
-      this.frame = 0;
-      const ctx = this.ctx;
-      const dpr = window.devicePixelRatio || 1;
-      const r = this.scale / this.shotAt.scale;
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.fillStyle = "#0e1116";
-      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-      ctx.setTransform(r, 0, 0, r, (this.ox - this.shotAt.ox * r) * dpr, (this.oy - this.shotAt.oy * r) * dpr);
-      ctx.drawImage(this.shot!, 0, 0);
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-    });
-  }
-
-  private keepShot() {
-    if (!this.shot) this.shot = document.createElement("canvas");
-    if (this.shot.width !== this.canvas.width || this.shot.height !== this.canvas.height) {
-      this.shot.width = this.canvas.width;
-      this.shot.height = this.canvas.height;
-    }
-    this.shot.getContext("2d")!.drawImage(this.canvas, 0, 0);
-    this.shotAt = { scale: this.scale, ox: this.ox, oy: this.oy };
+    this.settle = window.setTimeout(() => this.draw(), 80);
+    this.moving = true;
+    this.next();
   }
 
   private resize() {
@@ -754,21 +650,25 @@ export class BoardView {
     this.draw();
   }
 
-  private full = false; // a sharp frame is wanted: one that is only stretched must not take its place
   private onPaint: (() => void)[] = [];
 
   draw() {
-    this.full = true;
-    if (this.frame) return;
-    this.frame = requestAnimationFrame(() => this.fullFrame());
+    clearTimeout(this.settle);
+    this.moving = false;
+    this.next();
+    if (this.early) return;
+    this.early = true;
+    // the copper is asked for as soon as the click is dealt with, not only with the next frame
+    queueMicrotask(() => ((this.early = false), this.geom && !this.moving && this.ask()));
+  }
+
+  private next() {
+    this.frame ||= requestAnimationFrame(() => this.fullFrame());
   }
 
   private fullFrame() {
     this.frame = 0;
-    this.full = false;
-    this.paint();
-    this.keepShot();
-    for (const f of this.onPaint.splice(0)) f();
+    if (this.paint()) for (const f of this.onPaint.splice(0)) f();
   }
 
   /** Draw it sharp; true once that is on screen, false if the browser gave no frame in time. */
@@ -780,81 +680,49 @@ export class BoardView {
     });
   }
 
-  private paint() {
-    const ctx = this.ctx;
-    const dpr = window.devicePixelRatio || 1;
+  // The copper put together: layers, vias and board edge, as dim as they are now. Marks go on top of a copy.
+  private base = document.createElement("canvas");
+  private baseKey = "";
+  private baseCam: Cam | null = null;
+
+  private compose(order: string[]) {
+    const sheets = this.copper.sheets;
+    // a finding or the loop screen dims the copper; where pieces are shown is as their layer was drawn
+    const dimmed = !!this.finding || !!this.overlay, pieces = sheets?.pieces ?? null;
+    if (!sheets || sheets.rev !== this.copper.rev) return; // the board was saved: the last picture stays until the new one is there
+    const key = [sheets.n, order.filter((l) => sheets.of.has(l)), this.active, dimmed].join("|");
+    if (key === this.baseKey) return;
+    this.baseKey = key;
+    const cam = (this.baseCam = sheets.cam), b = this.base;
+    if (b.width !== cam.w || b.height !== cam.h) (b.width = cam.w), (b.height = cam.h);
+    const ctx = b.getContext("2d")!;
+    const px = cam.px;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = BG;
-    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-    if (!this.geom) return;
-    this.labels = [];
-    const s = this.scale * dpr;
-    const toBoard = () => ctx.setTransform(s, 0, 0, s, this.ox * dpr, this.oy * dpr);
+    ctx.fillRect(0, 0, b.width, b.height);
+    const toBoard = () => ctx.setTransform(cam.s, 0, 0, cam.s, cam.x, cam.y);
     toBoard();
-    const px = 1 / this.scale; // one CSS pixel in mm
-
     ctx.fillStyle = SUBSTRATE;
     ctx.fill(this.outline, "evenodd");
-
-    const order = [...this.geom.copper_layers].reverse().filter((l) => this.visible.has(l));
-    if (this.active && order.includes(this.active)) {
-      order.splice(order.indexOf(this.active), 1);
-      order.push(this.active);
-    }
-    const dimmed = !!this.finding || !!this.overlay;
-    // Each layer is drawn opaque on its own canvas, then laid on the board in one go: its pours,
-    // traces and pads never blend with each other, only (lightly) with the layers under it.
-    const lc = this.layerCanvas;
-    if (lc.width !== this.canvas.width || lc.height !== this.canvas.height) {
-      lc.width = this.canvas.width;
-      lc.height = this.canvas.height;
-    }
-    const l2 = lc.getContext("2d")!;
     for (const layer of order) {
-      const lp = this.paths.get(layer)!;
-      const col = layerColor(layer);
-      l2.setTransform(1, 0, 0, 1, 0, 0);
-      l2.clearRect(0, 0, lc.width, lc.height);
-      l2.setTransform(s, 0, 0, s, this.ox * dpr, this.oy * dpr);
-      const inPieces = !!this.pieces && layer === this.active;
-      if (inPieces) this.paintPieces(l2, lp, px);
-      else if (this.showZones) {
-        // pours as a light veil of their colour: the layers under them still show through
-        l2.globalAlpha = 0.2;
-        l2.fillStyle = col;
-        l2.fill(lp.zones, "evenodd");
-        l2.globalAlpha = 0.5;
-        l2.strokeStyle = col;
-        l2.lineWidth = px;
-        l2.stroke(lp.zones);
-        l2.globalAlpha = 1;
-      }
-      if (!inPieces) {
-        l2.strokeStyle = col;
-        l2.lineCap = "round";
-        l2.lineJoin = "round";
-        for (const [w, path] of lp.tracks) {
-          l2.lineWidth = Math.max(w, px);
-          l2.stroke(path);
-        }
-        l2.fillStyle = mix("#ffffff", col, 0.22);
-        l2.fill(lp.pads, "nonzero");
-      }
+      const sheet = sheets.of.get(layer);
+      if (!sheet) continue;
+      const inPieces = layer === pieces;
       const focus = !this.active || this.active === layer;
       const top = layer === order[order.length - 1];
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = (this.active ? (focus ? 1 : 0.16) : top ? 0.95 : 0.55) * (dimmed ? 0.55 : 1);
-      if (this.pieces) {
+      if (pieces) {
         // the pieces keep their colours, even behind a finding; the other layers are a grey hint
         ctx.globalAlpha = inPieces ? 0.9 : 0.1;
         if (!inPieces) ctx.filter = "grayscale(1)";
       } else if (dimmed) ctx.filter = "saturate(0.35) brightness(0.8)";
-      ctx.drawImage(lc, 0, 0);
+      ctx.drawImage(sheet.bmp, 0, 0);
       ctx.restore();
     }
     toBoard();
-    ctx.globalAlpha = dimmed || this.pieces ? 0.45 : 0.95;
+    ctx.globalAlpha = dimmed || pieces ? 0.45 : 0.95;
     ctx.fillStyle = "#c3c9d1";
     ctx.fill(this.vias, "nonzero");
     ctx.globalAlpha = 1;
@@ -863,6 +731,49 @@ export class BoardView {
     ctx.strokeStyle = "#cbbf86";
     ctx.lineWidth = Math.max(0.12, 1.2 * px);
     ctx.stroke(this.outline);
+  }
+
+  /** The layers to show, bottom to top with the focused one last, and where. */
+  private wanted(): { order: string[]; cam: Cam } {
+    const order = [...this.geom!.copper_layers].reverse().filter((l) => this.visible.has(l));
+    if (this.active && order.includes(this.active)) {
+      order.splice(order.indexOf(this.active), 1);
+      order.push(this.active);
+    }
+    const dpr = window.devicePixelRatio || 1;
+    return { order, cam: { s: this.scale * dpr, x: this.ox * dpr, y: this.oy * dpr, w: this.canvas.width, h: this.canvas.height, px: 1 / this.scale } };
+  }
+
+  private ask(): boolean {
+    const { order, cam } = this.wanted();
+    return this.copper.ask(order, cam, this.showZones, this.pieces && this.active ? this.active : null);
+  }
+
+  /** False while the copper under the marks is not sharp yet: it is on its way then, and this is called again. */
+  private paint(): boolean {
+    const ctx = this.ctx;
+    const dpr = window.devicePixelRatio || 1;
+    const W = this.canvas.width, H = this.canvas.height;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = BG;
+    ctx.fillRect(0, 0, W, H);
+    if (!this.geom) return true;
+    this.labels = [];
+    const s = this.scale * dpr;
+    const toBoard = () => ctx.setTransform(s, 0, 0, s, this.ox * dpr, this.oy * dpr);
+    const px = 1 / this.scale; // one CSS pixel in mm
+
+    const { order, cam } = this.wanted();
+    const sharp = !this.moving && this.ask();
+    this.compose(order);
+    const from = this.baseCam;
+    if (from) {
+      const r = s / from.s;
+      ctx.setTransform(r, 0, 0, r, cam.x - from.x * r, cam.y - from.y * r);
+      ctx.drawImage(this.base, 0, 0);
+    }
+    toBoard();
+    ctx.globalAlpha = 1;
 
     if (this.pieces) this.paintPieceMarks(px);
     if (this.finding) this.paintFinding(this.finding, px);
@@ -884,6 +795,7 @@ export class BoardView {
     }
     this.paintLabels();
     if (this.markers.length && (this.marking || this.showMarkers)) this.paintMarkers(px);
+    return sharp;
   }
 
   /** Text last, above all copper and previews: a badge offset from its point, with a leader. */

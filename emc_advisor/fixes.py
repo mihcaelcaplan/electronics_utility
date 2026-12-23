@@ -37,9 +37,11 @@ from shapely.geometry import Point
 from shapely.ops import unary_union
 
 from . import barrier
-from .board import Board, via_layers
+from .board import Board, parse_ohms, via_layers
 from .findings import Context, Finding
+from .roles import is_ic, part_kind
 from .stackup import reference_layers
+from .way_width import Ways, _width, at_least, corridors, links, needed, polygons, resistances
 
 RETURN_VIA_MM = 1.5  # same limit as check 3 (Altium, kistitch)
 REACH_MAX_MM = 2.5  # beyond 1.5 mm a via still helps, but the fix says it falls short
@@ -686,6 +688,30 @@ class Placer:
             return False
         return True
 
+    def tracks_ok(self, a, ends: list, width: float, layer: str, net: str) -> np.ndarray:
+        """``track_ok`` from a to each of ``ends``, with one query for all of them."""
+        if not ends:
+            return np.zeros(0, dtype=bool)
+        lines = shapely.linestrings([[a, b] for b in ends])
+        ok = np.ones(len(ends), dtype=bool)
+        x0, y0, x1, y1 = shapely.total_bounds(lines)
+        m = width / 2 + self.most(layer, net) + 0.1
+        near = shapely.box(x0 - m, y0 - m, x1 + m, y1 + m)
+        idx = self.trees[layer].query(near)
+        idx = idx[self.nets[layer][idx] != net]
+        if len(idx):  # of a large pour only what lies here is measured
+            here = np.array([g if shapely.get_num_coordinates(g) < 60 else g.intersection(near) for g in self.geoms[layer][idx]], dtype=object)
+            ok &= ~(shapely.distance(lines[:, None], here[None, :]) < width / 2 + self.gaps(layer, idx, net) - 1e-4).any(axis=1)
+        for c, r in self.bare_holes:
+            ok &= shapely.distance(lines, Point(c)) >= width / 2 + r + self.rules.hole_clearance
+        if not self.no_tracks[layer].is_empty:
+            ok &= shapely.distance(lines, self.no_tracks[layer]) >= width / 2
+        ok &= ~(shapely.distance(lines, barrier.keep_out(self.ctx, net)) < width / 2)  # nan where there is none
+        if self.outline is not None:
+            wide = shapely.buffer(lines, width / 2 + self.rules.clearance - 1e-4, quad_segs=4)
+            ok &= shapely.distance(wide, self.outline.boundary) >= self.rules.edge - self.rules.clearance
+        return ok
+
     def on_the_way(self, a, b, layer: str, net: str) -> list[dict]:
         """What keeps a narrow track of ``net`` from running from a to b, as ``blockers`` says it. Pads count as well as pours."""
         line = shapely.LineString([a, b])
@@ -1202,7 +1228,8 @@ def _io_tries(placer: Placer, pad, size: float) -> list[tuple[float, float]]:
     near = (d > 0) & (d <= IO_GND_VIA_MM)
     ats = [(float(x), float(y)) for x, y in zip(xs[near], ys[near])]
     pours = _poured(placer, pad, layer)
-    return [a for a in ats if any(shapely.contains_xy(g, *a) for g in pours) or _io_track(placer, pad, a, layer)] or ats
+    fits = placer.tracks_ok(pad.center, ats, _io_track_width(placer, pad), layer, pad.net)
+    return [a for a, fit in zip(ats, fits) if fit or any(shapely.contains_xy(g, *a) for g in pours)] or ats
 
 
 def _too_close_to_own(ctx: Context, placer: Placer, pad, size: float, drill: float, cutter: PourCuts) -> str:
@@ -1268,10 +1295,14 @@ CUT_GAIN_MM = 1.0  # own choice: another net's pour is only cut for a via that s
 SHARE_MM = 0.3  # own choice: how much farther from its pad a via may stand for each other pad it serves too
 
 
+def _io_track_width(placer: Placer, pad) -> float:
+    x0, y0, x1, y1 = pad.poly.bounds
+    return max(round(min(0.4, (min(x1 - x0, y1 - y0))), 3), placer.rules.track_width)
+
+
 def _io_track(placer: Placer, pad, at, layer: str) -> NewTrack | None:
     """The short track from a ground pad to a via, where no pour joins them; None if it does not fit."""
-    x0, y0, x1, y1 = pad.poly.bounds
-    w = max(round(min(0.4, (min(x1 - x0, y1 - y0))), 3), placer.rules.track_width)
+    w = _io_track_width(placer, pad)
     if not placer.track_ok(pad.center, at, w, layer, pad.net):
         return None
     return NewTrack((round(pad.center[0], 3), round(pad.center[1], 3)), at, w, layer, pad.net)
@@ -1300,11 +1331,11 @@ def _shared_via(placer: Placer, pad, layer: str, others: list[str], vias: list[N
 
 
 def _io_via(placer: Placer, pad, layer: str, others: list[str], taken: list[NewVia], rejected: set[str], cutter: PourCuts | None,
-            no: dict, way: float = math.inf) -> tuple[NewVia, NewTrack | None] | None:
+            no: dict, way_now=None) -> tuple[NewVia, NewTrack | None] | None:
     """The nearest legal ground via for this pad, and the track to it if no pour joins them. With a ``cutter`` other nets' pours give way,
-    but only for a clear gain over ``way``, the way this pad has to a via now.
+    but only for a clear gain over ``way_now()``, the way this pad has to a via now.
     ``no`` keeps the first legal spot that was not taken for want of "copper" to lead to, or of a "track" to it."""
-    net, rules = pad.net, placer.rules
+    net, rules, way = pad.net, placer.rules, None
     x0, y0, x1, y1 = pad.poly.bounds
     for size, drill in [(rules.via_size, rules.via_drill)] + [tuple(a) for a in rules.alternates]:
         R = size / 2
@@ -1319,8 +1350,10 @@ def _io_via(placer: Placer, pad, layer: str, others: list[str], taken: list[NewV
         xs, ys = xs[ok], ys[ok]
         dpad = shapely.distance(pad.poly, shapely.points(np.c_[xs, ys])) - R
         near = dpad <= IO_GND_VIA_MM
-        if cutter is not None and near.any() and not (near := near & (dpad <= way - CUT_GAIN_MM + 1e-6)).any():
-            no["gain"] = way
+        if cutter is not None and near.any():
+            way = way_now() if way is None else way
+            if not (near := near & (dpad <= way - CUT_GAIN_MM + 1e-6)).any():
+                no["gain"] = way
         if not near.any():
             continue
         xs, ys, dpad = xs[near], ys[near], dpad[near]
@@ -1425,7 +1458,7 @@ def _plan_io_ground(ctx: Context, f: Finding, placer: Placer, rejected: set[str]
             placed.append(best[0])
         else:
             for give in (None, cutter) if cutter else (None,):  # other nets' pours give way only if they must
-                best = _io_via(placer, pad, layer, others, placed + taken, rejected, give, no, _way_now(ctx, pad, t["d"]) if give else math.inf)
+                best = _io_via(placer, pad, layer, others, placed + taken, rejected, give, no, (lambda: _way_now(ctx, pad, t["d"])) if give else None)
                 if best:
                     break
             if best is None:
@@ -1673,24 +1706,6 @@ def _inscribed_width(poly) -> float:
         return 0.0
 
 
-def _mst(points: list[tuple[float, float]]) -> list[tuple[int, int]]:
-    n = len(points)
-    if n < 2:
-        return []
-    inside, edges = {0}, []
-    best = {j: (math.dist(points[0], points[j]), 0) for j in range(1, n)}
-    while best:
-        j = min(best, key=lambda k: best[k][0])
-        edges.append((best[j][1], j))
-        inside.add(j)
-        del best[j]
-        for k in best:
-            dk = math.dist(points[j], points[k])
-            if dk < best[k][0]:
-                best[k] = (dk, j)
-    return edges
-
-
 def _zone_terminals(ctx: Context, net: str, layer: str, fill):
     """What the fill connects on its layer: pads, vias and track ends of the same net."""
     out = []
@@ -1711,87 +1726,159 @@ def _zone_terminals(ctx: Context, net: str, layer: str, fill):
     return [g for g in out if not g.is_empty and g.area > 1e-4]
 
 
-def _trim(fill, terms, width: float):
-    """Fill cut down to corridors of ``width`` joining the terminals, or None if that fails."""
-    reps = [g.representative_point().coords[0] for g in terms]
-    parts = [g for g in terms] + [g.buffer(0.25, quad_segs=4) for g in terms]
-    parts += [shapely.LineString([reps[a], reps[b]]).buffer(width / 2, quad_segs=6) for a, b in _mst(reps)]
-    new = unary_union(parts).intersection(fill)
-    new = shapely.make_valid(new)
-    if new.geom_type == "MultiPolygon" or new.geom_type == "GeometryCollection":
-        polys = [g for g in getattr(new, "geoms", []) if g.geom_type == "Polygon" and g.area > 1e-3]
-        if len(polys) != 1:
-            return None  # a corridor leaves the fill: this width cannot keep everything joined
-        new = polys[0]
-    if new.geom_type != "Polygon":
+MORE_RESISTANCE = 1.10  # own choice: a trim may raise the resistance between two parts that carry the current by this factor: a long strip heats, even where a short spot was as narrow before
+THERMAL_RING_MM = 1.5  # own choice: round a pad on thermal spokes this much stays, so that every spoke is still fed
+
+
+def _small_part(ctx: Context, fp, net: str) -> bool:
+    """Does this part surely take only a small share of a switch node's current: a snubber or bootstrap part, a test point, a
+    controller that only senses the node its transistors switch?"""
+    from .loops import parse_farads
+
+    kind = part_kind(fp)
+    if kind == "R":
+        return (parse_ohms(fp.value) or 0.0) >= 1.0
+    if kind == "C":
+        return 0.0 < (parse_farads(fp.value) or 0.0) <= 1.01e-6
+    if fp.prefix == "TP":
+        return True
+    return is_ic(fp) and any(part_kind(q) == "Q" for p in ctx.pads_by_net.get(net, []) if (q := ctx.board.footprint(p.footprint)) is not None)
+
+
+def _trim_ends(ctx: Context, net: str, layer: str, pour) -> tuple[list, list, list[float], list, list]:
+    """What a pour joins on its layer: (their copper, the group each belongs to, the most width each one needs, the copper round them that stays,
+    the rings of their thermal reliefs)."""
+    ends, group, cap, stay, ring = [], [], [], [], []
+
+    def add(g, who, most):
+        ends.append(g)
+        group.append(who)
+        cap.append(most)
+
+    for p in ctx.pads_by_net.get(net, []):
+        if layer in p.layers and p.poly.intersects(pour):
+            fp = ctx.board.footprint(p.footprint)
+            box = p.poly.minimum_rotated_rectangle
+            c = shapely.get_coordinates(box)
+            add(p.poly, p.footprint, min(math.dist(c[0], c[1]), math.dist(c[1], c[2])) if fp is not None and _small_part(ctx, fp, net) else math.inf)
+            rim = p.poly.buffer(0.05).exterior
+            spokes = rim.intersection(pour).length <= 0.9 * rim.length
+            stay.append(p.poly.buffer(THERMAL_RING_MM if spokes else 0.25, quad_segs=8))
+            if spokes and (gap := next((r for r in (0.3, 0.6, 0.9, 1.2) if (e := p.poly.buffer(r).exterior).intersection(pour).length > 0.9 * e.length), None)):
+                ring.append(p.poly.buffer(gap, quad_segs=8))
+    vias = [Point(v.at).buffer(v.size / 2, quad_segs=8) for v in ctx.vias_by_net.get(net, []) if layer in via_layers(ctx.board, v)]
+    vias = [v for v in vias if v.intersects(pour)]
+    if vias:
+        near = polygons(unary_union([v.buffer(1.0, quad_segs=4) for v in vias]))  # vias this close together are one way to another layer
+        for v in vias:
+            add(v, f"vias {next(k for k, q in enumerate(near) if q.intersects(v))}", math.inf)
+            stay.append(v.buffer(0.25, quad_segs=8))
+    for t in ctx.tracks_by_net.get(net, []):
+        for end in (t.pts[0], t.pts[-1]) if t.layer == layer else ():
+            dot = Point(end).buffer(t.width / 2, quad_segs=8)
+            if pour.contains(Point(end)) and not any(dot.intersects(e) for e in ends):
+                add(dot, f"trace {t.uuid}", t.width)
+                stay.append(dot.buffer(0.25, quad_segs=8))
+    return ends, group, cap, stay, ring
+
+
+def _trim_layer(ctx: Context, net: str, layer: str, zones: list, half: bool, known: dict | None = None) -> tuple[list, float] | None:
+    """([(zone, its copper today, the copper that stays)], the promised width), or None. Every way between the net's pads, vias and
+    traces on the layer stays as wide as it is today (``way_width.needed``), over all zones of the net together: neighbours carry on each other's current."""
+    known = {} if known is None else known  # what both widths of a trim start from
+    if layer not in known:
+        pour = unary_union([q for z in ctx.board.zones if z.net == net and not z.keepout for q in z.fills.get(layer, []) if q is not None])
+        ends, group, cap, stay, ring = _trim_ends(ctx, net, layer, pour)
+        fixed = [t.line.buffer(t.width / 2) for t in ctx.tracks_by_net.get(net, []) if t.layer == layer] + ends
+        # the short spokes of a thermal relief say nothing about the width of the pour behind them: the way counts from its ring on
+        ways = Ways(unary_union([pour, *fixed, *ring]), ends)
+        known[layer] = (pour, ends, group, cap, stay, ring, fixed, ways, *(needed(ways, group, cap) if len(ends) > 1 else (None, None, None)))
+    pour, ends, group, cap, stay, ring, fixed, ways, need, _, same = known[layer]
+    if len(ends) < 2:
         return None
-    for g in terms:  # every pad and via keeps all the copper that covered it
-        if g.difference(new).area > 1e-3:
-            return None
-    return new
+    if (need[~np.eye(len(ends), dtype=bool)] < 0).any() and not (need >= 0).any():
+        return None
+    main = np.array([math.isinf(c) for c in cap])
+    real = need[np.outer(main, main) & ~same & (need >= 0)]
+    if not real.size:
+        return None  # nothing here surely carries the current: no promise can be made
+    width = _width(int(real.min()))
+    least = (width + max(_inscribed_width(z.fills[layer][0]) for z in zones)) / 2 if half else 0.0
+    if half and least < width * 1.05:
+        return None
+    pairs, stay = links(ways, need), unary_union(stay)
+    worth = lambda fill, gone: gone >= max(1.0, 0.1 * fill.area)  # noqa: E731
+    sure = unary_union([at_least(ways, pairs, least), stay])
+    if not any(worth(f, f.difference(sure).area) for z in zones for f in z.fills[layer]):
+        return None  # most of the pour is needed: spare the long way
+    keep = unary_union([*corridors(ways, pairs, least), stay])
+    out, rest = [], [q for z in ctx.board.zones if z.net == net and not z.keepout and z not in zones for q in z.fills.get(layer, []) if q is not None]
+    for z in zones:
+        fill = z.fills[layer][0]
+        new = [q for q in polygons(shapely.make_valid(keep.intersection(fill))) if q.area > 1e-3]
+        if len(new) != 1 or not worth(fill, fill.area - new[0].area):
+            rest.append(fill)  # it stays as it is
+        else:
+            out.append((z, fill, new[0]))
+    left = unary_union([*rest, *[n for _, _, n in out], *fixed])
+    if not out or not Ways(unary_union([left, *ring]), ends).keeps(need):
+        return None
+    carry = sorted({x for x, m in zip(group, main) if m})
+    carry = [[e for e, x in zip(ends, group) if x == who] for who in carry]
+    whole = unary_union([pour, *fixed])
+    if (before := known.get(("resistance", layer))) is None:
+        before = known["resistance", layer] = resistances(whole, carry)
+    after = resistances(left, carry, like=whole)
+    if (after[np.isfinite(before)] > before[np.isfinite(before)] * MORE_RESISTANCE + 1e-6).any():
+        return None
+    return out, max(width, least)
 
 
 def plan_switch_trim(ctx: Context, f: Finding, placer: Placer, rejected: set[str], taken: list[NewVia]) -> FixPlan | None:
     from .checks import net_copper
 
     net = f.extra.get("net")
-    zones = [z for z in ctx.board.zones if z.net == net and not z.keepout and z.outline is not None]
-    cand = []
-    for z in zones:
-        for layer, polys in z.fills.items():
-            if len(polys) != 1 or len(z.layers) != 1:
+    layers: dict[str, list] = {}
+    for z in ctx.board.zones:
+        if z.net == net and not z.keepout and z.outline is not None and len(z.layers) == 1:
+            for layer, polys in z.fills.items():
+                if len(polys) == 1:
+                    layers.setdefault(layer, []).append(z)
+    variants, known = [], {}
+    for half in (False, True):
+        edits, trimmed, widths = [], {}, []
+        for layer, zones in layers.items():
+            done = _trim_layer(ctx, net, layer, zones, half, known)
+            if done is None:
                 continue
-            fill = polys[0]
-            terms = _zone_terminals(ctx, net, layer, fill)
-            if not terms:
-                continue
-            pads = [q.poly.intersection(fill) for q in ctx.pads_by_net.get(net, []) if layer in q.layers and q.poly.intersects(fill)]
-            pad_cover = sum(g.area for g in pads) / max(fill.area, 1e-6)
-            cand.append((z, layer, fill, terms, _inscribed_width(fill), pad_cover))
-    if not cand:
-        return None
-    # the narrowest copper the current already passes through (zones that are mostly a pad excluded)
-    path = [c[4] for c in cand if c[5] < 0.5 and c[4] > 0]
-    if not path:
-        return None
-    w_min = max(min(path), 0.5)
-    w_max = max(c[4] for c in cand)
-    widths = [w_min] + ([round((w_min + w_max) / 2, 2)] if w_max > w_min * 1.4 else [])
-    variants = []
-    for k, w in enumerate(widths):
-        edits, trimmed = [], {}
-        for z, layer, fill, terms, wz, _ in cand:
-            if wz <= w * 1.05:
-                continue  # already no wider than this
-            new = _trim(fill, terms, w)
-            if new is None or fill.area - new.area < max(1.0, 0.1 * fill.area):
-                continue
-            outline = new.buffer(0.15, quad_segs=4, join_style="mitre").intersection(z.outline)
-            outline = shapely.make_valid(outline)
-            if outline.geom_type != "Polygon":
-                outline = max(getattr(outline, "geoms", [new]), key=lambda g: g.area)
-            outline = outline.simplify(0.01, preserve_topology=True)
-            removed = fill.difference(new)
-            rings = [[(round(x, 3), round(y, 3)) for x, y in g.exterior.coords] for g in getattr(removed, "geoms", [removed]) if g.geom_type == "Polygon" and g.area > 0.01]
-            edits.append(ZoneEdit(z.uuid, layer, net, [(round(x, 6), round(y, 6)) for x, y in outline.exterior.coords],
-                                  rings, round(fill.area, 2), round(new.area, 2), round(w, 2),
-                                  keyhole(new)))
-            trimmed[z.uuid, layer] = new
+            widths.append(done[1])
+            for z, fill, new in done[0]:
+                outline = shapely.make_valid(new.buffer(0.15, quad_segs=4, join_style="mitre").intersection(z.outline))
+                outline = max(polygons(outline), key=lambda g: g.area, default=None)
+                outline = outline and outline.simplify(0.01, preserve_topology=True)
+                if outline is None or new.difference(outline.buffer(0.02)).area > 1e-3:
+                    continue
+                removed = fill.difference(new)
+                rings = [[(round(x, 3), round(y, 3)) for x, y in g.exterior.coords] for g in polygons(removed) if g.area > 0.01]
+                edits.append(ZoneEdit(z.uuid, layer, net, [(round(x, 6), round(y, 6)) for x, y in outline.exterior.coords],
+                                      rings, round(fill.area, 2), round(new.area, 2), round(done[1], 2), keyhole(new)))
+                trimmed[z.uuid, layer] = new
         if not edits or any(e.key in rejected for e in edits):
             continue
         # the check's own measure: a trace or pad under the trimmed copper still counts
         after = sum(g.area for g in net_copper(ctx, net, trimmed).values())
-        saved = f.metric_value - after
-        label = "Narrowest" if k == 0 else "Halfway"
-        note = (f"{w:.2f} mm wide: no narrower than the narrowest copper the current already flows through"
-                if k == 0 else f"{w:.2f} mm wide: halfway between that and the widest part today")
-        variants.append({"label": label, "width": round(w, 2), "note": note, "edits": edits,
-                         "after": round(after, 1), "saved": round(saved, 1)})
+        w = min(widths)
+        if variants and after < variants[0]["after"] * 1.02:
+            continue
+        variants.append({"label": "Halfway" if half else "Narrowest", "width": round(w, 2), "edits": edits, "after": round(after, 1), "saved": round(f.metric_value - after, 1),
+                         "note": f"about {w:.2f} mm wide where the pour has room; no way between its pads and vias gets narrower than it is today" if half else
+                                 f"no way between its pads and vias gets narrower than it is today: {w:.2f} mm or more between the parts that carry the current"})
     if not variants:
         return None
     n = len({e.zone_uuid for v in variants for e in v["edits"]})
-    summary = (f"Trim {n} {ctx.name(net)} zone(s) to corridors between its pads and vias. "
-               "Nothing is added, and every pad and via keeps its copper")
+    summary = (f"Trim {n} {ctx.name(net)} zone(s) to the ways between its pads and vias. "
+               "Nothing is added, every pad and via keeps its copper, no way gets narrower than its narrowest spot today, and the resistance between the parts "
+               f"that carry the current rises by at most {MORE_RESISTANCE - 1:.0%}")
     best = variants[0]
     return FixPlan(f.id, "switch_trim", summary, [], [], f.metric_name, f.metric_value, best["after"], f.metric_unit, variants=variants)
 
@@ -1890,10 +1977,26 @@ def _meets(plan, place: dict) -> bool:
         t.layer == place["square"]["layer"] and square.distance(shapely.LineString([t.start, t.end])) < t.width / 2 + PLACE_GAP_MM - 1e-3 for t in plan.tracks)
 
 
+def _worse(old, new) -> bool:
+    """Does ``new`` serve less than ``old``? A fast line's via that had its return via within the limit and now has it beyond
+    counts as lost."""
+    limit = RETURN_VIA_MM if old.kind == "return_vias" else math.inf
+
+    def served(plan) -> dict[str, bool]:
+        out: dict[str, bool] = {}
+        for v in plan.vias if plan else ():
+            for s in v.serves:
+                out[s] = out.get(s, False) or v.reach <= limit + 1e-6
+        return out
+
+    was, now = served(old), served(new)
+    return any(s not in now or good and not now[s] for s, good in was.items())
+
+
 def clear_places(plans: dict, places: dict, rejected, again, turn: dict[str, int] | None = None) -> dict:
     """The plans with no new copper on a place marked for a protection part. ``again(rejected)`` plans everything once more; it is asked
     only if something meets. Where only one of the two fits, the one whose finding comes first (``turn``: {finding id: its order}) keeps the
-    room: the fix gives up that via, or the mark is taken back."""
+    room: the fix gives up that via, or the mark is taken back. The return via of a fast line always comes before a mark."""
     found = {k: p for k, p in places.items() if p and p["status"] == "found"}
     hit = {k: [i for i, p in found.items() if _meets(plan, p)] for k, plan in plans.items()}
     hit = {k: ids for k, ids in hit.items() if ids}
@@ -1901,17 +2004,20 @@ def clear_places(plans: dict, places: dict, rejected, again, turn: dict[str, int
         return plans
     widest = max((v.size for k in hit for v in plans[k].vias), default=0.0)
     keys = {t.key for k in hit for t in plans[k].tracks}
-    served = lambda plan: {s for v in plan.vias for s in v.serves} if plan else set()  # noqa: E731
     after = lambda k: (turn or {}).get(k, 0)  # noqa: E731
-    # first with every place kept; then without those that a more important fix would lose a via for
-    for keep in (found, {i: p for i, p in found.items() if not any(i in ids and after(k) <= after(i) for k, ids in hit.items())}):
+    keep = dict(found)
+    while keep:  # first with every place kept; then without those that a more important fix would lose something for
         areas = [(_marked(p)[1].buffer(widest / 2 + PLACE_GAP_MM), f"the place marked for a protection part at {p['connector']} is there") for p in keep.values()]
-        new = again(type(rejected)(set(rejected) | keys, [*rejected.areas, *areas], rejected.last)) if keep else plans
-        less = [k for k in plans if not served(new.get(k)) >= served(plans[k])]
-        if all(k in hit and all(after(k) > after(i) for i in hit[k] if i in keep) and any(i in keep for i in hit[k]) for k in less) and not any(_meets(plan, p) for plan in new.values() for p in keep.values()):
+        new = again(type(rejected)(set(rejected) | keys, [*rejected.areas, *areas], rejected.last))
+        less = [k for k in plans if _worse(plans[k], new.get(k))]
+        gives = {i for k in less for i in hit.get(k, []) if i in keep and (plans[k].kind == "return_vias" or after(k) <= after(i))}
+        if not gives and all(any(i in keep for i in hit.get(k, [])) for k in less) and not any(_meets(plan, p) for plan in new.values() for p in keep.values()):
             break
-    else:
-        keep, new = {}, plans
+        if not gives:
+            keep = {}
+        keep = {i: p for i, p in keep.items() if i not in gives}
+    if not keep:
+        new = plans
     for i, p in found.items():
         if i not in keep and any(_meets(plan, p) for plan in new.values()):
             p.update(status="taken", square=None, ground_via=None,

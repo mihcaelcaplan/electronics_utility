@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from emc_advisor import caps_desk, drc, kicad_run, server
+from emc_advisor import caps_desk, drc, fab_export, kicad_run, server
 from emc_advisor import schematic as sc
 from emc_advisor import stitch_caps as caps
 from emc_advisor.project import load_setup, save_caps, save_setup
@@ -17,6 +17,7 @@ from emc_advisor.project import load_setup, save_caps, save_setup
 from .test_stitch_caps import ROOT, ROW, SUB, _sym, files, linked, lock, netlist, paste, project, running, same_ids, setup, u  # noqa: F401  (fixtures)
 
 pytestmark = pytest.mark.skipif(drc.kicad_cli() is None, reason="kicad-cli not installed")
+own_python = pytest.mark.skipif(drc.kicad_cli() is None or fab_export._kicad_python() is None, reason="needs KiCad's own Python")
 
 
 @pytest.fixture()
@@ -359,6 +360,7 @@ def test_another_spot_that_makes_something_worse_is_shown_first(client, project,
     assert v["last"]["ok"] and v["caps"][0]["at"] == other["at"]
 
 
+@own_python
 def test_unsaved_changes_can_be_told_before_the_click(client, project, monkeypatch):  # noqa: F811
     c = client.go(project())
     held = {"text": c.board.read_text()}

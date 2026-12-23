@@ -2,7 +2,8 @@
 // A view, not a finding: it says what is joined and how it is tied, never whether that is good.
 import { api, type LayerPieces, type PieceNet, type PiecesReply } from "./api";
 import { setHtml } from "./live";
-import { PIECE_COLORS, type BoardView } from "./render";
+import { PIECE_COLORS } from "./copper";
+import type { BoardView } from "./render";
 import type { Analysis } from "./types";
 
 export interface PiecesHost {

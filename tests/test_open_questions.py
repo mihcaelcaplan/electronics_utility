@@ -342,3 +342,15 @@ def run_fix(f, run):
     """The analysis may add a sentence after the check's own text (no legal spot, possible isolation)."""
     mine = next(x.fix for x in run.findings if x.id == f["id"])
     return mine if f["fix"].startswith(mine) else f["fix"]
+
+
+def test_nobody_is_asked_to_confirm_what_would_then_be_turned_down(tmp_path):
+    from emc_advisor.analysis import build_context
+
+    b = board_of(tmp_path, [("J1", "AudioJack3", [("T", "/A"), ("SN", "/JACK_DETECT"), ("S", "GND")], "Connector_Audio:Jack_3.5mm"),
+                            ("U1", "MCU", [("VDD", "+3V3"), ("GND", "GND"), ("IO4", "/JACK_DETECT"), ("IO5", "/X")]), ("U2", "MCU", [("VDD", "+3V3"), ("GND", "GND"), ("IO5", "/X")])])
+    ctx = build_context(b, Setup())[0]
+    r = ctx.roles["/JACK_DETECT"]
+    assert r.role == "analog" and "audio jack J1" in r.reason and not r.confirmed and ctx.roles["/X"].role == "fast_digital"
+    said = build_context(b, Setup(roles={"/JACK_DETECT": "analog"}))[0]
+    assert said.roles["/JACK_DETECT"].confirmed and not said.refused_roles

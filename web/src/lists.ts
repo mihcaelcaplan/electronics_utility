@@ -68,6 +68,9 @@ export function membersOf(a: Analysis, f: Finding): Finding[] {
   return parts.length ? parts.flatMap((p) => faultOf(a, p)) : faultOf(a, f);
 }
 
+/** What the board draws of a row: the parts of a connector's entry that you unticked are left out. */
+export const drawnOf = (a: Analysis, f: Finding) => (partsOf(a, f).length ? membersOf(a, f).filter(undecided) : membersOf(a, f));
+
 /** Every finding of the group, the one that stands for it first. */
 export function faultOf(a: Analysis, f: Finding): Finding[] {
   const ids = f.group?.members?.map((m) => m.id) ?? [f.id];

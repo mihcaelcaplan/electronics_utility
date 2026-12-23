@@ -14,12 +14,14 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import threading
 import time
 import unicodedata
 import zipfile
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 from pathlib import Path
 
 from fastapi import HTTPException
@@ -60,11 +62,30 @@ _AGAIN = "import sys, pcbnew\npcbnew.SaveBoard(sys.argv[2], pcbnew.LoadBoard(sys
 
 
 def _kicad_python() -> str | None:
+    """A Python that can load boards the way the installed KiCad does; None if there is none."""
     cli = drc.kicad_cli()
-    if not cli:
-        return None
-    p = Path(cli).resolve().parents[1] / "Frameworks/Python.framework/Versions/Current/bin/python3"
-    return str(p) if p.exists() else None
+    return _python_beside(cli, sys.platform) if cli else None
+
+
+@lru_cache(maxsize=4)
+def _python_beside(cli: str, platform: str) -> str | None:
+    """On macOS the one inside the app. Elsewhere KiCad uses the system's: the python3 next to kicad-cli or in the path, if it finds pcbnew of the same version."""
+    home = Path(cli).resolve().parent
+    if platform == "darwin":
+        p = home.parent / "Frameworks/Python.framework/Versions/Current/bin/python3"
+        return str(p) if p.exists() else None
+    ask = "import pcbnew; print(pcbnew.GetBuildVersion())"
+    for p in dict.fromkeys([*(str(d / "python3") for d in (Path(cli).parent, home)), "/usr/bin/python3", shutil.which("python3") or ""]):
+        if not p or not Path(p).exists():
+            continue
+        try:
+            r = subprocess.run([p, "-I", "-c", ask], capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        said, mine = re.search(r"\d+\.\d+\.\d+", r.stdout), re.search(r"\d+\.\d+\.\d+", drc.cli_version())
+        if r.returncode == 0 and said and mine and said[0] == mine[0]:
+            return p
+    return None
 
 
 def _written_again(data: bytes, project: bytes | None) -> bytes | None:

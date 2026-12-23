@@ -180,7 +180,7 @@ def test_links_to_other_nets_are_listed(tmp_path):
 
 
 def test_the_colours_of_the_web_view_are_as_many_as_here():
-    src = (Path(__file__).parent.parent / "web" / "src" / "render.ts").read_text()
+    src = (Path(__file__).parent.parent / "web" / "src" / "copper.ts").read_text()
     line = next(l for l in src.splitlines() if l.startswith("export const PIECE_COLORS"))
     assert line.count('"#') == N_COLOURS
 

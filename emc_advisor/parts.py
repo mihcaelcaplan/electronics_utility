@@ -15,6 +15,7 @@ from pathlib import Path
 
 from . import sexpr
 from .board import Board
+from .roles import part_kind
 
 _CAP_NAME = re.compile(r"^(C|CAP)([_\- ]|$)|capacitor", re.I)
 _LIB_ID = re.compile(r'\(lib_id "([^"]+)"\)')
@@ -124,7 +125,7 @@ def cap_options(board: Board) -> list[dict]:
                 "source": f"library {nick}",
             }
     # capacitors on the board whose symbol was not found above: value + footprint
-    by_part = Counter((fp.value, fp.lib_id) for fp in board.footprints if fp.prefix == "C" and len(fp.pads) == 2)
+    by_part = Counter((fp.value, fp.lib_id) for fp in board.footprints if part_kind(fp) == "C" and len(fp.pads) == 2)
     known = {(o["value"], o["footprint"]) for o in out.values()}
     for (value, fp_id), n in by_part.items():
         if (value, fp_id) in known or any(o["footprint"] == fp_id and o["value"] == value for o in out.values()):
@@ -139,6 +140,36 @@ def cap_options(board: Board) -> list[dict]:
         # a stitching cap wants 10–100 nF in a small package
         o["suits"] = bool(f and 4.7e-9 <= f <= 220e-9) and o["size"] in ("0201", "0402", "")
     return sorted(out.values(), key=lambda o: (not o["suits"], -o["used"], o["farads"] or 1, o["value"]))
+
+
+def usable(board: Board, options: list[dict]) -> tuple[list[dict], str]:
+    """(the capacitors that can be put into board and schematic, why some of the others are not offered). Without a schematic beside the board
+    they are only named in the advice, and all are offered."""
+    from .schematic import Schematic, SchematicRefused, find_part
+    from .stitch_caps import footprints_for
+
+    if not board.path.with_suffix(".kicad_sch").exists():
+        return options, ""
+    try:
+        sch, tree = Schematic(board.path), sexpr.parse(board.path.read_text())
+    except (SchematicRefused, OSError, ValueError):
+        return options, ""  # said when a place is asked for
+    out, why, seen = [], Counter(), {}
+    for o in options:
+        try:
+            fp = find_part(sch, o).fields["Footprint"]
+            if fp not in seen:
+                try:
+                    seen[fp] = footprints_for(board.path, tree, fp) and ""
+                except SchematicRefused as e:
+                    seen[fp] = str(e)
+            if seen[fp]:
+                raise SchematicRefused(seen[fp])
+            out.append(o)
+        except SchematicRefused as e:
+            why[str(e)] += 1
+    n = len(options) - len(out)
+    return out, f"{n} capacitor{'s' if n > 1 else ''} of this project {'are' if n > 1 else 'is'} not offered: {'; '.join(w for w, _ in why.most_common(2))}{', and more' if len(why) > 2 else ''}." if n else ""
 
 
 def cap_label(part: dict | None) -> str:

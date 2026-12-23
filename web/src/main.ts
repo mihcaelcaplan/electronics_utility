@@ -7,7 +7,7 @@ import { Changes } from "./changes";
 import { fabLine, Gerbers, openFab, Ordering, ruleNotes, ruleTags } from "./fab";
 import { apart, seenLine, waitLine, type Sync } from "./kline";
 import { BoardView, layerColor } from "./render";
-import { faultOf, inMain, mainList, memberName, membersOf, noteTypes, partsOf, rowKey, rowOf, titleOf, together, typeOf, undecided } from "./lists";
+import { drawnOf, faultOf, inMain, mainList, memberName, membersOf, noteTypes, partsOf, rowKey, rowOf, titleOf, together, typeOf, undecided } from "./lists";
 import { LoopScreen } from "./loops";
 import { Moves, planeHtml } from "./moves";
 import { counts as tabCounts, Nav, neighbour, tabForKey, TABS, type Tab } from "./nav";
@@ -312,11 +312,12 @@ function onBoard(): Finding | null {
     return { nets: [], shapes: caps, bbox: box } as unknown as Finding;
   }
   const f = analysis?.findings.find((x) => x.id === selected);
-  const g = f ? (member ? current() : together(membersOf(analysis!, f))) : null;
+  const parts = f ? drawnOf(analysis!, f) : [];
+  const g = !f ? null : member ? current() : parts.length ? together(parts) : { ...f, nets: [], shapes: [] }; // every part of the entry unticked
   const step = g && g.check === "hot_loop" ? (g.extra?.step as NextStep | undefined) : undefined;
   const there = loopScreen.ghost(step ?? null), to: Shape[] = [];
   if (there.length) to.push({ type: "line", layer: null, coords: [...there, there[0]], style: "fix", width: 0.1, text: "" }, { type: "label", layer: null, coords: there[0], style: "measure", width: 0, text: `${step!.move!.ref} here` });
-  const marks = g ? [...stitch.marks(openIds()), ...to] : [];
+  const marks = g ? [...stitch.marks(drawnIds()), ...to] : [];
   return g && marks.length ? { ...g, shapes: [...g.shapes, ...marks] } : g;
 }
 
@@ -735,6 +736,7 @@ async function openParts() {
         <label class="pd-opt"><input type="radio" name="cap" value="-1" ${cc ? "" : "checked"}><b>No part</b><span class="muted small">generic advice: 10–100 nF, 0402 or smaller</span></label>
         ${caps}
       </div>
+      ${o.caps_note ? `<div class="muted small">${esc(o.caps_note)}</div>` : ""}
     </div>
     <div class="pd-foot"><button class="btn" data-close>Cancel</button><button class="btn primary" data-save>Use these</button></div>`;
   const filter = dlg.querySelector<HTMLInputElement>(".pd-filter")!;
@@ -926,6 +928,12 @@ function openIds(): string[] {
   if (gone) return gone.group.map((f) => f.id);
   const row = analysis?.findings.find((f) => f.id === selected);
   return member ? [member] : row ? membersOf(analysis!, row).map((m) => m.id) : [];
+}
+
+/** Those of them that the board marks. */
+function drawnIds(): string[] {
+  const off = new Set(!member && !gone && analysis ? analysis.findings.filter((f) => f.entry && !undecided(f)).map((f) => f.id) : []);
+  return openIds().filter((id) => !off.has(id));
 }
 
 // ---- findings list ---------------------------------------------------------------------
@@ -1252,7 +1260,7 @@ function updateGhosts() {
     if (v) for (const e of v.edits) trims.push({ fill: e.fill, removed: e.removed, outline: e.outline, accepted });
   }
   if (!showBefore) {
-    const c = stitch.copper(openIds());
+    const c = stitch.copper(drawnIds());
     for (const v of c.vias) g.push({ at: v.at, size: v.size, drill: v.drill, accepted: false });
     for (const t of c.tracks) tracks.push({ ...t, accepted: false });
   }
@@ -1503,6 +1511,7 @@ async function rerouteInKiCad(o: { finding?: Finding; uuids?: string[]; ripUp: b
   // one stray key must not take copper off the board that is open in KiCad
   if (o.ripUp && o.byKey && !(await ask(`<b>Take up ${o.finding ? `the traces of “${esc(o.finding.title)}”` : "this trace segment"} in KiCad?</b><p class="muted">The segments are removed from the board open in KiCad, ready to route again. Undo in KiCad puts them back.</p>`, "Take up & reroute")))
     return;
+  toast("Asking KiCad…");
   try {
     const r = await api.kicadHandoff({ finding_id: o.finding?.id, uuids: o.uuids, rip_up: o.ripUp });
     handoff = {
@@ -1514,6 +1523,7 @@ async function rerouteInKiCad(o: { finding?: Finding; uuids?: string[]; ripUp: b
       unit: o.finding?.metric_unit,
       r,
     };
+    $("toast").hidden = true;
     renderHandoff();
   } catch (e) {
     toast((e as Error).message, "error");
@@ -1592,6 +1602,7 @@ function handoffResult() {
 
 async function showInKiCad(f: Finding) {
   if (kicadCannot()) return;
+  toast("Asking KiCad…");
   try {
     const r = await api.kicadSelect(f.item_uuids);
     toast(
@@ -2179,12 +2190,15 @@ async function pollOnce() {
 }
 
 /** Something was just changed on the server: look now instead of at the next turn. */
+let soon = false; // also if a turn is under way: its answer may be from before the change
 function pollSoon() {
+  soon = true;
   clearTimeout(pollTimer);
   pollTimer = window.setTimeout(poll, 50);
 }
 
 async function poll() {
+  soon = false;
   if (!reanalysing && !loading) {
     try {
       await pollOnce();
@@ -2193,7 +2207,7 @@ async function poll() {
     }
   }
   clearTimeout(pollTimer);
-  pollTimer = window.setTimeout(poll, writing() || stitch.lively || lastStatus.reranking === "running" ? 1000 : 2000);
+  pollTimer = window.setTimeout(poll, soon ? 50 : writing() || stitch.lively || lastStatus.reranking === "running" ? 1000 : 2000);
 }
 let pollTimer = 0;
 
@@ -2207,9 +2221,11 @@ conn.onSwitched = () => {
 async function kicadSwitch(beside = false) {
   const pop = $("kicadPop");
   if (!analysis) return;
+  toast("Asking KiCad…");
   try {
     const r = await api.kicadSwitch(beside);
     if (r.needs === "choice") {
+      $("toast").hidden = true;
       const [other, own] = r.open_path ? apart(r.open_path, analysis.board.path) : [r.open_board!, analysis.board.name];
       pop.innerHTML = `<div class="small"><b>KiCad has ${esc(other)} open.</b> Switching KiCad to ${esc(own)} closes it; KiCad asks first if anything is unsaved.</div>
         <div class="row">

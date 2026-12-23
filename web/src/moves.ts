@@ -33,6 +33,7 @@ export class Moves {
   private hoverSeq = 0;
   private busy = "";
   private lastHover = 0;
+  private hoverLater = 0;
   private dragSeq = 0;
   push = localStorage.getItem("emc.push") !== "0"; // push other nets' traces aside
   private previewBusy = false;
@@ -43,6 +44,7 @@ export class Moves {
     v.onMoveHover = (at) => this.hover(at);
     v.onMoveStart = () => {
       this.dragSeq++;
+      clearTimeout(this.hoverLater);
     };
     v.onMoveDrag = (grab, cur) => this.livePreview(grab, cur);
     v.onMoveDrop = (grab, drop) => this.drop(grab, drop);
@@ -146,7 +148,8 @@ export class Moves {
   private async hover(at: [number, number]) {
     this.lastAt = at;
     const now = performance.now();
-    if (now - this.lastHover < 60) return;
+    clearTimeout(this.hoverLater);
+    if (now - this.lastHover < 60) return void (this.hoverLater = window.setTimeout(() => this.tool === "move" && this.lastAt && this.hover(this.lastAt), 60 - (now - this.lastHover))); // where the pointer comes to rest counts
     this.lastHover = now;
     const seq = ++this.hoverSeq;
     const tol = Math.max(0.15, 8 / this.host.view.scale);

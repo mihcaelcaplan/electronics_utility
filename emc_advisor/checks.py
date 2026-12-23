@@ -99,6 +99,8 @@ def _hold_guess(ctx: Context, f: Finding, nets) -> Finding:
     nets = _guessed(ctx, nets)
     if not nets or f.extra.get("fix_waits_for"):
         return f
+    if no := [w for n in nets if (w := getattr(ctx, "ruled_out", {}).get(n))]:  # not "confirm that": that answer would be turned down
+        return _hold(f, {"kind": "net", "nets": nets, "roles": {n: ctx.role(n) for n in nets if n not in ctx.ruled_out}}, f"Say first what {' and '.join(ctx.name(n) for n in nets[:3])} {'is' if len(nets) == 1 else 'are'}: {no[0]}.")
     says = ", ".join(f"{ctx.name(n)} is {ROLE_WORDS.get(ctx.role(n), 'of the kind the tool took it for')}" for n in nets[:3])
     return _hold(f, {"kind": "net", "nets": nets, "roles": {n: ctx.role(n) for n in nets}}, f"Confirm first that {says}: the tool read that from {'its name' if len(nets) == 1 else 'their names'} or wiring, and it is not sure.")
 
