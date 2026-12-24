@@ -55,7 +55,7 @@ from .fixes import NewTrack, NewVia, Placer, _um, design_rules
 from .isolation import RATED_SHARE, volts
 from .moves import FillCut
 from .pour_room import AROUND_MM, KEEP_SHARE, LEAST_LEFT_MM, WIDE_MM, lost_there, narrowed, narrower_words
-from .roles import PLANE_GAP_ROLES
+from .roles import PLANE_GAP_ROLES, is_connector
 from .schematic import Cap, Netlist, Part, Schematic, SchematicRefused, ident, new_id
 from .sexpr import QStr, child, children, value
 from .writer import WriteRefused, _n, apply_zone_edits, atomic_write, insert_vias, lock_file, make_restore_point, remove_items, restore_dir, restore_zones
@@ -510,10 +510,12 @@ def outlines(board, side: str) -> set[str]:
 
 
 def _bodies(board, side: str) -> list[tuple]:
-    """The boxes of the parts on this side; of an outline (see ``outlines``) only the pads."""
+    """The boxes of the parts on this side; of an outline (see ``outlines``) only the pads. A connector without a courtyard takes the room
+    it is drawn with: its shell lies on the board beside its pads."""
     drawn = outlines(board, side)
+    room = lambda f: [shapely.box(*f.drawn)] if f.drawn and is_connector(f) else []  # noqa: E731
     return [x for f in board.footprints if f.bbox and f.side == side
-            for x in ([(p.poly, f.ref) for p in f.pads] if f.ref in drawn else [(shapely.box(*shapely.total_bounds([shapely.box(*f.bbox), *(p.poly for p in f.pads)])), f.ref)])]
+            for x in ([(p.poly, f.ref) for p in f.pads] if f.ref in drawn else [(shapely.box(*shapely.total_bounds([shapely.box(*f.bbox), *room(f), *(p.poly for p in f.pads)])), f.ref)])]
 
 
 def _solid(board, side: str) -> list[tuple]:

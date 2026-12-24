@@ -974,6 +974,10 @@ def check_connector(ctx: Context) -> list[Finding]:
             if not filt and net in said:
                 continue
             if not filt:
+                if not others:
+                    continue  # its contacts reach no other part: there is nothing here to protect or to quieten
+                if role in FAST_ROLES - {"switch_node"} and _cable_side(ctx, net):
+                    continue  # the transformer is the barrier; a clamp from this side of it to ground would bridge that
                 if role in FAST_ROLES - {"switch_node"} and _has_transformer(con):
                     continue  # the jack holds the isolation transformer and common-mode chokes
                 if role == "fast_digital" and clamp_behind(ctx, net, con):
@@ -1002,7 +1006,7 @@ def check_connector(ctx: Context) -> list[Finding]:
                             item_uuids=[pad.uuid],
                             shapes=poly_shapes(pad.poly, pad.layers[0], "problem"),
                             fix=(_OUTPUT_FIX[load].format(name=name, con=con.ref) if load else
-                                 protection_advice(role, name, con.ref)),
+                                 protection_advice(role, name, con.ref, "" if usb_sign(ctx, con, pad) and is_usb(con) else _may_be_high(ctx, net) or "unknown")),
                             aggressor=ctx.aggressor(net),
                             subject=name,
                             extra={"role": role, "exposed": None if load == "motor" else _exposed(ctx, con, role), **({"load": load} if load else {})},
@@ -1189,9 +1193,29 @@ def _say_unsure(ctx: Context, f: Finding, parts: list) -> None:
     f.extra["unknown_parts"] = [fp.ref for fp in parts]
 
 
-def protection_advice(role: str, name: str, at: str) -> str:
+def _may_be_high(ctx: Context, net: str) -> str:
+    """Why this line may stand far above a logic level, or ""."""
+    from . import barrier
+
+    return barrier.high_voltage(ctx).get(net, "")
+
+
+def _cable_side(ctx: Context, net: str) -> bool:
+    """Does this line end at an isolation transformer, with no chip before it? Not at a common-mode choke, which joins the line to the chip."""
+    on = [fp for r in sorted({p.footprint for p in ctx.pads_by_net.get(net, [])}) if (fp := ctx.board.footprint(r)) is not None]
+    wound = [fp for fp in on if part_kind(fp) == "T" and len(fp.pads) >= 6 and not _CHOKE.search(f"{fp.value} {fp.lib_id}")]
+    return bool(wound) and not any(is_ic(fp) and fp not in wound for fp in on)
+
+
+def protection_advice(role: str, name: str, at: str, high: str = "") -> str:
     """The only place that proposes a filter or protection part on a line. Never a ferrite or a capacitor to ground on a clock,
-    a fast data line or a radio line: they slow its edges or spoil its impedance (derived)."""
+    a fast data line or a radio line: they slow its edges or spoil its impedance (derived). A clamp made for less than the line carries conducts
+    all the time. ``high``: "" for a line whose level its interface sets (USB data), "unknown", or why it may be high: then no part is named."""
+    if high and high != "unknown":
+        return f"No part is named here: {name} may carry a high voltage ({high}). Find out the highest voltage between it and ground first; a protection part has to be made for more than that."
+    if high:
+        rated = " Its working voltage has to be above the highest one on the line, a supply carried over the cable included."
+        return protection_advice(role, name, at) + rated
     if role in FAST_ROLES:
         why = "they would spoil a fast differential pair" if _PAIR_NET.search(name) else "they would detune a radio line" if role == "rf" else "they would slow the edges of a fast line"
         return f"Add a low-capacitance ESD part made for this interface on {name}, right at {at}. No ferrite or capacitor to ground: {why}."
@@ -2161,6 +2185,8 @@ def _across_two_supplies(ctx: Context, fp, pad) -> bool:
 
 
 GOOD_WAY_MM = 1.5  # own choice: a pad with a via of its ground this near, along the copper, is grounded well: another one gains too little
+POUR_WAY_MM = 3.0  # own choice: a connector's ground pad whose pour leads to a via or a plated hole within this is grounded: one more via beside it changes little
+CLAMP_WAY_MM = 2.0  # own choice: several vias count together for a clamp on a signal line only if one of them is this near
 SHARED_WAY_MM = 3.0  # own choice: vias up to here share the current; taken in parallel they count as one via at 1 / (sum of 1 / way)
 WAY_NECK_MM = 0.2  # own choice: narrower copper does not count as a way
 # a soldering tab that only holds the housing, by the pad's number or pin name
@@ -2168,6 +2194,9 @@ _TAB = re.compile(r"^(?:MP|MNT|MOUNT\w*|MECH\w*|ANCHOR\w*|HOLD\w*|TAB)[-_]?\d*$"
 _SHELL = re.compile(r"^(?:SH|SHLD|SHIELD\w*|SHELL\w*|SCREEN|CHASSIS|EARTH)[-_]?\d*$", re.I)
 # connector families whose metal shell carries on the screen of the cable
 _SCREENED = re.compile(r"(?<![A-Za-z])(?:RJ-?45|8P8C|Ethernet|HDMI|Display-?Port|DVI|VGA|D-?Sub|Mini-?DIN|FireWire|e?SATA|Q?SFP\+?|XLR|SMA|SMB|BNC|U\.?FL|Coax(?:ial)?)(?![a-z])", re.I)
+# wire-to-board families: a plastic housing, whatever the symbol calls the tabs that solder it down
+_NO_SHELL = re.compile(r"(?<![A-Za-z])(?:JST|Pico-?(?:Blade|Clasp|Lock|EZmate)|Micro-?Lock|Qwiic|STEMMA|Grove|DF13|S[HM]?\d{1,2}B-(?:PH|XH|ZH|EH|SRSS|GHS|SURS|PASS)|B[M]?\d{1,2}B-(?:PH|XH|ZH|EH|SRSS|GHS|SURS|PASS))(?![a-z])", re.I)
+_TAB_NUMBER = re.compile(r"^(?:S|M|SH|MP|MNT)[-_]?\d*$", re.I)
 SLOW_CAP_F = 2.2e-6  # own choice: from here on a capacitor on a signal line only smooths something slow; its own resistance and inductance hide its via's. 1 µF also stands at transformer centre taps
 
 
@@ -2175,6 +2204,8 @@ def _only_holds(con) -> set[str]:
     """The uuids of this connector's pads that only hold its housing: soldering tabs of a connector without a metal shell. The
     shell of a screened one takes the current of the cable's screen, whatever its pads are called."""
     says = [(p, {str(p.number or ""), pin_name(p)}) for p in con.pads]
+    if _NO_SHELL.search(f"{con.value} {con.lib_id.replace('_', ' ')}") and not is_usb(con):
+        return {p.uuid for p, ns in says if _TAB_NUMBER.match(str(p.number or "")) or any(_TAB.match(n) or _SHELL.match(n) for n in ns)}
     if is_usb(con) or any(_SHELL.match(n) for _, ns in says for n in ns) or _SCREENED.search(f"{con.value} {con.lib_id.replace('_', ' ')}"):
         return set()
     return {p.uuid for p, ns in says if any(_TAB.match(n) for n in ns)}
@@ -2232,7 +2263,7 @@ def _slow_clamp(ctx: Context, fp) -> bool:
 
 def _good_together(ways: list[float], limit: float) -> bool:
     """Are several vias together as good as one within the ``limit``? Not asked for the shell of a screened connector, which people
-    touch and discharge into, nor for a clamp on a signal line: there only a near one counts."""
+    touch and discharge into."""
     return bool(ways) and 1 / sum(1 / max(w, 0.1) for w in ways) <= limit + 1e-6
 
 
@@ -2301,9 +2332,12 @@ def check_io_ground(ctx: Context) -> list[Finding]:
                 holes = ground_holes(ctx, p.net, p.layers[0])
                 if d <= GOOD_WAY_MM and copper_ways(ctx, p, holes, GOOD_WAY_MM):
                     continue
+                shell = what == "cable connector" and _is_shell(p)
+                if what == "cable connector" and not shell and d <= POUR_WAY_MM and copper_ways(ctx, p, holes, POUR_WAY_MM, only_pour=True):
+                    continue
                 # no way is shorter than the straight line, so most pads need no closer look
-                if not on_line and not (what == "cable connector" and _is_shell(p)) and _good_together([w for w in shapely.distance(p.poly, holes).tolist() if w <= SHARED_WAY_MM], IO_GND_VIA_MM) \
-                        and _good_together(copper_ways(ctx, p, holes, SHARED_WAY_MM, only_pour=True), IO_GND_VIA_MM):
+                if not (on_line and d > CLAMP_WAY_MM) and not shell and _good_together([w for w in shapely.distance(p.poly, holes).tolist() if w <= SHARED_WAY_MM], IO_GND_VIA_MM) \
+                        and _good_together(ways := copper_ways(ctx, p, holes, SHARED_WAY_MM, only_pour=True), IO_GND_VIA_MM) and not (on_line and ways[0] > CLAMP_WAY_MM):
                     continue
                 far.append((p, d))
         if not far:

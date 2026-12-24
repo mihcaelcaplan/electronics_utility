@@ -97,5 +97,5 @@ def test_a_socket_that_is_walled_in_gets_a_no(tmp_path):
             if all(Point(at).distance(g) > .55 for g in have) and math.dist(at, (5, 12)) > .9 and Point(at).distance(line) > .55:
                 b.via(f"W{x}_{y}", at)
     res = analyse(b.save(tmp_path, roles={"GND": "ground", "+3V3": "power"}))[1]
-    (p,) = (p for f in res["findings"] if (p := f.get("esd_place")) and p["status"] != "see")
-    assert p["status"] != "found" and p["square"] is None and p["text"]
+    assert not any(f.get("esd_place") for f in res["findings"])
+    assert any("No place for it is marked" in f["fix"] for f in res["findings"] if f["check"] == "connector")  # an entry without a place helps nobody, but that it was looked for is said
