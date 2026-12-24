@@ -7,7 +7,13 @@ import numpy as np
 import shapely
 
 from emc_advisor import pour_room
-from emc_advisor.fixes import ARC, _Grown, _mends
+from boards import supply_strip
+from emc_advisor.analysis import build_context
+from emc_advisor.board import load_board
+from emc_advisor.fixes import ARC, Placer, _Grown, _mends, design_rules
+from emc_advisor.moves import FillCut
+from emc_advisor.project import Setup
+from emc_advisor.stitch_caps import Spots
 
 
 def pour(seed: int):
@@ -56,3 +62,20 @@ def test_the_look_close_to_a_cut_says_what_the_whole_window_says(monkeypatch):
             assert answers[0] == answers[1]
             said.add(answers[0])
     assert len(said) > 3  # not one answer for all
+
+
+def test_a_capacitor_names_a_pour_also_when_its_cuts_come_in_another_order(tmp_path):
+    """The same holes in the same pour, listed the other way round: a place looked at again. Wrong: the pour is left out of the text."""
+    board = load_board(supply_strip().save(tmp_path))
+    ctx = build_context(board, Setup())[0]
+    pour = max((z for z in board.zones if z.net == "+5V"), key=lambda z: z.outline.area)
+    layer = next(iter(pour.fills))
+    at = pour.outline.centroid
+    rings = [list(shapely.Point(at.x + dx, at.y).buffer(0.4).exterior.coords) for dx in (-0.6, 0.6)]
+    spots = Spots(ctx, Placer(ctx, design_rules(board)), {}, ("1", "2"))
+    texts = []
+    for order in (rings, rings[::-1]):
+        cut = FillCut(pour.uuid, layer, pour.net, order, 0.0)
+        assert not spots._asked(spots.room, cut)
+        texts.append(spots.room.words([cut]))
+    assert texts[0] == texts[1] and "+5V" in texts[0]

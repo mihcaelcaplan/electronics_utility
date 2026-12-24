@@ -928,8 +928,8 @@ class Spots:
         return "; ".join(w for w in [self.room.words(told), *said] if w)
 
     def _asked(self, room, cut) -> str:
-        """``room``'s answer for this cut. Many places share a via, so it is kept."""
-        key = room is self.room, cut.net, cut.layer, cut.geom().wkb
+        """``room``'s answer for this cut. Many places share a via, so it is kept. The key names what ``Room.words`` looks it up by."""
+        key = room is self.room, cut.zone_uuid, cut.net, cut.layer, repr(cut.rings)
         if key not in self._said:
             self._said[key] = room([cut], [])
         return self._said[key]
