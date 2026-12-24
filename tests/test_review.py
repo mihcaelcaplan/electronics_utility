@@ -199,6 +199,23 @@ def ended(app) -> dict:
 KEY = "sk-ant-api03-secret-of-the-test"
 
 
+HEAD = "Active profile:  default\nConfig dir:      /h/.config/anthropic\nCredentials:     /h/.config/anthropic/credentials/default.json\n\nCredentials\n"
+REST = "\nBase URL\n  (active) * ANTHROPIC_BASE_URL env    https://api.anthropic.com\n\nOrganization\n  (active) * Derived from credential (server-side)\n"
+
+
+@pytest.mark.parametrize("block, signed", [
+    ('  (profile "default" not configured - run `ant auth login` to set it up)\n', False),
+    ("  (active) * Profile (user_oauth) [via active_config]    not logged in\n", False),
+    ("", False),
+    ("  Logged in to Some Company\n  (active) * Profile (user_oauth) [via active_config]    sk-ant-...\n               expires:   in 7h\n", True),
+])
+def test_only_a_credential_in_use_counts_as_signed_in(block, signed):
+    """The base URL and the organization have active rows too, also when nobody is signed in."""
+    from emc_advisor.signin import signed_in
+
+    assert signed_in(HEAD + block + REST) is signed
+
+
 def test_nothing_is_sent_before_the_user_agrees(signed, tmp_path):
     app, c = signed
     board = half_bridge().save(tmp_path)

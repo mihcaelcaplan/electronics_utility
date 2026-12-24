@@ -29,8 +29,7 @@ class SignIn:
         """(signed in, ``ant`` is there), asked again every few seconds at most: the page asks once a second."""
         if time.monotonic() - self._seen[0] > FRESH_S:
             ant = self.ant()
-            rows = _said([ant, "auth", "status"]).partition("Credentials")[2].splitlines()[:12] if ant else []
-            self._seen = time.monotonic(), (any("(active)" in x and "not logged in" not in x and "not configured" not in x for x in rows), bool(ant))
+            self._seen = time.monotonic(), (bool(ant) and signed_in(_said([ant, "auth", "status"])), bool(ant))
         return self._seen[1]
 
     @staticmethod
@@ -83,6 +82,21 @@ class SignIn:
         import anthropic
 
         return anthropic.Anthropic(api_key=self._key) if self._key else anthropic.Anthropic()
+
+
+def signed_in(status: str) -> bool:
+    """Whether ``ant auth status`` names a credential in use. Only its block "Credentials" counts: a line "Credentials: <file>" stands above it even
+    when nobody is signed in, and the blocks after it (base URL, organization) have active rows of their own."""
+    rows = iter(status.splitlines())
+    for x in rows:
+        if x.strip() == "Credentials":
+            break
+    for x in rows:
+        if x.strip() and not x[0].isspace():  # the next block
+            break
+        if "(active)" in x and "not logged in" not in x and "not configured" not in x:
+            return True
+    return False
 
 
 def _said(cmd: list[str]) -> str:
