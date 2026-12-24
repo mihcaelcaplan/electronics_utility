@@ -6,11 +6,12 @@ For each board, in a copy of its own: fetch it with its project and rules files,
 KiCad has checked every fix offered, accept all that passed, write them to the board, let kicad-cli check the board as it
 was and as it is now, and roll back. One JSON file per board in OUT, and one line on the screen. A board that fails or runs
 out of time is reported as such, never as passed. What is done already is skipped, so it can be started again.
+The exit code is 1 if a board failed, also one from an earlier start.
 
 The steps of a board overlap with each other and with those of other boards: KiCad checks the board as it was while the advisor
 reads it, and the advisor goes on to the next board while KiCad checks what was written. Each step that keeps a core busy takes
 one of N seats. A board that is nearly done goes first, so that few are open at a time."""
-import collections, concurrent.futures, contextlib, csv, hashlib, itertools, json, multiprocessing, os, pathlib, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time, traceback, urllib.error, urllib.request
+import collections, concurrent.futures, concurrent.futures.process, contextlib, csv, hashlib, itertools, json, multiprocessing, os, pathlib, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time, traceback, urllib.error, urllib.request
 
 from emc_advisor import kicad_run
 
@@ -219,8 +220,20 @@ def advise(pcb, work, r, t0):
                 os.killpg(server.pid, signal.SIGKILL)
 
 
-def check(row, out, seats, kicads, looks):
-    """``kicads``: threads for the KiCad runs; ``looks``: processes for ``torn``, which would hold up all the other boards in this one."""
+def apart(fn, *args):
+    """``fn(*args)`` in a process of its own, for two reasons: in this one it would hold up all the other boards, and if it is killed, for
+    lack of memory say, that costs no other board anything. Once more then; a second death is an error. (result, how often it died)"""
+    for died in range(2):
+        with concurrent.futures.ProcessPoolExecutor(1, mp_context=multiprocessing.get_context("spawn")) as one:
+            try:
+                return one.submit(fn, *args).result(), died
+            except concurrent.futures.process.BrokenProcessPool:
+                pass
+    raise RuntimeError(f"the process for {fn.__name__} was killed twice, perhaps for lack of memory")
+
+
+def check(row, out, seats, kicads):
+    """``kicads``: threads for the KiCad runs."""
     t0, r = time.time(), {"slug": row["slug"], "state": "failed", "why": "", "steps_s": {}}
     work = pathlib.Path(tempfile.mkdtemp(prefix=f"b-{row['slug']}-"))
     took, first, early, near = r["steps_s"], None, kicad_run.Run(), [2]
@@ -257,7 +270,7 @@ def check(row, out, seats, kicads, looks):
         second = kicads.submit(run, kicad_run.Run(), lambda: 0, "kicad_after", after / pcb.name, work / "a1.json")
         try:
             with seats.one(lambda: 0, took, "torn"):
-                r["torn"] = looks.submit(torn, asit / pcb.name, after / pcb.name).result()
+                r["torn"], r["torn_died"] = apart(torn, asit / pcb.name, after / pcb.name)
         finally:
             concurrent.futures.wait([second])
         (a0, d0), (a1, d1) = first.result(), second.result()
@@ -299,9 +312,10 @@ if __name__ == "__main__":
     out.mkdir(parents=True, exist_ok=True)
     rows = [x for x in csv.DictReader(open(HERE / "boards.tsv"), delimiter="\t") if args[1] in ("all", x["part"]) and (not args[2:] or x["slug"] in args[2:])]
     todo = [x for x in rows if not (out / f"{x['slug']}.json").exists()]
-    seats, spawn = Seats(jobs), multiprocessing.get_context("spawn")
+    seats = Seats(jobs)
     # one board more than seats: its files are there when a seat is free
-    with concurrent.futures.ThreadPoolExecutor(jobs + 1) as pool, concurrent.futures.ThreadPoolExecutor(2 * jobs + 2) as kicads, concurrent.futures.ProcessPoolExecutor(jobs, mp_context=spawn) as looks:
-        list(pool.map(lambda x: check(x, out, seats, kicads, looks), todo))
+    with concurrent.futures.ThreadPoolExecutor(jobs + 1) as pool, concurrent.futures.ThreadPoolExecutor(2 * jobs + 2) as kicads:
+        list(pool.map(lambda x: check(x, out, seats, kicads), todo))
     done = [json.loads((out / f"{x['slug']}.json").read_text()) for x in rows]
     print(len(done), "boards:", dict(collections.Counter(d["state"] for d in done)))
+    sys.exit(any(d["state"] == "failed" for d in done))
