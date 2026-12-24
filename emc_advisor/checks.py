@@ -143,18 +143,23 @@ def check_hot_loop(ctx: Context) -> list[Finding]:
 
 # ---- 1. trace over a gap in its reference plane -------------------------------------
 
+from . import under_line  # noqa: E402  (kept with the one check that uses it)
+
 
 def check_return_gap(ctx: Context) -> list[Finding]:
     """Fast traces not wholly over their reference copper (gaps, slots, plane edges, measured on
     the trace's outline), and fast nets whose reference changes between two nets (GND to 5V)."""
     out, bare = _missing_planes(ctx)
+    left = ctx.left_on_purpose = {"antenna": {}, "below": {}}  # what is not called a gap, for under_line.notes
     unknown_pours: dict[str, dict] = {}  # pour net -> {signal net: [(layer, piece), ...]}
     for net, tracks in ctx.tracks_by_net.items():
         role = ctx.role(net)
         if role not in PLANE_GAP_ROLES or _high_side_gate(ctx, net) or _low_side_elsewhere(ctx, net) or _bootstrap_of(ctx, net):
             continue
         ignore = ctx.own_clearance_zone(net).union(ctx.antenna_conductor(net))
+        clearing = under_line.antenna_clearing(ctx, net)  # its antenna's clearance: no plane there on purpose
         gap_pieces: dict[str, list[LineString]] = {}
+        below: dict[tuple[str, str], float] = {}  # (the trace's layer, deeper layer) -> mm that have their reference there, over a cut-out made for it
         involved = []
         total = 0.0
         for t in tracks:
@@ -162,14 +167,25 @@ def check_return_gap(ctx: Context) -> list[Finding]:
             if t.layer in bare or ctx.is_quiet(t):
                 continue
             pcs = ctx.gap_pieces(t.line, t.layer, t.width, net, ignore=ignore)
+            if pcs and not clearing.is_empty and clearing.intersects(t.line):
+                kept_ = ctx.gap_pieces(t.line, t.layer, t.width, net, ignore=ignore.union(clearing))
+                if (mm := sum(p.length for p in pcs) - sum(p.length for p in kept_)) > 0:
+                    left["antenna"][net] = left["antenna"].get(net, 0.0) + mm
+                pcs = kept_
             for pour, g in ctx.other_pours(t.layer) if pcs else []:
                 on = [q for p in pcs for q in _pieces(p.intersection(g)) if q.length >= GAP_MIN_PIECE_MM]
                 if on and pour != net:
                     unknown_pours.setdefault(pour, {}).setdefault(net, []).extend((t.layer, q) for q in on)
                     pcs = [q for p in pcs for q in _pieces(p.difference(g)) if q.length >= GAP_MIN_PIECE_MM]
             if pcs:
+                pcs, deep = under_line.deeper_reference(ctx, net, t.layer, t.width, pcs)
+                for l, ps in deep.items():
+                    below[(t.layer, l)] = below.get((t.layer, l), 0.0) + sum(p.length for p in ps)
+            if pcs:
                 gap_pieces.setdefault(t.layer, []).extend(pcs)
                 involved.append(t)
+        if below:
+            left["below"][net] = below
         change = ctx.reference_change(net, reported=lambda *c: _at_layer_change(ctx, net, *c))
         if not gap_pieces and not change:
             continue
@@ -298,6 +314,7 @@ def check_return_gap(ctx: Context) -> list[Finding]:
                 "(far height / sum of heights); this weighting is our own choice, not a cited limit"] if eff_len < unc_len else []),
         )
         f.subject = name
+        f.assumptions += under_line.said(ctx, net, left)
         if apart:
             f.assumptions.append(f"no capacitor is proposed: {' and '.join(ctx.name(n) for n in sorted(apart))} meet here, and they may be kept apart on purpose")
         f.extra = {"total_length_mm": r3(total), "crossings": crossings, "gap_mm": r3(unc_len), "longest_mm": r3(openings[0]) if openings else 0.0,
@@ -443,9 +460,11 @@ def _openings(pieces) -> list[float]:
 
 
 def _gap_fix(ctx: Context, net: str, here, gap_pieces) -> str:
-    """How to close a gap: never by pouring towards an isolation barrier or into a drawn keepout."""
+    """How to close a gap: never by pouring towards an isolation barrier, into an antenna's clearance or into a drawn keepout."""
     if ctx.isolation.status != "none" and (ctx.isolation.domain_of(net) is None or ctx.barrier(net).intersects(here)):
         return "reroute the trace over copper of its own circuit"
+    if ant := under_line.antenna_at(ctx, here, net):
+        return f"reroute the trace out of the clearance of antenna {ant}, and pour no copper there: the antenna needs that area free on every layer"
     drawn = [z for z in ctx.board.zones if z.keepout and z.outline is not None
              and any(z.outline.intersects(p) for l, ps in gap_pieces.items() if set(z.layers) & set(ctx.reference_planes(l)) for p in ps)]
     if drawn:
@@ -489,7 +508,7 @@ def _missing_planes(ctx: Context) -> tuple[list[Finding], set[str]]:
                     total += t.line.length
                     if known.covers(t.line):
                         continue
-                    g = t.line.difference(known).difference(ctx.antenna_conductor(net))
+                    g = t.line.difference(known).difference(ctx.antenna_conductor(net)).difference(under_line.antenna_clearing(ctx, net))
                     if g.length >= GAP_MIN_PIECE_MM:
                         nets.setdefault(net, []).append((t, g))
         open_mm = sum(g.length for ps in nets.values() for _, g in ps)

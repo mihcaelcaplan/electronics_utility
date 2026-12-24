@@ -21,6 +21,7 @@ from .fixes import Rejected, clear_places, plan_fixes
 from .findings import Context, Finding, list_summary, rank
 from .presets import presets_for
 from .project import Setup, load_setup, refused_roles, settle, setup_notes, sidecar_path
+from . import under_line
 from .roles import (FAST_ROLES, antenna_tracks, apply_user_roles, connector_candidates, infer_roles, is_ic, part_kind,
                     reference_nets)
 from .slots import refine
@@ -444,6 +445,9 @@ def coverage(ctx: Context, no_planes: bool, missing: dict, failed: set[str]) -> 
         text = _some([f"{sum(t.length for t in ts):.0f} mm of {ctx.name(n)}" for n, ts in ctx.antennas.items()])
         warn("antenna", "info", f"{text} is taken as a printed antenna, because no layer has copper under or over it. It is not checked for plane gaps or edge "
              "distance; the rest of the net is.", "If this is not an antenna, the missing copper is a fault: add a plane under it.")
+    for key, why, text, do in under_line.notes(ctx):  # what the gap check did not call a gap, and why
+        limit("return_gap", "partial", why)
+        warn(key, "info", text, do)
     iso = ctx.isolation
     if iso.status != "none":
         ends = [" / ".join(ctx.name(n) for n in r) for r in iso.returns]
