@@ -1,0 +1,259 @@
+"""What makes a pin a supply pin, and which capacitor closes a switching loop. Each board here is the smallest that shows one
+rule of circuits; what must come out is worked out from the board's description, never by the tool."""
+
+import pytest
+from boards import Pcb, half_bridge
+from shapely.geometry import Polygon
+
+from emc_advisor.analysis import analyse
+
+SOIC = "Package_SO:SOIC-8"
+R0603 = "Resistor_SMD:R_0603_1608Metric"
+
+
+def run(b: Pcb, folder, **setup) -> dict:
+    res = analyse(b.save(folder, **setup))[1]
+    assert not res["errors"], res["errors"]
+    return res
+
+
+def caps_asked(res: dict) -> dict[str, dict]:
+    """{pin: finding} of the capacitor findings."""
+    return {f["subject"]: f for f in res["findings"] if f["check"] == "edge_decap" and "pin to decoupling cap" == f["metric_name"]}
+
+
+def chip(*more, at=(20, 15), ref="U1", value="CHIP") -> tuple:
+    """A chip with its supply on pad 1 (VDD, on +3V3), its ground on pad 2, an output on pad 3 and ``more`` pads to the right: (number,
+    net, pin name, type) each, 2 mm apart."""
+    pads = [("1", (0, 0), (.6, .6), "+3V3", "VDD", "power_in"), ("2", (0, 2), (.6, .6), "GND", "GND", "power_in"), ("3", (0, 4), (.6, .6), "OUT", "OUT", "output")]
+    pads += [(n, (2 * (i + 1), 0), (.6, .6), net, pin, kind) for i, (n, net, pin, kind) in enumerate(more)]
+    return ref, value, SOIC, at, pads
+
+
+def board(*parts) -> Pcb:
+    """A four-layer board over ground with a 100 nF capacitor of +3V3 right at (20, 15), where ``chip`` has its supply pin."""
+    b = Pcb()
+    for p in parts:
+        b.part(*p)
+    b.cap("C1", (18.6, 15), "GND", "+3V3")
+    for l in b.layers[1:-1]:
+        b.pour("GND", l)
+    return b
+
+
+def resistor(ref, at, a, b, value) -> tuple:
+    return ref, value, R0603, at, [("1", (-.8, 0), (.8, .9), a), ("2", (.8, 0), (.8, .9), b)]
+
+
+def fet(ref, at, gate, source, drain) -> tuple:
+    return ref, "NMOS", "Package_TO_SOT_SMD:SOT-23", at, [("1", (-1, -1), (.6, .6), gate, "G", "input"), ("2", (-1, 1), (.6, .6), source, "S"), ("3", (1, 0), (.6, .6), drain, "D")]
+
+
+# ---- supply pins ---------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("d", [3.0, 12.0])
+def test_a_supply_pin_is_measured_to_its_capacitor(tmp_path, d):
+    """A chip's supply current changes fast and comes from the nearest capacitor: the copper in between is the loop. From pad edge to
+    pad edge that is the distance of the middles less half of each pad. 5 mm is the README's limit. Wrong: the check finds nothing at all."""
+    b = board(chip())
+    b.parts[-1].at = (20 - d, 15)  # C1: its +3V3 pad is 0.8 mm right of its middle, 0.8 mm wide
+    edge = d - 0.8 - 0.4 - 0.3
+    got = caps_asked(run(b, tmp_path))
+    assert {k: f["metric_value"] for k, f in got.items()} == ({"U1.VDD": pytest.approx(edge, abs=0.05)} if edge > 5 else {})
+
+
+@pytest.mark.parametrize("pin, net, load", [("ACDRV", "GDRV", "gate"), ("IP+", "PHASE", "bridge"), ("HV", "HVS", "divider"), ("PowerPAD", "RTN", "pad")])
+def test_a_label_alone_makes_no_supply(tmp_path, pin, net, load):
+    """A symbol may type any pin "power input": a gate driver's output, a current sensor's primary, a start-up pin behind megohms, the
+    pad under the chip. A supply has a source: with nothing on the net that could feed one and no capacitor that holds it, no supply
+    current can run there, so no capacitor can be missing. Wrong: the user is told to hang 100 nF on a gate, or on a switching node."""
+    parts = [chip(("4", net, pin, "power_in"))]
+    if load == "gate":
+        parts += [fet("Q1", (30, 15), net, "GND", "+12V")]
+    elif load == "bridge":
+        parts += [fet("Q1", (30, 12), "HG", net, "+12V"), fet("Q2", (30, 18), "LG", "GND", net)]
+    elif load == "divider":
+        parts += [resistor("R1", (26, 12), net, "MID", "1M"), resistor("R2", (30, 12), "MID", "+12V", "1M")]
+    else:
+        parts += [resistor("R1", (26, 12), net, "SET", "30k")]
+    res = run(board(*parts), tmp_path)
+    assert not [f["title"] for f in res["findings"] if f["check"] == "edge_decap"]
+    assert res["roles"][net]["role"] != "power"
+
+
+def test_a_label_and_a_feed_make_a_question(tmp_path):
+    """A pin typed "power input" under a name that says no supply, fed from a supply through a resistor, without a capacitor: a
+    calibration pin is wired so, and so is a supply pin whose capacitor was forgotten. The board does not tell them apart, so the
+    tool must not say that a capacitor is missing; it has to ask what the net is. Once the user says it is a supply, a supply pin without
+    a capacitor is what there is. Wrong: 100 nF on a calibration resistor; or a forgotten capacitor that nobody hears of."""
+    b = board(chip(("4", "CAL", "RREF", "power_in")), resistor("R1", (26, 15), "+3V3", "CAL", "100"))
+    (f,) = [f for f in run(b, tmp_path / "a")["findings"] if f["check"] == "edge_decap"]
+    assert f["title"].startswith("Is CAL a supply?") and "no decoupling cap" not in f["title"]
+    assert f["extra"]["fix_waits_for"] == {"kind": "net", "nets": ["CAL"], "roles": {"CAL": "power"}}
+    assert "100 nF" not in f["fix"]
+    (f,) = [f for f in run(b, tmp_path / "b", roles={"CAL": "power"})["findings"] if f["check"] == "edge_decap"]
+    assert f["title"] == "U1.RREF has no decoupling cap at all"
+
+
+@pytest.mark.parametrize("wiring", ["series capacitor", "own output"])
+def test_an_input_called_vin_is_no_supply(tmp_path, wiring):
+    """An amplifier's inputs are called VIN too, and KiCad names an unnamed net after its pin. Behind a series capacitor no direct
+    current can run, and a net that the chip's own output drives feeds nothing into the chip: neither is a supply, whatever the
+    name. Wrong: a capacitor to ground on an audio input, or on an op-amp's feedback node."""
+    net = "Net-(U1-VIN1)"
+    b = board(chip(("4", net, "VIN1", "input"), ("5", net if wiring == "own output" else "Net-(U1-VOUT1)", "VOUT1", "output")))
+    if wiring == "series capacitor":
+        b.cap("C2", (26, 12), net, "LINE_IN", "1u")
+    else:
+        b.part(*resistor("R1", (26, 12), net, "Net-(R1-Pad2)", "2k"))
+    res = run(b, tmp_path)
+    assert not caps_asked(res)
+    assert res["roles"][net]["role"] != "power"
+
+
+def test_a_supply_pin_typed_as_input_stays_one(tmp_path):
+    """The other side of the same rule: many symbols type a chip's only supply pin "input". With a capacitor to ground on its net the
+    net holds a voltage, so the name is believed, and the capacitor's distance counts: 10 mm between the middles, less half a pad
+    each (0.3 and 0.4 mm). Wrong: the rule above silences every sloppy symbol."""
+    net = "Net-(U1-VIN)"
+    b = Pcb().part("U1", "CHIP", SOIC, (20, 15), [("1", (0, 0), (.6, .6), net, "VIN", "input"), ("2", (0, 2), (.6, .6), "GND", "GND", "power_in"), ("3", (0, 4), (.6, .6), "OUT", "OUT", "output")])
+    b.cap("C1", (20 + 10 + 0.8, 15), net, "GND", "1u")
+    for l in b.layers[1:-1]:
+        b.pour("GND", l)
+    assert {k: f["metric_value"] for k, f in caps_asked(run(b, tmp_path)).items()} == {"U1.VIN": pytest.approx(10 - 0.7, abs=0.05)}
+
+
+@pytest.mark.parametrize("names, kind, found", [(False, "passive", False), (True, "passive", True), (False, "", True)])
+def test_a_part_drawn_with_plain_pins(tmp_path, names, kind, found):
+    """An optocoupler or a clamp array has a pin on a supply and one on ground, and draws no switching current. Its symbol says so: no
+    pin has a name, all are typed passive. The same pads with pin names, or from a file without any pin types, are all the tool
+    knows of a chip, and a chip 12 mm from its capacitor is worth a line. Wrong: 100 nF at every optocoupler, or silence about a module."""
+    pads = [(n, at, (.6, .6), net, pin if names else "", kind) for n, at, net, pin in (("1", (0, 0), "+3V3", "VCC"), ("2", (0, 2), "GND", "GND"), ("3", (2, 0), "A", "IN"), ("4", (2, 2), "B", "OUT"))]
+    b = board(("U1", "PART", SOIC, (20, 15), pads))
+    b.parts[-1].at = (20 - 12, 15)
+    assert bool(caps_asked(run(b, tmp_path))) is found
+
+
+@pytest.mark.parametrize("ohm, found", [("0.001", "12 mm"), ("10", "none")])
+def test_a_capacitor_behind_a_link(tmp_path, ohm, found):
+    """A current shunt of a milliohm is a piece of copper: the capacitor behind it serves the pin, at its distance (12 mm between the
+    middles, less half a pad each). Ten ohms make a filter with a capacitor on the pin's side; one on the far side does not hold the
+    pin's voltage. Wrong: "no capacitor at all" beside a row of them, or a filter without its capacitor called fine."""
+    b = Pcb()
+    b.part("U1", "CHIP", SOIC, (20, 15), [("1", (0, 0), (.6, .6), "VCC_S", "VCC", "power_in"), ("2", (0, 2), (.6, .6), "GND", "GND", "power_in"), ("3", (0, 4), (.6, .6), "OUT", "OUT", "output")])
+    b.part(*resistor("R1", (20, 10), "VCC_S", "+12V", ohm)).cap("C1", (20 - 12 - 0.8, 15), "GND", "+12V")
+    for l in b.layers[1:-1]:
+        b.pour("GND", l)
+    (f,) = caps_asked(run(b, tmp_path)).values()
+    if found == "none":
+        assert f["title"] == "U1.VCC has no decoupling cap at all"
+    else:
+        assert f["metric_value"] == pytest.approx(12 - 0.7, abs=0.05)
+
+
+def test_the_far_side_of_its_own_inductor(tmp_path):
+    """A step-down converter without pin names: pads on its input, its switch node, its ground and, for the feedback, on its output.
+    The inductor delivers the output's current smoothly; the pad there only watches the voltage. Its input, 12 mm from the next
+    capacitor, is where the pulses are drawn. Wrong: the output capacitor is asked to move to the feedback pin."""
+    b = Pcb()
+    b.part("U1", "BUCK", "Package_TO_SOT_SMD:TSOT-23-6", (20, 15), [(n, at, (.6, .6), net) for n, at, net in (("1", (0, 0), "+3V3"), ("2", (0, 2), "+12V"), ("3", (0, 4), "GND"), ("4", (2, 0), "BUCK_SW"))])
+    b.part("L1", "4.7uH", "Inductor_SMD:L_1210", (26, 15), [("1", (-1.5, 0), (1, 2), "BUCK_SW"), ("2", (1.5, 0), (1, 2), "+3V3")])
+    b.cap("C1", (20 - 12 - 0.8, 15), "GND", "+3V3", "22u").cap("C2", (20 - 12 - 0.8, 17), "GND", "+12V", "10u")
+    for l in b.layers[1:-1]:
+        b.pour("GND", l)
+    res = run(b, tmp_path)
+    told = {f["nets"][0] for f in res["findings"] if f["check"] in ("edge_decap", "hot_loop") and f["metric_name"].startswith("pin to")}
+    assert told == {"+12V"}
+
+
+# ---- the capacitor of a switching loop ---------------------------------------------------------------------
+
+
+def loops(app, b: Pcb, folder) -> list[dict]:
+    app.open(b.save(folder))
+    return app.ok("GET", "/api/loops")["loops"]
+
+
+def round_trip(*pts) -> float:
+    return Polygon(pts).length
+
+
+def bridge(cap_to: str, low_source: str, cap=(26, 12)) -> Pcb:
+    """The half-bridge of boards.py (Q1 at (20, 10), Q2 at (20, 14)) with its input capacitor C1 led to ``cap_to`` and the low side's
+    source on ``low_source``."""
+    b = half_bridge(cap)
+    next(q for p in b.parts if p.ref == "C1" for q in p.pads if q.num == "2").net = cap_to
+    next(q for p in b.parts if p.ref == "Q2" for q in p.pads if q.pin == "S").net = low_source
+    return b
+
+
+def test_a_shunt_in_the_ground_line_is_part_of_the_loop(app, tmp_path):
+    """The input capacitor returns to VIN_RTN, and VIN_RTN meets ground through a 10 milliohm shunt: the switched current runs
+    capacitor, high side, low side, shunt, capacitor. A capacitor is there, and the loop is as long as the way round those eight
+    pads. Wrong: "no input capacitor" beside three of them, and a second one soldered on that bypasses the current measurement."""
+    b = bridge("VIN_RTN", "GND")
+    b.part(*resistor("R1", (24, 18), "GND", "VIN_RTN", "10m"))
+    (loop,) = loops(app, b, tmp_path)
+    assert loop["cap"] == "C1" and not loop["missing"]
+    way = round_trip((26 - .8, 12), (21, 10), (19, 11), (21, 14), (19, 15), (24 - .8, 18), (24 + .8, 18), (26 + .8, 12))
+    assert loop["measured"]["length"] == pytest.approx(way, abs=0.02)
+
+
+def test_capacitors_straight_across_a_bridge_take_the_edge(app, tmp_path):
+    """A shunt under the low side, a ceramic capacitor straight from the bus to the low side's source, and an electrolytic from the bus
+    to ground beyond the shunt, just as near. The edge takes the way with the least inductance: the six pads of the ceramic and the two
+    transistors. The way through the shunt and the electrolytic is longer and no loop of its own. Wrong: the 43 mm of a loop that
+    carries the ripple are reported, and the 24 mm that carry the edge are not."""
+    b = bridge("SHUNT_P", "SHUNT_P")
+    b.part(*resistor("R1", (24, 20), "SHUNT_P", "GND", "5m"))
+    b.part("C3", "220u", "Capacitor_THT:CP_Radial_D10.0mm_P5.00mm", (26, 7), [("1", (0, -2.5), (1.6, 1.6), "VIN", "", "passive", 0.8), ("2", (0, 2.5), (1.6, 1.6), "GND", "", "passive", 0.8)])
+    (loop,) = loops(app, b, tmp_path)
+    assert loop["cap"] == "C1"
+    assert loop["measured"]["length"] == pytest.approx(round_trip((26 - .8, 12), (21, 10), (19, 11), (21, 14), (19, 15), (26 + .8, 12)), abs=0.02)
+
+
+def test_a_small_capacitor_beyond_the_shunt_is_not_the_loop(app, tmp_path):
+    """A shunt in the supply line: 100 nF before it, far away, and the bridge's own 22 uF after it, 13 mm from the transistor. The
+    current takes the shorter way, which is through the 22 uF. Wrong: a 72 mm loop through a capacitor that carries next to nothing."""
+    b = half_bridge((36, 12))  # C1 from VIN to ground, its VIN pad 13.8 mm right of Q1's drain
+    b.part(*resistor("R1", (6, 26), "VBAT", "VIN", "0.5m")).cap("C3", (3, 26), "GND", "VBAT", "100n")
+    (loop,) = loops(app, b, tmp_path)
+    assert loop["cap"] == "C1"
+    assert loop["measured"]["length"] == pytest.approx(round_trip((36 - .8, 12), (21, 10), (19, 11), (21, 14), (19, 15), (36 + .8, 12)), abs=0.02)
+
+
+def test_the_edge_comes_through_the_shunt_not_through_a_filter(app, tmp_path):
+    """The bus reaches the bridge through a 20 milliohm sense resistor from the input's 22 uF; a 1 ohm resistor leads off to 470 nF
+    for the controller's supply pin. Fifty times the resistance carries a fiftieth of the current: the loop closes through the
+    sense resistor. Wrong: the controller's filter capacitor is called the input capacitor, and the loop looks short."""
+    b = half_bridge((30, 4))
+    c1 = next(p for p in b.parts if p.ref == "C1")
+    c1.value = "22u"
+    c1.pads[0].net = "VBUS"
+    b.part(*resistor("R2", (23, 6), "VIN", "VCC_F", "1")).cap("C3", (26, 6), "VCC_F", "GND", "470n")
+    b.part(*resistor("R1", (27, 8), "VIN", "VBUS", "0.02"))
+    (loop,) = loops(app, b, tmp_path)
+    assert loop["cap"] == "C1"
+
+
+def test_a_switch_in_the_return_line(app, tmp_path):
+    """A step-down converter with its switch in the return line: the chip pulls the inductor down to its own ground, and a diode with
+    its anode on the switch pin lets the inductor's current run on into the supply. The loop is the supply's capacitor, the diode,
+    the switch and the chip's ground; the output, taken between the supply and the inductor's far end, has a ground of its own.
+    The pin ahead of the chip's hot-swap switch, 9 mm from its 68 nF, carries what that switch passes on, and the capacitors behind
+    the switch carry the pulses. Wrong: "no input capacitor" at a pin that needs none; on a powered-device input, where the
+    capacitance is prescribed, a capacitor too many."""
+    b = Pcb()
+    b.part("U1", "PD", SOIC, (20, 15), [("1", (0, 0), (.6, .6), "SW", "SW", "passive"), ("2", (0, 2), (.6, .6), "GNDPWR", "PGND", "power_in"), ("3", (0, -2), (.6, .6), "VP", "VDD48O", "power_out"),
+                                        ("4", (-3, -2), (.6, .6), "V_IN", "VDD48I", "power_in"), ("5", (-3, 2), (.6, .6), "GNDPWR", "GND", "power_in")])
+    b.part("L1", "47uH", "Inductor_SMD:L_1210", (26, 15), [("1", (-1.5, 0), (1, 2), "SW"), ("2", (1.5, 0), (1, 2), "GND")])
+    b.part("D1", "SS14", "Diode_SMD:D_SMA", (20, 10), [("1", (-2, 0), (1, 1), "VP", "K"), ("2", (2, 0), (1, 1), "SW", "A")])
+    b.cap("C1", (14, 12), "GNDPWR", "VP", "4.7u").cap("C2", (30, 20), "VP", "GND", "47u").cap("C3", (8, 13), "V_IN", "GNDPWR", "68n")
+    for l in b.layers[1:-1]:
+        b.pour("GNDPWR", l)
+    (loop,) = loops(app, b, tmp_path)
+    assert loop["cap"] == "C1" and not loop["missing"]
+    assert loop["measured"]["length"] == pytest.approx(round_trip((14 + .8, 12), (18, 10), (22, 10), (20, 15), (20, 17), (14 - .8, 12)), abs=0.02)
+    res = analyse(tmp_path / "board.kicad_pcb")[1]
+    assert not [f["title"] for f in res["findings"] if f["metric_name"].startswith("pin to")]

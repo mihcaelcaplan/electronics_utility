@@ -50,7 +50,7 @@ from . import isolation
 from .board import Footprint, Pad, _rot, not_fitted, parse_ohms
 from .findings import Context, Finding, Shape, fill_small_holes, poly_shapes, r3, saturate
 from .roles import (_AMP_OUT_PIN, _AMP_SUPPLY_PIN, _BRIDGE_OUT_PIN, _MOTOR_OUT_PIN, _MOTOR_PIN, _PH_PIN, _SW_PIN, DEFAULT_EDGE_NS, SHUNT_OHM,
-                    _GATE_HIGH_PIN, _GATE_LOW_PIN, is_connector, is_ic, part_kind, part_words)
+                    _GATE_HIGH_PIN, _GATE_LOW_PIN, is_connector, is_ic, is_thermal_pin, part_kind, part_words)
 
 # ---- constants -----------------------------------------------------------------------------------------
 
@@ -59,6 +59,8 @@ FAR_CAP_MM = 5.0  # project default, not physics: from here on the capacitor's d
 MIN_COIL_H = 100e-9  # own choice: smaller inductors match radios or filter noise; those of converters start about here (background)
 MIN_CAP_F = 100e-9  # own choice; the reason is derived: 5 A for 10 ns moves 0.5 V on 100 nF, but 50 V on 1 nF
 LEADED_BULK_F = 10e-6  # own choice: a round leaded capacitor from here on is electrolytic; film ones of this size are boxes (background)
+HOP_SHARE = 10.0  # own choice: of two resistors that lead to a capacitor, one with this many times the resistance of the other carries too little to count
+LINK_OHM = 0.1  # own choice: up to here a resistor is a link or a current shunt, whatever stands beside it
 SMALL_CAP_F = 1e-6  # own choice: a loop closed by less than this is asked where its next larger capacitor is
 WINDING_SHUNT_OHM = 10.0  # own choice: a transistor that switches a winding senses a small current through up to this much; elsewhere such a resistor is no shunt
 LARGER = 1.5  # own choice: "larger" means at least this many times the value
@@ -597,6 +599,11 @@ class Finder:
                 ends[back] = [last] if last else [[p for p in path[-1] if p.net == link[0][0].net], *link] if link else []
             return ends[back]
 
+        # a capacitor that returns to the far side of a current shunt in the ground line closes the loop through that shunt (derived:
+        # the shunt is in series with it; "must end on ground" would leave the input capacitors of every such stage out)
+        on_path = {p.net for slot in path for p in slot}
+        returns = returns | {m for n in sorted({p.net for p in path[-1]} & returns) for r in self.on(n, "R") if (o := parse_ohms(r.value)) is not None and o < SHUNT_OHM
+                             for m in {p.net for p in r.pads if p.net} - on_path if self.ctx.role(m) in ("power", "ground")}
         caps = [c for c in self.caps(owner.ref, pins, returns, skip) if way(c)]
         good = self.usable(caps, share)
         notes = list(notes)
@@ -605,16 +612,22 @@ class Finder:
             rows = [(_long(r := shortest_ring([c["plus"], *path[:-1], *way(c), c["minus"]])), i, c, r) for i, c in enumerate(cs)]
             return min(rows, key=lambda x: (round(x[0], 6), x[1]))[2:] if rows else (None, [])
 
+        behind = None
         if not good and hop and pins:  # the capacitor may sit behind a sense resistor
             near = pins[0].net
-            for r in self.on(near, "R"):
-                ohm, far = parse_ohms(r.value), sorted(self._other(r, near) - returns)
-                if ohm is not None and ohm < SHUNT_OHM and far and far[0] not in {p.net for slot in path for p in slot} and self.stiff(far[0]):
-                    head = [[p for p in r.pads if p.net == far[0]], [p for p in r.pads if p.net == near]]
-                    l = self.close(owner=owner, kind=kind, what=what, pins=head[0], path=[*head, *path], returns=returns, reason=f"{reason}; the current comes through {r.ref} ({r.value})",
-                                   switch=switch, unsure=unsure, notes=notes, need=need, skip=skip, share=share, hop=False)
-                    if not l.missing:
-                        return l
+            ways = [(ohm, r, far[0]) for r in self.on(near, "R") if (ohm := parse_ohms(r.value)) is not None and ohm < SHUNT_OHM
+                    and (far := sorted(self._other(r, near) - returns)) and far[0] not in on_path and self.stiff(far[0])]
+            least = min((w[0] for w in ways), default=0.0)
+            found = []
+            for ohm, r, far in ways:
+                if ohm > max(HOP_SHARE * least, LINK_OHM):
+                    continue  # beside a shunt of milliohms, a resistor of an ohm feeds a chip's filtered supply: the edge does not come that way
+                head = [[p for p in r.pads if p.net == far], [p for p in r.pads if p.net == near]]
+                l = self.close(owner=owner, kind=kind, what=what, pins=head[0], path=[*head, *path], returns=returns, reason=f"{reason}; the current comes through {r.ref} ({r.value})",
+                               switch=switch, unsure=unsure, notes=notes, need=need, skip=skip, share=share, hop=False)
+                if not l.missing:
+                    found.append(l)
+            behind = min(found, key=lambda l: (round(_long(l.ring), 6), l.cap.ref), default=None)
 
         chosen, ring = best_of(good[:12])
         if chosen is not None and not share:  # the current does not ask whose capacitor it is: one beside another chip counts if the way through it is clearly shorter
@@ -630,6 +643,8 @@ class Finder:
             if enough:  # drawn to where the current has to go today, even if that capacitor stands beside another chip
                 pick, l.ring = best_of([c for c in enough if c["type"] != "bulk"][:3] + [c for c in enough if c["type"] == "bulk"][:1])
                 l.cap, l.return_net = pick["cap"], l.ring[-1].net
+            if behind is not None and (not l.ring or _long(behind.ring) < _long(l.ring)):
+                return behind  # shorter than through any capacitor on this side of the shunt: that is the way the current takes
             if pick:
                 l.nearest = (pick["d"], pick["cap"], pick["plus"][0], None if share else pick["serves"])
                 l.pin = min(pins, key=lambda p: p.poly.distance(pick["plus"][0].poly))
@@ -784,6 +799,10 @@ class Finder:
                     out.append({"fp": fp, "diode": diode, "sw": sw, "far": [p for p in fp.pads if p.net == other], "net": other,
                                 "shunt": shunt or []})
         return out
+
+    @staticmethod
+    def _anode_on(fp: Footprint, net: str) -> bool:
+        return any(p.net == net and re.match(r"^A(?:NODE)?\d?$", _pin(p), re.I) for p in fp.pads)
 
     @staticmethod
     def _optocoupler(fp: Footprint) -> bool:
@@ -1108,6 +1127,14 @@ class Finder:
             return self.skip(fp, "no input supply pin found on it", nets={net}, pads=sw[:1])
         if behind and not feeds - behind:
             return self.skip(fp, f"the inductor on {on} leads back to its own supply, and no output pin was found", nets={net}, pads=[*supply[:1], *sw[:1]])
+        # a diode with its anode on the switch pin leads up to a supply: the chip pulls the pin down to its own ground, and the diode
+        # carries the inductor's current back to that supply (derived: an inverting converter's diode has its cathode on the pin).
+        # The loop is that supply's capacitor, the diode, the switch and the chip's ground: a step-down with the switch in the return line
+        back = [v for v in high if v["diode"] and to_ground and self._anode_on(v["fp"], net) and v["net"] not in behind and self.caps(fp.ref, v["far"], returns)]
+        if back:
+            v = back[0]
+            return [self.close(kind="buck-diode", what=f"sw:{number}", pins=v["far"], path=[v["far"], v["sw"], sw, gnd], unsure=doubt,
+                               reason=f"{on} pulls its inductor down to the chip's ground, and {v['fp'].ref} leads back up to {ctx.name(v['net'])}", **args)]
         negative = {n for n in {p.net for p in gnd} - ctx.ground_nets if not self.tie(n, ctx.ground_nets)}
         if to_ground or negative:
             return self.inverting(fp, net, number, sw, supply, gnd, [v for v in high if v["diode"]] if to_ground else [], negative, doubt)
@@ -1416,8 +1443,10 @@ class Finder:
             straight = self.close(what=f"direct:{number}", path=path, returns={l["net"]}, reason=f"{why}; this capacitor goes straight to its source and leaves the shunt out", **args)
             if out[0].missing and straight.missing and straight.ring and (not out[0].ring or _long(straight.ring) < _long(out[0].ring) - 1e-6):
                 out = [replace(straight, id=out[0].id)]  # what there is returns above the shunt, on a shorter way
-            else:
-                out = [x for x in (*out, straight) if not x.missing] or out
+            elif not straight.missing and (out[0].missing or _long(straight.ring) < _long(out[0].ring) - 1e-6):
+                # capacitors straight across the bridge, above the shunt: the edge takes them. The way round through the shunt and a
+                # capacitor to ground is longer and has the shunt's inductance in it, so it is no second loop of its own
+                out = [replace(straight, id=out[0].id)]
         return out
 
     def bridges(self) -> list[Loop]:
@@ -1737,7 +1766,7 @@ def _supply_pads(ctx: Context, fp) -> list:
     """An IC's supply pins: those named as one, else (no pin names on this board) all on a power net."""
     own = _own_ground(ctx, fp)
     pads = [p for p in fp.pads if p.net in ctx.power_nets and p.net not in own and p.net not in ctx.ground_nets
-            and p.pintype not in ("power_out", "output")]
+            and p.pintype not in ("power_out", "output") and not is_thermal_pin(p)]
     if not any(p.pinfunction for p in fp.pads):
         return pads
     return [p for p in pads if (_SUPPLY_PIN.match(p.pinfunction or "") or p.pintype == "power_in") and not _CONTROL_PIN.match(p.pinfunction or "")]
