@@ -17,6 +17,7 @@ from __future__ import annotations
 import re
 from collections import defaultdict
 from dataclasses import asdict, dataclass, field
+from functools import lru_cache, wraps
 
 from .board import Board, Footprint, Pad, Track, net_bridges, not_fitted, parse_ohms
 
@@ -140,14 +141,33 @@ _NOT_ICS = {"R", "C", "L", "FB", "D", "Q", "H", "TP", "MH", "JP", "SW", "RN", "R
 def part_words(text: str) -> list[str]:
     """Lower-case words of a value or library name. 'MicroUSB_Jack' gives micro, usb, jack; 'USBLED',
     'TRST' and 'PMOS' stay whole, so 'usb', 'trs' and 'osc' are not found inside them."""
+    return list(_words(text))
+
+
+@lru_cache(maxsize=20000)  # the same few names are asked hundreds of thousands of times
+def _words(text: str) -> tuple[str, ...]:
     out = []
     for w in re.split(r"[^A-Za-z0-9]+", text):
         out += [q.lower() for q in re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+", w)]
-    return out
+    return tuple(out)
+
+
+def _once(judge):
+    """Keeps what ``judge`` said about a part with the part: it looks only at its reference, value, library name and pins, and those stay."""
+    @wraps(judge)
+    def ask(fp: Footprint):
+        now = (fp.ref, fp.value, fp.lib_id)
+        said = fp.__dict__.get("_said")
+        if said is None or said[0] != now or said[1] is not fp.pads:
+            said = fp.__dict__["_said"] = (now, fp.pads, {})
+        if judge not in said[2]:
+            said[2][judge] = judge(fp)
+        return said[2][judge]
+    return ask
 
 
 def _part_text_words(fp: Footprint) -> set[str]:
-    return set(part_words(fp.value)) | set(part_words(fp.lib_id))  # apart: 'PMOS' + 'cynthion' is not 'osc'
+    return {*_words(fp.value), *_words(fp.lib_id)}  # apart: 'PMOS' + 'cynthion' is not 'osc'
 
 
 _TRANSFORMER_WORDS = {"transformer", "trafo", "xfmr"}
@@ -174,6 +194,7 @@ def _unusual_kind(fp: Footprint) -> str:
     return fp.prefix[0] if pads == 2 and re.match(r"^[CDL]_", fp.prefix) else ""
 
 
+@_once
 def part_kind(fp: Footprint) -> str:
     """'R', 'C', 'L', 'FB', 'D', 'Q', 'T' (transformer), 'U' or the plain prefix. The library name decides
     for parts with an unusual prefix (CL32 from Capacitor_SMD, NB1 from Resistor_SMD), then the pins (_unusual_kind)."""
@@ -209,6 +230,7 @@ def _usb_socket(fp: Footprint) -> bool:
     return bool(_USB_SOCKET.search(fp.lib_id)) and "VBUS" in names and any(n in names for n in ("D+", "DP")) and any(n in names for n in ("D-", "DM", "DN")) and all(_USB_CONTACT.match(n) for n in names)
 
 
+@_once
 def is_connector(fp: Footprint) -> bool:
     if fp.prefix in CONNECTOR_PREFIXES:
         return "testpoint" not in re.sub(r"[^a-z]", "", fp.lib_id.lower())
@@ -223,6 +245,7 @@ def is_connector(fp: Footprint) -> bool:
 _CRYSTAL_WORDS = {"crystal", "xtal", "osc", "oscillator", "resonator", "tcxo", "vcxo"}
 
 
+@_once
 def is_crystal(fp: Footprint) -> bool:
     """A crystal, resonator or oscillator, by reference or by a whole word in the value or library name.
     A frequency counts only when a small chip's value starts with it ('12.288MHz'), not in '600R@100MHz'."""
@@ -234,6 +257,7 @@ def is_crystal(fp: Footprint) -> bool:
         fp.prefix in {"X", "U", "IC"} and bool(re.match(r"^\s*\d+(?:\.\d+)?\s*[MK]Hz\b", fp.value, re.I)))
 
 
+@_once
 def is_antenna(fp: Footprint) -> bool:
     return fp.prefix in ANTENNA_PREFIXES or (fp.prefix not in _NOT_ICS and "antenna" in _part_text_words(fp))
 
@@ -560,6 +584,7 @@ class _NetNames:
 # ---- switching converters --------------------------------------------------------------
 
 
+@lru_cache(maxsize=20000)
 def _clean(pinfunction: str | None) -> str:
     return re.sub(r"~\{([^}]*)\}", r"\1", pinfunction or "")
 
