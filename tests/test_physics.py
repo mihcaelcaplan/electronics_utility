@@ -205,3 +205,18 @@ def test_names_carry_no_physics_once_roles_are_known(tmp_path):
     c = run(b.moved(rename=lambda s: new.get(s, s)), tmp_path / "b", roles={new[n]: r for n, r in roles.items()})
     seen = lambda res, name: sorted((f["check"], [name(n) for n in f["nets"]], f["metric_value"]) for f in res["findings"])  # noqa: E731
     assert seen(a, new.get) == seen(c, str)
+
+
+@pytest.mark.parametrize("width, gap", [(0.2, 0.4), (0.3, 1.1)])
+def test_an_edge_distance_is_drawn_from_the_copper_to_the_edge(tmp_path, width, gap):
+    """The number beside the line is what a ruler shows in KiCad: from the edge of the trace to the edge of the board. Wrong: measured from the
+    middle of the trace, or to another edge."""
+    b = Pcb()
+    y = gap + width / 2
+    b.track("CLK", "F.Cu", (5, y), (25, y), width=width)
+    p = b.save(tmp_path, roles={"CLK": "clock", "GND": "ground"})
+    (f,) = (f for f in analyse(p)[1]["findings"] if "board edge" in f["title"])
+    (line,) = (s for s in f["shapes"] if "board edge" in (s["text"] or ""))
+    (ax, ay), (bx, by) = line["coords"]
+    assert line["text"] == f"{gap:.2f} mm to board edge"
+    assert abs(math.hypot(bx - ax, by - ay) - gap) < 0.003 and abs(by) < 0.003 and abs(ay - gap) < 0.003

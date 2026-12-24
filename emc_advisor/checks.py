@@ -1436,6 +1436,32 @@ def _plane_band(ctx: Context, layer: str, reach: float, lines: list):
     return kept(ctx.board, ("edge band", *ctx.reference_key(layer), reach, tuple(near)), make)
 
 
+CALLOUTS = 3  # own choice: distances drawn for each kind of edge, at the longest runs along it
+
+
+def _edge_callouts(near: list, edge_of, what: str) -> list[Shape]:
+    """How far the copper of a trace is from an edge, drawn where it is closest, for the longest runs of ``near`` [(track, the part near the edge)]."""
+    runs: dict[tuple, list] = {}
+    for t, g in near:
+        runs.setdefault((t.layer, t.width), []).extend(q for q in getattr(g, "geoms", [g]) if q.geom_type == "LineString" and q.length > 0)
+    joined = [(q, *k) for k, lines in runs.items() for q in shapely.get_parts(shapely.line_merge(shapely.multilinestrings(lines)))]
+    out = []
+    for line, layer, width in sorted(joined, key=lambda r: -r[0].length)[:CALLOUTS]:
+        edge = edge_of(layer)
+        close = shapely.shortest_line(line, edge)
+        middle = shapely.shortest_line(line.interpolate(0.5, normalized=True), edge)
+        if middle.length <= close.length + 0.05:  # as close there as anywhere: a run beside a straight edge is told at its middle
+            close = middle
+        (ax, ay), (bx, by) = close.coords[0], close.coords[-1]
+        gap = close.length - width / 2
+        if gap < 0.01:  # the copper reaches the edge: nothing to draw a distance across
+            out.append(Shape("label", None, [r3(ax), r3(ay)], "measure", text=f"on the {what}"))
+            continue
+        k = width / 2 / close.length
+        out.append(Shape("line", None, [[r3(ax + (bx - ax) * k), r3(ay + (by - ay) * k)], [r3(bx), r3(by)]], "measure", 0.1, text=f"{gap:.2f} mm to {what}"))
+    return out
+
+
 def check_edge_decap(ctx: Context) -> list[Finding]:
     out = []
     board_band = None
@@ -1484,6 +1510,10 @@ def check_edge_decap(ctx: Context) -> list[Finding]:
             shapes += line_shapes(t.line, t.layer, "context", t.width)
         for t, g in near_board + near_plane:
             shapes += line_shapes(g, t.layer, "problem", max(t.width, 0.25))
+        if lb >= 1.0:
+            shapes += _edge_callouts(near_board, lambda _: ctx.board.outline.boundary, "board edge")
+        if lp >= 2.0:
+            shapes += _edge_callouts(near_plane, ctx.reference_edge, "plane edge")
         bits = []
         if lb >= 1.0:
             bits.append(f"{lb:.1f} mm within {EDGE_MM:.0f} mm of the board edge")

@@ -2,9 +2,11 @@
 removed copper of a proposal, held against the board's own description. ``test_files.py`` does the same with written files."""
 
 import math
+import random
 import re
 
 import pytest
+import shapely
 from boards import CLEARANCE, CLOCK_ROLES, SCATTER_ROLES, Copper, Pcb, buck, copper, isolated_board, scatter, supply_lane, supply_patch, supply_strip, usb_board
 from copper_sums import Grid, clashes
 from shapely.geometry import LineString, Point, Polygon, box
@@ -135,7 +137,7 @@ def test_a_trimmed_switch_node_carries_its_current(tmp_path, corners):
     text, ps = proposals(b, tmp_path)
     pour = unary_union([c.shape for c in copper(text) if c.net == "SW" and c.what == "pour"])
     ends = [g for _, q, _, g in b.pads() if q.net == "SW"]
-    was = Grid(pour)
+    was = Grid(pour, 0.05)
     (trim,) = (p for p in ps if p["kind"] == "switch_trim")
     assert trim["variants"]
     for v in trim["variants"]:
@@ -143,9 +145,38 @@ def test_a_trimmed_switch_node_carries_its_current(tmp_path, corners):
         assert left.area < pour.area - 5
         for e in ends:
             assert left.buffer(1e-3).covers(e.intersection(pour))  # every pad keeps its copper
-        now = Grid(left)
+        now = Grid(left, 0.05)
         assert now.width(*ends) >= was.width(*ends) - 0.12
         assert now.squares(*ends) <= was.squares(*ends) * 1.10 * 1.01  # 1 % for the grid
+
+
+@pytest.mark.parametrize("turn", [0, 30])
+def test_a_trimmed_pour_has_straight_edges_along_its_pads(turn):
+    """A person cuts a pour square to its parts. New edges run along the pads or across them, and nothing that is needed goes.
+    Wrong: an outline that follows every bend of the shortest way."""
+    from emc_advisor.fixes import _pad_angle, _squared
+
+    r = random.Random(turn)
+    spin = lambda g: shapely.affinity.rotate(g, turn, origin=(0, 0))  # noqa: E731
+    pads = [spin(shapely.box(0, 0, 1, 2)), spin(shapely.box(9, 5, 10, 7))]
+    assert abs(_pad_angle(pads) - turn) < 0.11
+    fill, offered = spin(shapely.box(-1, -1, 11, 11)), 0
+    for _ in range(25):
+        bends = [(0.5, 1), (r.uniform(0, 9), r.uniform(0, 6)), (9.5, 6)]
+        must = unary_union([*pads, spin(shapely.LineString(bends)).buffer(r.uniform(.3, .8)) if turn == 0 else spin(shapely.LineString(bends).buffer(r.uniform(.3, .8)))])
+        left = _squared(fill, must, turn)
+        if left is None:
+            continue
+        offered += 1
+        assert left.geom_type == "Polygon" and must.difference(left).area < 1e-9 and left.difference(fill).area < 1e-6
+        new = left.boundary.difference(must.buffer(1e-3)).difference(fill.boundary.buffer(1e-3))
+        for q in getattr(new, "geoms", [new]):
+            c = shapely.get_coordinates(q)
+            for (ax, ay), (bx, by) in zip(c, c[1:]):
+                if math.hypot(bx - ax, by - ay) > 0.05:
+                    off = (math.degrees(math.atan2(by - ay, bx - ax)) - turn) % 90
+                    assert min(off, 90 - off) < 0.5
+    assert offered >= 20
 
 
 def test_nothing_is_added_across_an_isolation_gap(tmp_path):

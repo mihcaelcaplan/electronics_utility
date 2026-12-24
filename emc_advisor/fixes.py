@@ -32,6 +32,7 @@ from functools import cached_property, lru_cache
 from dataclasses import asdict, dataclass, field
 
 import shapely
+import shapely.affinity
 import numpy as np
 from shapely.geometry import Point
 from shapely.ops import unary_union
@@ -2007,6 +2008,71 @@ def _why_no_trim(ctx: Context, net: str, layers: dict[str, list], known: dict) -
     return "; ".join(f"on {', '.join(ls[:-1])}{' and ' if ls[1:] else ''}{ls[-1]}, {w}" for w, ls in zip(said, named))
 
 
+SQUARE_CUTS = 5  # own choice: a trim is at most this many rectangles cut off, each of 1 mm² or more: the way a person draws it
+SQUARE_SHARE = 0.6  # own choice: with less than this share of what could go, straight edges cost too much, and the closer shape is offered
+
+
+def _pad_angle(pads: list) -> float:
+    """The direction most pad edges have, in degrees from 0 to 90; 0 where no pad has one."""
+    turned: dict[float, float] = {}
+    for p in pads:
+        box = shapely.get_coordinates(p.minimum_rotated_rectangle)
+        if len(box) < 5 or p.area < 0.9 * abs(shapely.Polygon(box).area):  # a round one has no direction
+            continue
+        a = round(math.degrees(math.atan2(*(box[1] - box[0])[::-1])) % 90, 1) % 90
+        turned[a] = turned.get(a, 0.0) + p.area
+    return max(turned, key=turned.get, default=0.0)
+
+
+def _squared(fill, must, angle: float):
+    """``fill`` with rectangles cut off, along ``angle``, none of which touches ``must``: more copper than ``must`` and straight edges. None if
+    that takes away too little of what could go."""
+    turn = lambda g, a: shapely.affinity.rotate(g, a, origin=(0, 0))  # noqa: E731
+    f, m = turn(fill, -angle), turn(must, -angle)
+    x0, y0, x1, y1 = f.bounds
+    step = max(0.1, (x1 - x0) / 90, (y1 - y0) / 90)
+    nx, ny = math.ceil((x1 - x0) / step), math.ceil((y1 - y0) / step)
+    X, Y = np.meshgrid(x0 + step * np.arange(nx), y0 + step * np.arange(ny))
+    cells = shapely.box(X, Y, X + step, Y + step)
+    shapely.prepare(m)
+    free = ~shapely.intersects(m, cells)
+    there = shapely.contains_xy(f, X + step / 2, Y + step / 2).astype(int)
+    cuts = []
+    while len(cuts) < SQUARE_CUTS:
+        total = np.zeros((ny + 1, nx + 1), int)
+        total[1:, 1:] = there.cumsum(0).cumsum(1)
+        best, high = (0, None), np.zeros(nx, int)
+        for j in range(ny):
+            high = np.where(free[j], high + 1, 0)
+            open_: list[tuple[int, int]] = []  # (where it begins, how high): every largest free rectangle that ends in this row
+            for i, h in enumerate([*high.tolist(), 0]):
+                begin = i
+                while open_ and open_[-1][1] >= h:
+                    begin, k = open_.pop()
+                    if k:
+                        top = j + 1 - k
+                        got = int(total[j + 1, i] - total[top, i] - total[j + 1, begin] + total[top, begin])
+                        if got > best[0]:
+                            best = got, (begin, top, i, j + 1)
+                open_.append((begin, h))
+        if best[1] is None or best[0] * step * step < 1.0:
+            break
+        a, b, c, d = best[1]
+        there[b:d, a:c] = 0
+        # beyond the pour's own edge nothing is to be left standing
+        cuts.append(shapely.box(x0 + a * step - (a == 0), y0 + b * step - (b == 0), x0 + c * step + (c == nx), y0 + d * step + (d == ny)))
+    if not cuts:
+        return None
+    left = f.difference(shapely.union_all(cuts))
+    left = shapely.union_all([left.buffer(-0.1, join_style="mitre").buffer(0.1, join_style="mitre").intersection(left), m])  # no thin fins
+    left = [q for q in polygons(left) if q.intersects(m)]
+    if len(left) != 1:
+        return None
+    out = turn(left[0], angle).intersection(fill).union(must)  # turning rounds: what is needed stays, to the last digit
+    out = [q for q in polygons(shapely.make_valid(out)) if q.area > 1e-3]
+    return out[0] if len(out) == 1 and fill.area - out[0].area >= SQUARE_SHARE * (fill.area - must.area) else None
+
+
 def _trim_layer(ctx: Context, net: str, layer: str, zones: list, half: bool, known: dict | None = None) -> tuple[list, float, bool] | None:
     """([(zone, its copper today, the copper that stays)], the promised width, whether thermal spokes are narrower than that), or None. Every way between the net's pads, vias and
     traces on the layer stays as wide as it is today (``way_width.needed``), over all zones of the net together: neighbours carry on each other's current.
@@ -2057,6 +2123,7 @@ def _trim_layer(ctx: Context, net: str, layer: str, zones: list, half: bool, kno
     keep = unary_union([*strips, stay])
     out, rest = [], [q for z in ctx.board.zones if z.net == net and not z.keepout and z not in zones for q in z.fills.get(layer, []) if q is not None]
     apart, could = False, []
+    angle = _pad_angle([p.poly for p in ctx.pads_by_net.get(net, []) if layer in p.layers])
     for z in zones:
         fill = z.fills[layer][0]
         new = [q for q in polygons(shapely.make_valid(keep.intersection(fill))) if q.area > 1e-3]
@@ -2065,7 +2132,8 @@ def _trim_layer(ctx: Context, net: str, layer: str, zones: list, half: bool, kno
             could.append((fill, fill.area - sum(q.area for q in new)))
             apart |= len(new) > 1 and worth(fill, fill.area - sum(q.area for q in new))
         else:
-            out.append((z, fill, new[0]))
+            square = _squared(fill, new[0], angle)
+            out.append((z, fill, square if square is not None and worth(fill, fill.area - square.area) else new[0]))
     left = unary_union([*rest, *[n for _, _, n in out], *fixed])
     if not out:
         return no("the smaller pour would come apart" if apart else little(could))
