@@ -2393,6 +2393,7 @@ def _kicad_handoff_impl(req: HandoffReq):
     path, _ = _require()
     plan = _handoff_plan(req)
     try:
+        kicad_bridge.when_free(str(path))  # before the guides of the last one go
         if state.guides:
             kicad_bridge.clear_guides(str(path), state.guides)
         out = kicad_bridge.handoff(str(path), plan["rip"] if req.rip_up else [], plan["focus"], plan["rings"],

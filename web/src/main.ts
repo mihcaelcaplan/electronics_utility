@@ -2257,9 +2257,13 @@ async function kicadSwitch(beside = false) {
   }
 }
 
+let kicadMissed = 0;
 async function refreshKiCad() {
   try {
     const k = await api.kicadStatus();
+    // busy with a tool or a dialog, or one late answer: that says nothing about the board, so what was seen last stays
+    kicadMissed = k.connected ? 0 : kicadMissed + 1;
+    if (kicad.state === "on" && ((k.busy && !k.open_board) || kicadMissed === 1)) return;
     const own = analysis ? `${analysis.board.name}.kicad_pcb` : "the board";
     const [other, name] = analysis && k.open_path ? apart(k.open_path, analysis.board.path) : [k.open_board ?? "", own];
     setKicadOff(

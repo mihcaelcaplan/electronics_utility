@@ -149,7 +149,7 @@ export const api = {
       body: JSON.stringify({ beside }),
     }),
   kicadSwitchConfirm: () => call<{ done: string }>("/api/kicad/switch/confirm", { method: "POST", body: "{}" }),
-  kicadStatus: () => call<{ connected: boolean; message?: string; open_board?: string; open_path?: string | null; same_board?: boolean; version?: string }>("/api/kicad/status"),
+  kicadStatus: () => call<{ connected: boolean; message?: string; open_board?: string; open_path?: string | null; same_board?: boolean; version?: string; busy?: boolean }>("/api/kicad/status"),
   decide: (id: string, action: string, reason = "", variant: number | null = null, ids: string[] = []) =>
     call<Analysis>("/api/decide", { method: "POST", body: JSON.stringify({ id, action, reason, variant, ids }) }),
   applyBatch: (target: "board" | "copy", overwrite = false) =>

@@ -5,6 +5,7 @@ import random
 import re
 
 import numpy as np
+import pytest
 import shapely
 
 from emc_advisor import pour_room
@@ -122,3 +123,37 @@ def test_copper_in_rounded_rings_is_still_copper():
         crossed += any(len(q) >= 4 and not shapely.Polygon(q).is_valid for q in rings)
         assert abs(FillCut("", "", "", rings, 0.0).geom().area - shapely.union_all(parts).area) < 0.01 * whole.length
     assert crossed > 20
+
+
+@pytest.mark.parametrize("ask", ["select", "handoff"])
+def test_a_busy_kicad_is_left_alone_and_the_user_is_told_what_to_press(ask, monkeypatch, tmp_path):
+    """KiCad takes no call while a tool or a dialog is open. Then nothing may be half done there, and the page says how to go on."""
+    from fastapi import HTTPException
+
+    from emc_advisor import kicad_bridge, server
+
+    touched = []
+
+    class Busy:
+        name = "b.kicad_pcb"
+
+        def get_board(self):
+            return self
+
+        def __getattr__(self, what):
+            if what.startswith("_"):
+                raise AttributeError(what)
+
+            def call(*_, **__):
+                if what != "get_item_bounding_box":
+                    touched.append(what)
+                raise RuntimeError("KiCad returned error: KiCad is busy and cannot respond to API requests right now")
+            return call
+
+    monkeypatch.setattr(kicad_bridge, "_connect", lambda *a, **k: Busy())
+    monkeypatch.setattr(kicad_bridge, "FREE_WAIT_S", 0.0, raising=False)
+    monkeypatch.setattr(server, "_require", lambda: (tmp_path / "b.kicad_pcb", None))
+    monkeypatch.setattr(server, "_handoff_plan", lambda req: {k: [] for k in ("rip", "focus", "rings", "layer", "label", "view")})
+    with pytest.raises(HTTPException) as told:
+        server.kicad_select(server.SelectReq(uuids=["x"])) if ask == "select" else server.kicad_handoff(server.HandoffReq())
+    assert "press Esc" in told.value.detail and not touched

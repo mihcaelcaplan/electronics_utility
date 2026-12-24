@@ -136,6 +136,23 @@ def refill(board_path: str) -> dict:
     return {"ok": True}
 
 
+FREE_WAIT_S = 2.5  # after a click on the page: long enough for a tool that is just ending, short enough to wait for
+
+
+def when_free(board_path: str):
+    """The open board, once KiCad takes calls; KiCadBusy, in words for the page, if it does not soon. Asked before anything
+    is touched: KiCad refuses everything while a tool runs, a dialog is open or an item has its edit handles."""
+    t0 = time.monotonic()
+    while True:
+        try:
+            return open_board(board_path)
+        except KiCadBusy as e:
+            if time.monotonic() - t0 > FREE_WAIT_S:
+                raise KiCadBusy("KiCad is in the middle of something, so nothing was done there. In its PCB editor press Esc once or twice "
+                                "(a running tool or a selected zone blocks it), or close the open dialog, then click again.") from e
+        time.sleep(0.3)
+
+
 def _find_items(board, ids, wanted: set[str]) -> list:
     """Items by uuid. KiCad 9.0.1 has no GetItemsById handler, so fall back to listing."""
     try:
@@ -156,22 +173,17 @@ def _find_items(board, ids, wanted: set[str]) -> list:
 def select(board_path: str, uuids: list[str], zoom: bool = True) -> dict:
     from kipy.proto.common.types import KIID
 
-    kicad = _connect(board_path=board_path)
-    try:
-        board = kicad.get_board()
-    except Exception as e:
-        raise KiCadUnavailable("KiCad is running but no board is open in the PCB editor.") from e
-    if Path(board_path).name != board.name:
-        raise KiCadUnavailable(f"KiCad has '{board.name}' open, not '{Path(board_path).name}'.")
+    board = when_free(board_path)
+    kicad = _connect(timeout_ms=10000, board_path=board_path)
     ids = []
     for u in uuids:
         k = KIID()
         k.value = u
         ids.append(k)
     items = _find_items(board, ids, set(uuids)) if ids else []
-    board.clear_selection()
+    _now(board.clear_selection)
     if items:
-        board.add_to_selection(items)
+        _now(lambda: board.add_to_selection(items))
     zoomed = False
     if zoom and items:
         for action in ZOOM_ACTIONS:
@@ -388,6 +400,8 @@ def _board_for(board_path: str):
     try:
         board = kicad.get_board()
     except Exception as e:
+        if "busy" in str(e).lower():
+            raise KiCadBusy("KiCad is busy with a tool or a dialog") from e
         raise KiCadUnavailable("KiCad is running but no board is open in the PCB editor.") from e
     p = _doc_path(board)
     if (p and Path(p).resolve() != Path(board_path).resolve()) or (not p and Path(board_path).name != board.name):
