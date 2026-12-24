@@ -150,6 +150,24 @@ def test_two_single_vias_one_after_the_other_are_both_named(tmp_path):
     assert f.metric_value == 1 and places(f) == [HUB, (13.5, 12)]
 
 
+@pytest.mark.parametrize("width, first", [(0.2, "together"), (1.0, "via")])
+def test_a_long_thin_track_between_two_vias_is_what_to_cure(tmp_path, width, first):
+    """Down through a via in Q1's pad, 5.6 mm along the bottom and up again to the inductor. Drawn 0.2 mm wide, that track has less
+    copper than one barrel, so a second via beside each would feed the same thin track: the advice is to bring the parts together,
+    and only then speaks of vias. Drawn 1 mm wide, the barrels are the narrow part and a via beside each is the cure.
+    Wrong: the user adds two vias and the fault stays (endeavour2-2b, a switch node 12 mm long on a 0.25 mm inner track)."""
+    assert 0.2 * FOIL < barrel() < 1.0 * FOIL and math.dist((19, 11), (13.5, 12)) > 5
+    b = stage(coil="F.Cu")
+    b.tracks = [t for t in b.tracks if not (t[0] == "SW" and t[3] == (11.5, 12))]  # no way on top any more
+    b.via("SW", (19, 11), drill=DRILL).track("SW", "B.Cu", (19, 11), (13.5, 12), width=width).via("SW", (13.5, 12), drill=DRILL).track("SW", "F.Cu", (13.5, 12), (11.5, 12), width=1.0)
+    (f,) = found(b, tmp_path)
+    assert places(f) == [(19, 11), (13.5, 12)]
+    together, via = f.fix.find("together"), f.fix.find("via")
+    assert -1 < (together if first == "together" else via) and (first == "via" or together < via), f.fix
+    assert ("0.2 mm track" in f.fix) is (width == 0.2)
+    assert (f.fix.startswith("Put another via")) is (width == 1.0)
+
+
 # ---- supply and return -----------------------------------------------------------------------------
 
 

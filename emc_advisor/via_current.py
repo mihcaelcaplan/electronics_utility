@@ -53,6 +53,7 @@ POWER_SHUNT_OHM = 0.25  # own choice: a shunt below this is there for amperes (d
 SEV_ONE = 0.4  # own choice: vias with no more copper than the track into them, on a leg with a transistor or shunt of its own
 SEV_TIGHT = 0.8  # own choice: where the track into them has several times their copper
 STUB = 1.0  # own choice: a track whose length outside the via's ring and the pads it runs into is under this many times its width is a blob that joins them, not a track with a width to compare
+LONG_ROW_MM = 5.0  # own choice: two single vias this far apart with a thin track between them are a detour, and the detour is the fault
 TIGHT_TIMES = 1.0  # own choice: a track with twice the copper of the barrels gets 63 % of the way from SEV_ONE to SEV_TIGHT
 
 
@@ -312,6 +313,7 @@ class Squeeze:
     track: float  # mm2 of the widest track into those posts, 0 where there is none
     power: str = ""  # the transistor or shunt on the leg
     others: list[Leg] = field(default_factory=list)  # further legs that pass the same posts
+    thin_row: tuple | None = None  # (mm apart, mm wide, layer): two single vias far apart, joined by a track with no more copper than a barrel
 
     @property
     def times(self) -> float:
@@ -344,6 +346,24 @@ def _feed(copper: NetCopper, ctx: Context, post: Post) -> dict:
             best = t
     pour = sorted({copper.poured[g] for g in post.islands if g in copper.poured}, key=order)
     return {"track": best.width if best else 0.0, "layer": best.layer if best else "", "pour": pour}
+
+
+def _thin_row(copper: NetCopper, ctx: Context, posts: list[Post], barrel: float) -> tuple | None:
+    """(mm apart, track width, its layer) of the two single vias that lie farthest apart with nothing but tracks and pads between
+    them, where the widest of those tracks has no more copper than the smallest barrel and they are ``LONG_ROW_MM`` apart or more.
+    There the way between the vias is the narrow part: another via beside each of them would feed the same thin track."""
+    best = None
+    for i, p in enumerate(posts):
+        for q in posts[i + 1:]:
+            between = (p.islands & q.islands) - set(copper.poured)
+            tracks = [t for t, g in zip(copper.tracks, copper.track_island) if g in between]
+            d = math.dist(p.at, q.at)
+            if not tracks or d < LONG_ROW_MM or best and d <= best[0]:
+                continue
+            t = max(tracks, key=lambda t: t.width * foil_mm(ctx, t.layer)[0])
+            if t.width * foil_mm(ctx, t.layer)[0] <= barrel:
+                best = (d, t.width, t.layer)
+    return best
 
 
 def _power_part(fps: dict, leg: Leg) -> str:
@@ -387,6 +407,8 @@ def squeezes(ctx: Context) -> list[Squeeze]:
         s = Squeeze(leg, count, limit, feeds, barrel, track, _power_part(fps, leg) if count == 1 else "")
         if s.times <= 1 and not s.power:
             continue
+        if count == 1:
+            s.thin_row = _thin_row(cu, ctx, limit, barrel)
         key = (leg.net, *sorted(p.at for p in limit))
         if key in out:
             out[key].others.append(leg)
@@ -458,6 +480,10 @@ def _finding(ctx: Context, s: Squeeze) -> Finding:
     fix = (f"Put {'another via' if add == 1 else f'{add} more vias'} of this size beside {'it' if alone else 'each of them' if row else 'them'}, joined to the same copper on both layers"
            + (f": {match} of them have the copper of the {_mm(max(f['track'] for f in s.feeds))} mm track" if match else "")
            + f". Or bring {a} and {b} onto one layer, so that this current need not change layer at all.")
+    if s.thin_row:  # the detour comes first: more vias would feed the same thin track
+        d, w, layer = s.thin_row
+        fix = (f"Bring {a} and {b} together on one layer, so that this current need not change layer at all: the vias are {d:.0f} mm apart, and the {_mm(w)} mm track "
+               f"that joins them on {layer} has no more copper than one barrel. Another via beside each of them helps only once that track is wider.")
     shapes = [Shape("circle", None, [r3(p.at[0]), r3(p.at[1])], "problem", width=r3(p.size / 2)) for p in s.posts]
     for q in [*leg.a, *leg.b]:
         shapes += poly_shapes(q.poly, q.layers[0] if len(q.layers) == 1 else None, "context")
@@ -482,7 +508,7 @@ def _finding(ctx: Context, s: Squeeze) -> Finding:
         fix_kind="suggest",
         aggressor=1.0,
         extra={"net": leg.net, "loop_id": loop.id, "leg": [a, b], "what": leg.what, "count": s.count, "barrel_mm2": round(s.barrel, 4), "track_mm2": round(s.track, 4),
-               "power_part": s.power, "counted_with": leg.beside,
+               "power_part": s.power, "counted_with": leg.beside, "thin_row": list(s.thin_row) if s.thin_row else None,
                # one entry for the phases of one bridge, the windings of one driver and the two ends of one inductor (findings.fault_key)
                "same_fault": "|".join(["vias", loop.pin.net if loop.kind == "bridge" else loop.owner, "output" if leg.what == "output" else leg.net]),
                "vias": [{"at": [r3(p.at[0]), r3(p.at[1])], "drill": p.drill, "size": p.size, **f} for p, f in zip(s.posts, s.feeds)]},
