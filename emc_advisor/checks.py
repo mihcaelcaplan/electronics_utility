@@ -145,18 +145,23 @@ def check_hot_loop(ctx: Context) -> list[Finding]:
 
 # ---- 1. trace over a gap in its reference plane -------------------------------------
 
-from . import line_weight, under_line  # noqa: E402  (kept with the one check that uses them)
+from . import line_speed, line_weight, split_planes, under_line  # noqa: E402  (kept with the one check that uses them)
 
 
 def check_return_gap(ctx: Context) -> list[Finding]:
     """Fast traces not wholly over their reference copper (gaps, slots, plane edges, measured on
     the trace's outline), and fast nets whose reference changes between two nets (GND to 5V)."""
+    left = ctx.left_on_purpose = {"antenna": {}, "cleared": {}, "below": {}, "other": {}, "line_side": {}}  # what is not called a gap, for under_line.notes
+    if not ctx.ground_nets:
+        return []  # which copper carries the return is not known, so neither is what a gap in it is; the coverage says so
     out, bare = _missing_planes(ctx)
-    left = ctx.left_on_purpose = {"antenna": {}, "cleared": {}, "below": {}}  # what is not called a gap, for under_line.notes
     unknown_pours: dict[str, dict] = {}  # pour net -> {signal net: [(layer, piece), ...]}
     for net, tracks in ctx.tracks_by_net.items():
         role = ctx.role(net)
         if role not in PLANE_GAP_ROLES or _high_side_gate(ctx, net) or _low_side_elsewhere(ctx, net) or _bootstrap_of(ctx, net):
+            continue
+        if under_line.line_side(ctx, net):
+            left["line_side"][net] = sum(t.line.length for t in tracks)
             continue
         ignore = ctx.own_clearance_zone(net).union(ctx.antenna_conductor(net))
         # copper that is left out on purpose where this line has to run: its antenna's clearance, an area cleared on every layer around its pad
@@ -188,6 +193,10 @@ def check_return_gap(ctx: Context) -> list[Finding]:
                 for l, ps in deep.items():
                     below[(t.layer, l)] = below.get((t.layer, l), 0.0) + sum(p.length for p in ps)
             if pcs:
+                pcs, other = under_line.other_side(ctx, net, t.layer, t.width, pcs)
+                for l, mm in other.items():
+                    left["other"].setdefault(net, {})[l] = left["other"].get(net, {}).get(l, 0.0) + mm
+            if pcs:
                 gap_pieces.setdefault(t.layer, []).extend(pcs)
                 involved.append(t)
                 for l, mm in line_weight.ground_close_below(ctx, net, t.layer, t.width, pcs).items():
@@ -195,6 +204,8 @@ def check_return_gap(ctx: Context) -> list[Finding]:
         if below:
             left["below"][net] = below
         change = ctx.reference_change(net, reported=lambda *c: _at_layer_change(ctx, net, *c))
+        if change and change["layer"] and under_line.other_side_whole(ctx, net, change["layer"]) and not _from_supply_to_supply(ctx, change):
+            change = None  # it only passes a small area on the nearer side; the ground on the other side stays under it
         if not gap_pieces and not change:
             continue
         stitch, supplies, grounds = None, False, []
@@ -255,6 +266,18 @@ def check_return_gap(ctx: Context) -> list[Finding]:
         # a clock, or a line that leaves the board, is judged by its gap alone: a single opening is enough to matter there
         if not minor and gap_pieces and not change and role == "fast_digital" and not carries and total and unc_len < line_weight.MINOR_SHARE * total:
             minor = f"{100 * unc_len / total:.0f}% of this data line's {total:.0f} mm lie over gaps, and it is neither a clock nor a line to a cable"
+        lying = under_line.in_opening(ctx, net, gap_pieces)
+        to_cable = under_line.cable_in_opening(ctx, net, lying) if lying and gap_pieces else []
+        if gap_pieces:
+            supply = {n: mm for n, mm in lying.items() if n in ctx.return_nets}
+            if supply:
+                parts.append(f"A track of {' and '.join(ctx.name(n) for n in sorted(supply, key=lambda n: -supply[n])[:3])} lies in the opening, right under {min(sum(supply.values()), unc_len):.1f} mm of that. "
+                             "It carries part of the return as far as its capacitors tie it to ground.")
+            if to_cable:
+                parts.append(f"{' and '.join(ctx.name(n) for n in to_cable[:3])} in the opening lead{'s' if len(to_cable) == 1 else ''} to a cable: what crosses there couples straight into it.")
+            minor = minor or ("" if to_cable else _why_minor(ctx, net, tracks, gap_pieces, unc_len, total, sum(supply.values()), change))
+        if not minor and not to_cable:
+            minor = line_speed.modest_reason(ctx, net)
         ref_names = None
         if change:
             a, b = change["pair"]
@@ -303,7 +326,7 @@ def check_return_gap(ctx: Context) -> list[Finding]:
         apart = _apart(ctx, a_n, b_n, stitch, layers) if change and stitch and not stitch["near"] and not held else set()
         if gap_pieces:
             here = unary_union([p for ps in gap_pieces.values() for p in ps])
-            fixes.append(_gap_fix(ctx, net, here, gap_pieces))
+            fixes.append(_gap_fix(ctx, net, here, gap_pieces, lying))
             held |= fixes[-1].startswith("reroute") and ctx.barrier(net).intersects(here)
         if change and (held or apart or supplies and not stitch):
             fixes.append("keep it over one plane")
@@ -348,7 +371,8 @@ def check_return_gap(ctx: Context) -> list[Finding]:
                    "returns_in": _returns_elsewhere(ctx, net, tracks) if role in ("switch_node", "gate_drive") else None,
                    "known_cable": net in _known_cable_nets(ctx),
                    "line": carries,
-                   "reference_change": {"from": ref_names[0], "to": ref_names[1], "at": change["at"],
+                   "reference_change": {"from": ref_names[0], "to": ref_names[1], "at": change["at"], "layer": change["layer"],
+                                        "shorter_mm": r3(min(la, lb)),
                                         "grounds": set(change["pair"][0]) | set(change["pair"][1]) <= ctx.ground_nets,
                                         "stitch_spot": stitch["spot"] if stitch and not apart and (grounds or not supplies) else None,
                                         **({"to_ground": grounds} if supplies else {}),
@@ -488,7 +512,27 @@ def _openings(pieces) -> list[float]:
     return [whole.intersection(s).length for s in getattr(spots, "geoms", [spots])]
 
 
-def _gap_fix(ctx: Context, net: str, here, gap_pieces) -> str:
+def _from_supply_to_supply(ctx: Context, change: dict) -> bool:
+    """Is this line laid from one supply area over another, rather than past the corner of one?"""
+    a, b = (set(x) for x in change["pair"])
+    return not (a | b) & ctx.ground_nets and min(sum(change["lengths"].get(x, 0.0) for x in s) for s in (a, b)) >= split_planes.RUN_MM
+
+
+def _why_minor(ctx: Context, net: str, tracks, gap_pieces: dict, unc_len: float, total: float, supply_mm: float, change) -> str:
+    """What about the board, not the line, makes this gap one that no change is worth, or ''."""
+    if supply_mm >= under_line.MOSTLY * unc_len:
+        return "a supply track lies in the opening right under the trace and carries the return there"
+    if not change and under_line.beside(ctx, max(t.width for t in tracks), gap_pieces) >= under_line.MOSTLY:
+        return "ground lies close beside the trace on both sides, on its own layer, all along the gap"
+    heights = [h for l in gap_pieces for r in ctx.reference_planes(l) if (h := ctx.stackup.gaps.get(l, {}).get(r))]
+    named = net in ctx.roles and ctx.roles[net].confirmed  # the user said what this line is: its gap alone decides
+    if heights and not named and min(heights) >= under_line.FAR_PLANE_MM and unc_len < 0.5 * total:
+        return (f"the nearest plane is {min(heights):.1f} mm away, as on most two-layer boards: the return current is spread wide there and the loop is as high as the board, "
+                "so an opening under less than half of the line adds little")
+    return ""
+
+
+def _gap_fix(ctx: Context, net: str, here, gap_pieces, lying: dict | None = None) -> str:
     """How to close a gap: never by pouring towards an isolation barrier, into an antenna's clearance or into a drawn keepout."""
     if ctx.isolation.status != "none" and (ctx.isolation.domain_of(net) is None or ctx.barrier(net).intersects(here)):
         return "reroute the trace over copper of its own circuit"
@@ -503,6 +547,10 @@ def _gap_fix(ctx: Context, net: str, here, gap_pieces) -> str:
         return "reroute the trace over solid copper: a drawn keepout leaves the void there on purpose, so check why before filling it"
     if why := barrier.keeps_void(ctx, net, gap_pieces):
         return f"reroute the trace over solid copper and leave the opening as it is: {why}"
+    if lying:
+        names_ = sorted(lying, key=lambda n: (-lying[n], n))
+        listed = ", ".join(ctx.name(n) for n in names_[:3]) + (f" and {len(names_) - 3} more" if len(names_) > 3 else "")
+        return f"reroute the trace over solid copper, or move the tracks that lie in the opening under it ({listed}) to another layer: with them there it cannot be filled"
     return "fill the void on the reference layer under the trace, or reroute the trace over solid copper"
 
 
@@ -554,8 +602,13 @@ def _missing_planes(ctx: Context) -> tuple[list[Finding], set[str]]:
     for b in bare.values():
         for n, ps in b["nets"].items():
             per_net[n] = per_net.get(n, 0.0) + sum(g.length for _, g in ps)
+    modest = {n: why for n in per_net if (why := line_weight.slow_reason(ctx, n) or line_speed.modest_reason(ctx, n))}
+    poured = [l for l, b in bare.items() if ctx.fill(l, frozenset(ctx.ground_nets)).area >= BARE_COVER * _board_area(ctx.board)
+              or under_line.ground_along(ctx, [(l, t.width, g) for ps in b["nets"].values() for t, g in ps]) >= 0.5]
+    minor = ("ground is poured beside these traces, on their own layer" if len(poured) == len(bare) else
+             f"none of these lines is known to be fast: {ctx.name(max(modest, key=per_net.get))}, for one: {modest[max(modest, key=per_net.get)]}" if len(modest) == len(per_net) else "")
     # what each net adds to the problem: how long it is and how fast
-    nets = sorted(per_net, key=lambda n: -per_net[n] * ctx.aggressor(n))
+    nets = sorted(per_net, key=lambda n: (n in modest, -per_net[n] * ctx.aggressor(n)))
     listed = ", ".join(f"{ctx.name(n)} ({per_net[n]:.0f} mm)" for n in nets[:4]) + (f" and {len(nets) - 4} more" if len(nets) > 4 else "")
     layers = sorted(bare, key=ctx.board.copper_layers.index)
     where = " and ".join(layers)
@@ -565,7 +618,9 @@ def _missing_planes(ctx: Context) -> tuple[list[Finding], set[str]]:
     return [Finding(
         check="return_gap", key="#plane", title=title,
         explanation=(f"{open_mm:.0f} mm of {sum(b['total'] for b in bare.values()):.0f} mm of fast traces on {where} have no ground or power copper on the "
-                     f"next layer: {listed}. Without it the return current has no path close by, and the loop is as large as the board allows. "
+                     f"next layer: {listed}. "
+                     + ("Ground is poured on the same layer; where it runs close beside a trace it carries the return. " if poured else
+                        "The return current has to use whatever ground track or farther plane there is, so the loop is larger than it needs to be. ") +
                      "This is one property of the board, so it is reported once instead of per net."),
         metric_name="fast track with no plane next to it", metric_value=r3(open_mm), metric_unit="mm", threshold=0.0,
         severity=saturate(open_mm, 20.0), confidence=sum(ctx.net_conf(n) * mm for n, mm in per_net.items()) / weight,
@@ -576,7 +631,7 @@ def _missing_planes(ctx: Context) -> tuple[list[Finding], set[str]]:
              + (f" {ctx.barrier_note()}, and keep each pour on its own side." if ctx.isolation.status != "none" else "")),
         aggressor=max(ctx.aggressor(n) for n in per_net),
         assumptions=[f"a layer counts as having no plane when more than {BARE_SHARE:.0%} of its fast track has none next to it and that copper covers less than {BARE_COVER:.0%} of the board (own choices)"],
-        extra={"lengths": {n: round(mm, 1) for n, mm in per_net.items()}},
+        extra={"lengths": {n: round(mm, 1) for n, mm in per_net.items()}, **({"minor": minor} if minor else {})},
     )], set(bare)
 
 

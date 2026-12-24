@@ -605,7 +605,7 @@ class Context:
                 lg = 0.0 if not g.intersects(t.line) else t.line.length if g.covers(t.line) else t.line.intersection(g).length
                 if lg > 0:
                     per_net[rn] = per_net.get(rn, 0.0) + lg
-        return {"pair": (sorted(a), sorted(b)), "lengths": per_net, "at": [at[0], at[1]]}
+        return {"pair": (sorted(a), sorted(b)), "lengths": per_net, "at": [at[0], at[1]], "layer": lay}
 
     def name(self, net: str) -> str:
         """Readable net name; auto names like Net-(C62-Pad2) become the IC pin they reach."""
@@ -719,6 +719,8 @@ def _main_group(f: Finding) -> tuple[int | None, str]:
                 "note": (None, "a loop that is not worth a change by itself")}.get(kind, (REST, "a switching loop the tool guessed; confirm it"))
     if f.check == "return_gap":
         if f.key == "#plane":
+            if x.get("minor"):
+                return None, x["minor"]
             return RETURN_PATH_GROUP, "a missing plane under fast traces"
         if f.key.startswith("#slot:"):  # slots.py
             kinds = {"clock": "clock", "switching": "switching net", "cable": "line that leads to a cable"}
@@ -727,6 +729,8 @@ def _main_group(f: Finding) -> tuple[int | None, str]:
                 return None, "no clock, switching or cable net crosses this slot"
             # it takes the place of gap entries and adds none: under GAP_OPENING_MM a crossing was not worth a change so far
             return (RETURN_PATH_GROUP, f"a track that cuts the ground under a {over}") if x.get("replaces") else (None, f"every opening it makes is under {GAP_OPENING_MM:g} mm")
+        if f.key.startswith("#split:"):  # split_planes.py
+            return RETURN_PATH_GROUP, "fast lines laid across a split supply layer"
         if f.key.startswith("#"):
             return None, "a question about a pour, not a fault"
         if x.get("returns_in"):
@@ -874,7 +878,7 @@ def _links(findings: list[Finding], idle: set[str] = frozenset()) -> dict[int, l
     for f in findings:
         if port := _port(f):
             out.setdefault(id(f), []).append(port)
-    for cut in (f for f in findings if f.key.startswith("#slot:")):
+    for cut in (f for f in findings if f.key.startswith(("#slot:", "#split:"))):
         key, covers, serious = ("cut", cut.key), set(cut.extra.get("covers", [])), _main_group(cut)[0] is not None and cut.id not in idle
         out[id(cut)] = [key]
         for f in findings:
@@ -899,7 +903,7 @@ def _merge(key: tuple, fs: list[Finding], groups: dict[int, int | None]) -> Find
     order = lambda f: (REST + 1 if groups[id(f)] is None else groups[id(f)], -f.score, f.id)  # noqa: E731
     best = min(fs, key=order)
     alike = [f for f in fs if f.check == best.check and groups[id(f)] == groups[id(best)] and f.metric_name.split(" (")[0] == best.metric_name.split(" (")[0]]
-    lead = next((f for f in fs if f.key.startswith("#slot:") and groups[id(f)] == groups[id(best)]), None) or max(alike, key=lambda f: (f.score, f.metric_value, f.id) if key[0] == "hole" else (f.metric_value, f.score, f.id))
+    lead = next((f for f in fs if f.key.startswith(("#slot:", "#split:")) and groups[id(f)] == groups[id(best)]), None) or max(alike, key=lambda f: (f.score, f.metric_value, f.id) if key[0] == "hole" else (f.metric_value, f.score, f.id))
     rest = sorted((f for f in fs if f is not lead), key=order)
 
     def number(f: Finding) -> str:
@@ -912,7 +916,7 @@ def _merge(key: tuple, fs: list[Finding], groups: dict[int, int | None]) -> Find
     others = [n for n in others if ":" in n or not any(m.startswith(n + ":") for m in others)]  # with its number, if it has one
     more = f" and {len(others) - 4} more" if key[0] == "hole" and len(others) > 5 else ""
     title = lead.title + (f" (also {', '.join(others[:4] if more else others)}{more})" if others else "")
-    if lead.key.startswith("#slot:"):
+    if lead.key.startswith(("#slot:", "#split:")):
         near = [o for f, o in ((f, _about(f)) for f in rest) if f.nets and f.nets[0] not in lead.nets]
         near = list(dict.fromkeys(near))  # over the same opening, beside the slot; the others are named already
         title = lead.title + (f" (also {', '.join(near[:4])}{f' and {len(near) - 4} more' if len(near) > 4 else ''})" if near else "")
