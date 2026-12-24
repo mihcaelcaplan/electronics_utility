@@ -456,6 +456,9 @@ def coverage(ctx: Context, no_planes: bool, missing: dict, failed: set[str]) -> 
     return out, warnings
 
 
+WAIVED = "you waived it"  # the reason of a finding that was neither ranked nor given a fix
+
+
 def analyse(
     path: str | Path,
     setup: Setup | None = None,
@@ -520,7 +523,7 @@ def analyse(
     rank([f for f in findings if f.id not in waived], setup.enclosure)
     for f in findings:
         if f.id in waived:
-            f.list, f.list_reason = "notes", "you waived it"
+            f.list, f.list_reason = "notes", WAIVED
     findings.sort(key=lambda f: (f.id in waived, f.place))
     step()
     t = time.perf_counter()

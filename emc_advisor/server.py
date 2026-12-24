@@ -30,7 +30,7 @@ import subprocess
 
 from . import caps_desk, fab_export, kicad_bridge, kicad_run, loops, questions, stitch_caps
 from .asking import LOOP_NOTE, Asking
-from .analysis import analyse, batch_summary, file_fingerprint, resolve_board_path
+from .analysis import WAIVED, analyse, batch_summary, file_fingerprint, resolve_board_path
 from .board import UnsupportedBoardFormat
 from .board_view import board_geometry
 from .compare import Baseline, History, backups, commits
@@ -1147,6 +1147,8 @@ def decide_on(req: DecideReq):
                 var = variants[req.variant]
                 p["after"] = var["after"]
     save_setup(path, setup)
+    if req.action == "unwaive" and any(x["list_reason"] == WAIVED for x in whole):  # waived since before the analysis: it has no place and no fix yet
+        return _reopen(path)
     state.patch_decisions(setup)
     state.start_check(asked=req.variant is not None)  # a waiver taken back or another variant may be offered together for the first time
     if req.action in ("waive", "unwaive"):

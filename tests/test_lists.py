@@ -87,10 +87,21 @@ def test_a_waived_finding_leaves_the_main_list_and_stays_away(app, tmp_path):
     assert app.ok("GET", "/api/analysis")["lists"]["main"] == first
 
 
-@pytest.mark.xfail(strict=True, reason="possible fault of the tool: the worst finding stays among the notes until the board is saved again")
 def test_a_waiver_taken_back_counts_at_once(app, tmp_path):
-    """The worst fault of the board is no longer waived. It stands above milder ones of its kind right away."""
+    """The worst fault of the board is no longer waived. The list is as it was, without another save."""
     _, first = waived(app, tmp_path)
     app.ok("POST", "/api/decide", {"id": first[0], "action": "unwaive"})
-    app.ok("POST", "/api/reanalyse")
-    assert app.ok("GET", "/api/analysis")["lists"]["main"][0] == first[0]
+    res = app.ok("GET", "/api/analysis")
+    assert res["lists"]["main"] == first
+
+
+def test_a_waiver_taken_back_brings_the_fix_back(app, tmp_path):
+    """A via that lacks its ground via was waived, and the board saved since. Taken back, the same fix is offered as before the waiver."""
+    board = many_clocks([3, 4, 5]).save(tmp_path, roles={"GND": "ground", **{f"CLK{k}": "clock" for k in range(8)}})
+    fix = lambda i: (next(f for f in app.ok("GET", "/api/analysis")["findings"] if f["id"] == i).get("preview") or {}).get("vias")  # noqa: E731
+    mine = next(f["id"] for f in app.open(board)["findings"] if (f.get("preview") or {}).get("vias"))
+    had = [v["at"] for v in fix(mine)]
+    app.ok("POST", "/api/decide", {"id": mine, "action": "waive", "reason": "measured, it is quiet"})
+    save(app, board)
+    app.ok("POST", "/api/decide", {"id": mine, "action": "unwaive"})
+    assert [v["at"] for v in fix(mine) or []] == had
