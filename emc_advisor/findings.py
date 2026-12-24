@@ -7,8 +7,9 @@ import math
 import re
 from dataclasses import asdict, dataclass, field
 
+import numpy as np
 import shapely
-from shapely.geometry import LineString, MultiLineString, Point, Polygon
+from shapely.geometry import LineString, MultiLineString, MultiPolygon, Point, Polygon
 from shapely.ops import unary_union
 
 from . import at_connector
@@ -159,7 +160,7 @@ OTHER_POUR_MIN_MM2 = 20.0  # own choice: a smaller patch is no plane
 def _small_hole(ring) -> bool:
     """A via antipad or a thermal cut-out: under SMALL_VOID_MM2 and no longer than
     SMALL_VOID_SPAN_MM. A thin slot or a row of merged antipads is long, so it stays a gap."""
-    h = Polygon(ring)
+    h = ring if isinstance(ring, Polygon) else Polygon(ring)
     if h.area >= SMALL_VOID_MM2:
         return False
     x0, y0, x1, y1 = h.bounds
@@ -174,12 +175,20 @@ def _small_hole(ring) -> bool:
 
 def fill_small_holes(geom, min_hole_mm2: float = SMALL_VOID_MM2):
     """Fill antipad-sized holes (small and compact) so only real voids, slots and plane edges remain."""
-    polys = []
+    polys, filled, of = [], [], []
     for g in getattr(geom, "geoms", [geom]):
         if isinstance(g, Polygon) and not g.is_empty:
-            keep = [h for h in g.interiors if not (Polygon(h).area < min_hole_mm2 and _small_hole(h))]
-            polys.append(Polygon(g.exterior, keep))
-    return unary_union(polys) if polys else Polygon()
+            holes = shapely.polygons(shapely.get_rings(g)[1:])
+            small = [a < min_hole_mm2 and _small_hole(h) for h, a in zip(holes, shapely.area(holes))]
+            filled += [h for h, s in zip(holes, small) if s]
+            of += [len(polys)] * sum(small)
+            polys.append(Polygon(g.exterior, [r for r, s in zip(g.interiors, small) if not s]) if any(small) else g)
+    if len(polys) < 2:
+        return polys[0] if polys else Polygon()
+    i, j = shapely.STRtree(filled).query(polys, predicate="intersects")
+    if (np.array(of, dtype=int)[j] == i).all():  # no island lay in a hole that is filled now: they are as separate as before
+        return MultiPolygon(polys)
+    return unary_union(polys)
 
 
 def _line_pieces(g) -> list:
@@ -220,6 +229,7 @@ class Context:
         self.power_nets = {n for n, r in roles.items() if r.role == "power"}
         self.return_nets = self.ground_nets | self.power_nets
         self._ref_cache: dict[str, object] = {}
+        self._edge_cache: dict[str, object] = {}
         self._refnet_cache: dict[str, list] = {}
         self._fill_cache: dict[tuple, object] = {}
         self._names: dict[str, str] = {}
@@ -332,13 +342,13 @@ class Context:
 
     def reference_edge(self, layer: str):
         """The edges of ``reference_copper``, those of its voids too."""
-        ref = self.reference_copper(layer)
-
         def make():
-            g = ref.boundary
+            g = self.reference_copper(layer).boundary
             shapely.prepare(g)
             return g
-        return kept(self.board, ("reference edge", *self.reference_key(layer)), make)
+        if layer not in self._edge_cache:
+            self._edge_cache[layer] = kept(self.board, ("reference edge", *self.reference_key(layer)), make)
+        return self._edge_cache[layer]
 
     def gap_pieces(self, line, layer: str, width: float, net: str, ref=None, ignore=None) -> list:
         """The stretches of ``line`` (a trace of ``width`` on ``layer``) not wholly over reference
@@ -542,11 +552,17 @@ class Context:
         capacitor: a reference change, even where no gap is crossed. Changes along one layer come
         first; one between two layers has ``layer`` None. ``reported(a, b, at, layer)`` says a change
         is already covered by the layer-change check; the next one is then returned."""
-        import numpy as np
-
         tracks = self.tracks_by_net.get(net, [])
         if len({rn for l in {t.layer for t in tracks} for rn, _ in self.reference_nets_under(l)}) < 2:
             return None  # nothing it could change to
+        common = None  # the reference nets that lie under all of it
+        for t in tracks:
+            here = {rn for rn, g in self.reference_nets_under(t.layer) if (common is None or rn in common) and g.contains_properly(t.line)}
+            common = here
+            if not here:
+                break
+        if common:
+            return None
         samples = []  # (frozenset of ref nets under the sample, length it stands for, xy, layer)
         for t in tracks:
             ln = t.line
