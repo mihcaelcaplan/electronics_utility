@@ -7,8 +7,10 @@ One question is one line, so that a dozen of them cost the model a few hundred t
     rail: +3V3          every capacitor and consumer on it  gap: VBUS | GND             the closest copper of two nets (* = any other)
     under: /CLK         where its return copper is missing  at: 120.5,80,3              what is around a point (mm)
     tool: f:ID          one of the static checks' findings
+    area: In2.Cu,100,25,160,45   what fills a rectangle of one layer, and how much of it is free
 
-Every answer gets a number (m1, m2, ...). A review may only state measurements that stand in the answers it cites (``unproven``)."""
+Every answer gets a number (m1, m2, ...). A review may only state measurements that stand in the answers it cites (``unproven``), and send the user
+only to places that those answers looked at (``unseen``)."""
 
 from __future__ import annotations
 
@@ -18,13 +20,13 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 
 import shapely
-from shapely.geometry import Point
+from shapely.geometry import Point, box
 from shapely.ops import nearest_points
 
 from . import loops as hot
 from .board import not_fitted, parse_ohms, via_layers
 from .copper_path import Copper as Ways, loop_way
-from .facts import Facts, _net, look
+from .facts import Facts, _net, look, sorted_box
 from .findings import Context
 from .items import Items
 from .quoting import prose, q, ref
@@ -34,7 +36,7 @@ NECK_STEP = 0.004  # mm: how finely the narrowest width is searched
 MAX_CHARS = 2600  # of one answer: a longer one is cut, and says so
 MAX_ASKED = 24  # questions in one call
 SERIES_OHMS = 10.0  # own choice: a series part up to this still lets a capacitor behind it serve the rail
-KINDS = ("part", "net", "rail", "under", "loop", "neck", "gap", "at", "tool")
+KINDS = ("part", "net", "rail", "under", "loop", "neck", "gap", "at", "area", "tool")
 
 
 @dataclass
@@ -45,6 +47,7 @@ class Answer:
     ok: bool = True
     shapes: list = field(default_factory=list)  # as a finding's, for the page
     numbers: list = field(default_factory=list)
+    region: object = None  # the part of the board it looked at, if it was asked about a place
 
 
 def line(pts, text="", style="measure", layer=None, width=0.15) -> dict:
@@ -70,6 +73,8 @@ class Explorer:
         self.ways = Ways(ctx.board)
         self.parts = {fp.ref: fp for fp in ctx.board.footprints}
         self.answers: dict[str, Answer] = {}
+        self.log: list[dict] = []  # every question in order, also the repeated ones and those without an answer
+        self._region = None  # what the question at hand looks at
         self._copper: dict[str, dict] = {}
         self._known: dict[str, str] = {}
 
@@ -81,10 +86,12 @@ class Explorer:
     def ask(self, asked: str) -> str:
         asked = " ".join(asked.split())[:400]
         if asked in self._known:
+            self.log.append({"asked": asked, "same_as": self._known[asked]})
             return f"{self._known[asked]}: asked before, see there"
         kind, _, arg = asked.partition(":")
         kind, arg = kind.strip().lower(), arg.strip()
         shapes: list = []
+        self._region = None
         try:
             if kind not in KINDS or not arg:
                 raise ValueError(f"start with one of {', '.join(k + ':' for k in KINDS)}")
@@ -95,8 +102,9 @@ class Explorer:
             text, ok = f"cannot answer: the geometry could not be worked out ({type(e).__name__})", False
         if len(text) > MAX_CHARS:
             text = text[:MAX_CHARS].rsplit("\n", 1)[0] + "\n… cut: ask for something smaller"
-        a = Answer(f"m{len(self.answers) + 1}", asked, text, ok, shapes, numbers(text))
+        a = Answer(f"m{len(self.answers) + 1}", asked, text, ok, shapes, numbers(text), self._region if ok else None)
         self.answers[a.id] = a
+        self.log.append({"id": a.id, "asked": asked, "ok": ok, "text": text})
         if ok:
             self._known[asked] = a.id
         return f"{a.id} [{prose(asked, limit=120)}] {text}"
@@ -383,8 +391,37 @@ class Explorer:
 
     def _at(self, arg: str, shapes: list) -> str:
         got = look(self.items, self.facts, f"at:{arg}")
-        shapes.append(spot([float(x) for x in arg.split(",")[:2]], "", float(arg.split(",")[2]), "context"))
+        x, y, r = map(float, arg.split(",")[:3])
+        shapes.append(spot((x, y), "", r, "context"))
+        self._region = Point(x, y).buffer(r)
         return "\n  ".join(got[:40]) + (f"\n  +{len(got) - 40} more items" if len(got) > 40 else "")
+
+    def _area(self, arg: str, shapes: list) -> str:
+        layer, _, rest = arg.partition(",")
+        layer = layer.strip().strip('"')
+        try:
+            x0, y0, x1, y1 = sorted_box(*map(float, rest.split(",")))
+        except (ValueError, TypeError):
+            raise ValueError("write area: LAYER,X0,Y0,X1,Y1 in mm, as in area: In2.Cu,100,25,160,45") from None
+        if layer not in self.board.copper_layers:
+            raise ValueError(f"{q(layer)} is not a copper layer of this board; there are {', '.join(map(ref, self.board.copper_layers))}")
+        zone = box(x0, y0, x1, y1)
+        if not (zone.is_valid and zone.area > 0 and math.isfinite(zone.area)):
+            raise ValueError("this rectangle has no area")
+        share = lambda g: f"{g.area / zone.area:.0%}" if g.area >= 0.005 * zone.area else "under 1%"  # noqa: E731
+        inside = zone if self.board.outline is None else zone.intersection(self.board.outline)
+        # copper without a net fills the place as well: pads of no net are in none of the nets' shapes
+        held = {n: self.copper(n)[layer].intersection(zone) for n in self.board.nets if n and layer in self.copper(n)}
+        bare = [p.poly.intersection(zone) for fp in self.board.footprints for p in fp.pads if not p.net and layer in p.layers and p.poly.intersects(zone)]
+        rows = sorted(((n, g) for n, g in held.items() if g.area > 0), key=lambda x: -x[1].area)
+        free = inside.difference(shapely.union_all([g for _, g in rows] + bare))
+        shapes.append(line([(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)], "", "context", layer))
+        self._region = zone
+        out = [f"{zone.area:.0f} mm² on {ref(layer)}: " + ("the outline of the board is not known" if self.board.outline is None else f"{share(zone.difference(inside))} outside the board" if zone.difference(inside).area > 1e-6 else "all inside the board")]
+        out.append("copper: " + (some([f"{q(n)} {share(g)}" for n, g in rows], 12) if rows else "none") + (f"; {len(bare)} pads without a net" if bare else ""))
+        pieces = sorted((g for g in shapely.get_parts(free) if g.area > 1e-6), key=lambda g: -g.area)
+        out.append(f"free: {share(free)}" + (", clearances not taken off; largest pieces " + some([f"{g.area:.1f} mm² within {g.bounds[0]:.1f},{g.bounds[1]:.1f} to {g.bounds[2]:.1f},{g.bounds[3]:.1f}" for g in pieces[:3]], 3) if pieces else ""))
+        return "\n  ".join(out)
 
     def _tool(self, arg: str, shapes: list) -> str:
         f = self.finding(arg)
@@ -418,6 +455,37 @@ def unproven(text: str, cited: list[Answer]) -> list[str]:
         if not any(u == unit and abs(v - k) <= half for k, u in known):
             out.append(m[0])
     return out
+
+
+_XY = r"(-?\d+(?:\.\d+)?)"
+_PAIR = re.compile(rf"(?<![\w.,-]){_XY},{_XY}(?![\w,]|\.\d)")  # 162.1,122.6
+_IN_BRACKETS = re.compile(rf"\({_XY}\s*(?:mm)?\s*,\s*{_XY}\s*(?:mm)?\)")  # (162.1, 122.6)
+_TO = r"\s*(?:mm)?\s*(?:to|-|–|\.\.)\s*"
+_RANGE = re.compile(rf"\bx\s*(?:=|:|from|about)?\s*{_XY}{_TO}{_XY}\D{{0,25}}?\by\s*(?:=|:|from|about)?\s*{_XY}{_TO}{_XY}", re.I)  # x 100 to 160 and y 25 to 45
+_ANY_PAIR = re.compile(rf"(?<![\d.]){_XY},{_XY}")
+
+
+def _half(s: str) -> float:
+    return 0.5 * 10 ** -len(s.partition(".")[2])
+
+
+def unseen(text: str, cited: list[Answer]) -> list[str]:
+    """Places in ``text`` that none of the cited answers looked at. A point may also be one that stands in an answer, such as a via or a pad;
+    a rectangle has to lie within one that was asked about."""
+    regions = [a.region.buffer(0.1) for a in cited if a.region is not None]
+    known = [(float(m[1]), float(m[2])) for a in cited for m in _ANY_PAIR.finditer(a.text)]
+    out = []
+    for m in _RANGE.finditer(text):
+        x0, x1, y0, y1 = map(float, m.groups())
+        if not any(r.covers(box(*sorted_box(x0, y0, x1, y1))) for r in regions):
+            out.append(f"x {m[1]} to {m[2]}, y {m[3]} to {m[4]}")
+    points = {(m.start(1), m[1], m[2]) for m in _IN_BRACKETS.finditer(text)} | {(m.start(1), m[1], m[2]) for m in _PAIR.finditer(text) if "." in m[1] + m[2]}
+    for _, a, b in sorted(points):
+        x, y = float(a), float(b)
+        stands = any(abs(x - u) <= _half(a) + 0.05 + 1e-9 and abs(y - v) <= _half(b) + 0.05 + 1e-9 for u, v in known)  # both may be rounded
+        if not stands and not any(r.covers(Point(x, y)) for r in regions):
+            out.append(f"{a},{b}")
+    return list(dict.fromkeys(out))
 
 
 def islands(ex: Explorer, net: str) -> int:

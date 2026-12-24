@@ -22,7 +22,7 @@ def show(r: dict) -> None:
         print(f"\n- set aside: {x['title']}: {x['reason']}")
     print(f"\nNot checked: {r['not_checked']}")
     cost = "cost not known" if r["usd"] is None else f"${r['usd']:.2f}"
-    print(f"{r['turns']} turns, {r['questions']} questions, {r['seconds']} s, {cost}, tokens {r['tokens']}")
+    print(f"{r['turns']} turns, {r['questions']} questions ({r['unanswered']} without an answer), {r['seconds']} s, {cost}, tokens {r['tokens']}")
 
 
 def main(args) -> int:

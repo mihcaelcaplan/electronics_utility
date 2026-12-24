@@ -12,6 +12,8 @@ from conftest import serving
 anthropic = pytest.importorskip("anthropic")
 from emc_advisor.analysis import analyse  # noqa: E402
 from emc_advisor.brief import brief, explorer, main_ids  # noqa: E402
+from emc_advisor.explore import Answer, unseen  # noqa: E402
+from emc_advisor.review_routes import kept, make, store  # noqa: E402
 from emc_advisor.reviewer import MAX_TURNS, ReviewFailed, Run, review  # noqa: E402
 
 PIN = [("1", (0, 0), (1, 1), "A"), ("2", (0, 4), (1, 1), "B")]
@@ -77,6 +79,16 @@ def test_a_clearance_is_the_real_one(tmp_path):
     assert "0.50 mm on F.Cu" in ex.ask("gap: A | B")
 
 
+def test_an_area_is_told_as_it_is(tmp_path):
+    """The board is 40 x 30 mm. Of 20 x 10 mm asked about, half hangs over its right edge, and a pour of another net takes 5 x 10 mm of the rest."""
+    ex = look(tmp_path, two().pour("B", "In2.Cu", [(30, 10), (35, 10), (35, 20), (30, 20)]))
+    text = ex.ask("area: In2.Cu,30,10,50,20")
+    assert '"B" 25%' in text and "50% outside the board" in text and "free: 25%" in text and "within 35.0,10.0 to 40.0,20.0" in text
+    assert "free: 100%" in ex.ask("area: In2.Cu,20,20,10,10")  # either corner first
+    for bad in ("area: In9.Cu,1,1,2,2", "area: In2.Cu,1,1", "area: In2.Cu,1,1,1,5", "area: In2.Cu,nan,1,2,5"):
+        assert "cannot answer" in ex.ask(bad)
+
+
 def test_what_is_not_routed_is_in_the_brief(tmp_path):
     assert "NO copper at all" in brief(look(tmp_path, two()))
 
@@ -138,6 +150,27 @@ def test_an_invented_number_is_sent_back(bridge):
 def test_a_number_that_stays_invented_is_marked(bridge):
     wrong = ("tool_use", [call("submit_review", handed(bridge, finding(problem="The gap is 7.31 mm.")))])
     assert run_with(bridge, ASK, wrong, wrong, wrong, wrong)[2]["findings"][0]["unproven"] == ["7.31 mm"]
+
+
+@pytest.mark.parametrize("action, missed", [
+    ("Pour GND on In2.Cu, x 5 to 15 and y 5 to 10.", []),
+    ("Pour GND on In2.Cu, about x 5 to 30 and y 5 to 10.", ["x 5 to 30, y 5 to 10"]),  # wider than what was looked at
+    ("Put a via at (12.5, 7.5).", []),  # inside the area
+    ("Put a via at (33.1,22.4).", ["33.1,22.4"]),
+    ("Move the via at 26.0,12.0 away.", []),  # not in the area, but it stands in an answer
+    ("Use 1,000 pF, 22 to 33 ohm and 0.4 mm copper at R1, 2 vias, IEC 61000-4-2.", []),  # no places
+])
+def test_advice_leads_only_to_places_that_were_looked_at(action, missed):
+    from shapely.geometry import box
+
+    cited = [Answer("m1", "area: In2.Cu,5,5,15,10", "free", region=box(5, 5, 15, 10)), Answer("m2", "part: C1", "1@26.0,12.0")]
+    assert unseen(action, cited) == missed
+
+
+def test_a_place_nobody_looked_at_is_sent_back_and_then_marked(bridge):
+    blind = ("tool_use", [call("submit_review", handed(bridge, finding(action="Pour GND at x 1 to 9, y 1 to 9.")))])
+    c, _, got = run_with(bridge, ASK, blind, blind, blind, blind)
+    assert "x 1 to 9" in json.dumps(c.asked[2]["messages"][-1]["content"][0]) and got["findings"][0]["unproven"] == ["x 1 to 9, y 1 to 9"]
 
 
 @pytest.mark.parametrize("bad", [{"refs": ["Q9"]}, {"nets": ["NOPE"]}, {"evidence": ["m7"]}, {"evidence": []}, {"action": " "}, {"tool_findings": ["f:nope"]}])
@@ -245,6 +278,25 @@ def test_a_review_over_http(signed, tmp_path):
     board.write_bytes(before.replace(b"10u", b"22u"))
     app.ok("POST", "/api/reanalyse")
     assert app.ok("GET", "/api/review")["stale"]
+
+
+def test_every_question_is_kept_also_when_the_review_fails(tmp_path):
+    path = half_bridge().save(tmp_path)
+    result = analyse(path)[1]
+    asks = ("tool_use", [call("measure", {"questions": ["rail: VIN", "rail: NOPE", "rail: VIN"]})])
+    done = lambda body: ("tool_use", [call("submit_review", handed(explorer(path, result), finding()))])  # noqa: E731
+    c = Claude(asks, done, asks, 500)
+    client = anthropic.Anthropic(api_key="sk-ant-api-test", base_url=c.url, max_retries=0)
+    try:
+        assert make(path, result, client, Run())["unanswered"] == 1
+        good = kept(store(path))
+        assert [x.get("ok", x.get("same_as")) for x in good["log"]["asked"]] == [True, False, "m1"] and not good["log"]["error"]
+        with pytest.raises(anthropic.APIStatusError):
+            make(path, result, client, Run())
+    finally:
+        c.close()
+    bad = kept(store(path))
+    assert bad["log"]["error"] and len(bad["log"]["asked"]) == 3 and bad["review"] == good["review"]  # the finished one stays
 
 
 def test_a_refused_key_says_so(signed, tmp_path):

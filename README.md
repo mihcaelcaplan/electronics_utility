@@ -41,8 +41,8 @@ For frontend work, run `npm run dev` in `web/` (Vite on :5173, which proxies `/a
 The tab **Review**, first on the page. The checks and measurements run on this computer; Claude works out what the board is for, asks for what it needs to know, and hands in at most five things to change.
 
 1. **The brief.** A few thousand characters instead of the file: what is on each layer, the power parts with the net on each pin, every supply with its widths and its capacitors, connectors, what is not joined, and the findings of the rule checks.
-2. **Questions.** One tool, `measure`, takes many short lines at once: `rail: +BATT`, `loop: C3.1 Q1.5 Q1.3 C3.2`, `neck: U1.3 C1.1`, `gap: VIN | *`, `under: USB_DP`, `at: 31,12,5`. It can also ask for a picture of a part of the board.
-3. **The review.** Each finding names parts and nets that exist, cites the answers it rests on, and says what to do. A number in mm, mm² or % that no cited answer holds is sent back; one that stays is marked **Not measured** on the page. Every finding in the main list of the rule checks is either taken up or set aside with a reason.
+2. **Questions.** One tool, `measure`, takes many short lines at once: `rail: +BATT`, `loop: C3.1 Q1.5 Q1.3 C3.2`, `neck: U1.3 C1.1`, `gap: VIN | *`, `under: USB_DP`, `at: 31,12,5`, `area: In2.Cu,100,25,160,45`. It can also ask for a picture of a part of the board.
+3. **The review.** Each finding names parts and nets that exist, cites the answers it rests on, and says what to do. A number in mm, mm² or % that no cited answer holds is sent back; one that stays is marked **Not measured** on the page. So is a place in the advice, written as a point or as a rectangle, that no cited answer looked at. Every finding in the main list of the rule checks is either taken up or set aside with a reason.
 
 It cannot write to a board. Where a finding is also one of the rule checks, a link leads there, to its drawn fix if it has one. It judges EMC, current, clearance, connection and manufacturing. An AI wrote it: it can be wrong, and an empty list is no approval.
 
@@ -52,7 +52,7 @@ Install it with `.venv/bin/pip install -e '.[ai]'`, and sign in on the page, or 
 ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 ```
 
-A key typed into the page is kept in memory until the advisor is closed. A review is billed to that Claude Console account and stops at $3; the page shows what it cost. The default model needs an account with 30-day data retention. If it declines a request, Anthropic's fallback answers with another model. The result is kept beside the board in `<board>.emc-review.json`.
+A key typed into the page is kept in memory until the advisor is closed. A review is billed to that Claude Console account and stops at $3; the page shows what it cost. The default model needs an account with 30-day data retention. If it declines a request, Anthropic's fallback answers with another model. The result is kept beside the board in `<board>.emc-review.json`, with every question and its answer under `log`, also those of a review that failed.
 
 In a terminal: `emc_advisor review BOARD`. `--brief` prints what Claude would be told and `--ask "rail: VIN"` what it would be answered; both cost nothing and send nothing.
 

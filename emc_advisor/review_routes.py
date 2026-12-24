@@ -48,10 +48,22 @@ def make(path: Path, result: dict, client, run: Run, model: str = MODEL, effort:
     from .brief import explorer
 
     t0 = time.time()
-    got = review(explorer(path, result), client, run, model, effort, most_usd)
+    ex = explorer(path, result)
+
+    def log(error: str = "") -> dict:
+        return {"at": time.time(), "error": error, "turns": run.turns, "usd": None if run.usd is None else round(run.usd, 3), "asked": ex.log}
+
+    try:
+        got = review(ex, client, run, model, effort, most_usd)
+    except Stopped:
+        raise  # the page says that nothing is kept
+    except Exception as e:
+        keep(store(path), log=log(type(e).__name__))  # the last finished review stays
+        raise
     out = {**got, "sha1": result["board"]["fingerprint"]["sha1"], "at": time.time(), "seconds": round(time.time() - t0), "model": model, "effort": effort, "turns": run.turns,
-           "usd": None if run.usd is None else round(run.usd, 3), "tokens": run.tokens, "questions": sum(s["kind"] == "measure" for s in run.steps)}
-    keep(store(path), review=out, marks={})  # marks belong to the findings they were made on
+           "usd": None if run.usd is None else round(run.usd, 3), "tokens": run.tokens, "questions": sum(s["kind"] == "measure" for s in run.steps),
+           "unanswered": sum(not x.get("ok", True) for x in ex.log)}
+    keep(store(path), review=out, marks={}, log=log())  # marks belong to the findings they were made on
     return out
 
 
