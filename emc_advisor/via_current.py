@@ -44,7 +44,7 @@ from .loops import LOCAL_CAP_MM, MIN_CAP_F, Loop, find_loops, parse_farads
 from .roles import is_connector, part_kind
 
 TOUCH_MM = 0.01  # own choice, as in planes.py and copper_path.py: copper this close counts as touching
-PLATING_MM = 0.020  # IPC-6012 class 2: copper in a plated hole, 20 um on average (18 um at the thinnest); the fab may plate more
+PLATING_MM = 0.020  # IPC-6012 class 2: copper in a plated hole, 20 um on average, 18 um at the thinnest (class 3: 25 and 20). As fabricators quote the standard; its own table was not read. A fab may plate more
 FOIL_MM = 0.035  # 1 oz/ft2 copper, KiCad's own default for a copper layer; used where the board file gives no thickness
 FOIL_RANGE_MM = (0.008, 0.25)  # own choice: a quarter ounce to seven ounces; a thickness outside it in the file is a typing slip, and the default stands
 PLENTY = 4  # own choice, as loops.MAX_PARALLEL_VIAS: from this many vias side by side on, nothing is counted further
