@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import heapq
+import itertools
 import json
 import math
 import os
@@ -32,8 +33,8 @@ from collections import Counter, OrderedDict, defaultdict
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import nullcontext
 from copy import copy, deepcopy
-from dataclasses import dataclass, field, replace
-from functools import cached_property
+from dataclasses import dataclass, field, fields, replace
+from functools import cached_property, lru_cache
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -50,7 +51,7 @@ from .checks import (STITCH_CAP_MM, _guessed, check_connector, check_edge_decap,
                      check_switch_node, layer_change_needs)
 from .compare import made_worse
 from .drc import DrcUnavailable
-from .fixes import NewTrack, NewVia, Placer, _ring_points, design_rules
+from .fixes import NewTrack, NewVia, Placer, _um, design_rules
 from .isolation import RATED_SHARE, volts
 from .moves import FillCut
 from .pour_room import AROUND_MM
@@ -62,6 +63,7 @@ from .writer import WriteRefused, _n, apply_zone_edits, atomic_write, insert_via
 REACH = STITCH_CAP_MM - 0.05  # from the crossing to the middle of the capacitor
 VIA_REACH = 1.6  # own choice: from a pad's middle to its via; longer, and the via's path outweighs the capacitor
 AT_ONCE = 2  # KiCads running side by side; each uses several cores already
+NEAR_VIA = 0.7  # mm: how far out from the nearest place for a via the first look goes
 BATCH = 12  # places looked at together: more at once waste work when an early one is good
 OTHERS, TRIED = 12, 3  # own choice: places found in place of one that makes something else worse, and how many of them are measured (1.5 s each on a dense four-layer board)
 STARVED = 1.5  # own choice: a pad that may hang on too few thermal spokes counts like so many mm of distance
@@ -536,6 +538,18 @@ class _Cut(FillCut):
         return self.__dict__["_geom"]
 
 
+def _as_one(cuts: list) -> _Cut:
+    return _Cut(**{f.name: getattr(cuts[0], f.name) for f in fields(FillCut)} | {"rings": [r for c in cuts for r in c.rings]})
+
+
+def _by_pour(cuts: list) -> list[_Cut]:
+    """What is taken from the pours of one net on one layer, as one cut."""
+    by: dict[tuple, list] = defaultdict(list)
+    for c in cuts:
+        by[c.net, c.layer].append(c)
+    return [_as_one(cs) for cs in by.values()]
+
+
 class _Smooth:
     """The pours for ``pour_room.Room`` without their corners finer than 0.01 mm: on a dense board these take most of the time, and a new capacitor is measured
     at many places."""
@@ -570,7 +584,9 @@ class Spots:
         self.mover, self.pad_of = placer._mover, pad_of  # pad numbers for (upper net, lower net)
         self.room, self.smooth = Room(ctx, self.mover, careful=False), Room(ctx, self.mover.__dict__.setdefault("_smooth", _Smooth(self.mover)), careful=False)
         self.narrow = Counter()  # why it refused places that were free
-        self._said, self._tight = self.mover.__dict__.setdefault("_said", {}), Counter()
+        self._said = self.mover.__dict__.setdefault("_said", {})  # what the pours said
+        self._refusers: dict[tuple, tuple] = {}  # for each middle of a search: the pours that refused places for too narrow a way, and the layers on which one could not give way at all
+        self._tight, self._stubborn = Counter(), Counter()  # those of this search
         b = ctx.board
         self.shapes, self.models = {}, models
         self.through = False  # its pads go through the board: they are copper on every layer
@@ -647,6 +663,7 @@ class Spots:
         """The best place for a capacitor at ``c``. One that also serves some of ``others`` (same two nets) is preferred.
         ``many``: a list that gets up to ``OTHERS`` different places, about the best first; the widths that pours keep there are still to be asked (``_keeps``)."""
         self.why, self.narrow = Counter(), Counter()
+        self._tight, self._stubborn = self._refusers.setdefault(tuple(c.at), (Counter(), Counter()))
         self.near = [n for n in self.new if n[0].distance(Point(c.at)) < 3 * self.reach]
         k = np.arange(-self.reach, self.reach + 1e-6, 0.2)
         X, Y = (a.ravel() for a in np.meshgrid(k, k))
@@ -702,7 +719,7 @@ class Spots:
         def whole(least: float, spot: tuple, got: tuple) -> tuple[float, Fix] | None:
             """What it costs with the pours that give way, whose widths are still to be asked (``_keeps``)."""
             _, side, angle, i, at = spot
-            if (cuts := self._cuts(f"{side}.Cu", *got[1:])) is None:
+            if (cuts := self._cuts(f"{side}.Cu", *got[1:], sure=many is None)) is None:
                 return None
             serves, lost, starved = [c] + [o for n, o in enumerate(others) if near[n][i] <= REACH], self._lost(cuts), self._starved(side, *got[1:], cuts)
             cost = least + min(LOST[0] * lost, LOST[1]) + self._price(c, side, cuts) + (STARVED if starved else 0)
@@ -720,7 +737,7 @@ class Spots:
                             return many[0]
             return many[0] if many else None
         # the cheapest first, as far as that is known: how the pours give way takes long, and how wide a way they keep the longest
-        ready, seen = [], 0  # [(cost, is it whole, which came first, ...)]
+        ready, seen, first = [], 0, self.wide_ways and not self._tight  # [(cost, is it whole, which came first, ...)]
         while todo or ready:
             if todo and (not ready or ready[0][0] > todo[0][0] + 0.5):  # the way to its vias only adds to it
                 now, todo = todo[:BATCH], todo[BATCH:]
@@ -734,6 +751,9 @@ class Spots:
                     got.keeps = keeps
                     return got
             elif new := whole(cost, spot, got):
+                if first and self._refused(self.smooth, _by_pour(new[1].cuts)):  # so that the next ones are asked about that pour before anything else
+                    continue
+                first = False
                 heapq.heappush(ready, (new[0], True, n, spot, new[1]))
         return None
 
@@ -823,21 +843,51 @@ class Spots:
         j.tracks = [t for t in j.tracks if t.net != net] + ([] if inside else ours[:1])
         return True
 
-    def _cuts(self, layer: str, pads: dict, vias: list, tracks: list) -> list | None:
-        """How the pours give way to it, or None if one must not."""
+    def _cuts(self, layer: str, pads: dict, vias: list, tracks: list, sure: bool = False) -> list | None:
+        """How the pours give way to it, or None if one must not. ``sure``: also if a pour that refused places before would keep too narrow a way. It is asked
+        first, with the least that it must give: that is quick to say, and enough for most places. What happens on one layer says nothing about the others,
+        so those that refused most often come first here too."""
         _step()
-        cuts: list = []
-        for net, g in pads.items():
-            line, w = _spine(g)
-            if not all(self._cut(l, net, [line], w, cuts) for l in self._layers(layer[0])):
-                return None
-        for t in tracks:
-            if not self._cut(layer, t.net, [[t.start, t.end]], t.width, cuts):
-                return None
-        for v in vias:
-            if not all(self._cut(l, v.net, [[v.at, (v.at[0] + 1e-6, v.at[1])]], v.size, cuts) for l in self.placer.cu):
-                return None
-        return cuts
+        jobs = [(l, net, [line], w) for net, g in pads.items() for line, w in [_spine(g)] for l in self._layers(layer[0])]
+        jobs += [(layer, t.net, [[t.start, t.end]], t.width) for t in tracks]
+        jobs += [(l, v.net, [[v.at, (v.at[0] + 1e-6, v.at[1])]], v.size) for v in vias for l in self.placer.cu]
+        if sure and self.wide_ways:
+            for (net, l), _ in self._tight.most_common():
+                if (least := self._least(net, [j for j in jobs if j[0] == l and j[1] != net])) and self._refused(self.smooth, self._beside(least)):
+                    return None
+        made: dict[int, list] = {}
+        for l in sorted(dict.fromkeys(j[0] for j in jobs), key=lambda l: -self._stubborn[l]):
+            here: list = []
+            for k, job in enumerate(jobs):
+                if job[0] == l:
+                    n = len(here)
+                    if not self._cut(*job, here):
+                        self._stubborn[l] += 1
+                        return None
+                    made[k] = here[n:]
+        return [c for k in sorted(made) for c in made[k]]
+
+    def _least(self, net: str, jobs: list) -> _Cut | None:
+        """What a pour of ``net`` must give at least for this copper of other nets on one layer; ``_fill_cuts`` also takes what would be left too thin."""
+        if not jobs or not (zones := [z for z in self.mover.all_zones if z.net == net and not z.keepout and jobs[0][0] in z.fills]):
+            return None
+        gap = min(z.clearance for z in zones)
+        shapes = [LineString(line).buffer(w / 2 + max(self.mover._gap(own, net), gap) + 0.01, quad_segs=4) for _, own, lines, w in jobs for line in lines]
+        return _Cut("", jobs[0][0], net, [list(g.exterior.coords) for g in shapes], 0.0)
+
+    def _beside(self, own: _Cut) -> list[_Cut]:
+        """``own``, and if other new capacitors near by take from that pour too, what they all take together."""
+        near = [c for c in self.cuts if (c.net, c.layer) == (own.net, own.layer) and c.geom().dwithin(own.geom(), AROUND_MM)]
+        return [own, _as_one([own, *near])] if near else [own]
+
+    def _refused(self, room, cuts: list) -> bool:
+        """Would one of these pours keep too narrow a way?"""
+        for c in sorted(cuts, key=lambda c: -self._tight[c.net, c.layer]):
+            if why := self._asked(room, c):
+                self._tight[c.net, c.layer] += 1
+                self.narrow[why] += 1
+                return True
+        return False
 
     def _keeps(self, cuts: list) -> str | None:
         """How wide a way each pour keeps past these cuts, in words, or None if one would keep too narrow a way: the same rule as for a new via. What a capacitor
@@ -845,31 +895,16 @@ class Spots:
         else each could halve what the last one left."""
         if not self.wide_ways:
             return ""
-        by: dict[tuple, list] = defaultdict(list)
-        for c in cuts:
-            by[c.net, c.layer].append(c)
-        one = lambda cs: replace(cs[0], rings=[r for c in cs for r in c.rings])  # noqa: E731
-        told = []
-        whole = [one(cs) for cs in by.values()]
-        for key, own in zip(by, whole[:]):
-            near = [c for c in self.cuts if (c.net, c.layer) == key and c.geom().dwithin(own.geom(), AROUND_MM)]
-            told.append(one([own, *near]))
-            whole += told[-1:] if near else []
-        whole.sort(key=lambda c: -self._tight[c.net, c.layer])  # the pour that refused the last places first
-        for room in (self.smooth, self.room):  # measuring takes most of the time here, and nearly all of it outside Python. What passes is measured on the pours as they are
-            for some in (whole[:1], whole[1:]):
-                with ThreadPoolExecutor(4) as pool:
-                    said = list(pool.map(lambda c, room=room: self._asked(room, c), some))
-                for c, why in zip(some, said):
-                    if why:
-                        self._tight[c.net, c.layer] += 1
-                        self.narrow[why] += 1
-                        return None
+        asked = [self._beside(own) for own in _by_pour(cuts)]
+        told, whole = [a[-1] for a in asked], [a[0] for a in asked] + [a[1] for a in asked if len(a) > 1]
+        for room in (self.smooth, self.room):  # what passes is measured on the pours as they are
+            if self._refused(room, whole):
+                return None
         return self.room.words(told)
 
     def _asked(self, room, cut) -> str:
         """``room``'s answer for this cut. Many places share a via, so it is kept."""
-        key = room is self.room, cut.net, cut.layer, repr(cut.rings)
+        key = room is self.room, cut.net, cut.layer, cut.geom().wkb
         if key not in self._said:
             self._said[key] = room([cut], [])
         return self._said[key]
@@ -934,7 +969,8 @@ class Spots:
     def _add_vias(self, net: str, planes: set, jobs: list, want: int = 1) -> None:
         """Give each job a via to ``planes`` and the trace to it from the pad of ``net``, where there is room. All places are asked at once."""
         gap = max(self.rules.clearance, self.placer.class_clearance(net)) + 0.01
-        for size, drill in [(self.rules.via_size, self.rules.via_drill), *map(tuple, self.rules.alternates)]:
+        # mostly there is room close by, so only the nearest ones are looked at first
+        for (size, drill), wide in itertools.product([(self.rules.via_size, self.rules.via_drill), *map(tuple, self.rules.alternates)], (NEAR_VIA, math.inf)):
             jobs = [j for j in jobs if sum(v.net == net for v in j.vias) < want]
             if not jobs:
                 return
@@ -944,7 +980,10 @@ class Spots:
                 pad = j.pads[net]
                 x0, y0, x1, y1 = pad.bounds
                 j.wide = min(x1 - x0, y1 - y0)
-                rings.append(_ring_points((pad.centroid.x, pad.centroid.y), size / 2 + j.wide / 2 + self.rules.clearance, self.via_reach, 0.1 if self.via_reach <= VIA_REACH else 0.2))
+                least = size / 2 + j.wide / 2 + self.rules.clearance
+                rx, ry, rr = _rings((pad.centroid.x, pad.centroid.y), least, self.via_reach, 0.1 if self.via_reach <= VIA_REACH else 0.2)
+                j.known = least + wide  # every place up to there is among them
+                rings.append((rx[rr <= j.known], ry[rr <= j.known], rr[rr <= j.known]))
             whose = np.repeat(np.arange(len(jobs)), [len(r[0]) for r in rings])
             xs, ys, rs = (np.concatenate(a) for a in zip(*rings))
             ok = np.zeros(len(xs), bool)
@@ -966,8 +1005,9 @@ class Spots:
                 for k, j in enumerate(jobs):
                     if j.layer == layer:
                         i = np.flatnonzero(ok & (whose == k))
-                        i = i[np.argsort(rs[i] + 0.6 * self.silk[layer[0]].under(shapely.buffer(pts[i], size / 2)), kind="stable")][:80]
-                        cand += [(k, x) for x in i]
+                        far = rs[i] + 0.6 * self.silk[layer[0]].under(shapely.buffer(pts[i], size / 2))
+                        first = np.argsort(far, kind="stable")[:80]
+                        cand += [(k, x) for x in i[first[far[first] <= j.known]]]
                 if not cand:
                     continue
                 ks, i = np.array(cand).T
@@ -1063,6 +1103,24 @@ class Plan:
 def _shas(board: Path, sch: Schematic) -> dict[str, str]:
     files = [board, board.with_suffix(".kicad_pro"), board.with_suffix(".kicad_dru"), *sch.files]
     return {str(f): hashlib.sha1(f.read_bytes()).hexdigest() for f in files if f.exists()}
+
+
+@lru_cache(maxsize=64)
+def _circles(r0: float, r1: float, step: float) -> tuple:
+    """The points of ``fixes._ring_points`` round (0, 0), not rounded yet."""
+    out, r = [], r0
+    while r <= r1 + 1e-9:
+        k = max(12, int(2 * math.pi * r / step))
+        a = np.linspace(0, 2 * math.pi, k, endpoint=False)
+        out.append((r * np.cos(a), r * np.sin(a), np.full(k, r)))
+        r += step
+    return tuple(np.concatenate(x) for x in zip(*out))
+
+
+def _rings(center, r0: float, r1: float, step: float) -> tuple:
+    """``fixes._ring_points``: asked for hundreds of places, and always for the same few sizes."""
+    x, y, r = _circles(r0, r1, step)
+    return _um(center[0] + x), _um(center[1] + y), r
 
 
 def _step(text: str = "") -> None:
@@ -1293,6 +1351,7 @@ def _spare(p: "Plan", setup, spots_for, bans: dict, fixed: set[str], told=lambda
         _step()
         then = build_context(_with(base, p.part, fixes), setup)[0]
         mine = told(then)
+        base.then = list(fixes), then  # the loop's capacitor is measured on the same board next
         return made_worse(was, [f for f in _look_at(then, nets) if not mine or (f.get("extra") or {}).get("loop_id") != mine])
 
     def blame(rows) -> dict[int, list[dict]]:

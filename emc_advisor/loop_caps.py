@@ -299,6 +299,9 @@ class LoopCap(Stitching):
         """(the loop's numbers, the board it is on, the capacitor's name there)."""
         from .analysis import build_context
 
+        fixes, ctx = getattr(p.base, "then", ((), None))
+        if len(fixes) == 1 and fixes[0] is f:  # compared a moment ago, with this loop told
+            return measured(ctx, loops.get_loop(ctx, self.loop_id)), ctx, ctx.board.footprints[-1].ref
         board = stitch_caps._with(p.base, p.part, [f])
         ref = board.footprints[-1].ref
         ctx = build_context(board, setup)[0]

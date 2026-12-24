@@ -708,7 +708,8 @@ def free_spot(sheet: Sheet, taken, bounds: tuple) -> tuple[float, float] | None:
         return None
     dx = np.minimum(X + x0, w - X - x1)
     dy = np.minimum(Y + y0, h - Y - y1)
-    i = min(np.flatnonzero(ok), key=lambda i: (round(math.hypot(dx[i], dy[i]), 3), Y[i], X[i]))
+    far = np.where(ok, np.hypot(dx, dy), np.inf)
+    i = min(np.flatnonzero(far < far.min() + 0.002), key=lambda i: (round(math.hypot(dx[i], dy[i]), 3), Y[i], X[i]))
     return round(float(X[i]), 4), round(float(Y[i]), 4)
 
 
