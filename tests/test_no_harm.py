@@ -7,7 +7,7 @@ import re
 
 import pytest
 import shapely
-from boards import CLEARANCE, CLOCK_ROLES, SCATTER_ROLES, Copper, Pcb, buck, copper, isolated_board, scatter, supply_lane, supply_patch, supply_strip, usb_board
+from boards import CLEARANCE, CLOCK_ROLES, SCATTER_ROLES, Copper, Pcb, buck, clock_board, copper, isolated_board, scatter, supply_lane, supply_patch, supply_strip, usb_board
 from copper_sums import Grid, clashes
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
@@ -271,3 +271,64 @@ def test_no_via_under_a_mask_opening_that_is_no_pads(tmp_path, side):
     ps = proposals(b, tmp_path / "open", roles=SCATTER_ROLES)[1]
     rings = [Point(v["at"]).buffer(v["size"] / 2) for p in ps for v in p["vias"]]
     assert len(rings) > 5 and not [r.centroid.coords[0] for r in rings if r.intersects(shape) or r.intersects(letters)]
+
+
+def test_no_new_track_under_a_mask_opening_that_is_no_pads(tmp_path):
+    """The socket's ground pad gets a via beside it and a short track to it. A strip drawn in the front's solder mask lies across that
+    track: copper under it would be bare. So no new track may cross the strip and no new ring may touch it, on the first choice or any
+    other. Wrong: a bare stretch of track where the designer drew a line, a marking or a logo."""
+    b = usb_board()
+    (first,) = [p for p in proposals(b, tmp_path / "plain")[1] if p["kind"] == "io_ground"]
+    (t,) = first["tracks"]
+    (ax, ay), (bx, by) = t["start"], t["end"]
+    mx, my, ux, uy = ax + .6 * (bx - ax), ay + .6 * (by - ay), (by - ay) / math.dist((ax, ay), (bx, by)), (ax - bx) / math.dist((ax, ay), (bx, by))
+    strip = LineString([(mx - .4 * ux, my - .4 * uy), (mx + .4 * ux, my + .4 * uy)]).buffer(0.05, cap_style=2)  # across it, just clear of the pad
+    assert not any(g.intersects(strip) for _, _, _, g in b.pads())  # it bares no pad: only what is added can come under it
+    b.opening("F.Mask", list(strip.exterior.coords)[:-1])
+    for p in proposals(b, tmp_path / "open")[1]:
+        assert not [x["at"] for x in p["vias"] if Point(x["at"]).buffer(x["size"] / 2).intersects(strip)]
+        assert not [x["start"] for x in p.get("tracks", []) if x["layer"] == "F.Cu" and LineString([x["start"], x["end"]]).buffer(x["width"] / 2).intersects(strip)]
+
+
+@pytest.mark.parametrize("on", ["the pad", "the part"])
+@pytest.mark.parametrize("drill", [0.0, 0.8])
+def test_a_clearance_set_on_a_pad_or_its_part_is_kept(tmp_path, on, drill):
+    """In KiCad a pad, or a whole part, can ask other nets to keep further away than the board's rules do: a high-voltage pin, a mounting
+    hole under a screw head. A test point stands right where the clock's return via would go and asks for 1.5 mm. Every new via keeps
+    1.5 mm from its copper, or the user's own rule is broken by a "checked" fix."""
+    def vias(b, folder):
+        return [v for p in proposals(b, folder, roles=CLOCK_ROLES)[1] for v in p["vias"]]
+
+    plain = clock_board()
+    near = min(vias(plain, tmp_path / "plain"), key=lambda v: math.dist(v["at"], (20, 15)))
+    spot = (near["at"][0] + 0.9, near["at"][1])  # 0.2 mm from the ring of that via, were it to stay
+    pad = Point(spot).buffer(0.3) if drill else box(spot[0] - .3, spot[1] - .3, spot[0] + .3, spot[1] + .3)
+    assert Point(near["at"]).buffer(near["size"] / 2).distance(pad) < 0.5
+    b = clock_board().part("TP1", "x", "TestPoint:TestPoint", spot, [("1", (0, 0), (.6, .6), "X", "", "passive", drill, 1.5 if on == "the pad" else 0.0)],
+                           clearance=1.5 if on == "the part" else 0.0)
+    got = vias(b, tmp_path / "asked")
+    assert got and not [v["at"] for v in got if Point(v["at"]).buffer(v["size"] / 2).distance(pad) < 1.5 - 1e-6]
+
+
+def test_vias_left_out_for_good_are_counted_and_the_reason_given(tmp_path):
+    """KiCad has rejected every place tried for three of a stitching fix's vias, and the check has used up its rounds. The fix then offers
+    the vias that passed and no others, shows the three places, and says in its one line how many it leaves out and what KiCad said, so
+    that the user can see which rule of theirs stands in the way. Wrong: a third of the vias vanish without a word (uverter-microinverter:
+    47 of 158), and the user believes the ground is stitched."""
+    from emc_advisor import drc
+
+    board = usb_board().save(tmp_path)
+    (f,) = [f for f in analyse(board)[1]["findings"] if f["check"] == "stitching"]
+    vias = f["preview"]["vias"]
+    drop, keep = vias[:3], vias[3:]
+    said = "clearance: Clearance violation (rule 'hv_to_earth' clearance 6.3000 mm; actual {:.4f} mm)"
+    verdicts = {v["key"]: drc._verdict(None) for v in keep}
+    verdicts[drop[0]["key"]] = {**drc._verdict(None), "ok": False, "errors": [said.format(4.0)], "last": {
+        "finding": f["id"], "keep": [v["key"] for v in keep],
+        "drop": [(tuple(v["at"]), f'KiCad rejected every via tried here, the last one with "{said.format(4 + k / 10)}"') for k, v in enumerate(drop)]}}
+    (g,) = [g for g in analyse(board, drc=verdicts)[1]["findings"] if g["check"] == "stitching"]
+    p = g["preview"]
+    assert {v["key"] for v in p["vias"]} == {v["key"] for v in keep}
+    out = [u for u in p["unplaced"] if u["reason"].startswith("left out")]
+    assert sorted(tuple(u["at"]) for u in out) == sorted(tuple(v["at"]) for v in drop) and all("hv_to_earth" in u["reason"] for u in out)
+    assert "3 spots left out" in p["summary"] and "rule 'hv_to_earth' clearance 6.3000 mm" in p["summary"]

@@ -374,3 +374,28 @@ def test_a_spoilt_setup_file_and_capacitors(kicad, tmp_path, when):
         assert json.loads(side.read_text())["stitch_caps"]["caps"]
     job(kicad, "/api/caps/undo", {"batch": got["batches"][0]["id"]})
     assert files(board) == was
+
+
+def test_no_capacitor_pad_under_a_mask_opening_that_is_no_pads(kicad, tmp_path):
+    """A shape drawn in the solder mask opens it, and copper under it lies bare. The place the tool chooses for its capacitor is given
+    such an opening, on that side of the board: it must then choose another, with no pad of the new part in the opening. Wrong: a pad
+    soldered into somebody's logo, joined by tin to whatever else the logo bares."""
+    def new_pads(board, was):
+        old = {c.uid for c in copper(was)}
+        return [c for c in copper(board.read_text()) if c.what == "pad" and c.uid not in old]
+
+    plain = capacitor_project(tmp_path / "plain")
+    was = plain.read_text()
+    add(kicad, plain)
+    first = new_pads(plain, was)
+    assert len(first) == 2
+    side = first[0].layers[0].replace(".Cu", ".Mask")
+    hole = unary_union([c.shape for c in first]).envelope.buffer(0.2, join_style=2)
+    pcb = capacitor_pcb().opening(side, list(hole.exterior.coords)[:-1])
+    board = capacitor_project(tmp_path / "open", pcb)
+    was = board.read_text()
+    got = add(kicad, board)
+    pads = new_pads(board, was)
+    assert got["last"]["status"] == "written" and len(pads) == 2
+    assert not [c.at for c in pads if c.layers[0].replace(".Cu", ".Mask") == side and c.shape.intersects(hole)]
+    assert not [v for v in drc(board)["violations"] if v["type"] == "solder_mask_bridge"]

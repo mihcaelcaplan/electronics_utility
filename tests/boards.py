@@ -31,6 +31,7 @@ class Pad:
     pin: str = ""  # the pin's name in the schematic
     kind: str = "passive"  # its electrical type there
     drill: float = 0.0
+    clearance: float = 0.0  # set on this pad alone: what other nets' copper must keep from it
 
 
 @dataclass
@@ -42,6 +43,7 @@ class Part:
     pads: list
     turn: float = 0.0
     side: str = "F.Cu"
+    clearance: float = 0.0  # set on the part: for all its pads
 
 
 @dataclass
@@ -72,8 +74,8 @@ class Pcb:
 
     # ---- describing ----------------------------------------------------------------------------------
 
-    def part(self, ref, value, lib, at, pads, turn=0.0, side="F.Cu") -> "Pcb":
-        self.parts.append(Part(ref, value, lib, at, [Pad(*p) for p in pads], turn, side))
+    def part(self, ref, value, lib, at, pads, turn=0.0, side="F.Cu", clearance=0.0) -> "Pcb":
+        self.parts.append(Part(ref, value, lib, at, [Pad(*p) for p in pads], turn, side, clearance))
         return self
 
     def cap(self, ref, at, a, b, value="100n", turn=0.0) -> "Pcb":
@@ -164,11 +166,13 @@ class Pcb:
             out.append(f'\t(footprint "{p.lib}"\n\t\t(layer "{p.side}")\n\t\t{uid()}\n\t\t(at {xy(p.at)} {_n(p.turn % 360)})\n')
             for key, val_ in (("Reference", p.ref), ("Value", p.value)):
                 out.append(f'\t\t(property "{key}" "{val_}"\n\t\t\t(at 0 0 0)\n\t\t\t(layer "F.Fab")\n\t\t\t{uid()}\n\t\t\t(effects\n\t\t\t\t(font\n\t\t\t\t\t(size 1 1)\n\t\t\t\t)\n\t\t\t)\n\t\t)\n')
+            if p.clearance:
+                out.append(f"\t\t(clearance {_n(p.clearance)})\n")
             for q in p.pads:
                 kind, layers, drill = ("thru_hole circle", '"*.Cu" "*.Mask"', f"\t\t\t(drill {_n(q.drill)})\n") if q.drill else ("smd rect", f'"{p.side}" "{p.side[0]}.Mask"', "")
                 net = f'\t\t\t(net {num[q.net]} "{q.net}")\n' if q.net else ""
                 pin = f'\t\t\t(pinfunction "{q.pin}")\n' if q.pin else ""
-                out.append(f'\t\t(pad "{q.num}" {kind}\n\t\t\t(at {xy(q.at)} {_n(p.turn % 360)})\n\t\t\t(size {xy(q.size)})\n{drill}\t\t\t(layers {layers})\n{net}{pin}\t\t\t(pintype "{q.kind}")\n\t\t\t{uid()}\n\t\t)\n')
+                out.append(f'\t\t(pad "{q.num}" {kind}\n\t\t\t(at {xy(q.at)} {_n(p.turn % 360)})\n\t\t\t(size {xy(q.size)})\n{drill}\t\t\t(layers {layers})\n{net}{pin}\t\t\t(pintype "{q.kind}")\n{f"{chr(9) * 3}(clearance {_n(q.clearance)}){chr(10)}" if q.clearance else ""}\t\t\t{uid()}\n\t\t)\n')
             out.append("\t)\n")
         for a, b in zip(self.outline, self.outline[1:] + self.outline[:1]):
             out.append(f'\t(gr_line\n\t\t(start {xy(a)})\n\t\t(end {xy(b)})\n\t\t(stroke\n\t\t\t(width 0.05)\n\t\t\t(type default)\n\t\t)\n\t\t(layer "Edge.Cuts")\n\t\t{uid()}\n\t)\n')
