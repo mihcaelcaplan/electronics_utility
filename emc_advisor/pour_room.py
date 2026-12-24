@@ -26,6 +26,7 @@ WIDE_MM = 3.0  # a way this wide counts as wide, whatever it was before
 LOOK_MM = 2.5  # ways up to this wide are looked at close to the cut first,
 PLAIN = 600  # if the copper there has more corners than this: a plain piece is asked as a whole just as fast
 ROUND_MM = 0.6  # with at least this much copper round what the cut takes away
+EDGE_MM = 0.01  # own choice: what a refill or a simpler outline moves an edge by; far below the steps of ``TOLD``
 WIDTHS = (5.0, 4.0, 3.0, 2.5, 2.0, 1.5, 1.25, 1.0, 0.75, 0.5, 0.35, 0.25)  # the widths measured, widest first
 FINE = tuple(sorted({*(round(0.25 * 1.05**k, 2) for k in range(65)), 1.0, 3.0, 6.0}))  # up to 6 mm, twice WIDE_MM: the steps of 5 % that decide near a limit
 ORDER = (1.0, 2.5, 2.0, 3.0, 1.5, 1.25, 0.75, 0.5, 0.35, 0.25)  # and the order they are tried in: what decides most often first. Where 3 mm stay, no more is asked
@@ -263,6 +264,8 @@ def edge_narrowed(mover, z, edit, prior: list = ()) -> str:
 
 
 def narrower_words(ctx, net: str, layer: str, before: float, left: float) -> str:
+    size = lambda w: math.floor(w * (n := 10 if w >= 1 else 100) + 1e-6) / n  # noqa: E731  # rounded down: no more than is there
+    before, left = size(before), size(left)
     kept = f"keeps a way {left:g} mm wide there" if left else "keeps no way there, only one farther round,"
     return f"{ctx.name(net)} on {layer} {kept} ({before:g} mm" + (" or more" if before >= TOLD[-1] else "") + " before)"
 
@@ -279,12 +282,23 @@ def lost_there(fills, terms: list, where, cut) -> tuple[float, float] | None:
     return lost
 
 
+def _lost(old, new):
+    """The copper that ``new`` no longer has, without what lies along the edges of ``old``: a refill by KiCad leaves a thousand such slivers on a dense
+    board, and they took minutes. A slit across the copper stays, however fine: it parts what was joined."""
+    parts = _polys(old.difference(new))
+    if parts:
+        rim = old.boundary.buffer(EDGE_MM, quad_segs=2)
+        shapely.prepare(rim)
+        parts = [q for q in parts if not rim.covers(q)]
+    return unary_union(parts)
+
+
 def _worst(old, new, ends: list) -> tuple[float, float] | None:
     """(before, after) of the two ``ends`` with the narrowest way left, of those whose way got narrower by a step of ``TOLD``."""
     if len(ends) < 2:
         return None
-    arr, gone = np.array(ends, dtype=object), old.difference(new)
-    old = old.simplify(0.01)  # you wait for this, and the fine corners of a pour cost the time
+    arr, gone = np.array(ends, dtype=object), _lost(old, new)
+    old = old.simplify(EDGE_MM)  # you wait for this, and the fine corners of a pour cost the time
 
     def joined(parts, w):
         if not parts:
@@ -308,8 +322,7 @@ def _worst(old, new, ends: list) -> tuple[float, float] | None:
     if not len(less):
         return None
     i, j = min(less.tolist(), key=lambda p: (after[p[0], p[1]], -before[p[0], p[1]]))
-    size = lambda k: math.floor(TOLD[k] * (n := 10 if TOLD[k] >= 1 else 100) + 1e-6) / n if k >= 0 else 0.0  # noqa: E731  # rounded down: no more than is there
-    return size(before[i, j]), size(after[i, j])
+    return TOLD[before[i, j]], TOLD[after[i, j]] if after[i, j] >= 0 else 0.0
 
 
 @dataclass

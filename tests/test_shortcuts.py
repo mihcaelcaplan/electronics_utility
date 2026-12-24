@@ -2,6 +2,7 @@
 
 import math
 import random
+import re
 
 import numpy as np
 import shapely
@@ -79,3 +80,32 @@ def test_a_capacitor_names_a_pour_also_when_its_cuts_come_in_another_order(tmp_p
         assert not spots._asked(spots.room, cut)
         texts.append(spots.room.words([cut]))
     assert texts[0] == texts[1] and "+5V" in texts[0]
+
+
+def test_slivers_along_an_edge_are_nothing_lost_but_a_slit_is():
+    """KiCad's refill moves edges by a hair. That takes no way, and must not hide the slit, just as thin, that parts the copper."""
+    copper = shapely.box(0, 0, 12, 4)
+    ends = [shapely.box(0, 1, 1, 3), shapely.box(11, 1, 12, 3)]
+    slivers = shapely.union_all([shapely.box(x / 10, y, x / 10 + .06, y + .005) for x in range(120) for y in (0, 3.995)])
+    slit = shapely.box(6, 0, 6.004, 4)
+    hole = shapely.Point(6, 2).buffer(1.0)
+    ask = lambda gone: pour_room._worst(copper, copper.difference(gone), ends)  # noqa: E731
+    assert ask(slivers) is None
+    assert ask(slivers.union(slit))[1] == ask(slit)[1] == 0
+    assert ask(slivers.union(hole)) == ask(hole) and 0 < ask(hole)[1] <= 1.0
+
+
+def test_a_limit_is_held_against_what_was_measured_and_not_against_the_text():
+    """1.20 of 2.33 mm is more than half, 1.1 of 2.3 is not. The text rounds down, so that it never promises more than is there; what may be written
+    is decided before that. Wrong: a good place is refused by a rounding."""
+    class Ctx:
+        name = staticmethod(str)
+
+    for k, w in enumerate(pour_room.TOLD):
+        for b in pour_room.TOLD[k:]:
+            left, before = map(float, re.findall(r"([\d.]+) mm", pour_room.narrower_words(Ctx, "+5V", "F.Cu", b, w)))
+            assert left <= w and before <= b
+    strip = shapely.box(0, 0, 12, 2.4)
+    ends = [shapely.box(0, 0, 1, 2.4), shapely.box(11, 0, 12, 2.4)]
+    before, left = pour_room._worst(strip, strip.difference(shapely.box(5, 0, 7, 1.19)), ends)
+    assert left >= pour_room.KEEP_SHARE * before
