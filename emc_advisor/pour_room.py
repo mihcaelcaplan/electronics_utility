@@ -21,6 +21,9 @@ TILE_MM = 3.0  # cuts this near each other share the slow part of the work
 LEAST_LEFT_MM = 1.0  # a supply pour keeps at least this
 KEEP_SHARE = 0.5  # and at least this share of the way it had there
 WIDE_MM = 3.0  # a way this wide counts as wide, whatever it was before
+LOOK_MM = 2.5  # ways up to this wide are looked at close to the cut first,
+PLAIN = 600  # if the copper there has more corners than this: a plain piece is asked as a whole just as fast
+ROUND_MM = 0.6  # with at least this much copper round what the cut takes away
 WIDTHS = (5.0, 4.0, 3.0, 2.5, 2.0, 1.5, 1.25, 1.0, 0.75, 0.5, 0.35, 0.25)  # the widths measured, widest first
 ORDER = (1.0, 5.0, 2.5, 4.0, 2.0, 3.0, 1.5, 1.25, 0.75, 0.5, 0.35, 0.25)  # and the order they are tried in: what decides most often first
 
@@ -54,21 +57,68 @@ def _core(copper, w: float):
 class Ladder:
     """The copper of a pour round a cut, before and after, seen with only what is at least so wide. Finding the core of a pour takes nearly all of the
     time. So each width is looked at once, only if the answer still depends on it, and starts from ``core``: what copper anywhere near has as its
-    core, shared by all cuts there. The core of a piece of it is the core of both, and a cut takes away what is within half a width of it."""
+    core, shared by all cuts there. The core of a piece of it is the core of both, and a cut takes away what is within half a width of it.
 
-    def __init__(self, core, win, prior: list, before, cut):
+    Most answers are found right beside the cut, in a small piece of the copper (``near``, without ``prior`` taken off), see ``_passed``."""
+
+    def __init__(self, core, win, prior: list, before, cut, near):
         self.core, self.win, self.prior, self.cut, self.gone = core, win, unary_union(prior), cut, before.intersection(cut)
+        self.look = LOOK_MM if shapely.get_num_coordinates(near) > PLAIN else 0.0
+        self.near = near.intersection(box(*cut.bounds).buffer(LOOK_MM * 1.5 + 0.1, join_style="mitre")) if self.look else None
         self._made: dict[tuple, tuple] = {}
+
+    def _beside(self, w: float) -> tuple:
+        """The core close to the cut: ([(a part of it that the cut takes from, what stays of it)], how far the core is from the cut, and after the cut)."""
+        if (hit := self._made.get(("beside", w))) is None:
+            x0, y0, x1, y1 = self.cut.bounds
+            frame = lambda m: box(x0 - m, y0 - m, x1 + m, y1 + m)  # noqa: E731
+            out = w / 2 + max(ROUND_MM, w / 2)
+            here = _core(self.near.intersection(frame(out + w / 2 + 0.02)), w)
+            if not here.is_empty:
+                here = here.intersection(frame(out))
+            if not here.is_empty and not self.prior.is_empty:
+                here = here.difference(self.prior.buffer(w / 2 - 1e-4, quad_segs=4))
+            away = math.inf if here.is_empty else here.distance(self.cut)
+            if away > w / 2:
+                hit = [], away, away
+            else:
+                take = self._near_cut(w)
+                left = here.difference(take)
+                hit = [(q, _polys(q.difference(take))) for q in _polys(here) if q.intersects(take)], away, math.inf if left.is_empty else left.distance(self.cut)
+            self._made["beside", w] = hit
+        return hit
+
+    def _reaches(self, w: float) -> bool:
+        """May the middle of a way ``w`` wide or wider run so close that the cut takes from it? Copper that has no room for a narrower one there has none for a wider."""
+        return not self.look or self._beside(min(w, self.look))[1] <= min(w, self.look) / 2 + 0.06
+
+    def _passed(self, w: float, ends: list) -> bool:
+        """A quick yes: close to the cut, each part of the core that it takes something from stays in one piece, and every end that lay on such a
+        part still does. Then every way ``w`` wide that ran through there has another one right beside the cut, and none is lost. False says nothing."""
+        if not self._reaches(w):
+            return True
+        if w > self.look:
+            return False
+        parts = self._beside(w)[0]
+        if any(len(left) != 1 for _, left in parts):
+            return False
+        close = [e for e in ends if e.dwithin(self.cut, w + 0.1)] if parts else []
+        return not any(q.dwithin(e, w / 2 + 0.01) and not left[0].dwithin(e, w / 2 + 0.01) for q, left in parts for e in close)
+
+    def _near_cut(self, w: float):
+        """What the cut takes from the middles of ways ``w`` wide."""
+        if (hit := self._made.get(("near", w))) is None:
+            hit = self._made["near", w] = self.cut.buffer(w / 2 - 1e-4, quad_segs=4)
+        return hit
 
     def _where(self, which: str, w: float) -> tuple:
         """(where the middle of a way ``w`` wide can run, its parts)"""
         if (hit := self._made.get((which, w))) is None:
-            near = lambda cut: cut.buffer(w / 2 - 1e-4, quad_segs=4)  # noqa: E731
             if which == "after":
-                g = self._where("before", w)[0].difference(near(self.cut))
+                g = self._where("before", w)[0].difference(self._near_cut(w))
             else:
                 g = self.core(w).intersection(_core(self.win, w))
-                g = g if self.prior.is_empty else g.difference(near(self.prior))
+                g = g if self.prior.is_empty else g.difference(self.prior.buffer(w / 2 - 1e-4, quad_segs=4))
             hit = self._made[which, w] = (g, _polys(g))
         return hit
 
@@ -89,6 +139,8 @@ class Ladder:
         for w in ORDER:
             if w <= safe:
                 continue
+            if self._passed(w, ends):
+                continue
             old, new = self._joined(w, ends)
             if (old & ~new).any():
                 lost.append(w)
@@ -102,8 +154,10 @@ class Ladder:
                     safe = w  # what is joined at all is joined this wide, so narrower too
         if lost:
             return max(lost), _below(min(lost)), True
-        there = next((w for w in WIDTHS if self._where("before", w)[0].distance(self.cut) <= w / 2), 0.0)
-        beside = next((w for w in WIDTHS if (g := self._where("after", w)[0]).distance(self.cut) <= w / 2 + 0.05 and not g.is_empty), 0.0)
+        far = lambda which, w: (self._beside(w)[1 if which == "before" else 2] if w <= self.look else math.inf if (g := self._where(which, w)[0]).is_empty else g.distance(self.cut))  # noqa: E731
+        near = [w for w in WIDTHS if self._reaches(w)]
+        there = next((w for w in near if far("before", w) <= w / 2), 0.0)
+        beside = next((w for w in near if far("after", w) <= w / 2 + 0.05), 0.0)
         return max(there, beside), beside, True
 
 
@@ -295,7 +349,7 @@ class Room:
             return f"the cut would split the {name} pour", 0.0, 0.0
         rim = _polys(old.difference(Point(g.centroid).buffer(AROUND_MM - 0.5, quad_segs=8)))
         here = [t for t in terms if t.intersects(win) and t.intersects(old)]
-        ways = Ladder(core, win, prior, old, g)
+        ways = Ladder(core, win, prior, old, g, near)
         before, left, exact = ways.measure([*here, *rim])
         if not self.careful and (split or not exact or _narrow(before, left)):
             ends = [*here, *leads_on(list(fills), terms, win.buffer(-0.25), rim)]
