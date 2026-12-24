@@ -15,6 +15,7 @@ const { ruleTags } = await import("../src/fab.ts");
 const { counts, neighbour } = await import("../src/nav.ts");
 const { seenLine } = await import("../src/kline.ts");
 const { mainList, notesList } = await import("../src/lists.ts");
+const { MORE_SUPPLIES, netTint } = await import("../src/nettint.ts");
 
 const rules = (project: string, fab: string) => ({ project, fab, reason: "KiCad crashed", notes: [], rejected: [], warned: "" }) as never;
 
@@ -59,4 +60,17 @@ test("Next and Previous lead through the whole list and back", () => {
     for (let at: string | null = by > 0 ? "a" : "d"; at && seen.length < 9; at = neighbour(ids, at, by)) seen.push(at);
     assert.deepEqual(seen, by > 0 ? ids : [...ids].reverse());
   }
+});
+
+test("coloured by net, two supplies never look like one, unless the key says so", () => {
+  const n = 40, nets = ["", "GND", "SIG", ...Array.from({ length: n }, (_, i) => `V${i}`)];
+  const zones = nets.map((_, i) => ({ n: i, poly: [[0, 0, i, 0, i, 1, 0, 1]] }));
+  const roles = Object.fromEntries(nets.slice(1).map((x) => [x, { role: x === "GND" ? "ground" : x === "SIG" ? "clock" : "power", display: x }]));
+  const t = netTint({ nets, layers: { "F.Cu": { zones, tracks: [], pads: [] } } }, roles);
+  assert.equal(t.of[2], undefined); // a signal has no colour of its own
+  const own = nets.map((_, i) => t.of[i]).filter((c) => c && c !== MORE_SUPPLIES);
+  assert.equal(new Set(own).size, own.length);
+  const rest = nets.map((_, i) => i).filter((i) => t.of[i] === MORE_SUPPLIES);
+  assert.deepEqual(t.key.find((k) => k.colour === MORE_SUPPLIES)!.nets.toSorted((a, b) => a - b), rest);
+  assert.equal(own.length + rest.length, n + 1);
 });

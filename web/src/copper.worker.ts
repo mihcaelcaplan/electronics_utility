@@ -11,7 +11,7 @@ page.onmessage = async ({ data: m }) => {
   for (const j of m.jobs) {
     await new Promise((ok) => setTimeout(ok));
     if (mine !== turn) return;
-    const bmp = painter.draw(j.layer, j.pieces, m.cam, m.zones);
+    const bmp = painter.draw(j.layer, j.pieces, m.cam, m.zones, j.veil);
     page.postMessage({ key: j.key, layer: j.layer, bmp, cam: m.cam } satisfies FromPainter & { cam: unknown }, [bmp]);
   }
 };

@@ -1,6 +1,7 @@
 // The copper of each layer as a picture of its own, drawn beside the page (copper.worker.ts), so that a
 // sharp redraw never holds up the pointer, and a highlight or a change of tab never redraws copper.
 import type { LayerPieces } from "./api";
+import { GROUND_COLORS, OTHER } from "./nettint";
 import type { BoardGeom } from "./types";
 
 const LAYER_COLORS: Record<string, string> = {
@@ -114,33 +115,77 @@ export function paintLayer(c: Ctx, layer: string, lp: LayerPaths, pieces: PieceS
   c.fill(lp.pads, "nonzero");
 }
 
+interface TintPaths { zones: Map<string, Path2D>; pads: Map<string, Path2D>; tracks: Map<string, Map<number, Path2D>> } // by colour
+
+function tintPaths(lg: LayerGeom, of: Record<number, string>): TintPaths {
+  const p: TintPaths = { zones: new Map(), pads: new Map(), tracks: new Map() };
+  const at = (m: Map<string, Path2D>, c: string) => m.get(c) ?? (m.set(c, new Path2D()), m.get(c)!);
+  for (const z of lg.zones) for (const ring of z.poly) ringPath(at(p.zones, of[z.n] ?? OTHER.zone), ring);
+  for (const q of lg.pads) for (const ring of q.poly) ringPath(at(p.pads, of[q.n] ?? OTHER.pad), ring);
+  for (const t of lg.tracks) {
+    const c = of[t.n] ?? OTHER.track;
+    if (!p.tracks.has(c)) p.tracks.set(c, new Map());
+    addTrack(p.tracks.get(c)!, t);
+  }
+  return p;
+}
+
+/** One layer coloured by net. ``veil``: it lies among others, so its pours let those under them through, ground most of all. */
+const VEIL = { ground: 0.3, supply: 0.75, other: 0.45 };
+function paintTint(c: Ctx, p: TintPaths, cam: Cam, zones: boolean, veil: boolean) {
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, cam.w, cam.h);
+  c.setTransform(cam.s, 0, 0, cam.s, cam.x, cam.y);
+  c.lineCap = c.lineJoin = "round";
+  if (zones)
+    p.zones.forEach((path, col) => {
+      c.globalAlpha = !veil ? 1 : GROUND_COLORS.includes(col) ? VEIL.ground : col === OTHER.zone ? VEIL.other : VEIL.supply;
+      c.fillStyle = col;
+      c.fill(path, "evenodd");
+    });
+  c.globalAlpha = 1;
+  p.tracks.forEach((m, col) => ((c.strokeStyle = col), m.forEach((path, w) => ((c.lineWidth = Math.max(w, cam.px)), c.stroke(path)))));
+  p.pads.forEach((path, col) => ((c.fillStyle = col), c.fill(path, "nonzero")));
+}
+
 /** Draws layers one after the other; a newer request ends an older one. Runs in the worker, or in the page if there is none. */
 export class Painter {
   private paths = new Map<string, LayerPaths>();
   private geom: Record<string, LayerGeom> = {};
   private pieces: { layer: string; shapes: PieceShape[] } | null = null;
   private canvas: OffscreenCanvas | null = null;
+  private tint: Record<number, string> | null = null;
+  private tinted = new Map<string, TintPaths>();
 
   take(m: ToPainter) {
-    if (m.kind === "board") (this.geom = m.layers), this.paths.clear(), (this.pieces = null);
+    if (m.kind === "board") (this.geom = m.layers), this.paths.clear(), this.tinted.clear(), (this.pieces = null);
+    else if (m.kind === "tint") (this.tint = m.of), this.tinted.clear();
     else if (m.kind === "pieces") this.pieces = m.pieces && this.geom[m.layer] ? { layer: m.layer, shapes: pieceShapes(this.geom[m.layer], m.pieces) } : null;
   }
 
-  draw(layer: string, inPieces: boolean, cam: Cam, zones: boolean): ImageBitmap {
-    let lp = this.paths.get(layer);
-    if (!lp) this.paths.set(layer, (lp = layerPaths(this.geom[layer])));
+  draw(layer: string, inPieces: boolean, cam: Cam, zones: boolean, veil: boolean): ImageBitmap {
     const c = (this.canvas ??= new OffscreenCanvas(cam.w, cam.h));
     if (c.width !== cam.w || c.height !== cam.h) (c.width = cam.w), (c.height = cam.h);
     // drawn by the processor: the outlines of the pours take the graphics chip several times longer, and the page waits for it
-    paintLayer(c.getContext("2d", { willReadFrequently: true })!, layer, lp, inPieces ? this.pieces?.shapes ?? null : null, cam, zones);
+    const ctx = c.getContext("2d", { willReadFrequently: true })!;
+    if (this.tint) {
+      let tp = this.tinted.get(layer);
+      if (!tp) this.tinted.set(layer, (tp = tintPaths(this.geom[layer], this.tint)));
+      paintTint(ctx, tp, cam, zones, veil);
+      return c.transferToImageBitmap();
+    }
+    let lp = this.paths.get(layer);
+    if (!lp) this.paths.set(layer, (lp = layerPaths(this.geom[layer])));
+    paintLayer(ctx, layer, lp, inPieces ? this.pieces?.shapes ?? null : null, cam, zones);
     return c.transferToImageBitmap();
   }
 }
 
-export interface Job { layer: string; key: string; pieces: boolean }
+export interface Job { layer: string; key: string; pieces: boolean; veil: boolean }
 export type ToPainter =
   | { kind: "board"; layers: Record<string, LayerGeom> }
   | { kind: "pieces"; layer: string; pieces: LayerPieces | null }
+  | { kind: "tint"; of: Record<number, string> | null }
   | { kind: "draw"; jobs: Job[]; cam: Cam; zones: boolean };
 export interface FromPainter { key: string; layer: string; bmp: ImageBitmap }
 
@@ -173,7 +218,8 @@ export class Copper {
     if (forget) this.clear();
     this.kept = [{ kind: "board", layers: g.layers }];
     if (!this.own && !this.workers.length) this.start();
-    if (this.own) return this.own.take(this.kept[0]);
+    this.tintMsg = { kind: "tint", of: null }; // the numbers of the nets belong to the board
+    if (this.own) return this.own.take(this.kept[0]), this.own.take(this.tintMsg);
     // the layer with the most to draw first, always to whoever has least
     const size = (l: string) => g.layers[l].zones.reduce((n, z) => n + z.poly.reduce((k, r) => k + r.length, 0), 0) + 4 * g.layers[l].tracks.length + 4 * g.layers[l].pads.length;
     const load = this.workers.map((w) => ({ w, n: 0, layers: {} as Record<string, LayerGeom> }));
@@ -184,7 +230,18 @@ export class Copper {
       to.layers[l] = g.layers[l];
       this.by.set(l, to.w);
     }
-    for (const x of load) x.w.postMessage({ kind: "board", layers: x.layers } satisfies ToPainter);
+    for (const x of load) x.w.postMessage({ kind: "board", layers: x.layers } satisfies ToPainter), x.w.postMessage(this.tintMsg);
+  }
+
+  private tintMsg: ToPainter = { kind: "tint", of: null };
+  private tintN = 0;
+
+  /** Colour by net from now on; null: by layer. */
+  setTint(of: Record<number, string> | null) {
+    this.tintN++;
+    this.tintMsg = { kind: "tint", of };
+    if (this.own) this.own.take(this.tintMsg);
+    else for (const w of this.workers) w.postMessage(this.tintMsg);
   }
 
   setPieces(layer: string, pieces: LayerPieces | null) {
@@ -196,8 +253,8 @@ export class Copper {
   }
 
   /** Is all of this drawn, for just this place? If not it is drawn now, and ``ready`` is called once it is there. */
-  ask(layers: string[], cam: Cam, zones: boolean, pieces: string | null): boolean {
-    const jobs = layers.map((layer) => ({ layer, pieces: layer === pieces, key: `${this.rev} ${zones} ${layer === pieces ? this.pieceN : ""}` }));
+  ask(layers: string[], cam: Cam, zones: boolean, pieces: string | null, veil: boolean): boolean {
+    const jobs = layers.map((layer) => ({ layer, pieces: layer === pieces, veil, key: `${this.rev} ${zones} ${this.tintN} ${veil} ${layer === pieces ? this.pieceN : ""}` }));
     const s = this.sheets, here = s && same(s.cam, cam) ? s.of : null;
     if (here && s!.pieces === pieces && jobs.every((j) => here.get(j.layer)?.key === j.key)) return this.drop(), true;
     const w = this.want;
@@ -226,7 +283,7 @@ export class Copper {
     const { cam, zones } = this.want!;
     if (!jobs.length) return this.settle();
     if (this.own) {
-      for (const j of jobs) this.want!.got.set(j.layer, { key: j.key, bmp: this.own.draw(j.layer, j.pieces, cam, zones) });
+      for (const j of jobs) this.want!.got.set(j.layer, { key: j.key, bmp: this.own.draw(j.layer, j.pieces, cam, zones, j.veil) });
       return this.settle();
     }
     // every worker hears of it, so that one with nothing to do now stops what it was doing
@@ -279,7 +336,7 @@ export class Copper {
     this.workers.forEach((w) => w.terminate());
     this.workers = [];
     this.own = new Painter();
-    this.kept.forEach((m) => this.own!.take(m));
+    [...this.kept, this.tintMsg].forEach((m) => this.own!.take(m));
     this.drop();
     this.ready(); // asks again
   }

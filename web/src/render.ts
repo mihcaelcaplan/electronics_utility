@@ -1,5 +1,6 @@
 import type { LayerPieces } from "./api";
 import { Copper, layerColor, pieceShapes, ringPath, type Cam, type PieceShape } from "./copper";
+import { OTHER } from "./nettint";
 import type { BoardGeom, Finding, Shape } from "./types";
 
 export { layerColor };
@@ -10,6 +11,11 @@ const STYLE = {
   fix: "#46e08a",
   measure: "#e8eaed",
 };
+/** Coloured by net, all layers: the pours are veils (copper.ts), so what lies under them keeps its colour, and the deeper a layer the weaker.
+ *  With one layer in front: that one in full, the others a hint, shown by "darken" so that they come through its pours. */
+const DEPTH = [1, 0.85, 0.7, 0.55], HINT = 0.2;
+/** The same on white. */
+const STYLE_LIGHT = { problem: "#d81f1f", context: "#c98a00", fix: "#0e8f4f", measure: "#1b2430" };
 const BG = "#0b0e12";
 const SUBSTRATE = "#12171e";
 
@@ -62,6 +68,10 @@ export class BoardView {
   private vias = new Path2D();
   private holes = new Path2D();
   private outline = new Path2D();
+  /** Colour by net: net number -> colour. It is wanted; it shows where the marks on top are made for white too (``light``). */
+  private tint: Record<number, string> | null = null;
+  private tintSent: Record<number, string> | null = null;
+  private tintVias = new Map<string, Path2D>();
   private netPaths: { layer: string; path: Path2D; width: number }[] = [];
   private finding: Finding | null = null;
 
@@ -416,6 +426,7 @@ export class BoardView {
   setBoard(geom: BoardGeom, keepView = false) {
     this.geom = geom;
     this.copper.setBoard(geom, !keepView);
+    this.tint = this.tintSent = null; // it goes by the numbers of the nets, which are this board's own: setTint comes again
     if (!keepView) this.baseKey = "";
     this.setPieces(null); // they point into the lists of the board they were worked out for
     this.rev = geom.sha1;
@@ -666,8 +677,12 @@ export class BoardView {
     this.frame ||= requestAnimationFrame(() => this.fullFrame());
   }
 
+  onLight: (on: boolean) => void = () => {};
+  private wasLight = false;
+
   private fullFrame() {
     this.frame = 0;
+    if (this.light !== this.wasLight) this.onLight((this.wasLight = this.light));
     if (this.paint()) for (const f of this.onPaint.splice(0)) f();
   }
 
@@ -685,18 +700,87 @@ export class BoardView {
   private baseKey = "";
   private baseCam: Cam | null = null;
 
+  setTint(of: Record<number, string> | null) {
+    this.tint = of;
+    this.tintVias.clear();
+    if (of)
+      for (const v of this.geom?.vias ?? []) {
+        const c = of[v.n] ?? OTHER.track;
+        if (!this.tintVias.has(c)) this.tintVias.set(c, new Path2D());
+        const p = this.tintVias.get(c)!;
+        p.moveTo(v.at[0] + v.d / 2, v.at[1]);
+        p.arc(v.at[0], v.at[1], v.d / 2, 0, Math.PI * 2);
+      }
+    this.draw();
+  }
+
+  /** On white, coloured by net? Not on the loop screen, while nudging, or with a plane in its pieces: those are drawn for dark. */
+  get light(): boolean {
+    return !!this.tint && !this.overlay && this.tool === "view" && !(this.pieces && this.active) && !this.marking && !this.showMarkers;
+  }
+
+  /** The layers, bottom to top; the vias; the names of the parts once there is room for them. */
+  private composeLight(ctx: CanvasRenderingContext2D, cam: Cam, order: string[], sheets: Map<string, { bmp: ImageBitmap }>, dimmed: boolean) {
+    const toBoard = () => ctx.setTransform(cam.s, 0, 0, cam.s, cam.x, cam.y);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, cam.w, cam.h);
+    const all = dimmed ? 0.45 : 1, front = this.active && order.includes(this.active) ? this.active : null;
+    ctx.globalCompositeOperation = front ? "darken" : "source-over";
+    [...order].reverse().forEach((l, depth) => {
+      const sheet = sheets.get(l);
+      if (!sheet) return;
+      ctx.globalAlpha = all * (front ? (l === front ? 1 : HINT) : DEPTH[Math.min(depth, DEPTH.length - 1)]);
+      ctx.drawImage(sheet.bmp, 0, 0);
+    });
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = all;
+    toBoard();
+    this.tintVias.forEach((p, c) => ((ctx.fillStyle = c), ctx.fill(p, "nonzero")));
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#ffffff";
+    ctx.fill(this.holes, "nonzero");
+    ctx.strokeStyle = "#4b5563";
+    ctx.lineWidth = Math.max(0.1, 1.2 * cam.px);
+    ctx.stroke(this.outline);
+    const top = order[order.length - 1], side = top === "F.Cu" ? "F" : top === "B.Cu" ? "B" : "";
+    if (!side) return;
+    const k = cam.s * cam.px; // device pixels in a CSS pixel
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.font = `600 ${10.5 * k}px ui-sans-serif, system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 2.5 * k;
+    ctx.strokeStyle = "rgba(255,255,255,0.8)";
+    ctx.fillStyle = "#1d3fd1";
+    ctx.globalAlpha = dimmed ? 0.55 : 1;
+    for (const f of this.geom!.footprints) {
+      if (!f.bbox || !f.side.startsWith(side)) continue;
+      const [x0, y0, x1, y1] = f.bbox;
+      if (Math.max(x1 - x0, y1 - y0) * cam.s < 22 * k) continue;
+      const x = ((x0 + x1) / 2) * cam.s + cam.x, y = ((y0 + y1) / 2) * cam.s + cam.y;
+      if (x < 0 || y < 0 || x > cam.w || y > cam.h) continue;
+      ctx.strokeText(f.ref, x, y);
+      ctx.fillText(f.ref, x, y);
+    }
+    ctx.globalAlpha = 1;
+    ctx.textAlign = "start";
+  }
+
   private compose(order: string[]) {
     const sheets = this.copper.sheets;
     // a finding or the loop screen dims the copper; where pieces are shown is as their layer was drawn
     const dimmed = !!this.finding || !!this.overlay, pieces = sheets?.pieces ?? null;
     if (!sheets || sheets.rev !== this.copper.rev) return; // the board was saved: the last picture stays until the new one is there
-    const key = [sheets.n, order.filter((l) => sheets.of.has(l)), this.active, dimmed].join("|");
+    const key = [sheets.n, order.filter((l) => sheets.of.has(l)), this.active, dimmed, this.light].join("|");
     if (key === this.baseKey) return;
     this.baseKey = key;
     const cam = (this.baseCam = sheets.cam), b = this.base;
     if (b.width !== cam.w || b.height !== cam.h) (b.width = cam.w), (b.height = cam.h);
     const ctx = b.getContext("2d")!;
     const px = cam.px;
+    if (this.light) return this.composeLight(ctx, cam, order, sheets.of, dimmed);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = BG;
     ctx.fillRect(0, 0, b.width, b.height);
@@ -745,8 +829,10 @@ export class BoardView {
   }
 
   private ask(): boolean {
+    const tint = this.light ? this.tint : null;
+    if (tint !== this.tintSent) this.copper.setTint((this.tintSent = tint));
     const { order, cam } = this.wanted();
-    return this.copper.ask(order, cam, this.showZones, this.pieces && this.active ? this.active : null);
+    return this.copper.ask(order, cam, this.showZones, this.pieces && this.active ? this.active : null, !!tint && !(this.active && order.includes(this.active)));
   }
 
   /** False while the copper under the marks is not sharp yet: it is on its way then, and this is called again. */
@@ -755,7 +841,8 @@ export class BoardView {
     const dpr = window.devicePixelRatio || 1;
     const W = this.canvas.width, H = this.canvas.height;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = BG;
+    const light = this.light;
+    ctx.fillStyle = light ? "#ffffff" : BG;
     ctx.fillRect(0, 0, W, H);
     if (!this.geom) return true;
     this.labels = [];
@@ -998,12 +1085,13 @@ export class BoardView {
   }
 
   private paintFinding(f: Finding, px: number) {
+    const look = this.light ? STYLE_LIGHT : STYLE;
     const ctx = this.ctx;
     // the nets involved, at full strength in their layer colour
     ctx.lineCap = "round";
     for (const np of this.netPaths) {
       if (!this.visible.has(np.layer)) continue;
-      ctx.strokeStyle = layerColor(np.layer);
+      ctx.strokeStyle = this.light ? "#3b4252" : layerColor(np.layer);
       ctx.globalAlpha = 1;
       ctx.lineWidth = Math.max(np.width, 2 * px);
       ctx.stroke(np.path);
@@ -1016,7 +1104,7 @@ export class BoardView {
       for (const sh of f.shapes) {
         if (sh.style !== style) continue;
         if (sh.layer && !this.visible.has(sh.layer)) continue;
-        const col = STYLE[style];
+        const col = look[style];
         ctx.strokeStyle = col;
         ctx.fillStyle = col;
         ctx.setLineDash([]);
@@ -1033,7 +1121,7 @@ export class BoardView {
           if (style === "problem") {
             // a dark casing keeps the red readable over any copper colour
             const w = ctx.lineWidth;
-            ctx.strokeStyle = BG;
+            ctx.strokeStyle = this.light ? "#ffffff" : BG;
             ctx.lineWidth = w + 3 * px;
             ctx.stroke(p);
             ctx.strokeStyle = col;
@@ -1045,14 +1133,14 @@ export class BoardView {
           if (style === "context" && sh.layer) {
             // yellow at the edges only: inside, the trace keeps the colour of its layer
             ctx.globalAlpha = 1;
-            ctx.strokeStyle = layerColor(sh.layer);
+            ctx.strokeStyle = this.light ? "#3b4252" : layerColor(sh.layer);
             ctx.lineWidth = core;
             ctx.stroke(p);
           }
           if (sh.text) {
             const m = sh.coords[Math.floor(sh.coords.length / 2)];
             const a = sh.coords[0];
-            this.labels.push({ x: (a[0] + m[0]) / 2, y: (a[1] + m[1]) / 2, text: straight(sh.text), col: STYLE[style] });
+            this.labels.push({ x: (a[0] + m[0]) / 2, y: (a[1] + m[1]) / 2, text: straight(sh.text), col: look[style] });
           }
         } else if (sh.type === "polygon") {
           const p = new Path2D();

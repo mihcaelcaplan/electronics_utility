@@ -949,3 +949,22 @@ button.qtext::before { font-size: 16px; }
 .kwait:not(.need, .working) > span:not(.spinner) { -webkit-line-clamp: 1; }
 /* links in running text of the panel are as tall to click as buttons */
 .panel a[href]:not(.btn), .kicad-pop a[href]:not(.btn) { display: inline-block; padding: 7px 0; }
+
+/* colour by net: what is what, above the legend */
+.netkey {
+  position: absolute; left: 10px; bottom: 44px; z-index: 3; max-width: min(560px, calc(100% - 20px)); display: flex; flex-wrap: wrap; gap: 3px 12px; padding: 6px 10px;
+  font-size: 11.5px; color: var(--text); background: rgba(17, 21, 27, 0.94); border: 1px solid var(--line); border-radius: 8px;
+}
+.netkey[hidden] { display: none; }
+.netkey span { display: inline-flex; align-items: center; gap: 5px; }
+.netkey i { width: 14px; height: 10px; border-radius: 2px; }
+.layer.bynet { gap: 7px; }
+.layer.bynet .knob { width: 26px; height: 14px; margin: 0; border-radius: 7px; background: #3a4554; position: relative; transition: background 0.12s; }
+.layer.bynet .knob::after { content: ""; position: absolute; left: 2px; top: 2px; width: 10px; height: 10px; border-radius: 50%; background: #e6e9ee; transition: left 0.12s; }
+.layer.bynet[aria-checked="true"] { color: var(--text); }
+.layer.bynet[aria-checked="true"] .knob { background: var(--accent); }
+.layer.bynet[aria-checked="true"] .knob::after { left: 14px; }
+.lit .sw.problem { background: #d81f1f; }
+.lit .sw.context { background: #c98a00; }
+.lit .sw.fix { background: #0e8f4f; }
+.lit .legend { opacity: 0.95; }

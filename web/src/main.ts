@@ -6,6 +6,7 @@ import { inUse, setHtml, shortcutsOff } from "./live";
 import { Changes } from "./changes";
 import { fabLine, Gerbers, openFab, Ordering, ruleNotes, ruleTags } from "./fab";
 import { apart, seenLine, waitLine, type Sync } from "./kline";
+import { netTint, OTHER } from "./nettint";
 import { BoardView, layerColor } from "./render";
 import { drawnOf, faultOf, inMain, mainList, memberName, membersOf, noteTypes, partsOf, rowKey, rowOf, titleOf, together, typeOf, undecided } from "./lists";
 import { LoopScreen } from "./loops";
@@ -285,6 +286,7 @@ async function adopt(a: Analysis): Promise<void> {
     view.setBoard(geom, !first);
     moves.forgetHit();
   }
+  applyNetColours();
   if (selected) {
     // the same fault may be led by another of its findings now
     const f = rowOf(a, a.findings.find((x) => !x.merged_into && rowKey(a, x) === key)?.id ?? selected);
@@ -431,6 +433,25 @@ function busy(on: boolean, text = "Analysing…") {
   $("busyText").textContent = text;
 }
 
+// ---- colour by net ----
+
+let byNet = localStorage.getItem("emc.byNet") === "1";
+
+/** On white. The layers lie on each other as in the dark picture, and one can be put in front. */
+function applyNetColours() {
+  if (!analysis || !view.board) return;
+  const tint = byNet ? netTint(view.board, analysis.roles) : null;
+  view.setTint(tint?.of ?? null);
+  setHtml($("netKey"), tint ? tint.key.map((k) => `<span title="${esc(k.nets.map((n) => view.board!.nets[n]).join(", "))}"><i style="background:${k.colour}"></i>${esc(k.name)}</span>`).join("") + `<span><i style="background:${OTHER.track}"></i>all other nets</span>` : "");
+}
+
+function toggleNetColours() {
+  byNet = !byNet;
+  localStorage.setItem("emc.byNet", byNet ? "1" : "0");
+  applyNetColours();
+  renderLayerBar();
+}
+
 // ---- layer bar ---------------------------------------------------------------------
 
 function renderLayerBar() {
@@ -450,6 +471,7 @@ function renderLayerBar() {
         }</span>`;
       })
       .join("") +
+    `<button class="layer bynet" role="switch" data-bynet="1" aria-checked="${byNet}" title="Colour by net (c): on white, ground green, every supply its own colour, signals grey. The hot-loop screen, nudging and plane pieces keep the dark picture"><i class="knob"></i>By net</button>` +
     `<span class="layer ${view.showZones ? "on" : "off"}"><button class="eye" data-zones="1" title="${view.showZones ? "Hide" : "Show"} zone fills" aria-pressed="${view.showZones}">${eyeIcon(view.showZones)}</button><span class="lname static">Fills</span></span>
      <button class="layer" data-fit="1" title="Fit board (double-click canvas)">Fit</button>`;
   if (!setHtml(bar, html)) return;
@@ -458,6 +480,7 @@ function renderLayerBar() {
       const l = b.dataset.layer;
       const eye = b.dataset.eye;
       if (b.dataset.fit) return view.fit();
+      if (b.dataset.bynet) return toggleNetColours();
       if (b.dataset.pieces) return pieces.toggle(b.dataset.pieces);
       if (b.dataset.zones) view.showZones = !view.showZones;
       else if (l) {
@@ -2384,6 +2407,10 @@ $("openBtn").addEventListener("click", () => showOpenDialog());
 $("findings").addEventListener("click", () => changes.movedOn());
 $("keysBtn").addEventListener("click", showKeys);
 $("emptyOpen").addEventListener("click", () => showOpenDialog());
+view.onLight = (on) => {
+  $("netKey").hidden = !on;
+  view.canvas.parentElement!.classList.toggle("lit", on);
+};
 view.onCursor = (x, y) => ($("cursor").textContent = `${x.toFixed(2)}, ${y.toFixed(2)} mm`);
 
 window.addEventListener("keydown", (e) => {
@@ -2439,6 +2466,8 @@ window.addEventListener("keydown", (e) => {
     showLoops(true, cur?.check === "hot_loop" ? (cur.extra?.loop_id as string) : undefined);
   } else if (e.key === "f") {
     view.fit();
+  } else if (e.key === "c" && !e.repeat) {
+    toggleNetColours();
   } else if (e.key === "g" && !e.repeat) {
     pieces.toggle();
   }
@@ -2456,7 +2485,7 @@ window.addEventListener("focus", () => {
 const KEYS: [string, [string, string][]][] = [
   ["Problems", [["↓ or j", "next problem"], ["↑ or k", "previous problem"], ["Esc", "back to the list"], ["a", "accept the fix, or take it back"], ["b", "before and after"], ["v", "another width of the cut"], ["x", "skip for now"], ["w", "waive with a reason"]]],
   ["In KiCad", [["s", "show in KiCad"], ["r", "reroute in KiCad"], ["t", "take up and reroute"]]],
-  ["Picture", [["f", "whole board"], ["g", "colour the pieces of a plane"], ["m", "nudge a trace: drag, or arrow keys; Shift for larger steps"], ["p", "while nudging: push nearby traces aside"], ["u or Cmd/Ctrl+Z", "undo the last nudge"]]],
+  ["Picture", [["f", "whole board"], ["c", "colour by net, on white"], ["g", "colour the pieces of a plane"], ["m", "nudge a trace: drag, or arrow keys; Shift for larger steps"], ["p", "while nudging: push nearby traces aside"], ["u or Cmd/Ctrl+Z", "undo the last nudge"]]],
   ["Tabs", [["l", "Hot loops, which lists its own keys"], ["← →", "on the row of tabs: the next one"], ["Esc", "back to the problem"], ["?", "this list"]]],
 ];
 function showKeys() {
