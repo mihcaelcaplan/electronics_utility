@@ -1,0 +1,280 @@
+{
+ "slug": "pd-power-bank-30w",
+ "board_file": "PowerBankPD.kicad_pcb",
+ "source_url": "https://github.com/NgxLuis/30W-PD-Power-Bank",
+ "layers": "2",
+ "what_it_is": "charger / power converter: SW3518 USB-PD buck, IP2326 boost charger, BM3451 3S protection with FETs",
+ "built": "unknown",
+ "entries": [
+  {
+   "kind": "connector_via",
+   "item": "via-26d2426f7d11-0",
+   "for": "J2 (cable connector) ground pad 1.8 mm from a ground via",
+   "refs": [
+    "J2"
+   ],
+   "at": [
+    103.45,
+    89.85
+   ],
+   "size": 0.6,
+   "drill": 0.3,
+   "net": "GND",
+   "lands_in": [
+    "F.Cu"
+   ],
+   "summary": "Add 1 ground via(s) next to the ground pad(s)",
+   "tracks": [],
+   "pour_changes": []
+  },
+  {
+   "kind": "finding",
+   "item": "09343e6e43fb",
+   "check": "edge_decap",
+   "title": "Nearest decoupling cap for U2.VCC is 12.1 mm away",
+   "explanation": "The closest capacitor on VCC to U2.VCC is Cvcc1 (10uF/50V), 12.1 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 12.1,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "Net-(U2-VCC)"
+   ],
+   "refs": [
+    "U2",
+    "Cvcc1"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    156.85,
+    96.25,
+    161.05,
+    109.645
+   ],
+   "subject": "U2.VCC",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U2.VCC, between VCC and VC1, the return of that supply, not to the board's ground.",
+   "fix_kind": "suggest"
+  },
+  {
+   "kind": "finding",
+   "item": "ffb8f00f1631",
+   "check": "hot_loop",
+   "title": "This is your longest switching loop: Q1, C8, 36 mm. Is this the path?",
+   "explanation": "The current that Q1 switches runs C8.1 to Q1.D to Q1.S to Q2.D to Q2.S to C8.2 and back: 36.4 mm round, 22.5 mm of it outside the parts. The closest plane, GND on B.Cu, 1.5 mm away, lies under 40% of it. C8 (0.1uF/50V) closes it, 6.8 mm from Q1.D.",
+   "metric_name": "hot-loop length",
+   "metric_value": 36.4,
+   "metric_unit": "mm",
+   "threshold": null,
+   "nets": [
+    "GND",
+    "Net-(D3-K)",
+    "Net-(Q2-D)"
+   ],
+   "refs": [
+    "Q1",
+    "C8",
+    "Q2"
+   ],
+   "layers": [
+    "B.Cu",
+    "F.Cu"
+   ],
+   "bbox": [
+    128.075,
+    105.2,
+    137.95,
+    113.64
+   ],
+   "subject": "",
+   "assumptions": [
+    "asked from 20 mm on, our own choice",
+    "drawn through pad centres (half-bridge of separate transistors); trace routing is not followed"
+   ],
+   "fix_shown_to_user": "Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.",
+   "fix_kind": "flag"
+  },
+  {
+   "kind": "finding",
+   "item": "555f45f36fc7",
+   "check": "return_gap",
+   "title": "DP crosses a gap in its reference plane",
+   "explanation": "5.74 mm of DP run over no ground or power copper on the reference layer (B.Cu (GND)), in 3 places (the longest 3.48 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.",
+   "metric_name": "length over a gap",
+   "metric_value": 5.736,
+   "metric_unit": "mm",
+   "threshold": 0.0,
+   "nets": [
+    "Net-(U3-DP)"
+   ],
+   "refs": [],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    180.2,
+    120.549,
+    191.199,
+    123.551
+   ],
+   "subject": "DP",
+   "assumptions": [
+    "role 'fast_digital' inferred: USB data pin J3.D+"
+   ],
+   "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.",
+   "fix_kind": "flag",
+   "shown_as_one_entry": {
+    "title": "DP crosses a gap in its reference plane (also DM: 5.663 mm)",
+    "note": "The same fault: DM: 5.663 mm, DM: 4.07 mm (distance to nearest ground via). One look at the layout covers all 3.",
+    "members": [
+     {
+      "name": "DP",
+      "title": "DP crosses a gap in its reference plane",
+      "metric_name": "length over a gap",
+      "metric_value": 5.736,
+      "metric_unit": "mm"
+     },
+     {
+      "name": "DM",
+      "title": "DM crosses a gap in its reference plane",
+      "metric_name": "length over a gap",
+      "metric_value": 5.663,
+      "metric_unit": "mm"
+     },
+     {
+      "name": "DM",
+      "title": "DM changes layer with no ground via within 1.5 mm",
+      "metric_name": "distance to nearest ground via",
+      "metric_value": 4.07,
+      "metric_unit": "mm"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "finding",
+   "item": "46229b1bdecc",
+   "check": "edge_decap",
+   "title": "Nearest decoupling cap for U1.VBUSA is 14.7 mm away",
+   "explanation": "The closest capacitor on VBUSA to U1.VBUSA is C16 (10uF/50V), 14.7 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 14.7,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "/VBUSA"
+   ],
+   "refs": [
+    "U1",
+    "C16"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    117.8,
+    93.6,
+    120.75,
+    111.7
+   ],
+   "subject": "U1.VBUSA",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U1.VBUSA, with short vias to ground.",
+   "fix_kind": "suggest"
+  },
+  {
+   "kind": "finding",
+   "item": "bfd5bfee82c0",
+   "check": "return_gap",
+   "title": "DPC crosses a gap in its reference plane",
+   "explanation": "18.52 mm of DPC run over no ground or power copper on the reference layer (F.Cu (GND); B.Cu (GND)), in 6 places (the longest 5.25 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.",
+   "metric_name": "length over a gap",
+   "metric_value": 18.518,
+   "metric_unit": "mm",
+   "threshold": 0.0,
+   "nets": [
+    "/DPC"
+   ],
+   "refs": [],
+   "layers": [
+    "B.Cu",
+    "F.Cu"
+   ],
+   "bbox": [
+    96.3,
+    103.1,
+    118.65,
+    111.758
+   ],
+   "subject": "DPC",
+   "assumptions": [
+    "role 'fast_digital' inferred: USB data pin J1.D+"
+   ],
+   "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.",
+   "fix_kind": "flag",
+   "shown_as_one_entry": {
+    "title": "DPC crosses a gap in its reference plane (also DMC: 17.62 mm)",
+    "note": "The same fault: DMC: 17.62 mm, DPC: 6.61 mm (distance to nearest ground via), DMC: 5.03 mm (distance to nearest ground via). One look at the layout covers all 4.",
+    "members": [
+     {
+      "name": "DPC",
+      "title": "DPC crosses a gap in its reference plane",
+      "metric_name": "length over a gap",
+      "metric_value": 18.518,
+      "metric_unit": "mm"
+     },
+     {
+      "name": "DMC",
+      "title": "DMC crosses a gap in its reference plane",
+      "metric_name": "length over a gap",
+      "metric_value": 17.618,
+      "metric_unit": "mm"
+     },
+     {
+      "name": "DPC",
+      "title": "DPC changes layer with no ground via within 1.5 mm",
+      "metric_name": "distance to nearest ground via",
+      "metric_value": 6.61,
+      "metric_unit": "mm"
+     },
+     {
+      "name": "DMC",
+      "title": "DMC changes layer with no ground via within 1.5 mm",
+      "metric_name": "distance to nearest ground via",
+      "metric_value": 5.03,
+      "metric_unit": "mm"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "connector_via",
+   "item": "via-f2b18519d525-0",
+   "for": "D4 (TVS/ESD part) ground pad 14.4 mm from a ground via",
+   "refs": [
+    "D4"
+   ],
+   "at": [
+    147.406,
+    93.113
+   ],
+   "size": 0.6,
+   "drill": 0.3,
+   "net": "GND",
+   "lands_in": [
+    "B.Cu"
+   ],
+   "summary": "Add 1 ground via(s) next to the ground pad(s)",
+   "tracks": [],
+   "pour_changes": []
+  }
+ ]
+}

@@ -1,0 +1,100 @@
+{
+ "slug": "steam-powerplant-dcdc3",
+ "board_file": "dcdc3.kicad_pcb",
+ "source_url": "https://github.com/magwas/steam_powerplant",
+ "layers": "2",
+ "what_it_is": "power converter: 3x LM5145 synchronous buck controllers",
+ "built": "likely (README: everything ordered)",
+ "entries": [
+  {
+   "kind": "finding",
+   "item": "73c7806f6539",
+   "check": "return_gap",
+   "title": "LO crosses a gap in its reference plane",
+   "explanation": "5.91 mm of LO run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.",
+   "metric_name": "length over a gap",
+   "metric_value": 5.914,
+   "metric_unit": "mm",
+   "threshold": 0.0,
+   "nets": [
+    "Net-(U1-LO)"
+   ],
+   "refs": [],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    77.71,
+    126.69,
+    80.53,
+    133.44
+   ],
+   "subject": "LO",
+   "assumptions": [
+    "role 'gate_drive' inferred: gate driver output U1.LO"
+   ],
+   "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.",
+   "fix_kind": "flag"
+  },
+  {
+   "kind": "finding",
+   "item": "161fa81b4c4d",
+   "check": "return_gap",
+   "title": "LO crosses a gap in its reference plane",
+   "explanation": "5.91 mm of LO run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.",
+   "metric_name": "length over a gap",
+   "metric_value": 5.914,
+   "metric_unit": "mm",
+   "threshold": 0.0,
+   "nets": [
+    "Net-(U2-LO)"
+   ],
+   "refs": [],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    117.71,
+    126.69,
+    120.53,
+    133.44
+   ],
+   "subject": "LO",
+   "assumptions": [
+    "role 'gate_drive' inferred: gate driver output U2.LO"
+   ],
+   "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.",
+   "fix_kind": "flag"
+  },
+  {
+   "kind": "finding",
+   "item": "faef155491d2",
+   "check": "return_gap",
+   "title": "LO crosses a gap in its reference plane",
+   "explanation": "5.91 mm of LO run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.",
+   "metric_name": "length over a gap",
+   "metric_value": 5.914,
+   "metric_unit": "mm",
+   "threshold": 0.0,
+   "nets": [
+    "Net-(U3-LO)"
+   ],
+   "refs": [],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    136.69,
+    79.47,
+    143.44,
+    82.29
+   ],
+   "subject": "LO",
+   "assumptions": [
+    "role 'gate_drive' inferred: gate driver output U3.LO"
+   ],
+   "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.",
+   "fix_kind": "flag"
+  }
+ ]
+}

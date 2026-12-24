@@ -1,0 +1,9 @@
+{
+ "slug": "zuluscsi-ultra-wide",
+ "board_file": "ZuluSCSI-Ultra-Wide-OSHW.kicad_pcb",
+ "source_url": "https://github.com/ZuluSCSI/ZuluSCSI-Ultra-Wide-OSHW-RP2350B",
+ "layers": "4",
+ "what_it_is": "parallel bus interface: RP2350B wide SCSI with 74LVT245 buffers, 27x AO3401A FETs, AP62250 buck",
+ "built": "yes (sold product; OSHWA listed)",
+ "entries": []
+}

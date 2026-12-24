@@ -1,0 +1,76 @@
+motordriver_compact  2 layers  {'tracks': 1907, 'vias': 207, 'footprints': 115, 'pads': 408, 'zones': 0, 'nets': 122}
+stackup: missing - The board has no stackup; heights to reference planes are KiCad-default guesses and every height-scaled number is unreliable.
+warning: This board has no ground or power pour at all. Every trace lacks a return plane: that is one fault, however many findings repeat it, and there is no plane edge, gap or stitching to check.
+    do: Add a ground pour, best on the layer next to the fast traces, and analyse again.
+cable connectors (assumed): M2, J2, M1, J1
+timings: {'load_s': 0.131, 'context_s': 0.033, 'check_isolation': 0.0, 'check_return_gap': 0.005, 'check_hot_loop': 0.083, 'check_return_via': 0.001, 'check_connector': 0.001, 'check_switch_node': 0.006, 'check_edge_decap': 0.031, 'check_io_ground': 0.001, 'check_stitching': 0.0, 'check_via_current': 0.004, 'check_slots': 0.0, 'plan_fixes': 0.0, 'usb_esd': 0.693, 'total_s': 1.206}
+
+ 1. [hot_loop] score 0.861  U1 switches with no input capacitor nearby
+    pin to input capacitor: 35.7 mm  sev 0.98 conf 0.90
+    U1 draws its switched current at U1.IN (+BATT) and has no capacitor of 100 nF or more within 10 mm that leads from there to GND: the nearest one, C1 (10uF), is 36 mm away and serves IC2. Nearer, at 16 mm, is Ccp_out2 (470nF), but it returns to IC1.CP_OUT and not to GND. Nearer, at 21 mm, is Ccp_out3 (470nF), but it returns to IC2.CP_OUT and not to GND. The switched current then flows through the supply copper across the board, and that large loop radiates. Through C1 the loop is 79 mm round, measured straight from pad centre to pad centre; the traces usually make it longer. Its ground ends are not joined on one layer, so the real way is longer still. This loop is the tool's reading. Please confirm or correct it.
+    fix: Add an input capacitor right at U1.IN, on the same side as U1, with its other pad next to U1's ground. Leave the capacitors that serve other chips where they are. It takes several µF. No larger ceramic one is near, so take the value from the data sheet of U1. The voltage between +BATT and GND is not known here. Check it, and pick a part that is rated clearly above it.
+
+ 2. [return_gap] score 0.894  No ground or power pour on this board
+    fast track with no plane next to it: 146.773 mm  sev 1.00 conf 0.79
+    147 mm of 148 mm of fast traces on F.Cu and B.Cu have no ground or power copper on the next layer: SW (38 mm), UD+ (55 mm), UD- (53 mm). Without it the return current has no path close by, and the loop is as large as the board allows. This is one property of the board, so it is reported once instead of per net.
+    fix: Pour ground on the layer next to these traces, as unbroken as the routing allows, and tie it to the ground net with vias; or move the fastest nets to a layer that has a plane next to it.
+
+ 3. [edge_decap] score 0.327  IC2.IN_HS1 has no decoupling cap at all
+    pin to decoupling cap: 99.0 mm  sev 1.00 conf 0.70
+    No capacitor on the board joins M41_5V, the supply of IC2.IN_HS1, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of IC2.IN_HS1, with short vias to ground.
+
+ 4. [edge_decap] score 0.327  Nearest decoupling cap for U8.V+ is 37.1 mm away
+    pin to decoupling cap: 37.1 mm  sev 1.00 conf 0.70
+    The closest capacitor on +5V to U8.V+ is C7 (4.7uF), 37.1 mm away (warning above 5 mm, error above 8 mm). C7 sits closer to IC3: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U8.V+, with short vias to ground.
+
+ 5. [edge_decap] score 0.327  IC1.IN_HS1 has no decoupling cap at all
+    pin to decoupling cap: 99.0 mm  sev 1.00 conf 0.70
+    No capacitor on the board joins M39_5V, the supply of IC1.IN_HS1, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of IC1.IN_HS1, with short vias to ground.
+
+ 6. [edge_decap] score 0.327 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U6.V+ is 27.1 mm away
+    pin to decoupling cap: 27.1 mm  sev 1.00 conf 0.70
+    The closest capacitor on +5V to U6.V+ is C7 (4.7uF), 27.1 mm away (warning above 5 mm, error above 8 mm). C7 sits closer to IC3: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U6.V+, with short vias to ground.
+
+ 7. [edge_decap] score 0.325 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U10.V+ is 19.5 mm away
+    pin to decoupling cap: 19.5 mm  sev 0.99 conf 0.70
+    The closest capacitor on +5V to U10.V+ is C7 (4.7uF), 19.5 mm away (warning above 5 mm, error above 8 mm). C7 sits closer to U1: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U10.V+, with short vias to ground.
+
+ 8. [edge_decap] score 0.323 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U4.V+ is 17.0 mm away
+    pin to decoupling cap: 17.0 mm  sev 0.99 conf 0.70
+    The closest capacitor on +5V to U4.V+ is C7 (4.7uF), 17.0 mm away (warning above 5 mm, error above 8 mm). C7 sits closer to U1: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U4.V+, with short vias to ground.
+
+ 9. [edge_decap] score 0.312 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U2.3V3 is 13.2 mm away
+    pin to decoupling cap: 13.2 mm  sev 0.95 conf 0.70
+    The closest capacitor on +3.3V to U2.3V3 is C15 (10nF), 13.2 mm away (warning above 5 mm, error above 8 mm). C15 sits closer to U5: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U2.3V3, with short vias to ground.
+
+10. [edge_decap] score 0.282 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U5.VCC is 9.9 mm away
+    pin to decoupling cap: 9.9 mm  sev 0.86 conf 0.70
+    The closest capacitor on +5V to U5.VCC is C14 (100nF), 9.9 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U5.VCC, with short vias to ground.
+
+11. [edge_decap] score 0.282 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for IC3.VCC is 9.9 mm away
+    pin to decoupling cap: 9.9 mm  sev 0.86 conf 0.70
+    The closest capacitor on +5V to IC3.VCC is C18 (10uF), 9.9 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of IC3.VCC, with short vias to ground.
+
+12. [connector] score 0.289 (note: a USB or Ethernet line without a protection part; 5 others rank higher)  UD- leaves the board on J1 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    J1 (USB_C_Receptacle_USB2.0_14P) carries a cable. UD- reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on UD-, right at J1. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+13. [edge_decap] score 0.223 (note: a linear regulator draws no switching current)  Nearest decoupling cap for U3.VI is 7.4 mm away
+    pin to decoupling cap: 7.4 mm  sev 0.68 conf 0.70
+    The closest capacitor on +5V to U3.VI is C7 (4.7uF), 7.4 mm away (warning above 5 mm, error above 8 mm). C7 sits closer to U1: leave it there. A linear regulator draws no switching current, but without a capacitor close by it can oscillate.
+    fix: Place a 100 nF capacitor within a few mm of U3.VI, with short vias to ground.
+
+14. [connector] score 0.289 (note: the same fault as "UD- leaves the board on J1 with no filter or protection part")  UD+ leaves the board on J1 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    J1 (USB_C_Receptacle_USB2.0_14P) carries a cable. UD+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on UD+, right at J1. No ferrite or capacitor to ground: they would spoil a fast differential pair.

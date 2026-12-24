@@ -1,0 +1,47 @@
+{
+ "slug": "blackpants",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 55.5,
+  "kicad_before": 2.4,
+  "torn": 1.5,
+  "kicad_after": 2.7
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127442.9653914,
+  "message": "48 proposed changes checked against the project's rules"
+ },
+ "check_s": 36.7,
+ "errors": [],
+ "findings": 28,
+ "main": 2,
+ "fixes": {
+  "passed": 4
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 45,
+  "tracks": 0,
+  "zones": 1,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {
+  "warning:solder_mask_bridge": [
+   200,
+   200
+  ]
+ },
+ "kicad": {},
+ "seconds": 60.3
+}

@@ -1,0 +1,71 @@
+PICO_ADC_Test  4 layers  {'tracks': 917, 'vias': 195, 'footprints': 66, 'pads': 263, 'zones': 4, 'nets': 69}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+cable connectors (assumed): none
+timings: {'load_s': 0.079, 'context_s': 0.014, 'check_isolation': 0.0, 'check_return_gap': 0.037, 'check_hot_loop': 0.006, 'check_return_via': 0.008, 'check_connector': 0.0, 'check_switch_node': 0.0, 'check_edge_decap': 0.034, 'check_io_ground': 0.0, 'check_stitching': 0.077, 'check_via_current': 0.0, 'check_slots': 0.012, 'plan_fixes': 0.088, 'usb_esd': 0.015, 'total_s': 0.533}
+
+ 1. [return_gap] score 0.827  +3.3V cuts a 75 mm slot in the ground on In2.Cu, and SCLK and MOSI cross it
+    slot length: 75.467 mm  sev 0.98 conf 0.80
+    +3.3V runs 75.5 mm on In2.Cu with ground on both sides, so it parts the ground there. SCLK and MOSI cross it on the next layer. The return current on In2.Cu cannot follow across the slot. It has to go round its end, up to 4 mm away, or through another plane, and the loop grows by that much. The cause is this one track, so it is reported once instead of per crossing net.
+    fix: Route +3.3V on F.Cu or B.Cu, so that the ground on In2.Cu stays whole under SCLK and MOSI, not on In1.Cu: that would only cut the plane there. If it has to stay on In2.Cu, keep that stretch short and away from where they cross.
+
+ 2. [edge_decap] score 0.327  IC2.VIN has no decoupling cap at all
+    pin to decoupling cap: 99.0 mm  sev 1.00 conf 0.70
+    No capacitor on the board joins IC2.VIN, the supply of IC2.VIN, to its ground. The nearest one on that net, C10 (100nF), 6.7 mm away, leads to IC2.LON instead. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of IC2.VIN, with short vias to ground.
+
+ 3. [edge_decap] score 0.327  IC1.VIN+ has no decoupling cap at all
+    pin to decoupling cap: 99.0 mm  sev 1.00 conf 0.70
+    No capacitor on the board joins IC1.VIN+, the supply of IC1.VIN+, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of IC1.VIN+, between IC1.VIN+ and IC1.VIN-, the return of that supply, not to the board's ground.
+
+ 4. [edge_decap] score 0.327  Nearest decoupling cap for U2.3V3 is 27.1 mm away
+    pin to decoupling cap: 27.1 mm  sev 1.00 conf 0.70
+    The closest capacitor on +3.3V to U2.3V3 is C7 (4.7uF), 27.1 mm away (warning above 5 mm, error above 8 mm). C7 sits closer to IC3: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U2.3V3, with short vias to ground.
+
+ 5. [return_gap] score 0.541 (note: the same fault as "+3.3V cuts a 75 mm slot in the ground on In2.Cu, and SCLK and MOSI cross it")  SCLK crosses a gap in its reference plane
+    length over a gap: 4.086 mm  sev 0.64 conf 0.80
+    4.09 mm of SCLK run over no ground or power copper on the reference layer (In2.Cu (GND)), in 3 places (the longest 3.09 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 6. [return_via] score 0.537 (note: the same fault as "+3.3V cuts a 75 mm slot in the ground on In2.Cu, and SCLK and MOSI cross it")  SCLK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 5.76 mm  sev 0.75 conf 0.80
+    2 vias on SCLK move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 5.76 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 7. [return_gap] score 0.489 (note: the same fault as "+3.3V cuts a 75 mm slot in the ground on In2.Cu, and SCLK and MOSI cross it")  MOSI crosses a gap in its reference plane
+    length over a gap: 5.954 mm  sev 0.77 conf 0.60
+    5.95 mm of MOSI run over no ground or power copper on the reference layer (In2.Cu (GND); In1.Cu (GND)), in 3 places (the longest 3.09 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 8. [return_via] score 0.417 (note: the same fault as "+3.3V cuts a 75 mm slot in the ground on In2.Cu, and SCLK and MOSI cross it")  MOSI changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 6.37 mm  sev 0.78 conf 0.60
+    2 vias on MOSI move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 6.37 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 9. [edge_decap] score 0.370 (note: runs near an edge are rarely worth a change by themselves)  ADC_CLK runs 7.8 mm within 2 mm of the board edge and 5.5 mm along the edge of its reference plane
+    length near an edge: 13.4 mm  sev 0.80 conf 0.80
+    ADC_CLK runs 7.8 mm within 2 mm of the board edge and 5.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more. 1.1 mm of it has ground vias between it and the board edge. That is not counted as a cure: a measured benefit is only known for traces between two ground planes.
+    fix: Pull ADC_CLK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+10. [stitching] score 0.151 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 4 layers, with 404 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 9.86 mm  sev 0.60 conf 0.95
+    GND is poured on F.Cu, In1.Cu, In2.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 404 mm² of the overlap is more than 5 mm from any GND via (up to 9.9 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.
+
+11. [edge_decap] score 0.140 (note: runs near an edge are rarely worth a change by themselves)  D0 runs 4.6 mm within 2 mm of the board edge
+    length near an edge: 4.6 mm  sev 0.43 conf 0.50
+    D0 runs 4.6 mm within 2 mm of the board edge. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull D0 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+12. [edge_decap] score 0.043 (note: runs near an edge are rarely worth a change by themselves)  SCLK runs 2.0 mm along the edge of its reference plane
+    length near an edge: 2.0 mm  sev 0.09 conf 0.80
+    SCLK runs 2.0 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SCLK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+13. [edge_decap] score 0.036 (note: runs near an edge are rarely worth a change by themselves)  MOSI runs 2.3 mm along the edge of its reference plane
+    length near an edge: 2.3 mm  sev 0.10 conf 0.60
+    MOSI runs 2.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull MOSI at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.

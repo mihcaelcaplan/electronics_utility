@@ -1,0 +1,50 @@
+[
+ {
+  "slug": "pd-power-bank-30w",
+  "problem": "Power path is routed as signal copper and partly not connected: buck high-side FET drain fed by a 0.2 mm track; FET drain pads 6-8 and exposed pads carry no net and no copper; BMS FET pair common drain is unrouted",
+  "where": "Q1.5 (137.15,106.98) fed by 0.2 mm track (128.8,107.6)-(136.5,108.3)-(137.15,107.0); Q8.5 (168.1,84.3) and Q9.5 (162.0,84.3)",
+  "measured": "Net-(D3-K): 8.7 mm of 0.2 mm + 10 mm of 0.5 mm between D3/C8 and Q1 drain, for 3-5 A. SW node Net-(Q2-D): 0.5 mm tracks and single 0.6/0.3 vias to L1. Net-(Q8-D): 2 pads, zero tracks, zero filled zone; six no-net zones over the FET drains hold no fill in the file (raw file checked: Q9 pads 6,7,8,9 have no net).",
+  "covered_by": null,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "pd-power-bank-30w",
+  "problem": "Both converters have their switching-loop capacitors far away on thin tracks",
+  "where": "SW3518 buck Q1/Q2 (131-137,103-113); IP2326 U3 (181,119.8), C29/C30 (174.7,101-109), L2 (179.8-189.6,100.3)",
+  "measured": "Buck: only 0.1uF C8 within 8.4 mm of Q1 drain; C17 10uF 13.7 mm, C26 100uF ~15 mm. IP2326: boost output caps C29/C30 on pins 19/20 through 17.4 mm of 0.2 mm track; LX switch node 22.6 mm of 0.5 mm on B.Cu to L2, 17.5 mm from the chip.",
+  "covered_by": "ffb8f00f1631 (buck loop only; IP2326 and track widths not covered)",
+  "importance": "must-fix"
+ },
+ {
+  "slug": "easercat-2000",
+  "problem": "Ethernet pairs are not routed as pairs",
+  "where": "U1 pins 52-63 (194.2,94.8-100.3) to magjacks IN1/OUT1 (214-217,86-113)",
+  "measured": "RXPA/RXNA more than 1 mm apart for 36 of 40 mm, max 8.5 mm; RXPB/RXNB 43 of 46 mm, max 4.6 mm; TX pairs 23/40 and 11/35 mm. Length difference (incl. termination stubs) RXB 10.9, TXA 5.7, TXB 4.4, RXA 2.7 mm. Each line changes F->B once or twice near U1.",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "sc8703-buck-boost",
+  "problem": "Both half-bridge hot loops are in-line (cap - sense resistor - high FET - low FET) with the ground return 12-14 mm back past the FETs, 5 mOhm 1206 inside the loop",
+  "where": "B.Cu, y=61-67: C6-C9/R7/Q1/Q3 (124-143) and Q4/Q2/R8/C11-C13 (147-162)",
+  "measured": "Buck side: Q3 source (143.1,61.7) to C9 GND (131.0,63.9) 12.3 mm, to C6 GND 14 mm. Boost side polygon 34.7 mm2 / 26.9 mm; Q4 source on a separate 58 mm2 B.Cu GND island.",
+  "covered_by": "ffb8f00f1631, e4a416d83071",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "sync-buck-58w",
+  "problem": "No low-ESL input capacitor across the half-bridge: the only input cap is C15 100uF electrolytic in series with damping resistor R10 0.51 Ohm, so the whole switched current runs through the damper and a 20 mm axial shunt",
+  "where": "C15 (195/190,123), M1 (203.0,118.0), M2 (203.0,125.0), R32 10 mOhm (208.8->188.5,134.5), R10 (198.7->188.5,150.5)",
+  "measured": "/VIN_FILTERED has no capacitor to /GND at all (pads: C15, L1, M1 drain, J10, R1). Loop C15+ -> M1 -> M2 -> R32 -> GND -> R10 -> /DAMPING vias -> C15-: about 25 x 28 mm, several hundred mm2.",
+  "covered_by": null,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "photon-power-zero",
+  "problem": "TPS613222A boost output loop is closed through two single vias and thin necks",
+  "where": "U5 (133.5,84.0), output cap C3 100uF 1210 (134.5-136.8,78.8), D2 (136.6,83.1-86.3)",
+  "measured": "Vout pin (134.44,82.61) to Cout+ 4.4 mm of 0.6 mm track; Cout GND pad to one via (133.22,78.77) by a 0.4 mm track; U5 GND pin to one via (132.87,84.27) by 0.9 mm of 0.25 mm track; return 5.5 mm on B.Cu. No top-side ground between cap and chip. Loop about 4 x 6 mm.",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ }
+]

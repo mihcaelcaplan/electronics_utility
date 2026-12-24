@@ -1,0 +1,21 @@
+Synchronous_Buck  2 layers  {'tracks': 861, 'vias': 22, 'footprints': 88, 'pads': 251, 'zones': 3, 'nets': 88}
+stackup: missing - The board has no stackup; heights to reference planes are KiCad-default guesses and every height-scaled number is unreliable.
+warning: 16 of 16 IC pins have no pin name in this file. Converters, supply pins and clocks are then recognised from net names only, so switching loops, switch nodes and decoupling may be missed.
+    do: Update the PCB from the schematic in KiCad to bring the pin names in, or set the roles in setup.
+info: Left out of the switching loops check: Q4: loop not known, pick it: its pin 3 is on SW, which switches, but the way of the current was not recognised.
+    do: Look at these by eye.
+warning: No clock, RF, switching or fast digital net was recognised, so the checks on fast nets had nothing to look at.
+    do: Set the roles of the board's fastest nets in setup.
+cable connectors (assumed): J2, J3, J1
+timings: {'load_s': 0.105, 'context_s': 0.011, 'check_isolation': 0.0, 'check_return_gap': 0.04, 'check_hot_loop': 0.009, 'check_return_via': 0.0, 'check_connector': 0.0, 'check_switch_node': 0.0, 'check_edge_decap': 0.0, 'check_io_ground': 0.0, 'check_stitching': 0.237, 'check_via_current': 0.0, 'check_slots': 0.0, 'plan_fixes': 0.242, 'usb_esd': 0.018, 'total_s': 0.86}
+
+ 1. [hot_loop] score 0.299  Q4 switches with no input capacitor nearby
+    pin to input capacitor: 99.0 mm  sev 0.50 conf 0.30
+    Q4 draws its switched current at Q4.3 (SW) and has no capacitor of 100 nF or more within 10 mm that leads from there to GND: there is none farther away either. On this net, at 9 mm, is C1 (1u / 50V), but it returns to BOOT and not to GND. The switched current then flows through the supply copper across the board, and that large loop radiates.
+    fix: Confirm or correct this loop first: the tool is not sure of it. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add an input capacitor right at Q4.3, on the same side as Q4, with its other pad next to the low side's ground. Leave the capacitors that serve other chips where they are.
+
+ 2. [stitching] score 0.232 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 2 layers, with 3379 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 26.28 mm  sev 0.93 conf 0.95
+    GND is poured on F.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 3379 mm² of the overlap is more than 5 mm from any GND via (up to 26.3 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.

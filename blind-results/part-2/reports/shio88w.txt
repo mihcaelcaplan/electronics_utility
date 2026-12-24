@@ -1,0 +1,17 @@
+SHIO88W  2 layers  {'tracks': 920, 'vias': 74, 'footprints': 173, 'pads': 465, 'zones': 3, 'nets': 104}
+stackup: missing - The board has no stackup; heights to reference planes are KiCad-default guesses and every height-scaled number is unreliable.
+cable connectors (assumed): none
+timings: {'load_s': 0.198, 'context_s': 0.04, 'check_isolation': 0.0, 'check_return_gap': 0.088, 'check_hot_loop': 0.01, 'check_return_via': 0.0, 'check_connector': 0.0, 'check_switch_node': 0.003, 'check_edge_decap': 0.005, 'check_io_ground': 0.001, 'check_stitching': 0.12, 'check_via_current': 0.014, 'check_slots': 0.003, 'plan_fixes': 0.224, 'usb_esd': 0.028, 'total_s': 0.948}
+
+ 1. [return_gap] score 0.510 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  IC2.SW crosses a gap in its reference plane
+    length over a gap: 3.083 mm  sev 0.54 conf 0.90
+    3.08 mm of IC2.SW run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 2. [stitching] score 0.240 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 2 layers, with 1112 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 32.76 mm  sev 0.96 conf 0.95
+    GND is poured on F.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 1112 mm² of the overlap is more than 5 mm from any GND via (up to 32.8 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.
+
+Nothing worth changing found by these checks.
+    This is not an approval. The checks see the layout only: not the schematic's choices, the cables, the enclosure or the firmware.

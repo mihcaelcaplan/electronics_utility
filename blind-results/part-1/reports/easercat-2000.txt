@@ -1,0 +1,303 @@
+Ethercat-stm32  4 layers  {'tracks': 1694, 'vias': 211, 'footprints': 134, 'pads': 498, 'zones': 2, 'nets': 154}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+cable connectors (assumed): J8, J3, J9, J14, J5, J12, J1, IN1, J2, J10, J7, J6, J13, J11, OUT1
+timings: {'load_s': 0.162, 'context_s': 0.022, 'check_isolation': 0.0, 'check_return_gap': 0.215, 'check_hot_loop': 0.008, 'check_return_via': 0.015, 'check_connector': 0.002, 'check_switch_node': 0.0, 'check_edge_decap': 0.073, 'check_io_ground': 0.001, 'check_stitching': 0.174, 'check_via_current': 0.0, 'check_slots': 0.009, 'plan_fixes': 0.135, 'usb_esd': 0.015, 'total_s': 0.999}
+
+ 1. [return_gap] score 0.524  IO9 crosses a gap in its reference plane
+    length over a gap: 7.051 mm  sev 0.83 conf 0.60
+    7.05 mm of IO9 run over no ground or power copper on the reference layer (In2.Cu (+3.3V); In1.Cu (GND)), in 4 places (the longest 3.86 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that IO9 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 2. [edge_decap] score 0.229  Nearest decoupling cap for U1.VDDIO is 7.5 mm away
+    pin to decoupling cap: 7.5 mm  sev 0.70 conf 0.70
+    The closest capacitor on +3.3V to U1.VDDIO is C54 (0.1uF), 7.5 mm away (warning above 5 mm, error above 8 mm). C54 sits closer to U2: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U1.VDDIO, with short vias to ground.
+
+ 3. [edge_decap] score 0.099  Nearest decoupling cap for U4.VDD is 5.0 mm away
+    pin to decoupling cap: 5.0 mm  sev 0.30 conf 0.70
+    The closest capacitor on +3.3V to U4.VDD is C50 (0.1uF), 5.0 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U4.VDD, with short vias to ground.
+
+ 4. [return_via] score 0.381 (note: the same fault as "IO9 crosses a gap in its reference plane")  IO3 changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 12.04 mm  sev 0.71 conf 0.60
+    1 via on IO3 moves the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C33, the nearest capacitor between them, is 12.04 mm away.
+    fix: Confirm first that IO3 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 5. [return_via] score 0.355 (note: the same fault as "IO9 crosses a gap in its reference plane")  IO5 changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 9.93 mm  sev 0.66 conf 0.60
+    1 via on IO5 moves the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C51, the nearest capacitor between them, is 9.93 mm away.
+    fix: Confirm first that IO5 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 6. [return_via] score 0.217 (note: the same fault as "IO9 crosses a gap in its reference plane")  IO9 changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.74 mm  sev 0.40 conf 0.60
+    1 via on IO9 moves the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C48, the nearest capacitor between them, is 4.74 mm away.
+    fix: Confirm first that IO9 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 7. [return_gap] score 0.150 (note: the same fault as "IO9 crosses a gap in its reference plane")  IO5 crosses a gap in its reference plane
+    length over a gap: 1.081 mm  sev 0.24 conf 0.60
+    1.08 mm of IO5 run over no ground or power copper on the reference layer (In1.Cu (GND)), in 2 places (the longest 0.77 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that IO5 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 8. [return_gap] score 0.095 (note: the same fault as "IO9 crosses a gap in its reference plane")  IO3 crosses a gap in its reference plane
+    length over a gap: 0.652 mm  sev 0.15 conf 0.60
+    0.65 mm of IO3 run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that IO3 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 9. [return_gap] score 0.595 (note: its longest opening is 2.8 mm; under 3 mm none was worth a change so far)  IO8 crosses a gap in its reference plane
+    length over a gap: 11.336 mm  sev 0.94 conf 0.60
+    11.34 mm of IO8 run over no ground or power copper on the reference layer (In2.Cu (+3.3V)), in 7 places (the longest 2.80 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that IO8 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+10. [return_gap] score 0.493 (note: its longest opening is 1.7 mm; under 3 mm none was worth a change so far)  D1/AD1/EOF/SO/SIO1 crosses a gap in its reference plane
+    length over a gap: 6.07 mm  sev 0.78 conf 0.60
+    6.07 mm of D1/AD1/EOF/SO/SIO1 run over no ground or power copper on the reference layer (In2.Cu (+3.3V); In1.Cu (GND)), in 5 places (the longest 1.73 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that D1/AD1/EOF/SO/SIO1 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+11. [return_via] score 0.431 (note: layer changes are rarely worth a board change by themselves)  SPI_SCK changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 7.33 mm  sev 0.63 conf 0.70
+    2 vias on SPI_SCK move the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C46, the nearest capacitor between them, is 7.33 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+12. [return_via] score 0.397 (note: layer changes are rarely worth a board change by themselves)  D9/AD9/LATCH_IN/SCK changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 7.07 mm  sev 0.55 conf 0.80
+    1 via on D9/AD9/LATCH_IN/SCK moves the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C48, the nearest capacitor between them, is 7.07 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+13. [edge_decap] score 0.348 (note: runs near an edge are rarely worth a change by themselves)  IO2 runs 23.5 mm within 2 mm of the board edge and 24.4 mm along the edge of its reference plane
+    length near an edge: 47.9 mm  sev 1.00 conf 0.60
+    IO2 runs 23.5 mm within 2 mm of the board edge and 24.4 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull IO2 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+14. [return_via] score 0.341 (note: layer changes are rarely worth a board change by themselves)  SPI_MOSI changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 7.32 mm  sev 0.63 conf 0.60
+    2 vias on SPI_MOSI move the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C46, the nearest capacitor between them, is 7.32 mm away.
+    fix: Confirm first that SPI_MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+15. [return_via] score 0.340 (note: layer changes are rarely worth a board change by themselves)  SPI_MISO changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 7.31 mm  sev 0.63 conf 0.60
+    2 vias on SPI_MISO move the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C43, the nearest capacitor between them, is 7.31 mm away.
+    fix: Confirm first that SPI_MISO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+16. [return_via] score 0.339 (note: layer changes are rarely worth a board change by themselves)  D0/AD0/WD_STATE/SI/SIO0 changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 7.27 mm  sev 0.63 conf 0.60
+    2 vias on D0/AD0/WD_STATE/SI/SIO0 move the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C48, the nearest capacitor between them, is 7.27 mm away.
+    fix: Confirm first that D0/AD0/WD_STATE/SI/SIO0 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+17. [connector] score 0.276 (note: not a line known to need protection or a filter on a cable)  IO9 leaves the board on J12 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.55
+    J12 (Conn_01x06_Pin) carries a cable. IO9 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IO9 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a low-capacitance ESD part made for this interface on IO9, right at J12. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+18. [connector] score 0.276 (note: not a line known to need protection or a filter on a cable)  IO2 leaves the board on J10 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.55
+    J10 (Conn_01x06_Pin) carries a cable. IO2 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IO2 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a low-capacitance ESD part made for this interface on IO2, right at J10. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+19. [connector] score 0.276 (note: not a line known to need protection or a filter on a cable)  IO8 leaves the board on J11 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.55
+    J11 (Conn_01x06_Pin) carries a cable. IO8 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IO8 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a low-capacitance ESD part made for this interface on IO8, right at J11. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+20. [return_gap] score 0.224 (note: its longest opening is 0.9 mm; under 3 mm none was worth a change so far)  OSCO crosses a gap in its reference plane
+    length over a gap: 1.227 mm  sev 0.26 conf 0.80
+    1.23 mm of OSCO run over no ground or power copper on the reference layer (In1.Cu (GND)), in 2 places (the longest 0.94 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+21. [edge_decap] score 0.198 (note: a linear regulator draws no switching current)  Nearest decoupling cap for U3.VI is 6.7 mm away
+    pin to decoupling cap: 6.7 mm  sev 0.60 conf 0.70
+    The closest capacitor on +5V to U3.VI is C41 (10uF), 6.7 mm away (warning above 5 mm, error above 8 mm). A linear regulator draws no switching current, but without a capacitor close by it can oscillate.
+    fix: Place a 100 nF capacitor within a few mm of U3.VI, with short vias to ground.
+
+22. [stitching] score 0.165 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 3 layers, with 784 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 10.8 mm  sev 0.66 conf 0.95
+    GND is poured on F.Cu, In1.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 784 mm² of the overlap is more than 5 mm from any GND via (up to 10.8 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one. No fix is offered automatically: a via at (228.0, 80.9) would mend 52 mm², but none fits here without cutting into the +3.3V pour on In2.Cu; a via at (228.0, 100.9) would mend 52 mm², but none fits here without cutting into the +3.3V pour on In2.Cu; a via at (153.5, 69.9) would mend 49 mm², but none fits here without cutting into the +3.3V pour on In2.Cu
+
+23. [edge_decap] score 0.135 (note: runs near an edge are rarely worth a change by themselves)  IO7 runs 15.1 mm along the edge of its reference plane
+    length near an edge: 15.1 mm  sev 0.39 conf 0.60
+    IO7 runs 15.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull IO7 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+24. [edge_decap] score 0.101 (note: runs near an edge are rarely worth a change by themselves)  IO1 runs 8.7 mm along the edge of its reference plane
+    length near an edge: 8.7 mm  sev 0.29 conf 0.60
+    IO1 runs 8.7 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull IO1 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+25. [edge_decap] score 0.091 (note: runs near an edge are rarely worth a change by themselves)  IO3 runs 7.4 mm along the edge of its reference plane
+    length near an edge: 7.4 mm  sev 0.26 conf 0.60
+    IO3 runs 7.4 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull IO3 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+26. [edge_decap] score 0.090 (note: runs near an edge are rarely worth a change by themselves)  IO8 runs 7.3 mm along the edge of its reference plane
+    length near an edge: 7.3 mm  sev 0.26 conf 0.60
+    IO8 runs 7.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull IO8 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+27. [edge_decap] score 0.089 (note: runs near an edge are rarely worth a change by themselves)  D1/AD1/EOF/SO/SIO1 runs 7.2 mm along the edge of its reference plane
+    length near an edge: 7.2 mm  sev 0.26 conf 0.60
+    D1/AD1/EOF/SO/SIO1 runs 7.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull D1/AD1/EOF/SO/SIO1 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+28. [edge_decap] score 0.087 (note: runs near an edge are rarely worth a change by themselves)  IO6 runs 6.9 mm along the edge of its reference plane
+    length near an edge: 6.9 mm  sev 0.25 conf 0.60
+    IO6 runs 6.9 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull IO6 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+29. [edge_decap] score 0.085 (note: runs near an edge are rarely worth a change by themselves)  D9/AD9/LATCH_IN/SCK runs 4.5 mm along the edge of its reference plane
+    length near an edge: 4.5 mm  sev 0.18 conf 0.80
+    D9/AD9/LATCH_IN/SCK runs 4.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull D9/AD9/LATCH_IN/SCK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+30. [edge_decap] score 0.077 (note: runs near an edge are rarely worth a change by themselves)  IO5 runs 5.9 mm along the edge of its reference plane
+    length near an edge: 5.9 mm  sev 0.22 conf 0.60
+    IO5 runs 5.9 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull IO5 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+31. [edge_decap] score 0.057 (note: runs near an edge are rarely worth a change by themselves)  IO9 runs 4.0 mm along the edge of its reference plane
+    length near an edge: 4.0 mm  sev 0.16 conf 0.60
+    IO9 runs 4.0 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull IO9 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+32. [return_gap] score 0.514 (note: the same fault as "IO8 crosses a gap in its reference plane")  IO1 crosses a gap in its reference plane
+    length over a gap: 6.724 mm  sev 0.81 conf 0.60
+    6.72 mm of IO1 run over no ground or power copper on the reference layer (In2.Cu (+3.3V)), in 7 places (the longest 1.62 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that IO1 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+33. [return_gap] score 0.425 (note: the same fault as "IO8 crosses a gap in its reference plane")  IO6 crosses a gap in its reference plane
+    length over a gap: 4.463 mm  sev 0.67 conf 0.60
+    4.46 mm of IO6 run over no ground or power copper on the reference layer (In2.Cu (+3.3V); In1.Cu (GND)), in 4 places (the longest 2.24 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that IO6 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+34. [return_gap] score 0.416 (note: the same fault as "IO8 crosses a gap in its reference plane")  IO2 crosses a gap in its reference plane
+    length over a gap: 4.29 mm  sev 0.66 conf 0.60
+    4.29 mm of IO2 run over no ground or power copper on the reference layer (In2.Cu (+3.3V); In1.Cu (GND)), in 4 places (the longest 1.27 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that IO2 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+35. [return_via] score 0.375 (note: the same fault as "IO8 crosses a gap in its reference plane")  IO4 changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 11.5 mm  sev 0.70 conf 0.60
+    1 via on IO4 moves the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C48, the nearest capacitor between them, is 11.50 mm away.
+    fix: Confirm first that IO4 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+36. [return_via] score 0.354 (note: the same fault as "IO8 crosses a gap in its reference plane")  IO8 changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 9.92 mm  sev 0.66 conf 0.60
+    1 via on IO8 moves the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C48, the nearest capacitor between them, is 9.92 mm away.
+    fix: Confirm first that IO8 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+37. [return_via] score 0.346 (note: the same fault as "IO8 crosses a gap in its reference plane")  IO6 changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 9.38 mm  sev 0.64 conf 0.60
+    1 via on IO6 moves the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C48, the nearest capacitor between them, is 9.38 mm away.
+    fix: Confirm first that IO6 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+38. [return_via] score 0.344 (note: the same fault as "IO8 crosses a gap in its reference plane")  IO2 changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 9.26 mm  sev 0.64 conf 0.60
+    1 via on IO2 moves the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C43, the nearest capacitor between them, is 9.26 mm away.
+    fix: Confirm first that IO2 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+39. [return_via] score 0.327 (note: the same fault as "IO8 crosses a gap in its reference plane")  IO1 changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 8.35 mm  sev 0.61 conf 0.60
+    1 via on IO1 moves the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C43, the nearest capacitor between them, is 8.35 mm away.
+    fix: Confirm first that IO1 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+40. [return_gap] score 0.324 (note: the same fault as "IO8 crosses a gap in its reference plane")  IO7 crosses a gap in its reference plane
+    length over a gap: 2.871 mm  sev 0.51 conf 0.60
+    2.87 mm of IO7 run over no ground or power copper on the reference layer (In2.Cu (+3.3V)), in 2 places (the longest 1.76 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that IO7 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+41. [return_via] score 0.318 (note: the same fault as "IO8 crosses a gap in its reference plane")  IO7 changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 7.95 mm  sev 0.59 conf 0.60
+    1 via on IO7 moves the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C48, the nearest capacitor between them, is 7.95 mm away.
+    fix: Confirm first that IO7 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+42. [return_gap] score 0.065 (note: the same fault as "IO8 crosses a gap in its reference plane")  IO4 crosses a gap in its reference plane
+    length over a gap: 0.435 mm  sev 0.10 conf 0.60
+    0.43 mm of IO4 run over no ground or power copper on the reference layer (In2.Cu (+3.3V)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that IO4 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+43. [return_via] score 0.316 (note: the same fault as "D1/AD1/EOF/SO/SIO1 crosses a gap in its reference plane")  D1/AD1/EOF/SO/SIO1 changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 7.87 mm  sev 0.59 conf 0.60
+    1 via on D1/AD1/EOF/SO/SIO1 moves the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C46, the nearest capacitor between them, is 7.87 mm away.
+    fix: Confirm first that D1/AD1/EOF/SO/SIO1 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+44. [return_gap] score 0.196 (note: the same fault as "SPI_SCK changes layer between the GND and +3.3V planes with no stitching cap within 3 mm")  SPI_SCK crosses a gap in its reference plane
+    length over a gap: 1.127 mm  sev 0.25 conf 0.70
+    1.13 mm of SPI_SCK run over no ground or power copper on the reference layer (In1.Cu (GND)), in 2 places (the longest 0.75 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+45. [return_gap] score 0.227 (note: the same fault as "D9/AD9/LATCH_IN/SCK changes layer between the GND and +3.3V planes with no stitching cap within 3 mm")  D9/AD9/LATCH_IN/SCK crosses a gap in its reference plane
+    length over a gap: 1.249 mm  sev 0.27 conf 0.80
+    1.25 mm of D9/AD9/LATCH_IN/SCK run over no ground or power copper on the reference layer (In2.Cu (+3.3V)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+46. [return_gap] score 0.177 (note: the same fault as "SPI_MOSI changes layer between the GND and +3.3V planes with no stitching cap within 3 mm")  SPI_MOSI crosses a gap in its reference plane
+    length over a gap: 1.314 mm  sev 0.28 conf 0.60
+    1.31 mm of SPI_MOSI run over no ground or power copper on the reference layer (In2.Cu (+3.3V)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that SPI_MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+47. [return_gap] score 0.204 (note: the same fault as "D0/AD0/WD_STATE/SI/SIO0 changes layer between the GND and +3.3V planes with no stitching cap within 3 mm")  D0/AD0/WD_STATE/SI/SIO0 crosses a gap in its reference plane
+    length over a gap: 1.564 mm  sev 0.32 conf 0.60
+    1.56 mm of D0/AD0/WD_STATE/SI/SIO0 run over no ground or power copper on the reference layer (In2.Cu (+3.3V); In1.Cu (GND)), in 2 places (the longest 1.30 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that D0/AD0/WD_STATE/SI/SIO0 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+48. [connector] score 0.276 (note: the same fault as "IO2 leaves the board on J10 with no filter or protection part")  IO3 leaves the board on J10 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.55
+    J10 (Conn_01x06_Pin) carries a cable. IO3 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IO3 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a low-capacitance ESD part made for this interface on IO3, right at J10. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+49. [connector] score 0.276 (note: the same fault as "IO2 leaves the board on J10 with no filter or protection part")  IO1 leaves the board on J10 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.55
+    J10 (Conn_01x06_Pin) carries a cable. IO1 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IO1 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a low-capacitance ESD part made for this interface on IO1, right at J10. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+50. [connector] score 0.276 (note: the same fault as "IO2 leaves the board on J10 with no filter or protection part")  IO4 leaves the board on J10 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.55
+    J10 (Conn_01x06_Pin) carries a cable. IO4 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IO4 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a low-capacitance ESD part made for this interface on IO4, right at J10. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+51. [connector] score 0.276 (note: the same fault as "IO8 leaves the board on J11 with no filter or protection part")  IO5 leaves the board on J11 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.55
+    J11 (Conn_01x06_Pin) carries a cable. IO5 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IO5 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a low-capacitance ESD part made for this interface on IO5, right at J11. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+52. [connector] score 0.276 (note: the same fault as "IO8 leaves the board on J11 with no filter or protection part")  IO7 leaves the board on J11 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.55
+    J11 (Conn_01x06_Pin) carries a cable. IO7 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IO7 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a low-capacitance ESD part made for this interface on IO7, right at J11. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+53. [connector] score 0.276 (note: the same fault as "IO8 leaves the board on J11 with no filter or protection part")  IO6 leaves the board on J11 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.55
+    J11 (Conn_01x06_Pin) carries a cable. IO6 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IO6 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a low-capacitance ESD part made for this interface on IO6, right at J11. No ferrite or capacitor to ground: they would slow the edges of a fast line.

@@ -1,0 +1,61 @@
+{
+ "slug": "creapunk-cln17-v2-5",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "kicad_before": 2.2,
+  "advisor": 19.2,
+  "kicad_after": 1.8,
+  "torn": 0.7
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127209.800424,
+  "message": "2 proposed changes checked against the project's rules"
+ },
+ "check_s": 13.2,
+ "errors": [],
+ "findings": 32,
+ "main": 11,
+ "fixes": {
+  "passed": 1
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 1,
+  "tracks": 0,
+  "zones": 1,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "rounds": [
+  {
+   "board": "CLN17-V2.5.kicad_pcb",
+   "offered": 2,
+   "seconds": 7.3,
+   "rejected": []
+  },
+  {
+   "board": "CLN17-V2.5.kicad_pcb",
+   "offered": 2,
+   "seconds": 3.2,
+   "rejected": []
+  }
+ ],
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {
+  "warning:malformed_courtyard": [
+   6,
+   4
+  ]
+ },
+ "seconds": 32.3
+}

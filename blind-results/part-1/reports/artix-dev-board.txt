@@ -1,0 +1,223 @@
+ArtixDevBoard  4 layers  {'tracks': 5140, 'vias': 707, 'footprints': 324, 'pads': 1661, 'zones': 44, 'nets': 509}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+warning: L101 looks like part of a switching converter or filter, but no switch node was recognised there, so its loop and copper area were not checked.
+    do: Set the role of the net between the inductor and the switch in setup.
+cable connectors (assumed): J102
+timings: {'load_s': 0.416, 'context_s': 0.059, 'check_isolation': 0.0, 'check_return_gap': 0.695, 'check_hot_loop': 0.085, 'check_return_via': 0.049, 'check_connector': 0.001, 'check_switch_node': 0.018, 'check_edge_decap': 0.474, 'check_io_ground': 0.064, 'check_stitching': 0.311, 'check_via_current': 0.279, 'check_slots': 0.14, 'plan_fixes': 0.318, 'usb_esd': 0.015, 'total_s': 3.075}
+
+ 1. [return_gap] score 0.542  FLASH_SPI_CLK crosses a gap in its reference plane
+    length over a gap: 4.327 mm  sev 0.64 conf 0.80
+    4.33 mm of FLASH_SPI_CLK run over no ground or power copper on the reference layer (In2.Cu (GND, +3.3V); B.Cu (GND)), in 2 places (the longest 3.09 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In1.Cu has copper behind 3.09 mm of that, but at 1.24 mm against 0.10 mm it carries only about 7% of the return current.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 2. [edge_decap] score 0.327  Nearest decoupling cap for U114.VCC is 25.0 mm away
+    pin to decoupling cap: 25.0 mm  sev 1.00 conf 0.70
+    The closest capacitor on +3.3V to U114.VCC is C319 (220nF), 25.0 mm away (warning above 5 mm, error above 8 mm). C319 sits closer to U112: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U114.VCC, with short vias to ground.
+
+ 3. [edge_decap] score 0.327  Nearest decoupling cap for U111.VCC is 24.1 mm away
+    pin to decoupling cap: 24.1 mm  sev 1.00 conf 0.70
+    The closest capacitor on +3.3V to U111.VCC is C318 (220nF), 24.1 mm away (warning above 5 mm, error above 8 mm). C318 sits closer to U102: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U111.VCC, with short vias to ground.
+
+ 4. [edge_decap] score 0.327  Nearest decoupling cap for U112.VCC is 22.7 mm away
+    pin to decoupling cap: 22.7 mm  sev 1.00 conf 0.70
+    The closest capacitor on +3.3V to U112.VCC is C319 (220nF), 22.7 mm away (warning above 5 mm, error above 8 mm). C319 sits closer to U301: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U112.VCC, with short vias to ground.
+
+ 5. [edge_decap] score 0.326  Nearest decoupling cap for U109.VCC is 21.5 mm away
+    pin to decoupling cap: 21.5 mm  sev 1.00 conf 0.70
+    The closest capacitor on +3.3V to U109.VCC is C318 (220nF), 21.5 mm away (warning above 5 mm, error above 8 mm). C318 sits closer to U301: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U109.VCC, with short vias to ground.
+
+ 6. [edge_decap] score 0.325 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U105.VCC is 18.7 mm away
+    pin to decoupling cap: 18.7 mm  sev 0.99 conf 0.70
+    The closest capacitor on +3.3V to U105.VCC is C202 (4.7uF), behind a link or shunt on C201 pad 2, 18.7 mm away (warning above 5 mm, error above 8 mm). C202 sits closer to U103: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U105.VCC, with short vias to ground.
+
+ 7. [edge_decap] score 0.323 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U108.VCC is 16.9 mm away
+    pin to decoupling cap: 16.9 mm  sev 0.99 conf 0.70
+    The closest capacitor on +3.3V to U108.VCC is C501 (100nF), 16.9 mm away (warning above 5 mm, error above 8 mm). C501 sits closer to U106: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U108.VCC, with short vias to ground.
+
+ 8. [edge_decap] score 0.323 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U103.VCC is 16.8 mm away
+    pin to decoupling cap: 16.8 mm  sev 0.99 conf 0.70
+    The closest capacitor on +3.3V to U103.VCC is C110 (220nF), 16.8 mm away (warning above 5 mm, error above 8 mm). C110 sits closer to U102: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U103.VCC, with short vias to ground.
+
+ 9. [edge_decap] score 0.316 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U106.VCC is 14.0 mm away
+    pin to decoupling cap: 14.0 mm  sev 0.96 conf 0.70
+    The closest capacitor on +3.3V to U106.VCC is C501 (100nF), 14.0 mm away (warning above 5 mm, error above 8 mm). C501 sits closer to U301: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U106.VCC, with short vias to ground.
+
+10. [edge_decap] score 0.252 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U301.VCCO_34 is 8.3 mm away
+    pin to decoupling cap: 8.3 mm  sev 0.77 conf 0.70
+    The closest capacitor on +3.3V to U301.VCCO_34 is C316 (220nF), 8.3 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U301.VCCO_34, with short vias to ground.
+
+11. [return_gap] score 0.628 (note: no clock, switching or cable net crosses this slot)  +3.3V, PCIe_JTAG_TDI, PCIe_JTAG_TMS, PCIe_JTAG_TCK and 1 more cut a 99 mm slot in the ground on In2.Cu, and HOLD, WP and SO cross it
+    slot length: 99.211 mm  sev 0.99 conf 0.60
+    +3.3V runs 99.2 mm on In2.Cu with ground on both sides, so it parts the ground there, and PCIe_JTAG_TDI, PCIe_JTAG_TMS, PCIe_JTAG_TCK and FLASH_SPI_CLK cut it beside +3.3V, where the nets cross; PCIe_JTAG_TDO, U104.5V_SUPPLY, FPGA_TDI, FPGA_TCK and 9 more run in the same slot. HOLD, WP and SO cross it on the next layer. The return current on In2.Cu cannot follow across the slot. It has to go round its end, up to 7 mm away, or through another plane, and the loop grows by that much. The cause is these tracks together, so it is reported once instead of per crossing net.
+    fix: Route +3.3V, PCIe_JTAG_TDI, PCIe_JTAG_TMS, PCIe_JTAG_TCK and FLASH_SPI_CLK on F.Cu or B.Cu, so that the ground on In2.Cu stays whole under HOLD, WP and SO, not on In1.Cu: that would only cut the plane there. Move all of them: one that stays leaves the slot. If they have to stay on In2.Cu, keep that stretch short and away from where they cross.
+
+12. [return_via] score 0.451 (note: layer changes are rarely worth a board change by themselves)  PCIe_CLOCK_P changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 4.78 mm  sev 0.69 conf 0.95
+    2 vias on PCIe_CLOCK_P move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +3.3V)). The nearest ground via that joins them is 4.78 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+13. [return_via] score 0.396 (note: layer changes are rarely worth a board change by themselves)  PCIe_TX_0_N changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.78 mm  sev 0.61 conf 0.95
+    2 vias on PCIe_TX_0_N move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +3.3V)). The nearest ground via that joins them is 3.78 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+14. [return_via] score 0.369 (note: layer changes are rarely worth a board change by themselves)  PCIe_RX_0_P changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 4.09 mm  sev 0.56 conf 0.95
+    1 via on PCIe_RX_0_P moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +3.3V)). The nearest ground via that joins them is 4.09 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+15. [return_gap] score 0.354 (note: its longest opening is 2.5 mm; under 3 mm none was worth a change so far)  SMCLK crosses a gap in its reference plane
+    length over a gap: 2.528 mm  sev 0.44 conf 0.70
+    2.53 mm of SMCLK run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In1.Cu has copper behind 2.53 mm of that, but at 1.24 mm against 0.10 mm it carries only about 7% of the return current.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+16. [return_via] score 0.325 (note: layer changes are rarely worth a board change by themselves)  PCIe_TX_3_N changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.33 mm  sev 0.50 conf 0.95
+    1 via on PCIe_TX_3_N moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +3.3V)). The nearest ground via that joins them is 3.33 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+17. [return_via] score 0.309 (note: layer changes are rarely worth a board change by themselves)  PCIe_TX_1_N changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.1 mm  sev 0.47 conf 0.95
+    1 via on PCIe_TX_1_N moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +3.3V)). The nearest ground via that joins them is 3.10 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+18. [return_via] score 0.287 (note: layer changes are rarely worth a board change by themselves)  PCIe_RX_1_P changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.43 mm  sev 0.44 conf 0.95
+    2 vias on PCIe_RX_1_P move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +3.3V)). The nearest ground via that joins them is 2.43 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+19. [edge_decap] score 0.271 (note: runs near an edge are rarely worth a change by themselves)  PCIe_CLOCK_P runs 6.9 mm within 2 mm of the board edge and 2.1 mm along the edge of its reference plane
+    length near an edge: 9.0 mm  sev 0.64 conf 0.95
+    PCIe_CLOCK_P runs 6.9 mm within 2 mm of the board edge and 2.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more. 2.9 mm of it has ground vias between it and the board edge. That is not counted as a cure: a measured benefit is only known for traces between two ground planes.
+    fix: Pull PCIe_CLOCK_P at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+20. [hot_loop] score 0.262 (note: a question about a loop takes no place that a finding with a clear fix needs; you can still check it on the loop screen)  This is your longest switching loop: U201, C219, 26 mm. Is this the path?
+    hot-loop length: 26.3 mm  sev 0.30 conf 0.90
+    The current that U201 switches runs C219.1 to U201.PVIN2 to U201.SW2 to Q201.D2 to Q201.S2 to C219.2 and back: 26.3 mm round, 18.3 mm of it outside the parts. It lies 0.1 mm from the GND plane on In1.Cu. C219 (10uF) closes it, 0.6 mm from U201.PVIN2.
+    fix: Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.
+
+21. [return_via] score 0.262 (note: layer changes are rarely worth a board change by themselves)  PCIe_RX_2_P changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.51 mm  sev 0.40 conf 0.95
+    1 via on PCIe_RX_2_P moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +3.3V)). The nearest ground via that joins them is 2.51 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+22. [stitching] score 0.184 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 4 layers, with 958 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 13.38 mm  sev 0.74 conf 0.95
+    GND is poured on F.Cu, In1.Cu, In2.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 958 mm² of the overlap is more than 5 mm from any GND via (up to 13.4 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.
+
+23. [return_via] score 0.149 (note: layer changes are rarely worth a board change by themselves)  IO_4 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.71 mm  sev 0.28 conf 0.60
+    1 via on IO_4 moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +3.3V)). The nearest ground via that joins them is 1.71 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that IO_4 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+24. [return_via] score 0.148 (note: layer changes are rarely worth a board change by themselves)  SI changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.34 mm  sev 0.28 conf 0.60
+    1 via on SI moves the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C334, the nearest capacitor between them, is 3.34 mm away.
+    fix: Confirm first that SI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+25. [edge_decap] score 0.063 (note: runs near an edge are rarely worth a change by themselves)  PCIe_TX_0_P runs 1.2 mm within 2 mm of the board edge
+    length near an edge: 1.2 mm  sev 0.15 conf 0.95
+    PCIe_TX_0_P runs 1.2 mm within 2 mm of the board edge. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull PCIe_TX_0_P at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+26. [return_gap] score 0.056 (note: 1% of this data line's 33 mm lie over gaps, and it is neither a clock nor a line to a cable)  HDMI_RX_0_TMDS_DATA_1_P crosses a gap in its reference plane
+    length over a gap: 0.304 mm  sev 0.07 conf 0.95
+    0.30 mm of HDMI_RX_0_TMDS_DATA_1_P run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+27. [edge_decap] score 0.052 (note: runs near an edge are rarely worth a change by themselves)  PCIe_TX_3_P runs 2.8 mm along the edge of its reference plane
+    length near an edge: 2.8 mm  sev 0.12 conf 0.95
+    PCIe_TX_3_P runs 2.8 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull PCIe_TX_3_P at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+28. [edge_decap] score 0.044 (note: runs near an edge are rarely worth a change by themselves)  SMCLK runs 2.2 mm along the edge of its reference plane
+    length near an edge: 2.2 mm  sev 0.10 conf 0.70
+    SMCLK runs 2.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SMCLK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+29. [return_via] score 0.257 (note: the same fault as "+3.3V, PCIe_JTAG_TDI, PCIe_JTAG_TMS, PCIe_JTAG_TCK and 1 more cut a 99 mm slot in the ground on In2.Cu, and HOLD, WP and SO cross it")  HOLD changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.48 mm  sev 0.51 conf 0.50
+    1 via on HOLD moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +3.3V)). The nearest ground via that joins them is 3.48 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that HOLD is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+30. [return_via] score 0.218 (note: the same fault as "+3.3V, PCIe_JTAG_TDI, PCIe_JTAG_TMS, PCIe_JTAG_TCK and 1 more cut a 99 mm slot in the ground on In2.Cu, and HOLD, WP and SO cross it")  SO changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.55 mm  sev 0.41 conf 0.60
+    1 via on SO moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +3.3V)). The nearest ground via that joins them is 2.55 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that SO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+31. [return_gap] score 0.198 (note: the same fault as "+3.3V, PCIe_JTAG_TDI, PCIe_JTAG_TMS, PCIe_JTAG_TCK and 1 more cut a 99 mm slot in the ground on In2.Cu, and HOLD, WP and SO cross it")  SO crosses a gap in its reference plane
+    length over a gap: 1.505 mm  sev 0.31 conf 0.60
+    1.51 mm of SO run over no ground or power copper on the reference layer (In2.Cu (GND)), in 2 places (the longest 0.80 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that SO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+32. [return_gap] score 0.196 (note: the same fault as "+3.3V, PCIe_JTAG_TDI, PCIe_JTAG_TMS, PCIe_JTAG_TCK and 1 more cut a 99 mm slot in the ground on In2.Cu, and HOLD, WP and SO cross it")  HOLD crosses a gap in its reference plane
+    length over a gap: 1.607 mm  sev 0.33 conf 0.50
+    1.61 mm of HOLD run over no ground or power copper on the reference layer (In2.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that HOLD is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+33. [return_gap] score 0.054 (note: the same fault as "+3.3V, PCIe_JTAG_TDI, PCIe_JTAG_TMS, PCIe_JTAG_TCK and 1 more cut a 99 mm slot in the ground on In2.Cu, and HOLD, WP and SO cross it")  WP crosses a gap in its reference plane
+    length over a gap: 0.385 mm  sev 0.09 conf 0.50
+    0.38 mm of WP run over no ground or power copper on the reference layer (In2.Cu (+3.3V, GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that WP is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+34. [return_via] score 0.386 (note: the same fault as "PCIe_CLOCK_P changes layer with no ground via within 1.5 mm")  PCIe_CLOCK_N changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 4.43 mm  sev 0.59 conf 0.95
+    1 via on PCIe_CLOCK_N moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +3.3V)). The nearest ground via that joins them is 4.43 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+35. [return_gap] score 0.364 (note: the same fault as "PCIe_CLOCK_P changes layer with no ground via within 1.5 mm")  PCIe_CLOCK_N crosses a gap in its reference plane
+    length over a gap: 2.561 mm  sev 0.47 conf 0.95
+    2.56 mm of PCIe_CLOCK_N run over no ground or power copper on the reference layer (In2.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+36. [return_gap] score 0.088 (note: the same fault as "PCIe_CLOCK_P changes layer with no ground via within 1.5 mm")  PCIe_CLOCK_P crosses a gap in its reference plane
+    length over a gap: 0.484 mm  sev 0.11 conf 0.95
+    0.48 mm of PCIe_CLOCK_P run over no ground or power copper on the reference layer (In2.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+37. [return_via] score 0.377 (note: the same fault as "PCIe_TX_0_N changes layer with no ground via within 1.5 mm")  PCIe_TX_0_P changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.49 mm  sev 0.58 conf 0.95
+    2 vias on PCIe_TX_0_P move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +3.3V)). The nearest ground via that joins them is 3.49 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+38. [return_via] score 0.334 (note: the same fault as "PCIe_RX_0_P changes layer with no ground via within 1.5 mm")  PCIe_RX_0_N changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.47 mm  sev 0.51 conf 0.95
+    1 via on PCIe_RX_0_N moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +3.3V)). The nearest ground via that joins them is 3.47 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+39. [return_via] score 0.306 (note: the same fault as "PCIe_TX_3_N changes layer with no ground via within 1.5 mm")  PCIe_TX_3_P changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.06 mm  sev 0.47 conf 0.95
+    1 via on PCIe_TX_3_P moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +3.3V)). The nearest ground via that joins them is 3.06 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+40. [return_via] score 0.275 (note: the same fault as "PCIe_TX_1_N changes layer with no ground via within 1.5 mm")  PCIe_TX_1_P changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.67 mm  sev 0.42 conf 0.95
+    1 via on PCIe_TX_1_P moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +3.3V)). The nearest ground via that joins them is 2.67 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+41. [return_via] score 0.207 (note: the same fault as "PCIe_RX_1_P changes layer with no ground via within 1.5 mm")  PCIe_RX_1_N changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.73 mm  sev 0.32 conf 0.95
+    2 vias on PCIe_RX_1_N move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +3.3V)). The nearest ground via that joins them is 1.73 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No automatic fix is offered: the best one found leaves the distance to nearest ground via at 1.67 mm (now 1.73 mm).
+
+42. [return_via] score 0.216 (note: the same fault as "PCIe_RX_2_P changes layer with no ground via within 1.5 mm")  PCIe_RX_2_N changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.03 mm  sev 0.33 conf 0.95
+    1 via on PCIe_RX_2_N moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +3.3V)). The nearest ground via that joins them is 2.03 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).

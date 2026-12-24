@@ -1,0 +1,24 @@
+{
+ "slug": "foc8313",
+ "state": "nothing to write",
+ "why": "",
+ "steps_s": {
+  "advisor": 5.3,
+  "kicad_before": 0.0
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "message": ""
+ },
+ "check_s": 5.1,
+ "errors": [],
+ "findings": 13,
+ "main": 5,
+ "fixes": {},
+ "not_passed": [],
+ "left_out": [],
+ "seconds": 5.3
+}

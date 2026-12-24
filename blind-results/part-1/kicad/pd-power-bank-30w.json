@@ -1,0 +1,61 @@
+{
+ "slug": "pd-power-bank-30w",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 24.0,
+  "kicad_before": 3.0,
+  "torn": 0.6,
+  "kicad_after": 2.1
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127520.542185,
+  "message": "82 proposed changes checked against the project's rules"
+ },
+ "check_s": 15.1,
+ "errors": [],
+ "findings": 37,
+ "main": 10,
+ "fixes": {
+  "passed": 8
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 82,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "rounds": [
+  {
+   "board": "PowerBankPD.kicad_pcb",
+   "offered": 82,
+   "seconds": 6.3,
+   "rejected": []
+  },
+  {
+   "board": "PowerBankPD.kicad_pcb",
+   "offered": 82,
+   "seconds": 2.3,
+   "rejected": []
+  }
+ ],
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {
+  "warning:isolated_copper": [
+   13,
+   10
+  ]
+ },
+ "seconds": 29.8
+}

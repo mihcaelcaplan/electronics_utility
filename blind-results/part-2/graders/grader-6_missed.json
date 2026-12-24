@@ -1,0 +1,58 @@
+[
+ {
+  "slug": "rpi-managed-switch",
+  "problem": "No isolation void on the cable side of the Ethernet magnetics: digital GND and 3V3 planes run under the line-side pairs, Bob Smith parts and RJ45s",
+  "where": "TR1-TR5 secondary side to J3-J6, y=106-135",
+  "measured": "433 of 467 mm of line-side track lies over In1 GND and 432 mm over In2 copper (0.1 mm prepreg to F.Cu); same-layer gap to GND pour 0.2 mm on F.Cu and B.Cu (R14.1); GND covers 92-95% of the J4 area on In1/In2/B. Bob Smith caps C39-C42 (1 nF, 0603) return to digital GND; RJ45 shields unconnected",
+  "covered_by": null,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "rpi-managed-switch",
+  "problem": "RTL8367S under-decoupled on its west side",
+  "where": "U4 pins 82-128",
+  "measured": "3 caps on 3.3V and 4 on 1.1V for 23 supply pins; AVDDH pins 90/102/116 are 9.4/12.9/10.8 mm from a cap",
+  "covered_by": 1,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "f1tenth-powerboard",
+  "problem": "none found",
+  "where": "-",
+  "measured": "TPS51386 loop on one layer: C3 100n 3.3 mm, C2/C1 22u 5.3/7.3 mm from VIN, 9 GND vias within 3 mm; B.Cu GND one piece, 4043 of 4416 mm2; battery paths no neck under 15 mm",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "adc-module-4ch",
+  "problem": "Hot loop of the LT3579 inverting converter is long: Schottky D3 (SMC) returns 12 mm from the switch ground",
+  "where": "U10 (194.1,-2.1), C73 (198-201,0.1), D3 anode (198.5,3.3), D3 GND pad (198.5,10.1)",
+  "measured": "SW pin to C73 2.2 mm, C73 to D3 3 mm, D3 body 6.8 mm, GND pad to U10 GND 12 mm with no direct F.Cu path; 3 GND vias within 5 mm of the D3 pad (nearest 2.7 mm); In1 GND solid underneath",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "freeeeg32",
+  "problem": "Only one partial ground plane; In1 has no pour, so F.Cu and In1 signals have no adjacent reference",
+  "where": "whole board",
+  "measured": "In2 MCU_51_VSS 1579 mm2 of 4060 mm2, 60 holes; In1 1080 mm of tracks, no zone; 92 mm of fast F.Cu track over no plane on any layer",
+  "covered_by": 2,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "foc8313",
+  "problem": "Isolator U10 logic-side supply has no bypass capacitor",
+  "where": "U10.8 (129.95,101.75)",
+  "measured": "nearest +3.3V cap C4 7.2 mm",
+  "covered_by": 1,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "foc8313",
+  "problem": "USB-C data lines unprotected and shell floating",
+  "where": "USB2 (145.4,86.1)",
+  "measured": "22R series only; shell pads 13/14 unconnected",
+  "covered_by": 5,
+  "importance": "worth-fixing"
+ }
+]

@@ -1,0 +1,50 @@
+120W_BUCK  2 layers  {'tracks': 146, 'vias': 88, 'footprints': 38, 'pads': 105, 'zones': 8, 'nets': 23}
+stackup: missing - The board has no stackup; heights to reference planes are KiCad-default guesses and every height-scaled number is unreliable.
+cable connectors (assumed): J1, J2
+timings: {'load_s': 0.046, 'context_s': 0.012, 'check_isolation': 0.0, 'check_return_gap': 0.04, 'check_hot_loop': 0.054, 'check_return_via': 0.0, 'check_connector': 0.0, 'check_switch_node': 0.004, 'check_edge_decap': 0.003, 'check_io_ground': 0.0, 'check_stitching': 0.015, 'check_via_current': 0.008, 'check_slots': 0.031, 'plan_fixes': 0.35, 'usb_esd': 0.003, 'total_s': 0.785}
+
+ 1. [hot_loop] score 0.437  This is your longest switching loop: Q1, C2, 40 mm. Is this the path?
+    hot-loop length: 39.6 mm  sev 0.50 conf 0.90
+    The current that Q1 switches runs C2.1 to Q1.D_4 to Q1.S_1 to Q3.DRAIN to Q3.SOURCE to R5.1 to R5.2 to C2.2 and back: 39.6 mm round, 20.6 mm of it outside the parts. The GND copper on B.Cu lies under 95% of it; how far away is not known until the stackup is confirmed. C2 (2.2UF) closes it, 4.8 mm from Q1.D_4.
+    fix: Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.
+
+ 2. [edge_decap] score 0.327  Nearest decoupling cap for U1.VIN is 26.1 mm away
+    pin to decoupling cap: 26.1 mm  sev 1.00 conf 0.70
+    The closest capacitor on VIN to U1.VIN is C2 (2.2UF), 26.1 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U1.VIN, with short vias to ground.
+
+ 3. [return_gap] score 0.749 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  SW crosses a gap in its reference plane
+    length over a gap: 6.206 mm  sev 0.79 conf 0.90
+    6.21 mm of SW run over no ground or power copper on the reference layer (F.Cu (VOUT, GND); B.Cu (GND)), in 2 places (the longest 4.08 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 4. [switch_node] score 0.615 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node SW: 425 mm², near CS
+    switch-node copper area: 425.4 mm²  sev 1.00 conf 0.90
+    SW has 425 mm² of copper (warning above 25 mm²). Sensitive nets close to it: CS, Q3.GATE. Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep HB and HO close to it, without ground between: they return through this switch node.
+
+ 5. [return_gap] score 0.556 (note: a source trace runs beside this gate trace and carries its return)  Q3.GATE crosses a gap in its reference plane
+    length over a gap: 19.722 mm  sev 0.99 conf 0.75
+    19.72 mm of Q3.GATE run over no ground or power copper on the reference layer (F.Cu (VOUT, GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 6. [return_gap] score 0.281 (note: every opening it makes is under 3 mm)  VIN, VCC and CS cut a 14 mm slot in the ground on B.Cu, and LO crosses it
+    slot length: 13.966 mm  sev 0.50 conf 0.75
+    VIN runs 14.0 mm on B.Cu with ground on both sides, so it parts the ground there, and VCC and CS cut it beside VIN, where the nets cross; EN runs in the same slot. LO crosses it on the next layer. The return current on B.Cu cannot follow across the slot. It has to go round its end, up to 5 mm away, or through another plane, and the loop grows by that much. The cause is these tracks together, so it is reported once instead of per crossing net.
+    fix: Route VIN, VCC and CS on F.Cu, so that the ground on B.Cu stays whole under LO. Move all of them: one that stays leaves the slot. If they have to stay on B.Cu, keep that stretch short and away from where they cross.
+
+ 7. [stitching] score 0.131 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 2 layers, with 124 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 9.91 mm  sev 0.53 conf 0.95
+    GND is poured on F.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 124 mm² of the overlap is more than 5 mm from any GND via (up to 9.9 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.
+
+ 8. [connector] score 0.110 (note: not a line known to need protection or a filter on a cable)  IN leaves the board on J1 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J1 (Screw_Terminal_01x02) carries a cable. IN reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN, placed right at J1.
+
+ 9. [return_gap] score 0.322 (note: the same fault as "VIN, VCC and CS cut a 14 mm slot in the ground on B.Cu, and LO crosses it")  LO crosses a gap in its reference plane
+    length over a gap: 3.421 mm  sev 0.57 conf 0.75
+    3.42 mm of LO run over no ground or power copper on the reference layer (B.Cu (GND)), in 2 places (the longest 2.17 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.

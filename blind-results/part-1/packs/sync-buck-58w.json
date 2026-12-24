@@ -1,0 +1,52 @@
+{
+ "slug": "sync-buck-58w",
+ "board_file": "Synchronous_Buck.kicad_pcb",
+ "source_url": "https://github.com/MouaadO/synchronous-buck-converter",
+ "layers": "2",
+ "what_it_is": "buck converter: discrete synchronous buck: 2x IPP086N10N3 with discrete drivers, LT1490A sensing",
+ "built": "yes (README: assembled prototype photos; course project)",
+ "entries": [
+  {
+   "kind": "finding",
+   "item": "e6d373c1c0e5",
+   "check": "hot_loop",
+   "title": "Q4 switches with no input capacitor nearby",
+   "explanation": "Q4 draws its switched current at Q4.3 (SW) and has no capacitor of 100 nF or more within 10 mm that leads from there to GND: there is none farther away either. On this net, at 9 mm, is C1 (1u / 50V), but it returns to BOOT and not to GND. The switched current then flows through the supply copper across the board, and that large loop radiates.",
+   "metric_name": "pin to input capacitor",
+   "metric_value": 99.0,
+   "metric_unit": "mm",
+   "threshold": 10.0,
+   "nets": [
+    "/SW"
+   ],
+   "refs": [
+    "Q4"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    183.83,
+    122.75,
+    185.33,
+    124.25
+   ],
+   "subject": "",
+   "assumptions": [
+    "severity is held at 0.5 until you confirm this loop",
+    "10 mm and 100 nF are our own choice, not cited limits",
+    "a ceramic capacitor closer to another chip's pin on the same net is counted as that chip's"
+   ],
+   "fix_shown_to_user": "Confirm or correct this loop first: the tool is not sure of it. The fix is shown after that.",
+   "fix_kind": "flag",
+   "hidden_fix": {
+    "HIDDEN": "the user sees this only after confirming the premise; judge it as well: would it help, do nothing or harm if confirmed and followed",
+    "waits_for": "loop",
+    "text": "Add an input capacitor right at Q4.3, on the same side as Q4, with its other pad next to the low side's ground. Leave the capacitors that serve other chips where they are.",
+    "would": [
+     "add a part or via"
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,94 @@
+ADUMx165_USB_Isolator  4 layers  {'tracks': 422, 'vias': 137, 'footprints': 64, 'pads': 246, 'zones': 197, 'nets': 64}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+warning: Possible isolation between GND2 and GND1 (U3, T1 sit across it). Automatic fixes near it are withheld; please confirm.
+    do: Treat every suggestion near this gap with care: add no copper, via or capacitor across it unless you know the circuits may be joined.
+cable connectors (assumed): J1, J3, J5, J2, J6, J4
+timings: {'load_s': 0.108, 'context_s': 0.012, 'check_isolation': 0.162, 'check_return_gap': 0.156, 'check_hot_loop': 0.016, 'check_return_via': 0.006, 'check_connector': 0.001, 'check_switch_node': 0.001, 'check_edge_decap': 0.022, 'check_io_ground': 0.007, 'check_stitching': 0.093, 'check_via_current': 0.014, 'check_slots': 0.009, 'plan_fixes': 0.127, 'usb_esd': 0.015, 'total_s': 0.917}
+
+ 1. [return_via] score 0.344 (note: layer changes are rarely worth a board change by themselves)  D2A- changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.63 mm  sev 0.52 conf 0.95
+    1 via on D2A- moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND2, GND1) to In2.Cu (GND2, GND1)). The nearest ground via that joins them is 3.63 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 2. [return_gap] score 0.330 (note: its longest opening is 2.2 mm; under 3 mm none was worth a change so far)  D4A- crosses a gap in its reference plane
+    length over a gap: 2.241 mm  sev 0.43 conf 0.95
+    2.24 mm of D4A- run over no ground or power copper on the reference layer (In2.Cu (GND2)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 3. [return_via] score 0.269 (note: layer changes are rarely worth a board change by themselves)  U2.I/O1 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.56 mm  sev 0.46 conf 0.75
+    2 vias on U2.I/O1 move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND2, GND1) to In2.Cu (GND2, GND1)). The nearest ground via that joins them is 2.56 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 4. [connector] score 0.223 (note: not a line known to need protection or a filter on a cable)  U8 (TVS/ESD) is 18.3 mm from J4 on D2A-
+    connector to filter distance: 18.3 mm  sev 0.44 conf 0.72
+    The nearest filter or protection part on D2A-, U8, sits 18.3 mm from cable connector J4. Copper between the connector and the filter is unfiltered and can couple noise onto the cable (guide: within 15 mm).
+    fix: Move U8 next to J4, so the protection is the first thing the net meets on the board.
+
+ 5. [isolation] score 0.190 (note: the copper keeps about the distance of the part that separates the circuits)  U3 and T1 separate two circuits whose copper comes within 5.10 mm
+    copper between two separated circuits: 5.1 mm  sev 0.20 conf 0.90
+    The circuit of GND2 and that of GND1 meet at U3 (digital isolator) and T1 (transformer), made to separate two circuits. No conducting path was found between them. On F.Cu, near (125.1, 131.9), GND2 and GND1 are 5.10 mm apart. That is the gap between the pads of U3, which bridges the two circuits; leaving out the pads of U3, the smallest distance is 8.68 mm, on F.Cu near (125.2, 101.9). Smallest distance per layer: F.Cu 5.10 mm, In1.Cu 8.68 mm, In2.Cu 8.68 mm, B.Cu 8.68 mm. Whether that matters depends on what the isolation is for, which the board file does not say.
+    fix: Must these circuits stay isolated? If they must, check this distance and the rest of the gap against the spacing your standard asks for. Until you answer, the tool adds no copper, via or capacitor across or near the gap. Possible isolation here: no automatic fix is offered, and nothing should be added across the gap until you have confirmed it.
+
+ 6. [hot_loop] score 0.179 (note: only 16 mm of its 22 mm lie outside the parts, so it is short for its parts; you can still check it on the loop screen)  This is your longest switching loop: rectifier D2 on a transformer winding, C11, 22 mm. Is this the path?
+    hot-loop length: 22.3 mm  sev 0.30 conf 0.30
+    The current that D2 switches runs C11.1 to D2.K to D2.A to T1.OUT2B to T1.OUT2A to C11.2 and back: 22.3 mm round, 15.9 mm of it outside the parts. It lies 0.1 mm from the GND2 plane on In1.Cu. C11 (22uF/10V) closes it, 5.4 mm from D2.K. The tool is not sure: which pins belong to one winding was read from the nets.
+    fix: Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.
+
+ 7. [return_gap] score 0.171 (note: its longest opening is 0.9 mm; under 3 mm none was worth a change so far)  XI_{1} crosses a gap in its reference plane
+    length over a gap: 0.9 mm  sev 0.20 conf 0.80
+    0.90 mm of XI_{1} run over no ground or power copper on the reference layer (In1.Cu (GND1)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between GND2 and GND1. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+ 8. [return_gap] score 0.171 (note: its longest opening is 0.9 mm; under 3 mm none was worth a change so far)  XO_{1} crosses a gap in its reference plane
+    length over a gap: 0.9 mm  sev 0.20 conf 0.80
+    0.90 mm of XO_{1} run over no ground or power copper on the reference layer (In1.Cu (GND1)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between GND2 and GND1. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+ 9. [stitching] score 0.160 (note: more stitching is good practice, but was never worth a change by itself so far)  GND2 pours overlap on 4 layers, with 250 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 11.82 mm  sev 0.64 conf 0.95
+    GND2 is poured on F.Cu, In1.Cu, In2.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 250 mm² of the overlap is more than 5 mm from any GND2 via (up to 11.8 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND2 stitching vias so no point of the overlap is more than 5 mm from one.
+
+10. [stitching] score 0.109 (note: more stitching is good practice, but was never worth a change by itself so far)  GND1 pours overlap on 4 layers, with 52 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 8.85 mm  sev 0.44 conf 0.95
+    GND1 is poured on F.Cu, In1.Cu, In2.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 52 mm² of the overlap is more than 5 mm from any GND1 via (up to 8.8 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND1 stitching vias so no point of the overlap is more than 5 mm from one.
+
+11. [return_gap] score 0.054 (note: 8% of this data line's 4 mm lie over gaps, and it is neither a clock nor a line to a cable)  DD- crosses a gap in its reference plane
+    length over a gap: 0.29 mm  sev 0.07 conf 0.95
+    0.29 mm of DD- run over no ground or power copper on the reference layer (In1.Cu (GND2)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between GND2 and GND1. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+12. [return_gap] score 0.054 (note: its longest opening is 0.3 mm; under 3 mm none was worth a change so far)  UD- crosses a gap in its reference plane
+    length over a gap: 0.29 mm  sev 0.07 conf 0.95
+    0.29 mm of UD- run over no ground or power copper on the reference layer (In1.Cu (GND1)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between GND2 and GND1. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+13. [return_via] score 0.317 (note: the same fault as "D2A- changes layer with no ground via within 1.5 mm")  D2A+ changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.22 mm  sev 0.48 conf 0.95
+    1 via on D2A+ moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND2, GND1) to In2.Cu (GND2, GND1)). The nearest ground via that joins them is 3.22 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+14. [return_gap] score 0.195 (note: the same fault as "D4A- crosses a gap in its reference plane")  D4A+ crosses a gap in its reference plane
+    length over a gap: 1.17 mm  sev 0.25 conf 0.95
+    1.17 mm of D4A+ run over no ground or power copper on the reference layer (In2.Cu (GND2)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+15. [connector] score 0.160 (note: the same fault as "U8 (TVS/ESD) is 18.3 mm from J4 on D2A-")  U8 (TVS/ESD) is 15.3 mm from J4 on D2A+
+    connector to filter distance: 15.3 mm  sev 0.31 conf 0.72
+    The nearest filter or protection part on D2A+, U8, sits 15.3 mm from cable connector J4. Copper between the connector and the filter is unfiltered and can couple noise onto the cable (guide: within 15 mm).
+    fix: Move U8 next to J4, so the protection is the first thing the net meets on the board.
+
+16. [return_gap] score 0.054 (note: the same fault as "DD- crosses a gap in its reference plane")  DD+ crosses a gap in its reference plane
+    length over a gap: 0.29 mm  sev 0.07 conf 0.95
+    0.29 mm of DD+ run over no ground or power copper on the reference layer (In1.Cu (GND2)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between GND2 and GND1. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+17. [return_gap] score 0.054 (note: the same fault as "UD- crosses a gap in its reference plane")  UD+ crosses a gap in its reference plane
+    length over a gap: 0.29 mm  sev 0.07 conf 0.95
+    0.29 mm of UD+ run over no ground or power copper on the reference layer (In1.Cu (GND1)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between GND2 and GND1. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+Nothing worth changing found by these checks.
+    This is not an approval. The checks see the layout only: not the schematic's choices, the cables, the enclosure or the firmware.

@@ -1,0 +1,72 @@
+twinusb.kicad  4 layers  {'tracks': 1680, 'vias': 222, 'footprints': 120, 'pads': 430, 'zones': 223, 'nets': 85}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+cable connectors (assumed): J1, J3, J2, J6, J4, J7, J5
+timings: {'load_s': 0.142, 'context_s': 0.02, 'check_isolation': 0.0, 'check_return_gap': 0.078, 'check_hot_loop': 0.009, 'check_return_via': 0.004, 'check_connector': 0.001, 'check_switch_node': 0.0, 'check_edge_decap': 0.064, 'check_io_ground': 0.024, 'check_stitching': 0.021, 'check_via_current': 0.0, 'check_slots': 0.0, 'plan_fixes': 0.154, 'usb_esd': 0.015, 'total_s': 0.691}
+
+ 1. [edge_decap] score 0.424 (note: runs near an edge are rarely worth a change by themselves)  HOSTB_D+ runs 43.9 mm within 2 mm of the board edge and 39.9 mm along the edge of its reference plane
+    length near an edge: 83.8 mm  sev 1.00 conf 0.95
+    HOSTB_D+ runs 43.9 mm within 2 mm of the board edge and 39.9 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull HOSTB_D+ at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+ 2. [edge_decap] score 0.424 (note: runs near an edge are rarely worth a change by themselves)  DS3_D+ runs 18.6 mm within 2 mm of the board edge and 17.1 mm along the edge of its reference plane
+    length near an edge: 35.7 mm  sev 1.00 conf 0.95
+    DS3_D+ runs 18.6 mm within 2 mm of the board edge and 17.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more. 3.8 mm of it has ground vias between it and the board edge. That is not counted as a cure: a measured benefit is only known for traces between two ground planes.
+    fix: Pull DS3_D+ at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+ 3. [edge_decap] score 0.293 (note: a linear regulator draws no switching current)  Nearest decoupling cap for U3.VIN1 is 10.7 mm away
+    pin to decoupling cap: 10.7 mm  sev 0.90 conf 0.70
+    The closest capacitor on HOSTA_VBUS to U3.VIN1 is C9 (100n), 10.7 mm away (warning above 5 mm, error above 8 mm). C9 sits closer to U1: leave it there. A linear regulator draws no switching current, but without a capacitor close by it can oscillate.
+    fix: Place a 100 nF capacitor within a few mm of U3.VIN1, with short vias to ground.
+
+ 4. [io_ground] score 0.218 (note: the ground via is close enough that moving it is rarely worth it)  U8 (TVS/ESD part) ground pad 2.6 mm from a ground via
+    ground pad to nearest ground via: 2.59 mm  sev 0.59 conf 0.95
+    1 ground pad(s) of U8 reach the ground plane only through 2.6 mm or more of copper. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad. No fix is offered automatically: a via fits within 1 mm of U8.2, but the short track to it does not
+
+ 5. [io_ground] score 0.216 (note: the ground via is close enough that moving it is rarely worth it)  U6 (TVS/ESD part) ground pad 2.6 mm from a ground via
+    ground pad to nearest ground via: 2.56 mm  sev 0.58 conf 0.95
+    1 ground pad(s) of U6 reach the ground plane only through 2.6 mm or more of copper. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad. No fix is offered automatically: a via fits within 1 mm of U6.2, but the short track to it does not
+
+ 6. [io_ground] score 0.216 (note: the ground via is close enough that moving it is rarely worth it)  U14 (TVS/ESD part) ground pad 2.6 mm from a ground via
+    ground pad to nearest ground via: 2.56 mm  sev 0.58 conf 0.95
+    1 ground pad(s) of U14 reach the ground plane only through 2.6 mm or more of copper. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad. No fix is offered automatically: no legal spot within 1 mm of U14.2: in the way are the trace DS2_CURSENSE on In1.Cu, 0.36 mm too close; the trace DS1_CURSENSE on In1.Cu, 0.19 mm too close; the trace HOSTA_VBUS on F.Cu, 0.18 mm too close; and 2 more
+
+ 7. [io_ground] score 0.167 (note: the ground via is close enough that moving it is rarely worth it)  U10 (TVS/ESD part) ground pad 1.7 mm from a ground via
+    ground pad to nearest ground via: 1.72 mm  sev 0.45 conf 0.95
+    1 ground pad(s) of U10 reach the ground plane only through 1.7 mm or more of copper. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad. No fix is offered automatically: a via fits within 1 mm of U10.2, but the short track to it does not: in its way is pad U10.1 on B.Cu, 0.01 mm too close
+
+ 8. [io_ground] score 0.138 (note: the ground via is close enough that moving it is rarely worth it)  U4 (TVS/ESD part) ground pad 1.3 mm from a ground via
+    ground pad to nearest ground via: 1.33 mm  sev 0.37 conf 0.95
+    1 ground pad(s) of U4 reach the ground plane only through 1.3 mm or more of copper. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad. No fix is offered automatically: a via fits within 1 mm of U4.2, but the short track to it does not: in its way are pad U4.3 on B.Cu, 0.20 mm too close; the trace HOSTB_DP on B.Cu, 0.02 mm too close
+
+ 9. [edge_decap] score 0.069 (note: runs near an edge are rarely worth a change by themselves)  X2 runs 3.6 mm along the edge of its reference plane
+    length near an edge: 3.6 mm  sev 0.15 conf 0.75
+    X2 runs 3.6 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull X2 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+10. [edge_decap] score 0.058 (note: runs near an edge are rarely worth a change by themselves)  MCU_D+ runs 3.2 mm along the edge of its reference plane
+    length near an edge: 3.2 mm  sev 0.14 conf 0.95
+    MCU_D+ runs 3.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull MCU_D+ at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+11. [edge_decap] score 0.043 (note: runs near an edge are rarely worth a change by themselves)  DS2_D+ runs 2.3 mm along the edge of its reference plane
+    length near an edge: 2.3 mm  sev 0.10 conf 0.95
+    DS2_D+ runs 2.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull DS2_D+ at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+12. [edge_decap] score 0.356 (note: the same fault as "HOSTB_D+ runs 43.9 mm within 2 mm of the board edge and 39.9 mm along the edge of its reference plane")  HOSTB_D- runs 42.7 mm within 2 mm of the board edge
+    length near an edge: 43.6 mm  sev 0.84 conf 0.95
+    HOSTB_D- runs 42.7 mm within 2 mm of the board edge. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull HOSTB_D- at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+13. [edge_decap] score 0.323 (note: the same fault as "DS3_D+ runs 18.6 mm within 2 mm of the board edge and 17.1 mm along the edge of its reference plane")  DS3_D- runs 18.4 mm within 2 mm of the board edge
+    length near an edge: 18.4 mm  sev 0.76 conf 0.95
+    DS3_D- runs 18.4 mm within 2 mm of the board edge. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more. 1.5 mm of it has ground vias between it and the board edge. That is not counted as a cure: a measured benefit is only known for traces between two ground planes.
+    fix: Pull DS3_D- at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+Nothing worth changing found by these checks.
+    This is not an approval. The checks see the layout only: not the schematic's choices, the cables, the enclosure or the firmware.

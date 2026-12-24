@@ -1,0 +1,166 @@
+{
+ "slug": "easercat-2000",
+ "board_file": "Ethercat-stm32.kicad_pcb",
+ "source_url": "https://github.com/MetalMusings/MyOwnEtherCATDevice",
+ "layers": "4",
+ "what_it_is": "Ethernet interface: LAN9252 EtherCAT with 2 ports, STM32F407",
+ "built": "yes (README: built and in use)",
+ "entries": [
+  {
+   "kind": "finding",
+   "item": "fca5b03e6361",
+   "check": "edge_decap",
+   "title": "Nearest decoupling cap for U1.VDDIO is 7.5 mm away",
+   "explanation": "The closest capacitor on +3.3V to U1.VDDIO is C54 (0.1uF), 7.5 mm away (warning above 5 mm, error above 8 mm). C54 sits closer to U2: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 7.5,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "+3.3V"
+   ],
+   "refs": [
+    "U1",
+    "C54"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    184.441,
+    102.994,
+    191.868,
+    110.294
+   ],
+   "subject": "U1.VDDIO",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U1.VDDIO, with short vias to ground.",
+   "fix_kind": "suggest"
+  },
+  {
+   "kind": "finding",
+   "item": "a3e9794c1762",
+   "check": "edge_decap",
+   "title": "Nearest decoupling cap for U4.VDD is 5.0 mm away",
+   "explanation": "The closest capacitor on +3.3V to U4.VDD is C50 (0.1uF), 5.0 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 5.0,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "+3.3V"
+   ],
+   "refs": [
+    "U4",
+    "C50"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    168.213,
+    89.699,
+    175.826,
+    91.149
+   ],
+   "subject": "U4.VDD",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U4.VDD, with short vias to ground.",
+   "fix_kind": "suggest"
+  },
+  {
+   "kind": "finding",
+   "item": "4fc509c51dde",
+   "check": "return_gap",
+   "title": "IO9 crosses a gap in its reference plane",
+   "explanation": "7.05 mm of IO9 run over no ground or power copper on the reference layer (In2.Cu (+3.3V); In1.Cu (GND)), in 4 places (the longest 3.86 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.",
+   "metric_name": "length over a gap",
+   "metric_value": 7.051,
+   "metric_unit": "mm",
+   "threshold": 0.0,
+   "nets": [
+    "IO9"
+   ],
+   "refs": [],
+   "layers": [
+    "B.Cu",
+    "F.Cu"
+   ],
+   "bbox": [
+    156.036,
+    104.14,
+    165.087,
+    117.633
+   ],
+   "subject": "IO9",
+   "assumptions": [
+    "role 'fast_digital' inferred: name 'IO9' matches fast digital pattern"
+   ],
+   "fix_shown_to_user": "Confirm first that IO9 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.",
+   "fix_kind": "flag",
+   "hidden_fix": {
+    "HIDDEN": "the user sees this only after confirming the premise; judge it as well: would it help, do nothing or harm if confirmed and followed",
+    "waits_for": "net",
+    "text": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.",
+    "would": [
+     "fill copper",
+     "reroute a trace"
+    ]
+   },
+   "shown_as_one_entry": {
+    "title": "IO9 crosses a gap in its reference plane (also IO5: 1.081 mm, IO3: 0.652 mm)",
+    "note": "The same fault: IO3: 12.04 mm (distance to nearest stitching cap), IO5: 9.93 mm (distance to nearest stitching cap), IO9: 4.74 mm (distance to nearest stitching cap), IO5: 1.081 mm, IO3: 0.652 mm. One look at the layout covers all 6.",
+    "members": [
+     {
+      "name": "IO9",
+      "title": "IO9 crosses a gap in its reference plane",
+      "metric_name": "length over a gap",
+      "metric_value": 7.051,
+      "metric_unit": "mm"
+     },
+     {
+      "name": "IO3",
+      "title": "IO3 changes layer between the GND and +3.3V planes with no stitching cap within 3 mm",
+      "metric_name": "distance to nearest stitching cap",
+      "metric_value": 12.04,
+      "metric_unit": "mm"
+     },
+     {
+      "name": "IO5",
+      "title": "IO5 changes layer between the GND and +3.3V planes with no stitching cap within 3 mm",
+      "metric_name": "distance to nearest stitching cap",
+      "metric_value": 9.93,
+      "metric_unit": "mm"
+     },
+     {
+      "name": "IO9",
+      "title": "IO9 changes layer between the GND and +3.3V planes with no stitching cap within 3 mm",
+      "metric_name": "distance to nearest stitching cap",
+      "metric_value": 4.74,
+      "metric_unit": "mm"
+     },
+     {
+      "name": "IO5",
+      "title": "IO5 crosses a gap in its reference plane",
+      "metric_name": "length over a gap",
+      "metric_value": 1.081,
+      "metric_unit": "mm"
+     },
+     {
+      "name": "IO3",
+      "title": "IO3 crosses a gap in its reference plane",
+      "metric_name": "length over a gap",
+      "metric_value": 0.652,
+      "metric_unit": "mm"
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,178 @@
+{
+ "slug": "artix-dev-board",
+ "board_file": "ArtixDevBoard.kicad_pcb",
+ "source_url": "https://github.com/RasmusStagsted/ArtixDevBoard",
+ "layers": "4",
+ "what_it_is": "FPGA: Artix-7 XC7A100T, ADP5054 quad buck, HDMI ports, FT2232H",
+ "built": "yes (README: bring-up notes, known issues)",
+ "entries": [
+  {
+   "kind": "finding",
+   "item": "d8b4ee70d660",
+   "check": "return_gap",
+   "title": "FLASH_SPI_CLK crosses a gap in its reference plane",
+   "explanation": "4.33 mm of FLASH_SPI_CLK run over no ground or power copper on the reference layer (In2.Cu (GND, +3.3V); B.Cu (GND)), in 2 places (the longest 3.09 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In1.Cu has copper behind 3.09 mm of that, but at 1.24 mm against 0.10 mm it carries only about 7% of the return current.",
+   "metric_name": "length over a gap",
+   "metric_value": 4.327,
+   "metric_unit": "mm",
+   "threshold": 0.0,
+   "nets": [
+    "FLASH_SPI_CLK"
+   ],
+   "refs": [],
+   "layers": [
+    "B.Cu",
+    "In2.Cu"
+   ],
+   "bbox": [
+    84.135,
+    77.25,
+    85.75,
+    85.85
+   ],
+   "subject": "FLASH_SPI_CLK",
+   "assumptions": [
+    "role 'clock' inferred: IC pin function 'IO_L3N_T0_DQS_EMCCLK_14'",
+    "the nearer plane alone is the reference when it carries at least 67% of the return current (far height / sum of heights); this weighting is our own choice, not a cited limit"
+   ],
+   "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.",
+   "fix_kind": "flag"
+  },
+  {
+   "kind": "finding",
+   "item": "0b35fab2b534",
+   "check": "edge_decap",
+   "title": "Nearest decoupling cap for U112.VCC is 22.7 mm away",
+   "explanation": "The closest capacitor on +3.3V to U112.VCC is C319 (220nF), 22.7 mm away (warning above 5 mm, error above 8 mm). C319 sits closer to U301: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 22.7,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "+3.3V"
+   ],
+   "refs": [
+    "U112",
+    "C319"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    107.92,
+    92.56,
+    123.3,
+    112.0
+   ],
+   "subject": "U112.VCC",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U112.VCC, with short vias to ground.",
+   "fix_kind": "suggest"
+  },
+  {
+   "kind": "finding",
+   "item": "3554777f047a",
+   "check": "edge_decap",
+   "title": "Nearest decoupling cap for U111.VCC is 24.1 mm away",
+   "explanation": "The closest capacitor on +3.3V to U111.VCC is C318 (220nF), 24.1 mm away (warning above 5 mm, error above 8 mm). C318 sits closer to U102: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 24.1,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "+3.3V"
+   ],
+   "refs": [
+    "U111",
+    "C318"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    106.58,
+    71.113,
+    126.603,
+    87.79
+   ],
+   "subject": "U111.VCC",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U111.VCC, with short vias to ground.",
+   "fix_kind": "suggest"
+  },
+  {
+   "kind": "finding",
+   "item": "255fc582ecd0",
+   "check": "edge_decap",
+   "title": "Nearest decoupling cap for U109.VCC is 21.5 mm away",
+   "explanation": "The closest capacitor on +3.3V to U109.VCC is C318 (220nF), 21.5 mm away (warning above 5 mm, error above 8 mm). C318 sits closer to U301: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 21.5,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "+3.3V"
+   ],
+   "refs": [
+    "U109",
+    "C318"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    106.58,
+    71.113,
+    123.19,
+    87.79
+   ],
+   "subject": "U109.VCC",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U109.VCC, with short vias to ground.",
+   "fix_kind": "suggest"
+  },
+  {
+   "kind": "finding",
+   "item": "5faa3699c704",
+   "check": "edge_decap",
+   "title": "Nearest decoupling cap for U114.VCC is 25.0 mm away",
+   "explanation": "The closest capacitor on +3.3V to U114.VCC is C319 (220nF), 25.0 mm away (warning above 5 mm, error above 8 mm). C319 sits closer to U112: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 25.0,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "+3.3V"
+   ],
+   "refs": [
+    "U114",
+    "C319"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    107.92,
+    92.56,
+    126.713,
+    112.0
+   ],
+   "subject": "U114.VCC",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U114.VCC, with short vias to ground.",
+   "fix_kind": "suggest"
+  }
+ ]
+}

@@ -1,0 +1,268 @@
+{
+ "slug": "zynq-a9-mb",
+ "board_file": "zynq_test.kicad_pcb",
+ "source_url": "https://github.com/cropinghigh/zynq_a9_mb",
+ "layers": "6",
+ "what_it_is": "FPGA with DDR: Zynq 7Z010 with 2x DDR3, gigabit Ethernet, USB3315 ULPI, 5x TLV62130 bucks",
+ "built": "yes (README: PCBs ordered, assembly notes)",
+ "entries": [
+  {
+   "kind": "finding",
+   "item": "2ee89655a357",
+   "check": "edge_decap",
+   "title": "Nearest decoupling cap for U9.VDD is 6.6 mm away",
+   "explanation": "The closest capacitor on +1V5 to U9.VDD is C130 (0.47u), 6.6 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 6.6,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "+1V5"
+   ],
+   "refs": [
+    "U9",
+    "C130"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    43.225,
+    168.495,
+    47.805,
+    175.375
+   ],
+   "subject": "U9.VDD",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U9.VDD, with short vias to ground.",
+   "fix_kind": "suggest"
+  },
+  {
+   "kind": "finding",
+   "item": "f5fefcf9d1e3",
+   "check": "return_gap",
+   "title": "MIO_6 crosses a gap in its reference plane",
+   "explanation": "10.15 mm of MIO_6 run over no ground or power copper on the reference layer (B.Cu (GND)), in 4 places (the longest 5.32 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In3.Cu has copper behind 1.25 mm of that, but at 0.35 mm against 0.10 mm it carries only about 22% of the return current.",
+   "metric_name": "length over a gap",
+   "metric_value": 10.149,
+   "metric_unit": "mm",
+   "threshold": 0.0,
+   "nets": [
+    "/MIO_6"
+   ],
+   "refs": [],
+   "layers": [
+    "In4.Cu"
+   ],
+   "bbox": [
+    64.1,
+    121.47,
+    108.7,
+    154.4
+   ],
+   "subject": "MIO_6",
+   "assumptions": [
+    "role 'clock' inferred: IC pin function 'SCK'",
+    "the nearer plane alone is the reference when it carries at least 67% of the return current (far height / sum of heights); this weighting is our own choice, not a cited limit"
+   ],
+   "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.",
+   "fix_kind": "flag",
+   "shown_as_one_entry": {
+    "title": "MIO_6 crosses a gap in its reference plane",
+    "note": "The same fault: MIO_6: 9.93 mm (distance to nearest stitching cap), MIO_6: 2.4 mm (distance to nearest ground via). One look at the layout covers all 3.",
+    "members": [
+     {
+      "name": "MIO_6",
+      "title": "MIO_6 crosses a gap in its reference plane",
+      "metric_name": "length over a gap",
+      "metric_value": 10.149,
+      "metric_unit": "mm"
+     },
+     {
+      "name": "MIO_6",
+      "title": "MIO_6 changes layer between the GND and +3V3 planes with no stitching cap within 3 mm",
+      "metric_name": "distance to nearest stitching cap",
+      "metric_value": 9.93,
+      "metric_unit": "mm"
+     },
+     {
+      "name": "MIO_6",
+      "title": "MIO_6 changes layer with no ground via within 1.5 mm",
+      "metric_name": "distance to nearest ground via",
+      "metric_value": 2.4,
+      "metric_unit": "mm"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "finding",
+   "item": "cbe23b2b5e52",
+   "check": "edge_decap",
+   "title": "U10.VCCBATT_0 has no decoupling cap at all",
+   "explanation": "No capacitor on the board joins SOC_POWER_BATT, the supply of U10.VCCBATT_0, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 99.0,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "/SOC_POWER_BATT"
+   ],
+   "refs": [
+    "U10"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    68.69,
+    158.19,
+    69.11,
+    158.61
+   ],
+   "subject": "U10.VCCBATT_0",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U10.VCCBATT_0, with short vias to ground.",
+   "fix_kind": "suggest"
+  },
+  {
+   "kind": "finding",
+   "item": "595f7870def9",
+   "check": "edge_decap",
+   "title": "U18.VBAT has no decoupling cap at all",
+   "explanation": "No capacitor on the board joins U18.VBAT, the supply of U18.VBAT, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 99.0,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "Net-(BT1-+)"
+   ],
+   "refs": [
+    "U18"
+   ],
+   "layers": [
+    "B.Cu"
+   ],
+   "bbox": [
+    100.05,
+    119.865,
+    102.0,
+    120.465
+   ],
+   "subject": "U18.VBAT",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U18.VBAT, with short vias to ground.",
+   "fix_kind": "suggest"
+  },
+  {
+   "kind": "finding",
+   "item": "2d49735dd9ea",
+   "check": "return_gap",
+   "title": "ETHT_TRD3+ crosses a gap in its reference plane",
+   "explanation": "11.75 mm of ETHT_TRD3+ run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.",
+   "metric_name": "length over a gap",
+   "metric_value": 11.754,
+   "metric_unit": "mm",
+   "threshold": 0.0,
+   "nets": [
+    "/ETHT_TRD3+"
+   ],
+   "refs": [],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    74.291,
+    94.0,
+    77.865,
+    104.1
+   ],
+   "subject": "ETHT_TRD3+",
+   "assumptions": [
+    "role 'fast_digital' inferred: one half of a differential data pair ('ETHT_TRD3_P'); interface not identified"
+   ],
+   "fix_shown_to_user": "Confirm first that ETHT_TRD3+ is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.",
+   "fix_kind": "flag",
+   "hidden_fix": {
+    "HIDDEN": "the user sees this only after confirming the premise; judge it as well: would it help, do nothing or harm if confirmed and followed",
+    "waits_for": "net",
+    "text": "Check first which clearance ETHT_TRD3+ needs: it is on TR1, and copper is often kept away from a transformer's nets for their voltage. Only if it is a low-voltage signal: close the opening under the trace, or move the trace over solid copper. Never cut a moat to fix it.",
+    "would": [
+     "reroute a trace"
+    ]
+   },
+   "shown_as_one_entry": {
+    "title": "ETHT_TRD3+ crosses a gap in its reference plane (also ETHT_TRD0+: 11.56 mm, ETHT_TRD1+: 11.5 mm, ETHT_TRD1-: 10.74 mm, ETHT_TRD0-: 10.37 mm and 3 more)",
+    "note": "The same fault: ETHT_TRD0+: 11.56 mm, ETHT_TRD1+: 11.5 mm, ETHT_TRD1-: 10.74 mm, ETHT_TRD0-: 10.37 mm, ETHT_TRD3-: 10.34 mm, ETHT_TRD2-: 8.784 mm, ETHT_TRD2+: 8.355 mm. One look at the layout covers all 8.",
+    "members": [
+     {
+      "name": "ETHT_TRD3+",
+      "title": "ETHT_TRD3+ crosses a gap in its reference plane",
+      "metric_name": "length over a gap",
+      "metric_value": 11.754,
+      "metric_unit": "mm"
+     },
+     {
+      "name": "ETHT_TRD0+",
+      "title": "ETHT_TRD0+ crosses a gap in its reference plane",
+      "metric_name": "length over a gap",
+      "metric_value": 11.556,
+      "metric_unit": "mm"
+     },
+     {
+      "name": "ETHT_TRD1+",
+      "title": "ETHT_TRD1+ crosses a gap in its reference plane",
+      "metric_name": "length over a gap",
+      "metric_value": 11.498,
+      "metric_unit": "mm"
+     },
+     {
+      "name": "ETHT_TRD1-",
+      "title": "ETHT_TRD1- crosses a gap in its reference plane",
+      "metric_name": "length over a gap",
+      "metric_value": 10.74,
+      "metric_unit": "mm"
+     },
+     {
+      "name": "ETHT_TRD0-",
+      "title": "ETHT_TRD0- crosses a gap in its reference plane",
+      "metric_name": "length over a gap",
+      "metric_value": 10.367,
+      "metric_unit": "mm"
+     },
+     {
+      "name": "ETHT_TRD3-",
+      "title": "ETHT_TRD3- crosses a gap in its reference plane",
+      "metric_name": "length over a gap",
+      "metric_value": 10.336,
+      "metric_unit": "mm"
+     },
+     {
+      "name": "ETHT_TRD2-",
+      "title": "ETHT_TRD2- crosses a gap in its reference plane",
+      "metric_name": "length over a gap",
+      "metric_value": 8.784,
+      "metric_unit": "mm"
+     },
+     {
+      "name": "ETHT_TRD2+",
+      "title": "ETHT_TRD2+ crosses a gap in its reference plane",
+      "metric_name": "length over a gap",
+      "metric_value": 8.355,
+      "metric_unit": "mm"
+     }
+    ]
+   }
+  }
+ ]
+}

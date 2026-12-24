@@ -1,0 +1,139 @@
+cm5-carrier  6 layers  {'tracks': 243, 'vias': 43, 'footprints': 138, 'pads': 833, 'zones': 9, 'nets': 449}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+info: Left out of the switching loops check: U7: loop not known, pick it: one inductor joins two of its switch pins, but the output they feed was not recognised.
+    do: Look at these by eye.
+warning: Possible isolation between GND and AGND (U11 sits across it). Automatic fixes near it are withheld; please confirm.
+    do: Treat every suggestion near this gap with care: add no copper, via or capacitor across it unless you know the circuits may be joined.
+cable connectors (assumed): J4, ZD2, ZD1, J1
+timings: {'load_s': 0.214, 'context_s': 0.049, 'check_isolation': 0.0, 'check_return_gap': 0.027, 'check_hot_loop': 0.158, 'check_return_via': 0.004, 'check_connector': 0.001, 'check_switch_node': 0.005, 'check_edge_decap': 0.09, 'check_io_ground': 0.002, 'check_stitching': 0.388, 'check_via_current': 0.002, 'check_slots': 0.0, 'plan_fixes': 2.082, 'usb_esd': 0.022, 'total_s': 3.231}
+
+ 1. [hot_loop] score 0.874  U11 switches with no output capacitor nearby
+    pin to output capacitor: 99.0 mm  sev 1.00 conf 0.90
+    U11 draws its switched current at U11.VOUT (5V) and has no capacitor of 100 nF or more within 10 mm that leads from there to ground: there is none farther away either. The switched current then flows through the supply copper across the board, and that large loop radiates. This loop is the tool's reading. Please confirm or correct it.
+    fix: Add a ceramic capacitor of several µF at U11.VOUT, from 5V to GND. No capacitor closes this loop today; with one, at best about 25 mm. 5 V here: rated 7 V or more. Value from the data sheet of U11. Confirm this loop first.
+
+ 2. [hot_loop] score 0.874  U7 switches with no input capacitor nearby
+    pin to input capacitor: 99.0 mm  sev 1.00 conf 0.90
+    U7 draws its switched current at U7.VBUS (USBC POW) and has no capacitor of 100 nF or more within 10 mm that leads from there to GND: there is none farther away either. The switched current then flows through the supply copper across the board, and that large loop radiates. This loop is the tool's reading. Please confirm or correct it.
+    fix: The tool places no capacitor this close to a possible isolation gap. One that stays wholly on one side may be possible; check it yourself. Only a capacitor was tried, not moving a transistor or a transformer.
+
+ 3. [hot_loop] score 0.809  U10 switches with no output capacitor nearby
+    pin to output capacitor: 19.8 mm  sev 0.93 conf 0.90
+    U10 draws its switched current at D1.K (22V) and has no capacitor of 100 nF or more within 10 mm that leads from there to GND: the nearest one, C53 (1uF), is 20 mm away. The switched current then flows through the supply copper across the board, and that large loop radiates. Through C53 the loop is 69 mm round, measured straight from pad centre to pad centre; the traces usually make it longer. Its ground ends are not joined on one layer, so the real way is longer still. This loop is the tool's reading. Please confirm or correct it.
+    fix: Add an output capacitor right at D1.K, on the same side as D1, with its other pad next to U10's ground. Leave the capacitors that serve other chips where they are. It takes several µF. No larger ceramic one is near, so take the value from the data sheet of U10. There are 22 V between 22V and GND. Pick a part that is rated clearly above that, for 28 V or more.
+
+ 4. [return_gap] score 0.638  F.Cu has almost no ground or power plane next to it
+    fast track with no plane next to it: 22.704 mm  sev 0.68 conf 0.88
+    23 mm of 26 mm of fast traces on F.Cu have no ground or power copper on the next layer: SW1 (14 mm), SW2 (6 mm), D+ (1 mm), CHARGER D+ (1 mm) and 1 more. Without it the return current has no path close by, and the loop is as large as the board allows. This is one property of the board, so it is reported once instead of per net.
+    fix: Pour ground on the layer next to these traces, as unbroken as the routing allows, and tie it to the ground net with vias; or move the fastest nets to a layer that has a plane next to it. Possible isolation between GND and AGND. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated, and keep each pour on its own side.
+
+ 5. [edge_decap] score 0.327  Nearest decoupling cap for U16.VDD is 107.4 mm away
+    pin to decoupling cap: 107.4 mm  sev 1.00 conf 0.70
+    The closest capacitor on 5V to U16.VDD is C62 (22uF), 107.4 mm away (warning above 5 mm, error above 8 mm). C62 sits closer to U11: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U16.VDD, with short vias to ground.
+
+ 6. [edge_decap] score 0.327 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest input capacitor for U10.VIN is 27.5 mm away
+    pin to decoupling cap: 27.5 mm  sev 1.00 conf 0.70
+    The closest capacitor on SYS to U10.VIN is C57 (22uF), 27.5 mm away (warning above 5 mm, error above 8 mm). C57 sits closer to U11: leave it there. The changes in the converter's input current then run through long supply copper, over a larger area.
+    fix: Place an input capacitor, of the value its data sheet asks for, within a few mm of U10.VIN, with short vias to ground.
+
+ 7. [edge_decap] score 0.326 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U15.VCC is 19.9 mm away
+    pin to decoupling cap: 19.9 mm  sev 1.00 conf 0.70
+    The closest capacitor on 3V3B to U15.VCC is C66 (0.1uF), 19.9 mm away (warning above 5 mm, error above 8 mm). C66 sits closer to U14: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U15.VCC, with short vias to ground.
+
+ 8. [edge_decap] score 0.320 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U7.BAT is 15.4 mm away
+    pin to decoupling cap: 15.4 mm  sev 0.98 conf 0.70
+    The closest capacitor on BAT+ to U7.BAT is C30 (10uF), 15.4 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U7.BAT, with short vias to ground.
+
+ 9. [edge_decap] score 0.312 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U11.VDD is 13.1 mm away
+    pin to decoupling cap: 13.1 mm  sev 0.95 conf 0.70
+    The closest capacitor on VDD to U11.VDD is C64 (4.7uF), 13.1 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U11.VDD, with short vias to ground.
+
+10. [return_via] score 0.416 (note: layer changes are rarely worth a board change by themselves)  RX1- changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 99.0 mm  sev 0.80 conf 0.55
+    1 via on RX1- moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (no plane) to In4.Cu (AGND)). No ground via joins them (one 2.71 mm away does not connect to both); without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that RX1- is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+11. [io_ground] score 0.334 (note: the ground via is close enough that moving it is rarely worth it)  ZD1 (cable connector) ground pad 99.0 mm from a ground via
+    ground pad to nearest ground via: 99.0 mm  sev 1.00 conf 0.76
+    1 ground pad(s) of ZD1 reach the ground plane only through 99.0 mm or more of copper. Whatever this cable connector passes to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: A via alone does not help: no other layer has a GND pour it could lead to. That ground needs an area of its own first. No fix is offered automatically: no other layer has a GND pour that a via at ZD1.2 could lead to
+
+12. [io_ground] score 0.334 (note: the ground via is close enough that moving it is rarely worth it)  J1 (cable connector) ground pads 33.9 mm from a ground via
+    ground pad to nearest ground via: 33.88 mm  sev 1.00 conf 0.76
+    4 ground pad(s) of J1 reach the ground plane only through 33.9 mm or more of copper. Whatever this cable connector passes to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: A via alone does not help: no other layer has a GND pour it could lead to. That ground needs an area of its own first. No fix is offered automatically: no other layer has a GND pour that a via at J1.A1 could lead to; no other layer has a GND pour that a via at J1.A12 could lead to; no other layer has a GND pour that a via at J1.B1 could lead to
+
+13. [connector] score 0.157 (note: not a line known to need protection or a filter on a cable)  ZD2 (TVS/ESD) is 16.7 mm from J1 on USBC POW
+    connector to filter distance: 16.7 mm  sev 0.37 conf 0.60
+    The nearest filter or protection part on USBC POW, ZD2, sits 16.7 mm from cable connector J1. Copper between the connector and the filter is unfiltered and can couple noise onto the cable (guide: within 15 mm).
+    fix: Move ZD2 next to J1, so the protection is the first thing the net meets on the board.
+
+14. [io_ground] score 0.334 (note: the ground via is close enough that moving it is rarely worth it)  ZD2 (cable connector) ground pad 25.6 mm from a ground via
+    ground pad to nearest ground via: 25.57 mm  sev 1.00 conf 0.76
+    1 ground pad(s) of ZD2 reach the ground plane only through 25.6 mm or more of copper. Whatever this cable connector passes to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: A via alone does not help: no other layer has a GND pour it could lead to. That ground needs an area of its own first. No fix is offered automatically: no other layer has a GND pour that a via at ZD2.2 could lead to
+
+15. [io_ground] score 0.334 (note: the ground via is close enough that moving it is rarely worth it)  J4 (cable connector) ground pad 21.1 mm from a ground via
+    ground pad to nearest ground via: 21.13 mm  sev 1.00 conf 0.76
+    1 ground pad(s) of J4 reach the ground plane only through 21.1 mm or more of copper. Whatever this cable connector passes to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: A via alone does not help: no other layer has a GND pour it could lead to. That ground needs an area of its own first. No fix is offered automatically: no other layer has a GND pour that a via at J4.1 could lead to
+
+16. [connector] score 0.110 (note: not a line known to need protection or a filter on a cable)  JACK_MIC leaves the board on J4 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J4 (SJ2-35894B-SMT-TR) carries a cable. JACK_MIC reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that JACK_MIC is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on JACK_MIC, placed right at J4.
+
+17. [stitching] score 0.250 (note: more stitching is good practice, but was never worth a change by itself so far)  AGND pours overlap on 2 layers, with no via between them
+    overlapping ground farthest from a via: 99.0 mm  sev 1.00 conf 0.95
+    AGND is poured on In2.Cu, In4.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. No AGND via joins them anywhere, so the pours there can resonate and radiate on their own.
+    fix: Add AGND stitching vias so no point of the overlap is more than 5 mm from one.
+
+18. [edge_decap] score 0.196 (note: runs near an edge are rarely worth a change by themselves)  RX1+ runs 5.6 mm within 2 mm of the board edge and 2.2 mm along the edge of its reference plane
+    length near an edge: 7.8 mm  sev 0.58 conf 0.55
+    RX1+ runs 5.6 mm within 2 mm of the board edge and 2.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull RX1+ at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+19. [edge_decap] score 0.064 (note: runs near an edge are rarely worth a change by themselves)  D- runs 1.4 mm within 2 mm of the board edge
+    length near an edge: 1.4 mm  sev 0.17 conf 0.75
+    D- runs 1.4 mm within 2 mm of the board edge. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull D- at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+20. [return_via] score 0.416 (note: the same fault as "RX1- changes layer with no ground via within 1.5 mm")  RX1+ changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 99.0 mm  sev 0.80 conf 0.55
+    1 via on RX1+ moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (no plane) to In4.Cu (AGND)). No ground via joins them (one 2.31 mm away does not connect to both); without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that RX1+ is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+21. [connector] score 0.110 (note: the same fault as "JACK_MIC leaves the board on J4 with no filter or protection part")  JACK-IN leaves the board on J4 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J4 (SJ2-35894B-SMT-TR) carries a cable. JACK-IN reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that JACK-IN is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on JACK-IN, placed right at J4.
+
+22. [connector] score 0.110 (note: the same fault as "JACK_MIC leaves the board on J4 with no filter or protection part")  JACK_AUDIO_RIGHT leaves the board on J4 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J4 (SJ2-35894B-SMT-TR) carries a cable. JACK_AUDIO_RIGHT reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that JACK_AUDIO_RIGHT is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on JACK_AUDIO_RIGHT, placed right at J4.
+
+23. [connector] score 0.110 (note: the same fault as "JACK_MIC leaves the board on J4 with no filter or protection part")  JACK_AUDIO_LEFT leaves the board on J4 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J4 (SJ2-35894B-SMT-TR) carries a cable. JACK_AUDIO_LEFT reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that JACK_AUDIO_LEFT is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on JACK_AUDIO_LEFT, placed right at J4.
+
+24. [edge_decap] score 0.136 (note: the same fault as "RX1+ runs 5.6 mm within 2 mm of the board edge and 2.2 mm along the edge of its reference plane")  RX1- runs 4.2 mm within 2 mm of the board edge
+    length near an edge: 4.2 mm  sev 0.40 conf 0.55
+    RX1- runs 4.2 mm within 2 mm of the board edge. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull RX1- at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+25. [edge_decap] score 0.055 (note: the same fault as "D- runs 1.4 mm within 2 mm of the board edge")  D+ runs 1.2 mm within 2 mm of the board edge
+    length near an edge: 1.2 mm  sev 0.15 conf 0.75
+    D+ runs 1.2 mm within 2 mm of the board edge. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull D+ at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.

@@ -1,0 +1,494 @@
+{
+ "grader": "grader-6",
+ "boards": [
+  {
+   "slug": "rpi-managed-switch",
+   "board_file": "/tmp/blind2/boards/rpi-managed-switch/RPI_4_Port_Switch.kicad_pcb",
+   "source_url": "https://github.com/AlbrechtL/rpi-managed-switch-4-port",
+   "layers": "4",
+   "kicad_file_version": "20240108",
+   "what_it_is": "Ethernet interface: RTL8367S gigabit switch, 5 magnetics, 2x TPS562231 buck, ENC28J60",
+   "built": "yes (README: two assembled boards)",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "title": "Nearest decoupling cap for U4.AVDDH is 12.9 mm away",
+     "text": "The closest capacitor on +3.3V to U4.AVDDH is C34 (100nF), 12.9 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U4.AVDDH, with short vias to ground.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "pin to decoupling cap: 12.9 mm",
+     "nets": [
+      "+3.3V"
+     ],
+     "parts": [
+      "U4",
+      "C34"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      113.956,
+      78.361,
+      120.291,
+      92.691
+     ],
+     "item": 1
+    }
+   ]
+  },
+  {
+   "slug": "f1tenth-powerboard",
+   "board_file": "/tmp/blind2/boards/f1tenth-powerboard/power_board_f1tenth.kicad_pcb",
+   "source_url": "https://github.com/AntoninPvr/F1Tenth_powerboard",
+   "layers": "2",
+   "kicad_file_version": "20241229",
+   "what_it_is": "power converter: TPS51386 buck, 2x LM74700 ideal diodes with FETs, 2x TPS25980 eFuses",
+   "built": "yes (README: assembled PCB)",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "connector",
+     "title": "J1.D+ leaves the board on J1 with no filter or protection part",
+     "text": "J1 (USB_A) carries a cable. J1.D+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.",
+     "fix_shown_to_user": "Add a low-capacitance ESD part made for this interface on J1.D+, right at J1. No ferrite or capacitor to ground: they would spoil a fast differential pair.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "filter parts on net: 0 ",
+     "nets": [
+      "Net-(J1-D+)"
+     ],
+     "parts": [
+      "J1"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      147.254,
+      65.2,
+      148.854,
+      66.8
+     ],
+     "item": 1
+    }
+   ]
+  },
+  {
+   "slug": "adc-module-4ch",
+   "board_file": "/tmp/blind2/boards/adc-module-4ch/adc_board_prot.kicad_pcb",
+   "source_url": "https://github.com/bcancinov/4-channel-adc-module",
+   "layers": "6",
+   "kicad_file_version": "20241229",
+   "what_it_is": "measurement front end: 4x LTC2387-18 15 Msps ADCs with ADA4945 drivers, Si5342 clock, FT2232H, LT8642S/LT8624S/LT8350S switchers, LT3045 LDOs",
+   "built": "yes (README: photos of assembled board; prototype v0.1)",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "title": "JB3.K18|B34|T1|L7N has no decoupling cap at all",
+     "text": "No capacitor on the board joins 2V5D_EN, the supply of JB3.K18|B34|T1|L7N, to its ground. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of JB3.K18|B34|T1|L7N, with short vias to ground.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "pin to decoupling cap: 99.0 mm",
+     "nets": [
+      "2V5D_EN"
+     ],
+     "parts": [
+      "JB3"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      146.6,
+      50.6,
+      146.9,
+      52.1
+     ],
+     "item": 1
+    },
+    {
+     "kind": "finding",
+     "check": "return_gap",
+     "title": "X12 crosses a gap in its reference plane",
+     "text": "8.33 mm of X12 run over no ground or power copper on the reference layer (In4.Cu (GND)), in 7 places (the longest 5.00 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.",
+     "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "length over a gap: 8.333 mm",
+     "nets": [
+      "/clock_gen/X12"
+     ],
+     "parts": [],
+     "layers": [
+      "B.Cu"
+     ],
+     "area_mm": [
+      152.827,
+      24.32,
+      158.26,
+      28.031
+     ],
+     "item": 2
+    },
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "title": "Nearest decoupling cap for JB1.VCCIO35 is 32.6 mm away",
+     "text": "The closest capacitor on 2V5D to JB1.VCCIO35 is C165 (1uF), 32.6 mm away (warning above 5 mm, error above 8 mm). C165 sits closer to U29: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of JB1.VCCIO35, with short vias to ground.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "pin to decoupling cap: 32.6 mm",
+     "nets": [
+      "2V5D"
+     ],
+     "parts": [
+      "JB1",
+      "C165"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      133.4,
+      28.95,
+      145.15,
+      60.9
+     ],
+     "item": 3
+    }
+   ]
+  },
+  {
+   "slug": "freeeeg32",
+   "board_file": "/tmp/blind2/boards/freeeeg32/FreeEEG32-beta-shorting-minuses.kicad_pcb",
+   "source_url": "https://github.com/neuroidss/FreeEEG32-beta",
+   "layers": "4",
+   "kicad_file_version": "20241229",
+   "what_it_is": "sensor front end / isolated: 4x AD7779 ADC, STM32H7, isolated USB (ADuM3160), SN6505 isolated supply",
+   "built": "yes (Crowd Supply; this file is a variant)",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "hot_loop",
+     "title": "U18 switches with no input capacitor nearby (to be confirmed)",
+     "text": "U18 draws its switched current at U18.VCC2 (ISO_UART_16_VCC2) and has no capacitor of 100 nF or more within 10 mm that leads from there to ground: there is none farther away either. The switched current then flows through the supply copper across the board, and that large loop radiates. OUTB and OUTA both draw on this pin. This loop is the tool's reading, and it is not sure: it was read as a motor or coil driver from its logic inputs and its paired outputs to a connector. Please confirm or correct it.",
+     "fix_shown_to_user": "Confirm or correct this loop first: the tool is not sure of it. The fix is shown after that.",
+     "fix_hidden_until_confirmed": "Possible isolation between MCU_51_VSS and POWER_1_GND and ISO_SPI_15_GND2. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.",
+     "measured": "pin to input capacitor: 99.0 mm",
+     "nets": [
+      "ISO_UART_16_VCC2"
+     ],
+     "parts": [
+      "U18"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      126.316,
+      82.603,
+      127.801,
+      84.088
+     ],
+     "item": 1
+    },
+    {
+     "kind": "finding",
+     "check": "return_gap",
+     "title": "F.Cu and In2.Cu have almost no ground or power plane next to them",
+     "text": "298 mm of 300 mm of fast traces on F.Cu and In2.Cu have no ground or power copper on the next layer: ADC1_32_XTAL2_MCLK (68 mm), MCU_99_PC9_SDMMC1_D1 (35 mm), MCU_98_PC8_SDMMC1_D0 (35 mm), CRYSTAL_3_OUT (24 mm) and 23 more. Without it the return current has no path close by, and the loop is as large as the board allows. This is one property of the board, so it is reported once instead of per net.",
+     "fix_shown_to_user": "Pour ground on the layer next to these traces, as unbroken as the routing allows, and tie it to the ground net with vias; or move the fastest nets to a layer that has a plane next to it. Possible isolation between MCU_51_VSS and POWER_1_GND and ISO_SPI_15_GND2. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated, and keep each pour on its own side.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "fast track with no plane next to it: 298.176 mm",
+     "nets": [
+      "ADC1_32_XTAL2_MCLK",
+      "MCU_99_PC9_SDMMC1_D1",
+      "MCU_98_PC8_SDMMC1_D0",
+      "CRYSTAL_3_OUT",
+      "ADC4_29_DCLK",
+      "ADC1_20_DCLK1_SDI",
+      "ADC1_19_DCLK2_SCLK",
+      "ADC3_29_DCLK",
+      "ADC1_21_DCLK0_SDO",
+      "ADC3_19_DCLK2_SCLK",
+      "ISO_USB_7_UD+",
+      "Net-(C126-Pad1)",
+      "ADC1_29_DCLK",
+      "/MCU/23_PH0",
+      "MCU_111_PC10_SDMMC1_D2",
+      "ADC4_19_DCLK2_SCLK",
+      "ADC2_29_DCLK",
+      "ADC2_19_DCLK2_SCLK",
+      "ADC3_21_DCLK0_SDO",
+      "ADC4_20_DCLK1_SDI",
+      "ADC2_21_DCLK0_SDO",
+      "MCU_112_PC11_SDMMC1_D3",
+      "ACC_1_SDO_SAO",
+      "ADC2_20_DCLK1_SDI",
+      "ADC4_21_DCLK0_SDO",
+      "ADC3_20_DCLK1_SDI",
+      "ISO_USB_6_UD\u2013"
+     ],
+     "parts": [],
+     "layers": [
+      "F.Cu",
+      "In2.Cu"
+     ],
+     "area_mm": [
+      123.856,
+      87.956,
+      171.664,
+      124.422
+     ],
+     "item": 2
+    },
+    {
+     "kind": "finding",
+     "check": "return_gap",
+     "title": "ADC1_32_XTAL2_MCLK crosses a gap in its reference plane",
+     "text": "6.61 mm of ADC1_32_XTAL2_MCLK run over no ground or power copper on the reference layer (In2.Cu (MCU_51_VSS)), in 3 places (the longest 3.16 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.",
+     "fix_shown_to_user": "Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between MCU_51_VSS and POWER_1_GND and ISO_SPI_15_GND2. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "length over a gap: 6.611 mm",
+     "nets": [
+      "ADC1_32_XTAL2_MCLK"
+     ],
+     "parts": [],
+     "layers": [
+      "B.Cu"
+     ],
+     "area_mm": [
+      124.06,
+      89.198,
+      160.803,
+      110.802
+     ],
+     "item": 3
+    },
+    {
+     "kind": "finding",
+     "check": "return_gap",
+     "title": "ADC3_19_DCLK2_SCLK crosses a gap in its reference plane",
+     "text": "5.12 mm of ADC3_19_DCLK2_SCLK run over no ground or power copper on the reference layer (In2.Cu (MCU_51_VSS)), in 3 places (the longest 3.57 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.",
+     "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "length over a gap: 5.116 mm",
+     "nets": [
+      "ADC3_19_DCLK2_SCLK"
+     ],
+     "parts": [],
+     "layers": [
+      "B.Cu"
+     ],
+     "area_mm": [
+      139.197,
+      86.6,
+      151.732,
+      103.2
+     ],
+     "item": 4
+    },
+    {
+     "kind": "finding",
+     "check": "hot_loop",
+     "title": "U19 switches with no input capacitor nearby (to be confirmed)",
+     "text": "U19 draws its switched current at U19.VCC2 (ISO_SPI_16_VCC2) and has no capacitor of 100 nF or more within 10 mm that leads from there to ground: there is none farther away either. The switched current then flows through the supply copper across the board, and that large loop radiates. This loop is the tool's reading, and it is not sure: it was read as a motor or coil driver from its logic inputs and its paired outputs to a connector. Please confirm or correct it.",
+     "fix_shown_to_user": "Confirm or correct this loop first: the tool is not sure of it. The fix is shown after that.",
+     "fix_hidden_until_confirmed": "Possible isolation between MCU_51_VSS and POWER_1_GND and ISO_SPI_15_GND2. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.",
+     "measured": "pin to input capacitor: 99.0 mm",
+     "nets": [
+      "ISO_SPI_16_VCC2"
+     ],
+     "parts": [
+      "U19"
+     ],
+     "layers": [
+      "B.Cu"
+     ],
+     "area_mm": [
+      132.603,
+      76.316,
+      134.088,
+      77.801
+     ],
+     "item": 5
+    }
+   ]
+  },
+  {
+   "slug": "foc8313",
+   "board_file": "/tmp/blind2/boards/foc8313/foc8313.kicad_pcb",
+   "source_url": "https://github.com/williamhaarhoff/foc8313",
+   "layers": "4",
+   "kicad_file_version": "20241229",
+   "what_it_is": "motor driver: DRV8313 3-phase driver, LMR36015 buck, isolated CAN (ISO6521 + isolated DC-DC module), STM32F103",
+   "built": "likely (README: JLCPCB price table, 6 images)",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "title": "Nearest decoupling cap for U10.VCC2 is 7.2 mm away",
+     "text": "The closest capacitor on +3.3V to U10.VCC2 is C4 (100n), 7.2 mm away (warning above 5 mm, error above 8 mm). C4 sits closer to U4: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U10.VCC2, with short vias to ground. Keep it on its own side of the gap.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "pin to decoupling cap: 7.2 mm",
+     "nets": [
+      "+3.3V"
+     ],
+     "parts": [
+      "U10",
+      "C4"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      129.575,
+      97.44,
+      137.11,
+      101.9
+     ],
+     "item": 1
+    },
+    {
+     "kind": "esd_place",
+     "connector": "USB2",
+     "lines": [
+      "/USB_DM_EXT",
+      "/USB_DP_EXT"
+     ],
+     "part": "low-capacitance ESD protection for USB data lines",
+     "text": "Room for a low-capacitance ESD protection part for USB data lines at USB2: a 1.6 mm square on F.Cu, 0.3 mm from its data pads. A ground via fits beside it.",
+     "notes": [
+      "One part for both lines: USB_DM_EXT, USB_DP_EXT.",
+      "Lead the lines over the part's pads, not to it on a branch. Their tracks inside the square have to move for that. Checked is only that the part fits once they are gone, not that there is room to lay them again.",
+      "A via of USB_DP_EXT lies in the square or on its edge. A part of the size named here keeps off it; a larger one may not.",
+      "R11 and R16 belong behind it, on the side of the chip.",
+      "The ground via makes a small hole in the filled area of +3.3V on In2.Cu when you refill the zones.",
+      "Its ground pad lies in or right beside the filled area of GND: join it there without thermal relief.",
+      "Size of the square: for a part up to about DFN1006-3 or SOT-883.",
+      "No ferrite and no capacitor on these lines.",
+      "The distances used here are this tool's own defaults, not limits from a standard."
+     ],
+     "square_mm": {
+      "at": [
+       145.45,
+       90.13
+      ],
+      "size_mm": 1.6,
+      "side": "F",
+      "layer": "F.Cu",
+      "corners": [
+       [
+        144.65,
+        89.33
+       ],
+       [
+        146.25,
+        89.33
+       ],
+       [
+        146.25,
+        90.93
+       ],
+       [
+        144.65,
+        90.93
+       ]
+      ]
+     },
+     "ground_via": {
+      "at": [
+       145.8,
+       91.39
+      ],
+      "size": 0.5,
+      "drill": 0.3,
+      "net": "GND",
+      "new": true
+     },
+     "item": 2
+    },
+    {
+     "kind": "finding",
+     "check": "isolation",
+     "title": "U10 and PS1 separate two circuits whose copper comes within 0.15 mm",
+     "text": "The circuit of GND and that of CAN.GND meet at U10 (digital isolator) and PS1 (digital isolator), made to separate two circuits. No conducting path was found between them. Other parts with pads on both sides: open jumpers JP2, JP4, JP5 and 2 more, which would join the sides if closed. On F.Cu, near (128.4, 108.2), VSENSE and CAN.GND are 0.15 mm apart. The pads of U10 itself are 2.1 mm apart. Smallest distance per layer: F.Cu 0.15 mm, In1.Cu 0.20 mm, In2.Cu 0.20 mm, B.Cu 0.15 mm. Seen from above, the two also overlap on neighbouring layers, with only board material between them: 5 mm\u00b2 on F.Cu and In1.Cu, 37 mm\u00b2 on In1.Cu and In2.Cu, 12 mm\u00b2 on In2.Cu and B.Cu. Whether that matters depends on what the isolation is for, which the board file does not say.",
+     "fix_shown_to_user": "Must these circuits stay isolated? JP2, JP4, JP5 and 2 more would join them if closed, so keeping them apart may be optional here. If they must, check this distance and the rest of the gap against the spacing your standard asks for. Until you answer, the tool adds no copper, via or capacitor across or near the gap. Possible isolation here: no automatic fix is offered, and nothing should be added across the gap until you have confirmed it.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "copper between two separated circuits: 0.15 mm",
+     "nets": [
+      "/VSENSE",
+      "/CAN.GND"
+     ],
+     "parts": [
+      "U10",
+      "PS1"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      128.225,
+      101.0,
+      132.4,
+      110.468
+     ],
+     "item": 3
+    },
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "title": "Nearest decoupling cap for U2.Vin is 5.7 mm away",
+     "text": "The closest capacitor on +5V to U2.Vin is C14 (22u), 5.7 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U2.Vin, with short vias to ground.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "pin to decoupling cap: 5.7 mm",
+     "nets": [
+      "+5V"
+     ],
+     "parts": [
+      "U2",
+      "C14"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      145.065,
+      92.075,
+      152.05,
+      96.85
+     ],
+     "item": 4
+    },
+    {
+     "kind": "finding",
+     "check": "connector",
+     "title": "USB_DM_EXT leaves the board on USB2 with no protection part",
+     "text": "USB2 (TYPE-C 16PIN 2MD(073)) carries a cable. USB_DM_EXT reaches it only through R16. A series part does not stop a static discharge, and no protection part was found on either side of it.",
+     "fix_shown_to_user": "Add a low-capacitance ESD part made for this interface on USB_DM_EXT, right at USB2. No ferrite or capacitor to ground: they would slow the edges of a fast line.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "filter parts on net: 0 ",
+     "nets": [
+      "/USB_DM_EXT"
+     ],
+     "parts": [
+      "USB2"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      144.65,
+      87.93,
+      146.3,
+      91.39
+     ],
+     "item": 5
+    }
+   ]
+  }
+ ]
+}

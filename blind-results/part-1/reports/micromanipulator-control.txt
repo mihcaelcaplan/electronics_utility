@@ -1,0 +1,58 @@
+ControlBoard_v1  2 layers  {'tracks': 280, 'vias': 170, 'footprints': 28, 'pads': 232, 'zones': 7, 'nets': 109}
+stackup: two_layer_default - 2-layer board on KiCad defaults. That is roughly right for a standard 1.6 mm board, so the analysis concentrates on copper continuity and loop size.
+info: Left out of the switching loops check: U4: loop not known, pick it: it is called a converter, but which of its pins is the supply was not recognised.
+    do: Look at these by eye.
+cable connectors (assumed): J4, J7, J5
+timings: {'load_s': 0.076, 'context_s': 0.013, 'check_isolation': 0.0, 'check_return_gap': 0.038, 'check_hot_loop': 0.006, 'check_return_via': 0.0, 'check_connector': 0.001, 'check_switch_node': 0.0, 'check_edge_decap': 0.089, 'check_io_ground': 0.0, 'check_stitching': 0.062, 'check_via_current': 0.0, 'check_slots': 0.0, 'plan_fixes': 0.061, 'usb_esd': 0.018, 'total_s': 0.51}
+
+ 1. [edge_decap] score 0.239  Nearest decoupling cap for U2.VM is 7.9 mm away
+    pin to decoupling cap: 7.9 mm  sev 0.73 conf 0.70
+    The closest capacitor on +12V to U2.VM is C2 (C_Polarized), 7.9 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U2.VM, with short vias to ground.
+
+ 2. [edge_decap] score 0.239  Nearest decoupling cap for U3.VM is 7.9 mm away
+    pin to decoupling cap: 7.9 mm  sev 0.73 conf 0.70
+    The closest capacitor on +12V to U3.VM is C3 (C_Polarized), 7.9 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U3.VM, with short vias to ground.
+
+ 3. [edge_decap] score 0.239  Nearest decoupling cap for U1.VM is 7.9 mm away
+    pin to decoupling cap: 7.9 mm  sev 0.73 conf 0.70
+    The closest capacitor on +12V to U1.VM is C1 (C_Polarized), 7.9 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U1.VM, with short vias to ground.
+
+ 4. [edge_decap] score 0.348 (note: runs near an edge are rarely worth a change by themselves)  Encoder_MISO runs 10.1 mm within 2 mm of the board edge and 24.9 mm along the edge of its reference plane
+    length near an edge: 35.0 mm  sev 1.00 conf 0.60
+    Encoder_MISO runs 10.1 mm within 2 mm of the board edge and 24.9 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull Encoder_MISO at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+ 5. [connector] score 0.338 (note: not a line known to need protection or a filter on a cable)  Encoder_SCK leaves the board on J4 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.60
+    J4 (Encoder) carries a cable. Encoder_SCK reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on Encoder_SCK, right at J4. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+ 6. [edge_decap] score 0.185 (note: runs near an edge are rarely worth a change by themselves)  Encoder_SCK runs 18.3 mm along the edge of its reference plane
+    length near an edge: 18.3 mm  sev 0.42 conf 0.70
+    Encoder_SCK runs 18.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull Encoder_SCK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+ 7. [stitching] score 0.162 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 2 layers, with 558 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 10.73 mm  sev 0.65 conf 0.95
+    GND is poured on F.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 558 mm² of the overlap is more than 5 mm from any GND via (up to 10.7 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.
+
+ 8. [edge_decap] score 0.151 (note: runs near an edge are rarely worth a change by themselves)  Encoder_MOSI runs 20.4 mm along the edge of its reference plane
+    length near an edge: 20.4 mm  sev 0.43 conf 0.60
+    Encoder_MOSI runs 20.4 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull Encoder_MOSI at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+ 9. [connector] score 0.276 (note: the same fault as "Encoder_SCK leaves the board on J4 with no filter or protection part")  Encoder_MOSI leaves the board on J4 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.55
+    J4 (Encoder) carries a cable. Encoder_MOSI reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that Encoder_MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a low-capacitance ESD part made for this interface on Encoder_MOSI, right at J4. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+10. [connector] score 0.276 (note: the same fault as "Encoder_SCK leaves the board on J4 with no filter or protection part")  Encoder_MISO leaves the board on J4 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.55
+    J4 (Encoder) carries a cable. Encoder_MISO reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that Encoder_MISO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a low-capacitance ESD part made for this interface on Encoder_MISO, right at J4. No ferrite or capacitor to ground: they would slow the edges of a fast line.

@@ -1,0 +1,68 @@
+AC-DC Güç kaynağı  2 layers  {'tracks': 324, 'vias': 304, 'footprints': 145, 'pads': 333, 'zones': 18, 'nets': 78}
+stackup: missing - The board has no stackup; heights to reference planes are KiCad-default guesses and every height-scaled number is unreliable.
+info: Left out of the switching loops check: T2: loop not known, pick it: a transformer is switched at Torpak, but the switch to ground was not recognised.
+    do: Look at these by eye.
+info: Not counted as return planes: Torpak (5870 mm², its role is not known), D17.K (429 mm², its role is not known), N (265 mm², its role is not known) and 4 more. A gap reported over such a pour may not be one.
+    do: If a net listed here is a supply or ground, set its role in setup.
+warning: Possible isolation between GNDREF and +24V (T2, U4 sit across it). Automatic fixes near it are withheld; please confirm.
+    do: Treat every suggestion near this gap with care: add no copper, via or capacitor across it unless you know the circuits may be joined.
+cable connectors (assumed): J2, J1
+timings: {'load_s': 0.123, 'context_s': 0.019, 'check_isolation': 0.108, 'check_return_gap': 0.068, 'check_hot_loop': 0.287, 'check_return_via': 0.0, 'check_connector': 0.0, 'check_switch_node': 0.002, 'check_edge_decap': 0.003, 'check_io_ground': 0.001, 'check_stitching': 0.16, 'check_via_current': 0.015, 'check_slots': 0.008, 'plan_fixes': 0.206, 'usb_esd': 0.017, 'total_s': 1.169}
+
+ 1. [isolation] score 0.950  T2 and U4 separate two circuits whose copper comes within 1.00 mm
+    copper between two separated circuits: 1.0 mm  sev 1.00 conf 0.90
+    The circuit of GNDREF and that of +24V meet at T2 (transformer) and U4 (optocoupler), made to separate two circuits. No conducting path was found between them. On F.Cu, near (120.8, 144.4), GNDREF and Torpak are 1.00 mm apart. The pads of T2 itself are 4.5 mm apart. Smallest distance per layer: F.Cu 1.00 mm, B.Cu 1.00 mm. Seen from above, the two also overlap on neighbouring layers, with only board material between them: 67 mm² on F.Cu and B.Cu. Whether that matters depends on what the isolation is for, which the board file does not say.
+    fix: Must these circuits stay isolated? If they must, check this distance and the rest of the gap against the spacing your standard asks for. Until you answer, the tool adds no copper, via or capacitor across or near the gap. Possible isolation here: no automatic fix is offered, and nothing should be added across the gap until you have confirmed it.
+
+ 2. [hot_loop] score 0.810  Q6 switches with no input capacitor nearby
+    pin to input capacitor: 24.3 mm  sev 0.95 conf 0.85
+    Q6 draws its switched current at Q6.D (+400V) and has no capacitor of 100 nF or more within 10 mm that leads from there to GNDREF: the nearest one, C33 (470nF/630V), is 24 mm away. The file does not show what type C33 is; if it is electrolytic or tantalum, it is too slow for the edges. The switched current then flows through the supply copper across the board, and that large loop radiates. Through C33 the loop is 84 mm round, measured straight from pad centre to pad centre; the traces usually make it longer.
+    fix: This circuit looks joined to the mains (the rectifier D1 with a capacitor rated 200 V or more), and so does what lies behind its rectifier. A capacitor at Q6.D would shorten this loop, but it has to be rated for that, so no place is offered.
+
+ 3. [hot_loop] score 0.299  Rectifier D18 on a transformer winding has no output capacitor nearby (to be confirmed)
+    pin to output capacitor: 24.6 mm  sev 0.50 conf 0.30
+    D18 draws its switched current at D18.K (D17.K) and has no capacitor of 100 nF or more within 10 mm that leads from there to Torpak: the nearest one, C14 (470uF 35V), is 25 mm away. C14 is an electrolytic capacitor, which is too slow for the edges. The switched current then flows through the supply copper across the board, and that large loop radiates. Through C14 the loop is 97 mm round, measured straight from pad centre to pad centre; the traces usually make it longer. This loop is the tool's reading, and it is not sure: which pins belong to one winding was read from the nets. Please confirm or correct it.
+    fix: Confirm or correct this loop first: the tool is not sure of it. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Confirm this loop first; then add the capacitor. Keep it on its own side of the gap.
+
+ 4. [hot_loop] score 0.299  Rectifier D28 on a transformer winding has no output capacitor nearby (to be confirmed)
+    pin to output capacitor: 15.8 mm  sev 0.50 conf 0.30
+    D28 draws its switched current at D28.K (D17.K) and has no capacitor of 100 nF or more within 10 mm that leads from there to Torpak: the nearest one, C15 (470uF 35V), is 16 mm away. C15 is an electrolytic capacitor, which is too slow for the edges. The switched current then flows through the supply copper across the board, and that large loop radiates. Through C15 the loop is 77 mm round, measured straight from pad centre to pad centre; the traces usually make it longer. This loop is the tool's reading, and it is not sure: which pins belong to one winding was read from the nets. Please confirm or correct it.
+    fix: Confirm or correct this loop first: the tool is not sure of it. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Confirm this loop first; then add the capacitor. Keep it on its own side of the gap.
+
+ 5. [hot_loop] score 0.299  Rectifier D29 on a transformer winding has no output capacitor nearby (to be confirmed)
+    pin to output capacitor: 14.2 mm  sev 0.50 conf 0.30
+    D29 draws its switched current at D29.K (D17.K) and has no capacitor of 100 nF or more within 10 mm that leads from there to Torpak: the nearest one, C14 (470uF 35V), is 14 mm away. C14 is an electrolytic capacitor, which is too slow for the edges. The switched current then flows through the supply copper across the board, and that large loop radiates. Through C14 the loop is 78 mm round, measured straight from pad centre to pad centre; the traces usually make it longer. This loop is the tool's reading, and it is not sure: which pins belong to one winding was read from the nets. Please confirm or correct it.
+    fix: Confirm or correct this loop first: the tool is not sure of it. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Confirm this loop first; then add the capacitor. Keep it on its own side of the gap.
+
+ 6. [hot_loop] score 0.179 (note: a question about your longest switching loop, not a fault; 5 others rank higher)  The longest switching loop the tool could read: rectifier D15 on a transformer winding, C51, 149 mm. Is this the path?
+    hot-loop length: 148.6 mm  sev 0.30 conf 0.30
+    The current that D15 switches runs C51.1 to D15.K to D15.A to T2.OUT2A to T2.OUT2B to C51.2 and back: 148.6 mm round, 134.1 mm of it outside the parts. The GNDREF copper on F.Cu lies under 24% of it; how far away is not known until the stackup is confirmed. C51 (10uF/50V) closes it, 3.1 mm from D15.K. The tool is not sure: which pins belong to one winding was read from the nets.
+    fix: Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.
+
+ 7. [edge_decap] score 0.327 (note: a supply pin without a capacitor close by; 5 others rank higher)  U5.VCC has no decoupling cap at all
+    pin to decoupling cap: 99.0 mm  sev 1.00 conf 0.70
+    No capacitor on the board joins VCC, the supply of U5.VCC, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Possible isolation between GNDREF and +24V. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+ 8. [return_gap] score 0.526 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  1P+ crosses a gap in its reference plane
+    length over a gap: 3.361 mm  sev 0.57 conf 0.85
+    3.36 mm of 1P+ run over no ground or power copper on the reference layer (F.Cu (GNDREF)), in 3 places (the longest 1.50 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between GNDREF and +24V. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+ 9. [switch_node] score 0.386 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node 1P+: 75 mm², near LINE
+    switch-node copper area: 75.2 mm²  sev 0.64 conf 0.85
+    1P+ has 75 mm² of copper (warning above 25 mm²). Sensitive nets close to it: LINE. Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep Q6.G close to it, without ground between: it returns through this switch node.
+
+10. [stitching] score 0.245 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 2 layers, with 1839 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 39.21 mm  sev 0.98 conf 0.95
+    GND is poured on F.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 1839 mm² of the overlap is more than 5 mm from any GND via (up to 39.2 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one. No fix is offered automatically: a via at (66.1, 56.9) would mend 81 mm², but in its way is a gap that may be there for isolation, 0.30 mm too close; a via at (120.1, 56.9) would mend 81 mm², but in its way is a gap that may be there for isolation, 0.30 mm too close; a via at (77.1, 84.9) would mend 81 mm², but in its way is a gap that may be there for isolation, 0.30 mm too close
+
+11. [stitching] score 0.241 (note: more stitching is good practice, but was never worth a change by itself so far)  GNDREF pours overlap on 2 layers, with 2379 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 33.26 mm  sev 0.96 conf 0.95
+    GNDREF is poured on F.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 2379 mm² of the overlap is more than 5 mm from any GNDREF via (up to 33.3 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GNDREF stitching vias so no point of the overlap is more than 5 mm from one.

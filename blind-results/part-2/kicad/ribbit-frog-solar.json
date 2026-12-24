@@ -1,0 +1,53 @@
+{
+ "slug": "ribbit-frog-solar",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 24.7,
+  "kicad_before": 2.8,
+  "torn": 2.1,
+  "kicad_after": 2.8
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127282.8212318,
+  "message": "7 proposed changes checked against the project's rules"
+ },
+ "check_s": 15.4,
+ "errors": [
+  {
+   "check": "check_return_gap",
+   "error": "GEOSException: TopologyException: side location conflict at 90.976634563791649 149.82663456379166. This can occur if the input geometry is invalid.",
+   "trace": "Traceback (most recent call last):\n  File \"/tmp/emc/emc_advisor/analysis.py\", line 507, in analyse\n    findings.extend(check(ctx))\n                    ^^^^^^^^^^\n  File \"/tmp/emc/emc_advisor/checks.py\", line 163, in check_return_gap\n    clearings = {\"antenna\": under_line.antenna_clearing(ctx, net), \"cleared\": under_line.cleared_for(ctx, net)}\n                                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/emc/emc_advisor/under_line.py\", line 131, in cleared_for\n    drawn = _polys(_no_pour_everywhere(ctx.board))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/emc/emc_advisor/under_line.py\", line 112, in _no_pour_everywhere\n    g = _no_pour_zones(board, layer)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nshapely.errors.GEOSException: TopologyException: side location conflict at 90.976634563791649 149.82663456379166. This can occur if the input geometry is invalid.\n"
+  }
+ ],
+ "findings": 5,
+ "main": 1,
+ "fixes": {
+  "passed": 1
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 7,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {
+  "warning:silk_over_copper": [
+   7,
+   9
+  ]
+ },
+ "seconds": 30.8
+}

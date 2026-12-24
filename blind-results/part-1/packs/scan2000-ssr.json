@@ -1,0 +1,49 @@
+{
+ "slug": "scan2000-ssr",
+ "board_file": "SCAN2000.kicad_pcb",
+ "source_url": "https://github.com/PatrickBaus/SCAN2000",
+ "layers": "4",
+ "what_it_is": "measurement front end: 44 solid-state relays multiplexer card, iCE40 FPGA",
+ "built": "yes (README: assembled, tested)",
+ "entries": [
+  {
+   "kind": "finding",
+   "item": "42949ffdaf69",
+   "check": "return_gap",
+   "title": "DATA crosses a gap in its reference plane",
+   "explanation": "18.94 mm of DATA run over no ground or power copper on the reference layer (In1.Cu (GND)), in 6 places (the longest 13.37 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.",
+   "metric_name": "length over a gap",
+   "metric_value": 18.936,
+   "metric_unit": "mm",
+   "threshold": 0.0,
+   "nets": [
+    "/DATA"
+   ],
+   "refs": [],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    30.7,
+    33.02,
+    40.577,
+    77.47
+   ],
+   "subject": "DATA",
+   "assumptions": [
+    "role 'fast_digital' inferred: name 'DATA' matches fast digital pattern"
+   ],
+   "fix_shown_to_user": "Confirm first that DATA is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.",
+   "fix_kind": "flag",
+   "hidden_fix": {
+    "HIDDEN": "the user sees this only after confirming the premise; judge it as well: would it help, do nothing or harm if confirmed and followed",
+    "waits_for": "net",
+    "text": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.",
+    "would": [
+     "fill copper",
+     "reroute a trace"
+    ]
+   }
+  }
+ ]
+}

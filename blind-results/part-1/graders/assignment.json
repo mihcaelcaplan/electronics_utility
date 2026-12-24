@@ -1,0 +1,53 @@
+{
+ "g1": [
+  "bedcooler",
+  "micromanipulator-control",
+  "raziz1-bt-speaker",
+  "tobor-arm-v3",
+  "adum3165-usb-isolator"
+ ],
+ "g2": [
+  "pd-power-bank-30w",
+  "easercat-2000",
+  "sc8703-buck-boost",
+  "sync-buck-58w",
+  "photon-power-zero"
+ ],
+ "g3": [
+  "ac-dc-24v-5a",
+  "dpf-monitor-esp32p4",
+  "silkscreen-ereader",
+  "scan2000-ssr",
+  "torxhat"
+ ],
+ "g4": [
+  "artix-dev-board",
+  "zynq-a9-mb",
+  "steam-powerplant-dcdc3",
+  "battiny-guard-pmg001",
+  "vibecheck-mainboard"
+ ],
+ "g5": [
+  "azonenberg-common-ibc",
+  "overlord-cm5",
+  "firehat",
+  "sdr-trx",
+  "zuluscsi-ultra-wide"
+ ],
+ "g6": [
+  "creapunk-cln17-v2-5",
+  "nrf9151-feather",
+  "icepi-sbc",
+  "icx453-ccd-board"
+ ],
+ "g7": [
+  "azonenberg-common-ibc",
+  "sync-buck-58w",
+  "bedcooler"
+ ],
+ "g8": [
+  "steam-powerplant-dcdc3",
+  "icepi-sbc",
+  "torxhat"
+ ]
+}

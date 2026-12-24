@@ -1,0 +1,36 @@
+PDB_48V_5Rail  2 layers  {'tracks': 440, 'vias': 53, 'footprints': 106, 'pads': 280, 'zones': 11, 'nets': 47}
+stackup: missing - The board has no stackup; heights to reference planes are KiCad-default guesses and every height-scaled number is unreliable.
+warning: 86 of 86 IC pins have no pin name in this file. Converters, supply pins and clocks are then recognised from net names only, so switching loops, switch nodes and decoupling may be missed.
+    do: Update the PCB from the schematic in KiCad to bring the pin names in, or set the roles in setup.
+warning: No clock, RF, switching or fast digital net was recognised, so the checks on fast nets had nothing to look at.
+    do: Set the roles of the board's fastest nets in setup.
+cable connectors (assumed): J3, J4, J6, J2, J5, J1
+timings: {'load_s': 0.1, 'context_s': 0.019, 'check_isolation': 0.0, 'check_return_gap': 0.029, 'check_hot_loop': 0.328, 'check_return_via': 0.0, 'check_connector': 0.0, 'check_switch_node': 0.0, 'check_edge_decap': 0.012, 'check_io_ground': 0.001, 'check_stitching': 0.401, 'check_via_current': 0.021, 'check_slots': 0.0, 'plan_fixes': 0.586, 'usb_esd': 0.002, 'total_s': 1.717}
+
+ 1. [hot_loop] score 0.437  This is your longest switching loop: U5, C502, 40 mm. Is this the path?
+    hot-loop length: 39.7 mm  sev 0.50 conf 0.90
+    The current that U5 switches runs C502.1 to U5.2 to U5.8 to D5.1 to D5.2 to C502.2 and back: 39.7 mm round, 24.4 mm of it outside the parts. The GND copper on B.Cu lies under 100% of it; how far away is not known until the stackup is confirmed. C502 (2.2u 100V) closes it, 0.7 mm from U5.2. The tool is not sure: the file has no pin names, so the chip's pins were read from their nets; if U5 has its own low-side switch, the loop closes in the chip and not through D5.
+    fix: Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.
+
+ 2. [hot_loop] score 0.437  U2 switching loop encloses about 59 mm² (to be confirmed)
+    hot-loop area: 58.6 mm²  sev 0.50 conf 0.90
+    The current that U2 switches on and off runs C202.1 to U2.2 to U2.8 to D2.1 to D2.2 to C202.2 and back, around about 59 mm² and 40 mm long. It is judged by its area alone, because the height to the plane is not known (the stackup is a default). The longer this loop and the higher above its plane, the more strongly it radiates. This loop is the tool's reading, and it is not sure: the file has no pin names, so the chip's pins were read from their nets; if U2 has its own low-side switch, the loop closes in the chip and not through D2. Please confirm or correct it.
+    fix: Confirm or correct this loop first. No change is proposed for a loop the tool is not sure about.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: changes nothing on the board): Confirm or correct this loop first. No change is proposed for a loop the tool is not sure about.
+
+ 3. [hot_loop] score 0.437  U1 switching loop encloses about 59 mm² (to be confirmed)
+    hot-loop area: 58.6 mm²  sev 0.50 conf 0.90
+    The current that U1 switches on and off runs C102.1 to U1.2 to U1.8 to D1.1 to D1.2 to C102.2 and back, around about 59 mm² and 40 mm long. It is judged by its area alone, because the height to the plane is not known (the stackup is a default). The longer this loop and the higher above its plane, the more strongly it radiates. This loop is the tool's reading, and it is not sure: the file has no pin names, so the chip's pins were read from their nets; if U1 has its own low-side switch, the loop closes in the chip and not through D1. Please confirm or correct it.
+    fix: Confirm or correct this loop first. No change is proposed for a loop the tool is not sure about.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: changes nothing on the board): Confirm or correct this loop first. No change is proposed for a loop the tool is not sure about.
+
+ 4. [hot_loop] score 0.437  U4 switching loop encloses about 59 mm² (to be confirmed)
+    hot-loop area: 59.0 mm²  sev 0.50 conf 0.90
+    The current that U4 switches on and off runs C402.1 to U4.2 to U4.8 to D4.1 to D4.2 to C402.2 and back, around about 59 mm² and 40 mm long. It is judged by its area alone, because the height to the plane is not known (the stackup is a default). The longer this loop and the higher above its plane, the more strongly it radiates. This loop is the tool's reading, and it is not sure: the file has no pin names, so the chip's pins were read from their nets; if U4 has its own low-side switch, the loop closes in the chip and not through D4. Please confirm or correct it.
+    fix: Confirm or correct this loop first. No change is proposed for a loop the tool is not sure about.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: changes nothing on the board): Confirm or correct this loop first. No change is proposed for a loop the tool is not sure about.
+
+ 5. [stitching] score 0.244 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 2 layers, with 7978 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 37.58 mm  sev 0.98 conf 0.95
+    GND is poured on F.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 7978 mm² of the overlap is more than 5 mm from any GND via (up to 37.6 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.

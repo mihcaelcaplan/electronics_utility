@@ -1,0 +1,112 @@
+silkscreen_pcb  2 layers  {'tracks': 1792, 'vias': 265, 'footprints': 193, 'pads': 611, 'zones': 878, 'nets': 137}
+stackup: missing - The board has no stackup; heights to reference planes are KiCad-default guesses and every height-scaled number is unreliable.
+cable connectors (assumed): J5, J1
+timings: {'load_s': 0.34, 'context_s': 0.027, 'check_isolation': 0.0, 'check_return_gap': 0.72, 'check_hot_loop': 0.054, 'check_return_via': 0.042, 'check_connector': 0.001, 'check_switch_node': 0.003, 'check_edge_decap': 0.011, 'check_io_ground': 0.012, 'check_stitching': 0.136, 'check_via_current': 0.058, 'check_slots': 0.299, 'plan_fixes': 0.221, 'usb_esd': 0.006, 'total_s': 2.083}
+
+ 1. [hot_loop] score 0.319  This is your longest switching loop: Q4, C14, 30 mm. Is this the path?
+    hot-loop length: 29.8 mm  sev 0.36 conf 0.90
+    The current that Q4 switches runs C14.2 to D5.K to D5.A to Q4.D to Q4.S to R14.2 to R14.1 to C14.1 and back: 29.8 mm round, 20.5 mm of it outside the parts. The GND copper on F.Cu lies under 68% of it; how far away is not known until the stackup is confirmed. C14 (4.7u/50V) closes it, 6.8 mm from D5.K.
+    fix: Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.
+
+ 2. [edge_decap] score 0.197  Nearest decoupling cap for U11.6 is 6.7 mm away
+    pin to decoupling cap: 6.7 mm  sev 0.60 conf 0.70
+    The closest capacitor on USB_VBUS to U11.6 is C25 (1u), 6.7 mm away (warning above 5 mm, error above 8 mm). C25 sits closer to U2: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U11.6, with short vias to ground.
+
+ 3. [return_gap] score 0.549  GDR crosses a gap in its reference plane
+    length over a gap: 15.571 mm  sev 0.98 conf 0.75
+    15.57 mm of GDR run over no ground or power copper on the reference layer (F.Cu (GND); B.Cu (GND)), in 10 places (the longest 5.44 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 4. [return_gap] score 0.786 (note: every opening it makes is under 3 mm)  3V3, UNUSED_GPIO_45 and LDO_IN cut a 83 mm slot in the ground on F.Cu, and SD_CLK, SPI_SCK, SD_CMD, SD_DAT0 and 3 more cross it
+    slot length: 83.153 mm  sev 0.98 conf 0.70
+    3V3 runs 83.2 mm on F.Cu with ground on both sides, so it parts the ground there, and UNUSED_GPIO_45 and LDO_IN cut it beside 3V3, where the nets cross; UNUSED_GPIO_46, BUTTON_ADC_2, I2C_SCL, I2C_SDA and 17 more run in the same slot. SD_CLK, SPI_SCK, SD_CMD, SD_DAT0 and 3 more cross it on the next layer. The return current on F.Cu cannot follow across the slot. It has to go round its end, up to 9 mm away, or through another plane, and the loop grows by that much. The cause is these tracks together, so it is reported once instead of per crossing net.
+    fix: Route 3V3, UNUSED_GPIO_45 and LDO_IN on B.Cu, so that the ground on F.Cu stays whole under SD_CLK, SPI_SCK, SD_CMD and 4 more. Move all of them: one that stays leaves the slot. If they have to stay on F.Cu, keep that stretch short and away from where they cross.
+
+ 5. [return_gap] score 0.632 (note: its longest opening is 1.8 mm; under 3 mm none was worth a change so far)  DP crosses a gap in its reference plane
+    length over a gap: 9.86 mm  sev 0.91 conf 0.75
+    9.86 mm of DP run over no ground or power copper on the reference layer (F.Cu (GND); B.Cu (GND)), in 13 places (the longest 1.83 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 6. [io_ground] score 0.234 (note: the ground via is close enough that moving it is rarely worth it)  U9 (TVS/ESD part) ground pad 2.9 mm from a ground via
+    ground pad to nearest ground via: 2.92 mm  sev 0.63 conf 0.95
+    1 ground pad(s) of U9 reach the ground plane only through 2.9 mm or more of copper. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad. No fix is offered automatically: no legal spot within 1 mm of U9.2: in the way are pad U9.2 on B.Cu, 0.20 mm too close; the trace SD_DAT1 on B.Cu, 0.06 mm too close
+
+ 7. [stitching] score 0.137 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 2 layers, with 284 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 8.95 mm  sev 0.55 conf 0.95
+    GND is poured on F.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 284 mm² of the overlap is more than 5 mm from any GND via (up to 9.0 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.
+
+ 8. [return_gap] score 0.515 (note: the same fault as "3V3, UNUSED_GPIO_45 and LDO_IN cut a 83 mm slot in the ground on F.Cu, and SD_CLK, SPI_SCK, SD_CMD, SD_DAT0 and 3 more cross it")  SD_DAT2 crosses a gap in its reference plane
+    length over a gap: 6.248 mm  sev 0.79 conf 0.65
+    6.25 mm of SD_DAT2 run over no ground or power copper on the reference layer (F.Cu (GND); B.Cu (GND)), in 5 places (the longest 2.43 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that SD_DAT2 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 9. [return_gap] score 0.465 (note: the same fault as "3V3, UNUSED_GPIO_45 and LDO_IN cut a 83 mm slot in the ground on F.Cu, and SD_CLK, SPI_SCK, SD_CMD, SD_DAT0 and 3 more cross it")  SD_DAT0 crosses a gap in its reference plane
+    length over a gap: 4.992 mm  sev 0.71 conf 0.65
+    4.99 mm of SD_DAT0 run over no ground or power copper on the reference layer (F.Cu (GND)), in 7 places (the longest 1.08 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that SD_DAT0 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+10. [return_gap] score 0.415 (note: the same fault as "3V3, UNUSED_GPIO_45 and LDO_IN cut a 83 mm slot in the ground on F.Cu, and SD_CLK, SPI_SCK, SD_CMD, SD_DAT0 and 3 more cross it")  SD_DAT1 crosses a gap in its reference plane
+    length over a gap: 4.059 mm  sev 0.64 conf 0.65
+    4.06 mm of SD_DAT1 run over no ground or power copper on the reference layer (F.Cu (GND)), in 6 places (the longest 1.17 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that SD_DAT1 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+11. [return_gap] score 0.415 (note: the same fault as "3V3, UNUSED_GPIO_45 and LDO_IN cut a 83 mm slot in the ground on F.Cu, and SD_CLK, SPI_SCK, SD_CMD, SD_DAT0 and 3 more cross it")  SD_DAT3 crosses a gap in its reference plane
+    length over a gap: 4.059 mm  sev 0.64 conf 0.65
+    4.06 mm of SD_DAT3 run over no ground or power copper on the reference layer (F.Cu (GND); B.Cu (GND)), in 5 places (the longest 1.70 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that SD_DAT3 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+12. [return_gap] score 0.377 (note: the same fault as "3V3, UNUSED_GPIO_45 and LDO_IN cut a 83 mm slot in the ground on F.Cu, and SD_CLK, SPI_SCK, SD_CMD, SD_DAT0 and 3 more cross it")  SD_CMD crosses a gap in its reference plane
+    length over a gap: 3.456 mm  sev 0.58 conf 0.65
+    3.46 mm of SD_CMD run over no ground or power copper on the reference layer (F.Cu (GND); B.Cu (GND)), in 5 places (the longest 1.24 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that SD_CMD is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+13. [return_gap] score 0.314 (note: the same fault as "3V3, UNUSED_GPIO_45 and LDO_IN cut a 83 mm slot in the ground on F.Cu, and SD_CLK, SPI_SCK, SD_CMD, SD_DAT0 and 3 more cross it")  SD_CLK crosses a gap in its reference plane
+    length over a gap: 1.994 mm  sev 0.39 conf 0.70
+    1.99 mm of SD_CLK run over no ground or power copper on the reference layer (F.Cu (GND); B.Cu (GND)), in 4 places (the longest 0.50 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+14. [return_gap] score 0.280 (note: the same fault as "3V3, UNUSED_GPIO_45 and LDO_IN cut a 83 mm slot in the ground on F.Cu, and SD_CLK, SPI_SCK, SD_CMD, SD_DAT0 and 3 more cross it")  SPI_MOSI crosses a gap in its reference plane
+    length over a gap: 2.342 mm  sev 0.44 conf 0.60
+    2.34 mm of SPI_MOSI run over no ground or power copper on the reference layer (F.Cu (GND)), in 3 places (the longest 1.19 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that SPI_MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+15. [return_via] score 0.258 (note: the same fault as "3V3, UNUSED_GPIO_45 and LDO_IN cut a 83 mm slot in the ground on F.Cu, and SD_CLK, SPI_SCK, SD_CMD, SD_DAT0 and 3 more cross it")  SD_DAT3 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.62 mm  sev 0.47 conf 0.65
+    2 vias on SD_DAT3 move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (B.Cu (GND) to F.Cu (GND)). The nearest ground via that joins them is 2.62 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that SD_DAT3 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+16. [return_gap] score 0.203 (note: the same fault as "3V3, UNUSED_GPIO_45 and LDO_IN cut a 83 mm slot in the ground on F.Cu, and SD_CLK, SPI_SCK, SD_CMD, SD_DAT0 and 3 more cross it")  SPI_SCK crosses a gap in its reference plane
+    length over a gap: 1.169 mm  sev 0.25 conf 0.70
+    1.17 mm of SPI_SCK run over no ground or power copper on the reference layer (F.Cu (GND)), in 2 places (the longest 0.67 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+17. [return_via] score 0.164 (note: the same fault as "3V3, UNUSED_GPIO_45 and LDO_IN cut a 83 mm slot in the ground on F.Cu, and SD_CLK, SPI_SCK, SD_CMD, SD_DAT0 and 3 more cross it")  SD_CMD changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.81 mm  sev 0.30 conf 0.65
+    1 via on SD_CMD moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (B.Cu (GND) to F.Cu (GND)). The nearest ground via that joins them is 1.81 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that SD_CMD is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+18. [return_gap] score 0.585 (note: the same fault as "DP crosses a gap in its reference plane")  DN crosses a gap in its reference plane
+    length over a gap: 7.492 mm  sev 0.85 conf 0.75
+    7.49 mm of DN run over no ground or power copper on the reference layer (F.Cu (GND); B.Cu (GND)), in 12 places (the longest 1.08 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+19. [return_via] score 0.465 (note: the same fault as "DP crosses a gap in its reference plane")  DP changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 5.14 mm  sev 0.79 conf 0.75
+    4 vias on DP move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (B.Cu (GND) to F.Cu (GND)). The nearest ground via that joins them is 5.14 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+20. [return_via] score 0.238 (note: the same fault as "DP crosses a gap in its reference plane")  DN changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.54 mm  sev 0.40 conf 0.75
+    1 via on DN moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (B.Cu (GND) to F.Cu (GND)). The nearest ground via that joins them is 2.54 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there)

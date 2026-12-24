@@ -1,0 +1,77 @@
+{
+ "slug": "firehat",
+ "board_file": "firehat.kicad_pcb",
+ "source_url": "https://github.com/computerequipmentgroup/firehat",
+ "layers": "4",
+ "what_it_is": "PCIe interface: VIA FireWire controller on PCIe, RT6254 buck",
+ "built": "yes (README: photos, used in the group's recorder)",
+ "entries": [
+  {
+   "kind": "finding",
+   "item": "ee68bc89d43b",
+   "check": "edge_decap",
+   "title": "OLED.VCC has no decoupling cap at all",
+   "explanation": "No capacitor on the board joins +3.3V PIN, the supply of OLED.VCC, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 99.0,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "+3.3V PIN"
+   ],
+   "refs": [
+    "OLED"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    127.93,
+    58.681,
+    129.53,
+    60.281
+   ],
+   "subject": "OLED.VCC",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of OLED.VCC, with short vias to ground.",
+   "fix_kind": "suggest"
+  },
+  {
+   "kind": "finding",
+   "item": "86137fb36709",
+   "check": "edge_decap",
+   "title": "Nearest decoupling cap for VIA_VT6315N1.VCCA_RX is 5.2 mm away",
+   "explanation": "The closest capacitor on +1.2VA to VIA_VT6315N1.VCCA_RX is C24 (1uF), 5.2 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 5.2,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "+1.2VA"
+   ],
+   "refs": [
+    "VIA_VT6315N1",
+    "C24"
+   ],
+   "layers": [
+    "B.Cu"
+   ],
+   "bbox": [
+    132.786,
+    73.824,
+    138.718,
+    75.85
+   ],
+   "subject": "VIA_VT6315N1.VCCA_RX",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of VIA_VT6315N1.VCCA_RX, with short vias to ground.",
+   "fix_kind": "suggest"
+  }
+ ]
+}

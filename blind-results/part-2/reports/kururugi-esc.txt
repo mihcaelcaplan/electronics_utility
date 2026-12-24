@@ -1,0 +1,66 @@
+Kururugi-ESC  6 layers  {'tracks': 909, 'vias': 872, 'footprints': 141, 'pads': 374, 'zones': 35, 'nets': 97}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+info: Not checked for plane gaps: 1.0 mm of PHASE 2/GL, 1.0 mm of PHASE 1/GL, 1.0 mm of PHASE 3/GL, inside an area that rule areas keep free of copper on every layer and that holds the pad each line ends on. Such an area is drawn under a network jack, a transformer or a module, and the line has to cross it.
+    do: Leave the area free unless you know why it was drawn. Keep these lines short inside it, and each pair close together.
+cable connectors (assumed): none
+timings: {'load_s': 0.226, 'context_s': 0.025, 'check_isolation': 0.0, 'check_return_gap': 0.293, 'check_hot_loop': 0.172, 'check_return_via': 0.0, 'check_connector': 0.0, 'check_switch_node': 0.134, 'check_edge_decap': 0.018, 'check_io_ground': 0.001, 'check_stitching': 0.372, 'check_via_current': 0.535, 'check_slots': 0.003, 'plan_fixes': 0.088, 'usb_esd': 0.027, 'total_s': 2.079}
+
+ 1. [hot_loop] score 0.425  This is your longest switching loop: Q5, C10, 47 mm. Is this the path?
+    hot-loop length: 47.4 mm  sev 0.50 conf 0.85
+    The current that Q5 switches runs C10.1 to Q5.D to Q5.S to Q6.D to Q6.S to R47.2 to R47.3 to C10.2 and back: 47.4 mm round, 38.7 mm of it outside the parts. The closest plane, GND on In1.Cu, 0.1 mm away, lies under 68% of the path. VBAT on In2.Cu, 0.64 mm away, lies under 61% of it. C10 (1u) closes it, 9.7 mm from Q5.D. Loops of the same kind on this supply: Q1 (38 mm), Q3 (39 mm).
+    fix: Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.
+
+ 2. [via_current] score 0.259  VBAT: one 0.2 mm via between C10 and Q1
+    vias that share this current: 1   sev 0.40 conf 0.85
+    Between C10 and Q1 the copper of VBAT changes layer through one via with a 0.2 mm hole, at (72.38, 31.18). No other copper joins the two parts, so the switched current of Q1's loop on its supply side passes there in full. The via at (72.38, 31.18) joins copper with a 0.25 mm track on F.Cu and the pour on In2.Cu. Its barrel has about 0.014 mm² of copper, the widest track into it 0.009 mm², which is no more. Q1 is a transistor of the stage's own: it was built for more current than a chip switches alone. C11, across the same two nets within 10 mm, is counted with the capacitor named, and gives the current no way round. The way from C10 to Q3 passes the same via. The way from C10 to Q5 passes the same via. Vias side by side share the current and the inductance they add to the loop; fewer of them carry all of it and run warmer than the copper around them. The tool does not know the current: this says where the copper is tight, not that a via is overloaded.
+    fix: Put another via of this size beside it, joined to the same copper on both layers. Or bring C10 and Q1 onto one layer, so that this current need not change layer at all.
+
+ 3. [hot_loop] score 0.341 (note: the same fault as "This is your longest switching loop: Q5, C10, 47 mm. Is this the path?")  Q3 switching loop encloses about 31 mm²
+    hot-loop area: 31.1 mm²  sev 0.40 conf 0.85
+    The current that Q3 switches on and off runs C10.1 to Q3.D to Q3.S to Q4.D to Q4.S to R36.2 to R36.3 to C10.2 and back, around about 31 mm² and 39 mm long. It is judged by its area alone, because no single piece of plane covers 90% of the loop (the largest covers 65%). Its ground ends are not joined on one layer, and C10.2 has 2 vias within 1.5 mm. The longer this loop and the higher above its plane, the more strongly it radiates. This loop is the tool's reading. Please confirm or correct it.
+    fix: Add an input capacitor right at Q3.D: C10 also serves Q5, so leave it where it is. It takes 100 nF or more. The voltage between VBAT and GND is not known here. Check it, and pick a part that is rated clearly above it.
+
+ 4. [hot_loop] score 0.303 (note: the same fault as "This is your longest switching loop: Q5, C10, 47 mm. Is this the path?")  Q1 switching loop encloses about 26 mm²
+    hot-loop area: 25.8 mm²  sev 0.36 conf 0.85
+    The current that Q1 switches on and off runs C10.1 to Q1.D to Q1.S to Q2.D to Q2.S to R25.2 to R25.3 to C10.2 and back, around about 26 mm² and 38 mm long. It is judged by its area alone, because no single piece of plane covers 90% of the loop (the largest covers 85%). Its ground ends are not joined on one layer, and C10.2 has 2 vias within 1.5 mm. The longer this loop and the higher above its plane, the more strongly it radiates. This loop is the tool's reading. Please confirm or correct it.
+    fix: Add an input capacitor right at Q1.D: C10 also serves Q5, so leave it where it is. It takes 100 nF or more. The voltage between VBAT and GND is not known here. Check it, and pick a part that is rated clearly above it.
+
+ 5. [switch_node] score 0.503 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node PH3: 134 mm²
+    switch-node copper area: 133.8 mm²  sev 0.84 conf 0.85
+    PH3 has 134 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep PHASE 3/GH and PHASE 3/HB and PHASE 3/HO close to it, without ground between: they return through this switch node. No automatic fix is offered: one zone fills several layers, and only a zone on one layer is trimmed.
+
+ 6. [switch_node] score 0.502 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node PH1: 133 mm²
+    switch-node copper area: 133.5 mm²  sev 0.84 conf 0.85
+    PH1 has 133 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep PHASE 1/GH and PHASE 1/HB and PHASE 1/HO close to it, without ground between: they return through this switch node. No automatic fix is offered: one zone fills several layers, and only a zone on one layer is trimmed.
+
+ 7. [switch_node] score 0.501 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node PH2: 133 mm²
+    switch-node copper area: 133.0 mm²  sev 0.83 conf 0.85
+    PH2 has 133 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep PHASE 2/GH and PHASE 2/HB and PHASE 2/HO close to it, without ground between: they return through this switch node. No automatic fix is offered: one zone fills several layers, and only a zone on one layer is trimmed.
+
+ 8. [switch_node] score 0.370 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node SW: 7 mm², near FB
+    switch-node copper area: 6.7 mm²  sev 0.60 conf 0.90
+    SW has 7 mm² of copper (warning above 25 mm²). Sensitive nets close to it: FB. Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep BST close to it, without ground between: it returns through this switch node. No automatic fix is offered: it cannot be told between which parts the current flows (only L1 surely carries it).
+
+ 9. [edge_decap] score 0.048 (note: runs near an edge are rarely worth a change by themselves)  HSE_IN runs 2.4 mm along the edge of its reference plane
+    length near an edge: 2.4 mm  sev 0.11 conf 0.75
+    HSE_IN runs 2.4 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull HSE_IN at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+10. [return_gap] score 0.036 (note: its longest opening is 0.3 mm; under 3 mm none was worth a change so far)  PHASE 3/GL crosses a gap in its reference plane
+    length over a gap: 0.265 mm  sev 0.06 conf 0.75
+    0.26 mm of PHASE 3/GL run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+11. [return_gap] score 0.036 (note: the same fault as "PHASE 3/GL crosses a gap in its reference plane")  PHASE 1/GL crosses a gap in its reference plane
+    length over a gap: 0.265 mm  sev 0.06 conf 0.75
+    0.26 mm of PHASE 1/GL run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+12. [return_gap] score 0.035 (note: the same fault as "PHASE 3/GL crosses a gap in its reference plane")  PHASE 2/GL crosses a gap in its reference plane
+    length over a gap: 0.255 mm  sev 0.06 conf 0.75
+    0.26 mm of PHASE 2/GL run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.

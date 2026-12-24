@@ -1,0 +1,209 @@
+{
+ "slug": "overlord-cm5",
+ "board_file": "overlord.kicad_pcb",
+ "source_url": "https://github.com/hansj66/overlord",
+ "layers": "6",
+ "what_it_is": "SoC carrier / CAN interface: CM5 carrier: LM64460 buck, MCP2515 CAN, RS-485 servo bus, IMU",
+ "built": "unknown",
+ "entries": [
+  {
+   "kind": "finding",
+   "item": "56e8b1ad8f9c",
+   "check": "return_gap",
+   "title": "B.Cu has almost no ground or power plane next to it",
+   "explanation": "118 mm of 119 mm of fast traces on B.Cu have no ground or power copper on the next layer: SLCK (39 mm), MISO (43 mm), MOSI (36 mm). Without it the return current has no path close by, and the loop is as large as the board allows. This is one property of the board, so it is reported once instead of per net.",
+   "metric_name": "fast track with no plane next to it",
+   "metric_value": 118.206,
+   "metric_unit": "mm",
+   "threshold": 0.0,
+   "nets": [
+    "SLCK",
+    "MISO",
+    "MOSI"
+   ],
+   "refs": [],
+   "layers": [
+    "B.Cu"
+   ],
+   "bbox": [
+    110.0,
+    72.3,
+    151.2,
+    80.2
+   ],
+   "subject": "",
+   "assumptions": [
+    "a layer counts as having no plane when more than 50% of its fast track has none next to it and that copper covers less than 25% of the board (own choices)"
+   ],
+   "fix_shown_to_user": "Pour ground on the layer next to these traces, as unbroken as the routing allows, and tie it to the ground net with vias; or move the fastest nets to a layer that has a plane next to it.",
+   "fix_kind": "flag"
+  },
+  {
+   "kind": "finding",
+   "item": "c1ee46475e9e",
+   "check": "edge_decap",
+   "title": "Nearest decoupling cap for U6.VCC is 6.9 mm away",
+   "explanation": "The closest capacitor on +5V to U6.VCC is C11 (0.1uF), 6.9 mm away (warning above 5 mm, error above 8 mm). C11 sits closer to U7: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 6.9,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "+5V"
+   ],
+   "refs": [
+    "U6",
+    "C11"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    146.408,
+    93.345,
+    152.074,
+    100.167
+   ],
+   "subject": "U6.VCC",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U6.VCC, with short vias to ground.",
+   "fix_kind": "suggest"
+  },
+  {
+   "kind": "finding",
+   "item": "b2b33ea2f33e",
+   "check": "return_gap",
+   "title": "ETH_3_N crosses a gap in its reference plane and changes reference (GND \u2192 +5V)",
+   "explanation": "8.39 mm of ETH_3_N run over no ground or power copper on the reference layer (B.Cu (GND)), in 6 places (the longest 3.09 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In3.Cu has copper behind 8.39 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current. ETH_3_N changes reference: about 15.10 mm over GND and 9.17 mm over +5V. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges GND and +5V within 3 mm of where it changes (the nearest, C21, is 7.3 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 8.39 mm: 10.39 mm in all.",
+   "metric_name": "length over a gap, plus 2 mm counted for the reference change",
+   "metric_value": 10.387,
+   "metric_unit": "mm",
+   "threshold": 0.0,
+   "nets": [
+    "ETH_3_N"
+   ],
+   "refs": [],
+   "layers": [
+    "In4.Cu"
+   ],
+   "bbox": [
+    90.341,
+    73.9,
+    104.6,
+    81.75
+   ],
+   "subject": "ETH_3_N",
+   "assumptions": [
+    "role 'fast_digital' inferred: net class 'ETH_DIFF'",
+    "the nearer plane alone is the reference when it carries at least 67% of the return current (far height / sum of heights); this weighting is our own choice, not a cited limit"
+   ],
+   "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10\u2013100 nF, 0402 or smaller, short fat vias to both planes) between GND and +5V within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.",
+   "fix_kind": "flag",
+   "shown_as_one_entry": {
+    "title": "ETH_3_N crosses a gap in its reference plane and changes reference (GND \u2192 +5V) (also ETH_3_P: 12 mm)",
+    "note": "The same fault: ETH_3_P: 12 mm, ETH_3_P: 11.62 mm (distance to nearest stitching cap), ETH_3_N: 11.11 mm (distance to nearest stitching cap). One look at the layout covers all 4.",
+    "members": [
+     {
+      "name": "ETH_3_N",
+      "title": "ETH_3_N crosses a gap in its reference plane and changes reference (GND \u2192 +5V)",
+      "metric_name": "length over a gap, plus 2 mm counted for the reference change",
+      "metric_value": 10.387,
+      "metric_unit": "mm"
+     },
+     {
+      "name": "ETH_3_P",
+      "title": "ETH_3_P crosses a gap in its reference plane and changes reference (GND \u2192 +5V)",
+      "metric_name": "length over a gap, plus 2 mm counted for the reference change",
+      "metric_value": 12.003,
+      "metric_unit": "mm"
+     },
+     {
+      "name": "ETH_3_P",
+      "title": "ETH_3_P changes layer between the GND and +5V planes with no stitching cap within 3 mm",
+      "metric_name": "distance to nearest stitching cap",
+      "metric_value": 11.62,
+      "metric_unit": "mm"
+     },
+     {
+      "name": "ETH_3_N",
+      "title": "ETH_3_N changes layer between the GND and +5V planes with no stitching cap within 3 mm",
+      "metric_name": "distance to nearest stitching cap",
+      "metric_value": 11.11,
+      "metric_unit": "mm"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "finding",
+   "item": "bd799b13cec7",
+   "check": "edge_decap",
+   "title": "Nearest decoupling cap for U5.VDD is 10.4 mm away",
+   "explanation": "The closest capacitor on +3.3V to U5.VDD is C9 (0.1uF), 10.4 mm away (warning above 5 mm, error above 8 mm). C9 sits closer to U2: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 10.4,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "+3.3V"
+   ],
+   "refs": [
+    "U5",
+    "C9"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    147.445,
+    76.575,
+    150.353,
+    88.01
+   ],
+   "subject": "U5.VDD",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U5.VDD, with short vias to ground.",
+   "fix_kind": "suggest"
+  },
+  {
+   "kind": "finding",
+   "item": "7e9b6907262e",
+   "check": "edge_decap",
+   "title": "Nearest decoupling cap for U4.VCC is 25.4 mm away",
+   "explanation": "The closest capacitor on +5V to U4.VCC is C11 (0.1uF), 25.4 mm away (warning above 5 mm, error above 8 mm). C11 sits closer to U7: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 25.4,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "+5V"
+   ],
+   "refs": [
+    "U4",
+    "C11"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    151.174,
+    67.675,
+    153.379,
+    94.295
+   ],
+   "subject": "U4.VCC",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U4.VCC, with short vias to ground.",
+   "fix_kind": "suggest"
+  }
+ ]
+}

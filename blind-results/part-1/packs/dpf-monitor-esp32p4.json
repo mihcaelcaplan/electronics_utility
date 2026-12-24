@@ -1,0 +1,176 @@
+{
+ "slug": "dpf-monitor-esp32p4",
+ "board_file": "esp32p4amoled3.19.kicad_pcb",
+ "source_url": "https://github.com/v-cu/dpf-load-monitor-wide",
+ "layers": "6",
+ "what_it_is": "SoC / CAN interface: ESP32-P4 with MIPI display, CAN, AP63203 and TPS62A02 bucks",
+ "built": "yes (README: soldering and first-flash guide)",
+ "entries": [
+  {
+   "kind": "finding",
+   "item": "67183262b86b",
+   "check": "edge_decap",
+   "title": "Nearest decoupling cap for U10.VDD is 9.8 mm away",
+   "explanation": "The closest capacitor on +3V3 to U10.VDD is C1 (100n), 9.8 mm away (warning above 5 mm, error above 8 mm). C1 sits closer to U8: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 9.8,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "+3V3"
+   ],
+   "refs": [
+    "U10",
+    "C1"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    129.65,
+    127.39,
+    140.2,
+    132.3
+   ],
+   "subject": "U10.VDD",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U10.VDD, with short vias to ground.",
+   "fix_kind": "suggest"
+  },
+  {
+   "kind": "finding",
+   "item": "2dc006811c3b",
+   "check": "connector",
+   "title": "J1.D+-PadA6 leaves the board on J1 with no protection part",
+   "explanation": "J1 (USB_C_Receptacle_USB2.0_16P) carries a cable. J1.D+-PadA6 reaches it only through R27. A series part does not stop a static discharge, and no protection part was found on either side of it.",
+   "metric_name": "filter parts on net",
+   "metric_value": 0,
+   "metric_unit": "",
+   "threshold": null,
+   "nets": [
+    "Net-(J1-D+-PadA6)"
+   ],
+   "refs": [
+    "J1"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    124.86,
+    124.92,
+    126.02,
+    125.22
+   ],
+   "subject": "J1.D+-PadA6",
+   "assumptions": [
+    "J1 assumed to carry a cable from its footprint name; mark it in setup"
+   ],
+   "fix_shown_to_user": "Add a low-capacitance ESD part made for this interface on J1.D+-PadA6, right at J1. No ferrite or capacitor to ground: they would slow the edges of a fast line.",
+   "fix_kind": "flag",
+   "shown_as_one_entry": {
+    "title": "J1.D+-PadA6 leaves the board on J1 with no protection part (also J1.D--PadA7)",
+    "note": "The same fault: J1.D--PadA7. One look at the layout covers all 2.",
+    "members": [
+     {
+      "name": "J1.D+-PadA6",
+      "title": "J1.D+-PadA6 leaves the board on J1 with no protection part",
+      "metric_name": "filter parts on net",
+      "metric_value": 0,
+      "metric_unit": ""
+     },
+     {
+      "name": "J1.D--PadA7",
+      "title": "J1.D--PadA7 leaves the board on J1 with no protection part",
+      "metric_name": "filter parts on net",
+      "metric_value": 0,
+      "metric_unit": ""
+     }
+    ]
+   }
+  },
+  {
+   "kind": "connector_via",
+   "item": "via-f2b18519d525-0",
+   "for": "D4 (TVS/ESD part) ground pad 2.3 mm from a ground via",
+   "refs": [
+    "D4"
+   ],
+   "at": [
+    133.362,
+    132.761
+   ],
+   "size": 0.5,
+   "drill": 0.3,
+   "net": "GND",
+   "lands_in": [
+    "F.Cu",
+    "In1.Cu",
+    "In3.Cu",
+    "In4.Cu"
+   ],
+   "summary": "Add 1 ground via(s) next to the ground pad(s). The +3V3 pour is cut back around it (+3V3 on In2.Cu keeps a way at least 2.5 mm wide past it (at least 2.5 mm before)): refill zones in KiCad (B) after applying",
+   "tracks": [],
+   "pour_changes": [
+    {
+     "label": "Pour cut back",
+     "note": "The +3V3 pour gives way around the new via(s), as KiCad's own zone refill would. +3V3 on In2.Cu keeps a way at least 2.5 mm wide past it (at least 2.5 mm before). KiCad's DRC checks this cut fill, not a refilled board: refill zones (B) after applying, then run DRC"
+    }
+   ]
+  },
+  {
+   "kind": "finding",
+   "item": "5faece58aca1",
+   "check": "return_gap",
+   "title": "FLASH_CK crosses a gap in its reference plane and changes reference (+3V3 \u2192 GND)",
+   "explanation": "5.14 mm of FLASH_CK run over no ground or power copper on the reference layer (In2.Cu (+3V3)), in 2 places (the longest 4.13 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In4.Cu has copper behind 5.14 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current. FLASH_CK changes reference: about 6.00 mm over +3V3 and 4.97 mm over GND. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. C18 already bridges +3V3 and GND 2.9 mm from where it changes.",
+   "metric_name": "length over a gap",
+   "metric_value": 5.14,
+   "metric_unit": "mm",
+   "threshold": 0.0,
+   "nets": [
+    "/FLASH_CK"
+   ],
+   "refs": [],
+   "layers": [
+    "In3.Cu"
+   ],
+   "bbox": [
+    153.7,
+    127.4,
+    163.13,
+    133.83
+   ],
+   "subject": "FLASH_CK",
+   "assumptions": [
+    "role 'clock' inferred: IC pin function 'FLASH_CK'",
+    "the nearer plane alone is the reference when it carries at least 67% of the return current (far height / sum of heights); this weighting is our own choice, not a cited limit"
+   ],
+   "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.",
+   "fix_kind": "flag",
+   "shown_as_one_entry": {
+    "title": "FLASH_CK crosses a gap in its reference plane and changes reference (+3V3 \u2192 GND)",
+    "note": "The same fault: FLASH_CK: 5.06 mm (distance to nearest stitching cap). One look at the layout covers all 2.",
+    "members": [
+     {
+      "name": "FLASH_CK",
+      "title": "FLASH_CK crosses a gap in its reference plane and changes reference (+3V3 \u2192 GND)",
+      "metric_name": "length over a gap",
+      "metric_value": 5.14,
+      "metric_unit": "mm"
+     },
+     {
+      "name": "FLASH_CK",
+      "title": "FLASH_CK changes layer between the GND and +3V3 planes with no stitching cap within 3 mm",
+      "metric_name": "distance to nearest stitching cap",
+      "metric_value": 5.06,
+      "metric_unit": "mm"
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,167 @@
+[
+ {
+  "slug": "smart-motor-driver",
+  "item": 1,
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "right",
+  "confidence": 0.85,
+  "note": "Confirmed in the raw file: no copper zone at all (only one keepout), 2 layers, every one of 1907 tracks is 0.2 mm. SW net measured 5.7 mm F + 32.7 mm B = 38.4 mm because the bootstrap cap C2 sits at (149,113.4), 30 mm from U1 (151,83.8); UD+ 55.7 mm, UD- 53.6 mm; sum 147.7 mm matches. A 38 mm switch-node antenna with no return copper on a 1.1 MHz buck is a real aggressor. The pour is right; the finding does not say that C2 must move next to U1, which matters as much."
+ },
+ {
+  "slug": "smart-motor-driver",
+  "item": 2,
+  "kind": "finding",
+  "verdict": "FALSE",
+  "fix_verdict": "harmful",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "wrong",
+  "confidence": 0.9,
+  "note": "Pin role misread. IC1.6 IN_HS1 (160.83,94.89) is a logic input of the MC33883 gate driver; net /M39_5V is driven by 74HC125 IC3.3 (1Y) and also feeds IC1.16 IN_LS2. It is a PWM signal, not a supply (the name ends in _5V). 100 nF to ground on it would load the HC output and delay one input pair against the other (/M40_5V), i.e. shift dead time. The real gap nearby, not reported: IC1 VCC/VCC2 on +BATT (160.83,88.54 / 170.31,99.97) have no +BATT-GND capacitor closer than C1 at (148.9,121.6)."
+ },
+ {
+  "slug": "smart-motor-driver",
+  "item": 3,
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "right",
+  "confidence": 0.9,
+  "note": "U1 AP63205 IN at (149.89,84.76). The only +BATT-to-GND capacitor on the board is C1 10 uF at (147.44,121.64): 36.9 mm pad to pad, joined by 0.2 mm track. Ccp_out2/3 go to CP_OUT as stated. Real switching loop (cap, internal switches, U1.GND at 152.17,84.76). Fix and the voltage-rating caution are right. Not said: C4 22 uF, 4.3 mm from U1, has both pads on +5V (as do C3 and C5), so the buck output has only C7 4.7 uF."
+ },
+ {
+  "slug": "smart-motor-driver",
+  "item": 4,
+  "kind": "finding",
+  "verdict": "FALSE",
+  "fix_verdict": "harmful",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "wrong",
+  "confidence": 0.9,
+  "note": "Same error as item 2. IC2.6 IN_HS1 (160.78,108.84) on /M41_5V is a logic input driven by IC3.8 (3Y), shared with IC2.16 IN_LS2. Not a supply pin; a 100 nF there is wrong."
+ },
+ {
+  "slug": "smart-motor-driver",
+  "item": 5,
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "wrong",
+  "confidence": 0.7,
+  "note": "U8 is an LM358 (1 MHz op-amp, current-sense amplifier). V+ pad (132.05,114.63); nearest +5V-GND cap is C7 pad at (150.09,79.86), 39.2 mm centre to centre (37.1 mm is plausible edge to edge). True, and a local 100 nF is cheap good practice on a motor board, but an LM358 draws no fast supply current: the stated mechanism does not apply, the benefit is supply rejection. C3/C5 (0.1 uF/22 uF) 15 mm away are on +5V with both pads, so they do not help."
+ },
+ {
+  "slug": "pen-oscilloscope",
+  "item": 1,
+  "kind": "finding",
+  "verdict": "FALSE",
+  "fix_verdict": "harmful",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "wrong",
+  "confidence": 0.95,
+  "note": "U2 is a CPC1017N solid-state relay (LED on pins 1-2, contacts INOUT1/INOUT2 on 3-4). /DCC_IN_40V is the probe input node after the 9 MOhm tip divider (R27 4.3M + R28 4.7M, C22 1 pF), and C3 47 nF/100 V across U2's contacts (106.25,107.3)-(108.15,107.3) is the AC-coupling capacitor that the relay shorts for DC coupling. Not a supply. 100 nF from this node to ground would destroy the input bandwidth of the oscilloscope. Rule that failed: a pin called INOUT on a net with '40V' in its name was taken for a supply pin."
+ },
+ {
+  "slug": "tinkerforge-evse-v3",
+  "item": 1,
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "right",
+  "confidence": 0.75,
+  "note": "S-CLK: 38.3 mm on B.Cu over the 3V3 plane on In2. Centre line with no In2 fill: 6.3 mm in pieces (1.91+1.13 at (96.0-98.5,146.4-147.75), 1.45 at (91.5-92.9,145.25), 1.36 at the via (113-114.3,150.45)); the tool's 5.51 mm is close. The gaps are slits cut by 0.7 mm 5V tracks routed in In2, 1-2 mm wide, and GND on In1 is continuous under most of them. Aggressor is weak: bricklet SPI clock of 1-2 MHz from an XMC1404, 82 Ohm series (RP101) at the connector. Geometry true, no reason to re-route a board in volume production."
+ },
+ {
+  "slug": "pico2-ice",
+  "item": 1,
+  "kind": "connector_via",
+  "verdict": "POINTLESS",
+  "fix_verdict": "no effect",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "J5 is the 3-pin JST-SH SWD debug socket. GND pin 2 (67.75,117.92) lies in the F.Cu GND pour, which is 0.1 mm above the In1 GND plane; nearest GND via I found is 3.0 mm from the proposed spot (70.46,118.69). Proposed via (68.193,116.717) clears the SWD track by 0.23 mm and the SWD pad by 0.25 mm, sits 0.22 mm from C36.2 (GND, B side), and makes one hole in +3V3 on In2 that does no harm. Not harmful, but a debug header gains nothing measurable."
+ },
+ {
+  "slug": "pico2-ice",
+  "item": 2,
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "note": "Geometry confirmed: U3.64 VREG_VIN (77.29,109.28) on F, 0.85 mm of 0.2 mm track to the via (76.44,109.30), then 0.9 mm of 0.51 mm track on B to C20.1 (77.30,109.18); C20 lies directly under the pins, its GND pad under VREG_PGND. The loop is short. The RP2350 core regulator delivers 200 mA at 1.1 V, so input current is of the order of 0.1 A: no thermal or inductive concern for one 0.25 mm via. Room for a second via is poor: PMOD_A3/B3/A2 run on In2 at y=109.46-110.07 right there. Text contradicts itself: barrel 0.017 mm2 against track 0.018 mm2 is 'as much', yet the fix says two vias are needed to match the track."
+ },
+ {
+  "slug": "pico2-ice",
+  "item": 3,
+  "kind": "esd_place",
+  "verdict": "USABLE",
+  "fix_verdict": null,
+  "hidden_fix_verdict": null,
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "Square (71.39-72.99,123.82-125.42) on B.Cu is free of parts; B GND pour covers 0.98 mm2 of it. Both D+ stubs and both D- stubs join at the vias (72.07,125.26)/(72.71,125.26), 1.6 mm from the J1 pads, and the pair continues on B (x=72.24/72.54, then north-east), so a part just north of the vias is in line and protects both orientations. Via pitch 0.64 mm matches the 0.65 mm pad pitch of SOT-883/DFN1006-3. Tracks must be led round the part's ground pad (about 1 mm of respacing). Proposed ground via (72.36,123.29) is 0.33 mm from the present D+ diagonal on B and 0.21 mm from ADC4 on F: it has to move with the re-route. RP2350 is full speed only, so the short uncoupled piece is harmless."
+ },
+ {
+  "slug": "pico2-ice",
+  "item": 4,
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "right",
+  "confidence": 0.65,
+  "note": "Confirmed: no protection part on the board (diodes are D1 1N4148 and D5-D7 1N5819 only). USB_D+ runs J1.A6/B6 to R4 27 Ohm (74.56,110.20) and on to U3.67; D- the same through R5. A user-facing USB-C socket straight into the RP2350 pins. Fix is right, including no capacitor or ferrite on the pair. The finding names only D+; D- and CC1/CC2 are in the same state. A workable place exists (item 3)."
+ },
+ {
+  "slug": "pico2-ice",
+  "item": 5,
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "right",
+  "confidence": 0.55,
+  "note": "QSPI_SCLK: 19.6 mm on B.Cu, 8.66 mm of it with no In2 fill underneath (tool 7.21). Longest piece is at x=78.98, y=108.6-113.1, 4.9 mm (tool 5.05): the clock crosses a bundle of eight PMOD signal tracks routed in In2 (y=108.9-110.63, x=75-84) and the void around them. In1 under it is +1V1 for 2.1 mm, and In1 is 1.27 mm away against 0.1 mm to In2. Real aggressor: the flash/PSRAM clock, tens of MHz with fast edges, no series resistor, crossing tracks that go to the PMOD header. Borderline between ACT and MINOR: the board is sold and works, and the true remedy is to stop routing in the plane layer, which is more than the fix says."
+ },
+ {
+  "slug": "pico2-ice",
+  "item": 6,
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "ICE_SCK is 62.8 mm long: 19.4 mm on B, 41.2 mm in In2 itself, 2.2 mm on F. B-side parts with no In2 fill below: 10.9 mm (longest 3.9 mm at (74.84-76.06,92.7-96.1)); In2 parts have In1 GND above for all but 3.9 mm and B copper below for only 18 of 41 mm. So the claim of gaps is true in substance, the 9.33 mm is of the right size. The reference change is the 3.8 mm of In2 track at (83.85,78.0-81.3) under the B.Cu +3V3_FPGA pour on the stub to pin 4 of J3, an unpopulated header; In1 GND is continuous there. A stitching capacitor for a stub to an empty header does nothing; C28 is 6.6 mm away as stated. Clock is the FPGA configuration SPI behind R9 27 Ohm, slower than QSPI."
+ },
+ {
+  "slug": "kururugi-esc",
+  "item": 1,
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "no effect",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "right",
+  "confidence": 0.55,
+  "note": "Path adds up: C10.1 (71.35,31.18) - Q5.D (63.25,42.40) - Q5.S - Q6.D (55.29,43.35) - Q6.S - R47.2/.3 (B side, 56.52/58.62,43.92) - C10.2 = 47.2 mm by pad centres. Topology (cap, high side, phase, low side, shunt, ground) is a true commutation loop. Caveat for whoever answers: C10/C11 are 1 uF 0402 parts beside the LM5160 and reach the VBAT plane through one 0.2 mm via at (72.38,31.18); the bridge's own capacitors are C1-C5 (5 x 2.2 uF 1206) at x=84, 20 mm from the high-side drains and fed by two 1.0 mm tracks (x=84.06 and 84.42) up to 14 mm long from the J1 via field, with no via at their VBAT pads. So the true loop for most of the current is longer than 47 mm. The question is worth asking because it leads straight to that. Fix verdict: it is only a question."
+ },
+ {
+  "slug": "kururugi-esc",
+  "item": 2,
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "wrong",
+  "confidence": 0.6,
+  "note": "Geometry confirmed: the only VBAT copper joining C10/C11 to anything is 0.25 mm track on F (71.46-73.56,31.14) and one via, drill 0.2 mm, in C11's pad at (72.38,31.18) into the In2 VBAT plane. But these are the buck's input capacitors (U2.VIN at 76.34,30.14 has its own two vias), 2 uF in total; the bridge current is shared with C1-C5 and the off-board bulk, so 'in full' overstates it. A second via changes little; the remedy is ceramic capacitors across each half bridge with their own vias. 'Bring C10 and Q1 onto one layer' is wrong: both are on F.Cu already, there is just no F copper between them."
+ }
+]

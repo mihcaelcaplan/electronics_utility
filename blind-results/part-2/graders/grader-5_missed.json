@@ -1,0 +1,74 @@
+[
+ {
+  "slug": "llc-1200w-v4",
+  "problem": "400 V gaps of 0.50 mm around the high-side driver: To_Jum_H (driver output, rides on the switch node) to the GND_ISO planes, and G_P_H (high-side gate) to HVP1",
+  "where": "(148.4,136.4) on In1/In2/B.Cu; (131.7,148.2) F.Cu and In1, (131.7,149.4) B.Cu",
+  "measured": "0.50 mm each; IC11 itself gives 7.5 mm between pad rows",
+  "covered_by": null,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "llc-1200w-v4",
+  "problem": "Main transformer T3: secondary copper on F.Cu (touching D_S_H, OUT1) lies over the primary spiral on In1.Cu (one connected shape, touches only Tr_In2) with one 0.1 mm prepreg between, per the stackup in the file. Thin primary-secondary insulation and roughly 0.9 nF across the barrier. Windings are netless footprint graphics, so net assignment is by touch; confirm before acting.",
+  "where": "T3 windings, 96-176 x 237-308",
+  "measured": "overlap about 2540 mm2 at 0.1 mm; in-plane primary to secondary elsewhere 3.87-4.0 mm (e.g. 156.17,341.55 at IC8)",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "llc-1200w-v4",
+  "problem": "Half-bridge loop Q1 - shunt R40 - Q2 - C67 is long; the tool's 'longest loop' was the 52 kHz LM2575 instead",
+  "where": "Q1 (135.9,150.5), R40 (159.7,169.8), Q2 (190-195.4,151.2), C67 (148.5-176.0,158.8)",
+  "measured": "about 138 mm centre to centre",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "spirit-cm5-carrier",
+  "problem": "Layout is unfinished: 78 of 138 footprints lie outside the outline (both boost converters, codec, USB mux), 30 of 107 multi-pad nets have any track. Both planes (In2, In4) are AGND; GND (140 pads) has no plane.",
+  "where": "whole board; parked parts at x 160-198 and y > 186",
+  "measured": "GND: 35.8 mm of track, 3 vias",
+  "covered_by": 5,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "spirit-cm5-carrier",
+  "problem": "BQ25792 power path routed at 0.15 mm: SW1, SW2 (inductor current of L3), PMID and the GND pin, with single vias and hops on In1; PMID 0.1 uF is 6.7 mm from the pin",
+  "where": "U7 (71.5,159.15), L3 (66.9,168.0), C38 (70.5,150.7)",
+  "measured": "SW1 23.7 mm and SW2 20.5 mm at 0.15 mm; PMID 12.7 mm at 0.15 mm",
+  "covered_by": null,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "powerline-usb-c",
+  "problem": "USB-C shell pads S1-S4 of J1 are unconnected; the connector shell floats",
+  "where": "J1 (78.07/81.93, 120.0/124.0)",
+  "measured": "4 pads, nets unconnected-(J1-Shield-...)",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "qzsi-leg-board",
+  "problem": "No DC-link or snubber capacitor on the board and DC+/DC- pours side by side rather than stacked, so the SiC module's commutation loop closes off-board through screw terminals",
+  "where": "Q1 (158.8,102.3), J2 DC+ (158.8,70.6), J1 DC- (188.8,96.0)",
+  "measured": "DC+ over DC- overlap 0.0 mm2; 0 capacitors; DC+ to DC- gap 2.54 mm",
+  "covered_by": null,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "qzsi-leg-board",
+  "problem": "DC- pour 0.76 mm from the module's plated mounting pads (heatsink screws) and from the NTC nets that leave on P1/P2",
+  "where": "(175.41,97.86) MH5, (122.41,100.31) MH6, (165.88,86.9) MH1, (219.95,109.78) NTC1",
+  "measured": "0.762 mm on F.Cu and B.Cu, 1200 V module",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "imu-array-processing",
+  "problem": "none found",
+  "where": "",
+  "measured": "In1 GND 2070 of 2147 mm2, 815 GND vias, input capacitors 1.3-1.6 mm from both power modules; U10 is an on-ground antenna, so copper under it is intended",
+  "covered_by": null,
+  "importance": ""
+ }
+]

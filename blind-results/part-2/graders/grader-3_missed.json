@@ -1,0 +1,74 @@
+[
+ {
+  "slug": "powercore-v3-boost-module",
+  "problem": "Output switching loop C15-D1-U3-R9 is spread over about 13 x 12 mm (47 mm round); C15 ground end is 15 mm from the sense resistor ground",
+  "where": "x 59-76, y 38-53, F.Cu with return in In1",
+  "measured": "46.8 mm pad-centre loop; plane 0.1 mm below; about 1 A peak",
+  "covered_by": 2,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "powercore-v3-boost-module",
+  "problem": "Switch-node copper sits 0.1 mm above ground planes: the B.Cu BOOST_SWITCH_NET pour of 68.5 mm2 (66.6-75.0, 37.0-47.8) over In2 GND, plus the U3 tab, D1.A and L1.2 pads on F.Cu over In1. Roughly 30-45 pF added to a node that swings up to about 270 V at about 450 kHz (RT 49.3k), i.e. order 1 W of C*V^2*f and a common-mode current path into ground. The B.Cu pour is electrically redundant (D1.A, U3 tab and L1.2 already join on F.Cu); shrinking it or opening the inner planes under the node is cheap. Estimate, not measured on hardware.",
+  "where": "B.Cu 66.6-75.0 / 37.0-47.8 and F.Cu pads at (70.2,43.3), (72.4,39.6), (75.95,44.0)",
+  "measured": "68.5 mm2 pour, 0.1 mm prepreg, er 4.5 -> 27 pF for the pour alone",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "rtb-c02-railcom-logger",
+  "problem": "Isolation barrier at U8 (track ground GNDD to external IO) is bridged by planes: GNDD/5V fills lie under the whole IO side, 0.20 mm from J4 pins and IO vias",
+  "where": "x 89-103, y 31-41, In1/In2/B.Cu",
+  "measured": "0.20 mm on In1, In2, B.Cu; 17.7 mm2 overlap F.Cu over In1",
+  "covered_by": 2,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "rtb-c02-railcom-logger",
+  "problem": "USB isolation barrier (U7 ISO7742 and U2 NME0505, PC ground to track ground) is reduced to 0.15-0.2 mm: the track-side LED nets HBT/DBG/ACK (D13-D15, R24-R26) are routed into the USB-side LED row and track-side copper runs next to FT230X nets; the plane slot between VCCIO/VUSB/GNDS and GNDD/5V is itself narrow",
+  "where": "B.Cu (63.09,34.89) /CPU/HBT to Net-(U6-CBUS1) 0.15 mm; F.Cu (64.91,34.82) GNDD to Net-(U6-CTS) 0.20 mm; In1/In2 (54.41,31.7) Net-(D13-A) via to VCCIO/VUSB plane 0.20 mm; overlap 9.2 mm2 VUSB In2 over track-side B.Cu",
+  "measured": "0.15 mm B.Cu, 0.20 mm F.Cu/In1/In2; U7 pad rows 4.0 mm apart",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "uzab",
+  "problem": "SHIELD net (shells of USB-A J5, USB-C J12, RJ45 J4, mounting holes H1/H2) has no connection of any kind to GND: no resistor, capacitor, bead or via. The shells are joined to each other by a 1 mm track on In3 that runs 1 mm inside the right board edge for about 90 mm. On a bare board the shells float; ESD to a shell has no defined path, and the cable shields are not terminated to the board at RF.",
+  "where": "In3 track x=186.85, y 54.9-146.9; SHIELD fill on In3 167.4-177.2 / 95.3-103.5; pads J5.5, J12.S1, J4.SH, H1, H2",
+  "measured": "0 parts and 0 vias between SHIELD and GND",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "uzab",
+  "problem": "5V feed to the 1V35 (DDR) buck U4 at (114.4,61.0) is a single 1 mm track on In3 about 150 mm long, 1 mm from the left board edge, with one 4.7 uF at the converter (next 5V capacitor 21 mm away). About 0.17 ohm and well over 100 nH in the input of a 2 A converter; the other four bucks sit together near the jack.",
+  "where": "In3 5V0 track (126.25,136.85)->(90.4,136.85)->(78.85,125.3)->(78.85,77.6)->...->(111.4,59.85)",
+  "measured": "149 mm of 1.0 mm track on 15 um copper; C24 4.7 uF 1.9 mm from VIN",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "rt-stack-ecu",
+  "problem": "Twelve IFX007 half bridges have no DC-link capacitor at all: no +BATT-GND capacitor in the whole block, nearest is a 1 uF 0402 about 35 mm away, bulk electrolytics are 30-60 mm away and each in series with 5.1 ohm",
+  "where": "IC1-IC12, x 126-176, y 92-150, B.Cu; VS pins at y=96.0/115.04/134.1",
+  "measured": "IC7.VS (148.21,115.04) to C105 (140.6,150.1) 35.9 mm; 0 capacitors on +BATT inside the block",
+  "covered_by": 1,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "rt-stack-ecu",
+  "problem": "Two-phase injector boost (L1/Q31/D50, L2/Q32/D49) has no ceramic output capacitor at the diodes: only 0.22 uF 0805 parts on 0.3 mm tracks and 330 uF electrolytics 29-38 mm of track away; loops 54-75 mm",
+  "where": "x 33-72, y 49-80, B.Cu/In4/F.Cu",
+  "measured": "D49.K to C80 12.4 mm; D49.K to C85 about 29 mm of 4 mm In4 track; Q32.S to nearest GND via 14.9 mm",
+  "covered_by": 2,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "rt-stack-ecu",
+  "problem": "Ground stitching is very thin for a 150 x 150 mm power board: 55 GND vias and 26 through-hole GND pads in total. The sources/emitters of the power devices on B.Cu (boost FETs, 12 ignition IGBTs, injector FETs, half bridges) return through the B.Cu pour only; the nearest connection to the In1 GND plane is 11-31 mm away (Q26 31.1 mm, Q23 27.3, Q25 26.3, Q22 24.7, Q31 17.0, IC9 16.9). B.Cu is also 0.1 mm from the +BATT plane on In4 and 1.4 mm from In1 GND, so B.Cu signals and gate returns reference the battery plane, not ground. Logic on F.Cu references In1, so amps switched in the B.Cu pour appear as ground offset between the two.",
+  "where": "whole board; worst x 88-115, y 100-140 (ignition IGBT block) and x 40-60, y 60-70 (boost)",
+  "measured": "55 vias + 26 THT pads on 22486 mm2; distances as listed",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ }
+]

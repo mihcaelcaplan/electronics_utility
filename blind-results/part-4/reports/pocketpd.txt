@@ -1,0 +1,106 @@
+PicoPDSupply  2 layers  {'tracks': 616, 'vias': 159, 'footprints': 90, 'pads': 334, 'zones': 11, 'nets': 94}
+stackup: two_layer_default - 2-layer board on KiCad defaults. That is roughly right for a standard 1.6 mm board, so the analysis concentrates on copper continuity and loop size.
+info: Not counted as return planes: V_OUTPUT (357 mm², its role is not known). A gap reported over such a pour may not be one.
+    do: If a net listed here is a supply or ground, set its role in setup.
+cable connectors (assumed): J6, J5, J9, J1, J8
+timings: {'load_s': 0.099, 'context_s': 0.017, 'check_isolation': 0.0, 'check_return_gap': 0.116, 'check_hot_loop': 0.01, 'check_return_via': 0.0, 'check_connector': 0.001, 'check_switch_node': 0.0, 'check_edge_decap': 0.165, 'check_io_ground': 0.034, 'check_stitching': 0.061, 'check_via_current': 0.001, 'check_slots': 0.024, 'plan_fixes': 0.157, 'usb_esd': 0.02, 'total_s': 0.889}
+
+ 1. [edge_decap] score 0.315  Nearest decoupling cap for U2.VCC is 13.8 mm away
+    pin to decoupling cap: 13.8 mm  sev 0.96 conf 0.70
+    The closest capacitor on VBUS to U2.VCC is C15 (10u), 13.8 mm away (warning above 5 mm, error above 8 mm). C15 sits closer to U4: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U2.VCC, with short vias to ground.
+
+ 2. [io_ground] score 0.158 (note: the ground via is close enough that moving it is rarely worth it)  D6 (TVS/ESD part) ground pad 1.6 mm from a ground via
+    ground pad to nearest ground via: 1.6 mm  sev 0.43 conf 0.95
+    1 ground pad(s) of D6 reach the ground plane only through 1.6 mm or more of copper. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad.
+
+ 3. [return_gap] score 0.147 (note: its longest opening is 0.8 mm; under 3 mm none was worth a change so far)  QSPI_SCLK crosses a gap in its reference plane
+    length over a gap: 0.763 mm  sev 0.17 conf 0.80
+    0.76 mm of QSPI_SCLK run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 4. [stitching] score 0.141 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 2 layers, with 142 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 10.81 mm  sev 0.57 conf 0.95
+    GND is poured on F.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 142 mm² of the overlap is more than 5 mm from any GND via (up to 10.8 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.
+
+ 5. [edge_decap] score 0.140 (note: runs near an edge are rarely worth a change by themselves)  XIN runs 9.2 mm along the edge of its reference plane
+    length near an edge: 9.2 mm  sev 0.30 conf 0.80
+    XIN runs 9.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull XIN at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+ 6. [io_ground] score 0.131 (note: the ground via is close enough that moving it is rarely worth it)  D1 (TVS/ESD part) ground pad 1.2 mm from a ground via
+    ground pad to nearest ground via: 1.23 mm  sev 0.35 conf 0.95
+    1 ground pad(s) of D1 reach the ground plane only through 1.2 mm or more of copper. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad. No fix is offered automatically: no legal spot within 1 mm of D1.3: in the way is the trace USB_D- on F.Cu, 0.18 mm too close
+
+ 7. [edge_decap] score 0.125 (note: runs near an edge are rarely worth a change by themselves)  USB_D+ runs 10.7 mm along the edge of its reference plane
+    length near an edge: 10.7 mm  sev 0.33 conf 0.75
+    USB_D+ runs 10.7 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull USB_D+ at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+ 8. [return_gap] score 0.120 (note: 9% of this data line's 8 mm lie over gaps, and it is neither a clock nor a line to a cable)  QSPI_SD3 crosses a gap in its reference plane
+    length over a gap: 0.763 mm  sev 0.17 conf 0.75
+    0.76 mm of QSPI_SD3 run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 9. [edge_decap] score 0.103 (note: runs near an edge are rarely worth a change by themselves)  QSPI_SCLK runs 5.8 mm along the edge of its reference plane
+    length near an edge: 5.8 mm  sev 0.22 conf 0.80
+    QSPI_SCLK runs 5.8 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull QSPI_SCLK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+10. [edge_decap] score 0.097 (note: runs near an edge are rarely worth a change by themselves)  QSPI_SD3 runs 7.1 mm along the edge of its reference plane
+    length near an edge: 7.1 mm  sev 0.25 conf 0.75
+    QSPI_SD3 runs 7.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull QSPI_SD3 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+11. [edge_decap] score 0.080 (note: runs near an edge are rarely worth a change by themselves)  XOUT runs 4.2 mm along the edge of its reference plane
+    length near an edge: 4.2 mm  sev 0.17 conf 0.80
+    XOUT runs 4.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull XOUT at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+12. [edge_decap] score 0.067 (note: runs near an edge are rarely worth a change by themselves)  QSPI_SD0 runs 4.4 mm along the edge of its reference plane
+    length near an edge: 4.4 mm  sev 0.18 conf 0.75
+    QSPI_SD0 runs 4.4 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull QSPI_SD0 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+13. [return_gap] score 0.063 (note: a switch or push button (J1): this line is not fast, whatever its pin or name says)  USB_D- crosses a gap in its reference plane
+    length over a gap: 1.811 mm  sev 0.09 conf 0.75
+    1.81 mm of USB_D- run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. On USB_D-: a switch or push button (J1): this line is not fast, whatever its pin or name says.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+14. [edge_decap] score 0.050 (note: runs near an edge are rarely worth a change by themselves)  C20 pad 1 runs 2.5 mm along the edge of its reference plane
+    length near an edge: 2.5 mm  sev 0.11 conf 0.75
+    C20 pad 1 runs 2.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull C20 pad 1 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+15. [return_gap] score 0.034 (note: a switch or push button (J1): this line is not fast, whatever its pin or name says)  D_Internal+ crosses a gap in its reference plane
+    length over a gap: 0.875 mm  sev 0.05 conf 0.75
+    0.88 mm of D_Internal+ run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. On D_Internal+: a switch or push button (J1): this line is not fast, whatever its pin or name says.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+16. [edge_decap] score 0.112 (note: the same fault as "USB_D+ runs 10.7 mm along the edge of its reference plane")  USB_D- runs 8.9 mm along the edge of its reference plane
+    length near an edge: 8.9 mm  sev 0.29 conf 0.75
+    USB_D- runs 8.9 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull USB_D- at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+17. [return_gap] score 0.120 (note: the same fault as "QSPI_SD3 crosses a gap in its reference plane")  QSPI_SD0 crosses a gap in its reference plane
+    length over a gap: 0.763 mm  sev 0.17 conf 0.75
+    0.76 mm of QSPI_SD0 run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+18. [return_gap] score 0.105 (note: the same fault as "QSPI_SD3 crosses a gap in its reference plane")  QSPI_SD2 crosses a gap in its reference plane
+    length over a gap: 0.663 mm  sev 0.15 conf 0.75
+    0.66 mm of QSPI_SD2 run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+19. [return_gap] score 0.105 (note: the same fault as "QSPI_SD3 crosses a gap in its reference plane")  QSPI_SD1 crosses a gap in its reference plane
+    length over a gap: 0.663 mm  sev 0.15 conf 0.75
+    0.66 mm of QSPI_SD1 run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+20. [return_gap] score 0.021 (note: the same fault as "D_Internal+ crosses a gap in its reference plane")  D_Internal- crosses a gap in its reference plane
+    length over a gap: 0.509 mm  sev 0.03 conf 0.75
+    0.51 mm of D_Internal- run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. On D_Internal-: a switch or push button (J1): this line is not fast, whatever its pin or name says.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.

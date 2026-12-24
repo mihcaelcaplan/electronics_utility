@@ -1,0 +1,42 @@
+{
+ "slug": "ha-voice-pe",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 69.2,
+  "kicad_before": 8.5,
+  "torn": 3.5,
+  "kicad_after": 6.1
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127199.0151277,
+  "message": "10 proposed changes checked against the project's rules"
+ },
+ "check_s": 42.0,
+ "errors": [],
+ "findings": 71,
+ "main": 27,
+ "fixes": {
+  "passed": 7
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 10,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 87.4
+}

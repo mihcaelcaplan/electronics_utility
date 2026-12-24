@@ -1,0 +1,248 @@
+{
+ "slug": "creapunk-cln17-v2-5",
+ "board_file": "CLN17-V2.5.kicad_pcb",
+ "source_url": "https://github.com/creapunk/CLN17",
+ "layers": "4",
+ "what_it_is": "motor driver: MAX22208 dual H-bridge closed-loop stepper driver, CAN, STM32G431",
+ "built": "yes (sold, README buy link)",
+ "entries": [
+  {
+   "kind": "finding",
+   "item": "c737c65667fb",
+   "check": "return_gap",
+   "title": "USB_DP crosses a gap in its reference plane and changes reference (GND \u2192 +5V)",
+   "explanation": "3.95 mm of USB_DP run over no ground or power copper on the reference layer (In2.Cu (+3V3, +5V, GND)), in 2 places (the longest 3.74 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. USB_DP changes reference: about 6.10 mm over GND and 3.03 mm over +5V. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges GND and +5V within 3 mm of where it changes (the nearest, C26, is 3.5 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 3.95 mm: 5.95 mm in all.",
+   "metric_name": "length over a gap, plus 2 mm counted for the reference change",
+   "metric_value": 5.95,
+   "metric_unit": "mm",
+   "threshold": 0.0,
+   "nets": [
+    "/USB_DP"
+   ],
+   "refs": [],
+   "layers": [
+    "B.Cu"
+   ],
+   "bbox": [
+    33.75,
+    41.125,
+    44.25,
+    48.375
+   ],
+   "subject": "USB_DP",
+   "assumptions": [
+    "role 'fast_digital' inferred: USB data pin J3.D+"
+   ],
+   "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10\u2013100 nF, 0402 or smaller, short fat vias to both planes) between GND and +5V within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.",
+   "fix_kind": "flag",
+   "shown_as_one_entry": {
+    "title": "USB_DP crosses a gap in its reference plane and changes reference (GND \u2192 +5V) (also CTRL_SCK: 3.977 mm, USB_DN: 3.36 mm)",
+    "note": "The same fault: CTRL_SCK: 3.977 mm, USB_DN: 3.36 mm, USB_DP: 6.71 mm (distance to nearest stitching cap), CTRL_SCK: 2.53 mm (distance to nearest ground via), CTRL_SCK: 4.27 mm (distance to nearest stitching cap). One look at the layout covers all 6.",
+    "members": [
+     {
+      "name": "USB_DP",
+      "title": "USB_DP crosses a gap in its reference plane and changes reference (GND \u2192 +5V)",
+      "metric_name": "length over a gap, plus 2 mm counted for the reference change",
+      "metric_value": 5.95,
+      "metric_unit": "mm"
+     },
+     {
+      "name": "CTRL_SCK",
+      "title": "CTRL_SCK crosses a gap in its reference plane and changes reference (+3V3 \u2192 GND)",
+      "metric_name": "length over a gap",
+      "metric_value": 3.977,
+      "metric_unit": "mm"
+     },
+     {
+      "name": "USB_DN",
+      "title": "USB_DN crosses a gap in its reference plane",
+      "metric_name": "length over a gap",
+      "metric_value": 3.36,
+      "metric_unit": "mm"
+     },
+     {
+      "name": "USB_DP",
+      "title": "USB_DP changes layer between the GND and +5V planes with no stitching cap within 3 mm",
+      "metric_name": "distance to nearest stitching cap",
+      "metric_value": 6.71,
+      "metric_unit": "mm"
+     },
+     {
+      "name": "CTRL_SCK",
+      "title": "CTRL_SCK changes layer with no ground via within 1.5 mm",
+      "metric_name": "distance to nearest ground via",
+      "metric_value": 2.53,
+      "metric_unit": "mm"
+     },
+     {
+      "name": "CTRL_SCK",
+      "title": "CTRL_SCK changes layer between the GND and +3V3 planes with no stitching cap within 3 mm",
+      "metric_name": "distance to nearest stitching cap",
+      "metric_value": 4.27,
+      "metric_unit": "mm"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "finding",
+   "item": "23eeeaf16cbb",
+   "check": "hot_loop",
+   "title": "U12's input capacitor C5 is 5.5 mm from U12.VM",
+   "explanation": "The current that U12 switches on and off runs C5.2 to U12.VM to U12.PGND to C5.1 and back, around about 3 mm\u00b2 and 21 mm long. It is judged by the distance of its capacitor alone, because no single piece of plane covers 90% of the loop (the largest covers 83%). Its ground ends are not joined on one layer, and U12.PGND has no via within 1.5 mm. The longer this loop and the higher above its plane, the more strongly it radiates. This loop is the tool's reading. Please confirm or correct it.",
+   "metric_name": "pin to input capacitor",
+   "metric_value": 5.5,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "GND",
+    "VBUS"
+   ],
+   "refs": [
+    "U12",
+    "C5"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    23.175,
+    21.75,
+    45.425,
+    24.648
+   ],
+   "subject": "",
+   "assumptions": [
+    "no capacitor within 5 mm of U12.VM closes this loop: the one that does, C5, is 5.5 mm away, 21 mm round",
+    "drawn through pad centres (motor driver output stage); trace routing is not followed",
+    "5 mm is a project default, not physics",
+    "the path crosses itself, so its area is that of its outer hull"
+   ],
+   "fix_shown_to_user": "Add an input capacitor right at U12.VM: C5 also serves U12, so leave it where it is. It takes 100 nF or more. The voltage between VBUS and GND is not known here. Check it, and pick a part that is rated clearly above it.",
+   "fix_kind": "suggest"
+  },
+  {
+   "kind": "finding",
+   "item": "82c925adebcd",
+   "check": "connector",
+   "title": "USB_DN leaves the board on J3, and it is not clear whether it is protected",
+   "explanation": "U5 (H5VU25U) on this line is a part the tool does not know. It may protect the line against static discharge, or not.",
+   "metric_name": "filter parts on net",
+   "metric_value": 0,
+   "metric_unit": "",
+   "threshold": null,
+   "nets": [
+    "/USB_DN"
+   ],
+   "refs": [
+    "J3"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    34.1,
+    46.775,
+    34.4,
+    48.025
+   ],
+   "subject": "USB_DN",
+   "assumptions": [
+    "J3 assumed to carry a cable from its footprint name; mark it in setup"
+   ],
+   "fix_shown_to_user": "Check whether U5 (H5VU25U) protects this line against static discharge. If not, it needs a protection part right at J3.",
+   "fix_kind": "flag",
+   "shown_as_one_entry": {
+    "title": "USB_DN leaves the board on J3, and it is not clear whether it is protected (also USB_DP)",
+    "note": "The same fault: USB_DP. One look at the layout covers all 2.",
+    "members": [
+     {
+      "name": "USB_DN",
+      "title": "USB_DN leaves the board on J3, and it is not clear whether it is protected",
+      "metric_name": "filter parts on net",
+      "metric_value": 0,
+      "metric_unit": ""
+     },
+     {
+      "name": "USB_DP",
+      "title": "USB_DP leaves the board on J3, and it is not clear whether it is protected",
+      "metric_name": "filter parts on net",
+      "metric_value": 0,
+      "metric_unit": ""
+     }
+    ]
+   }
+  },
+  {
+   "kind": "finding",
+   "item": "ab98bdae9447",
+   "check": "edge_decap",
+   "title": "Nearest decoupling cap for IC1.VDD is 6.8 mm away",
+   "explanation": "The closest capacitor on +3V3 to IC1.VDD is C3 (100n), 6.8 mm away (warning above 5 mm, error above 8 mm). C3 sits closer to U3: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 6.8,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "+3V3"
+   ],
+   "refs": [
+    "IC1",
+    "C3"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    38.85,
+    39.85,
+    46.3,
+    43.112
+   ],
+   "subject": "IC1.VDD",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of IC1.VDD, with short vias to ground.",
+   "fix_kind": "suggest"
+  },
+  {
+   "kind": "finding",
+   "item": "9c49d88afaa2",
+   "check": "hot_loop",
+   "title": "This is your longest switching loop: U9, C12, 26 mm. Is this the path?",
+   "explanation": "The current that U9 switches runs C12.2 to U9.VIN to U9.SW to D3.K to D3.A to C12.1 and back: 26.0 mm round, 18.8 mm of it outside the parts. It lies 0.1 mm from the GND plane on In1.Cu. C12 (10u 100V) closes it, 1.6 mm from U9.VIN. The tool is not sure: if U9 has its own low-side switch, the loop closes in the chip and not through D3.",
+   "metric_name": "hot-loop length",
+   "metric_value": 26.0,
+   "metric_unit": "mm",
+   "threshold": null,
+   "nets": [
+    "/SW",
+    "GND",
+    "VBUS"
+   ],
+   "refs": [
+    "U9",
+    "C12",
+    "D3"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    20.262,
+    36.8,
+    30.05,
+    46.938
+   ],
+   "subject": "",
+   "assumptions": [
+    "asked from 20 mm on, our own choice",
+    "drawn through pad centres (buck, separate diode or low-side transistor); trace routing is not followed"
+   ],
+   "fix_shown_to_user": "Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.",
+   "fix_kind": "flag"
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+IMUArray_ProcessingBoard  4 layers  {'tracks': 390, 'vias': 880, 'footprints': 94, 'pads': 378, 'zones': 30, 'nets': 110}
+stackup: placeholder - The stackup looks untouched: 3 dielectrics of 0.48 mm each with Er 4.5. Real outer prepregs are usually 0.1 to 0.2 mm, so distances to the reference plane are probably more than twice too large. A trace between two planes is checked against both together, because it is unknown which is nearer: a slot in only one of them is not reported until the stackup is set.
+warning: L1 looks like part of a switching converter or filter, but no switch node was recognised there, so its loop and copper area were not checked.
+    do: Set the role of the net between the inductor and the switch in setup.
+cable connectors (assumed): J2, J3
+timings: {'load_s': 0.163, 'context_s': 0.065, 'check_isolation': 0.0, 'check_return_gap': 0.152, 'check_hot_loop': 0.027, 'check_return_via': 0.0, 'check_connector': 0.001, 'check_switch_node': 0.0, 'check_edge_decap': 0.027, 'check_io_ground': 0.048, 'check_stitching': 0.111, 'check_via_current': 0.075, 'check_slots': 0.0, 'plan_fixes': 0.0, 'usb_esd': 0.024, 'total_s': 0.921}
+
+ 1. [edge_decap] score 0.327  IC2.VCC has no decoupling cap at all
+    pin to decoupling cap: 99.0 mm  sev 1.00 conf 0.70
+    No capacitor on the board joins IC2.VCC, the supply of IC2.VCC, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of IC2.VCC, with short vias to ground.

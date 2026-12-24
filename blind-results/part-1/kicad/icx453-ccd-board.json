@@ -1,0 +1,56 @@
+{
+ "slug": "icx453-ccd-board",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 13.7,
+  "kicad_before": 1.1,
+  "torn": 0.7,
+  "kicad_after": 1.1
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127468.9873788,
+  "message": "81 proposed changes checked against the project's rules"
+ },
+ "check_s": 10.1,
+ "errors": [],
+ "findings": 11,
+ "main": 2,
+ "fixes": {
+  "passed": 2
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 81,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "rounds": [
+  {
+   "board": "CCD_Sensor_ZYNQ.kicad_pcb",
+   "offered": 81,
+   "seconds": 5.2,
+   "rejected": []
+  },
+  {
+   "board": "CCD_Sensor_ZYNQ.kicad_pcb",
+   "offered": 81,
+   "seconds": 1.5,
+   "rejected": []
+  }
+ ],
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 16.6
+}

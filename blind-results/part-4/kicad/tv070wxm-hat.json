@@ -1,0 +1,43 @@
+{
+ "slug": "tv070wxm-hat",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 24.3,
+  "kicad_before": 6.0,
+  "torn": 0.6,
+  "kicad_after": 1.5
+ },
+ "project_files": [
+  ".kicad_pro",
+  ".kicad_dru"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127436.7423363,
+  "message": "41 proposed changes checked against the project's rules; moved or dropped 6 that broke one"
+ },
+ "check_s": 19.2,
+ "errors": [],
+ "findings": 19,
+ "main": 3,
+ "fixes": {
+  "passed": 5
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 33,
+  "tracks": 0,
+  "zones": 1,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 54.0
+}

@@ -1,0 +1,254 @@
+spinali_mcxn_t1_hub  6 layers  {'tracks': 2415, 'vias': 416, 'footprints': 213, 'pads': 927, 'zones': 3, 'nets': 247}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+warning: L4 looks like part of a switching converter or filter, but no switch node was recognised there, so its loop and copper area were not checked.
+    do: Set the role of the net between the inductor and the switch in setup.
+cable connectors (assumed): J7, J10, J4, J12, J11, J5, J3, J13, J6, J2
+timings: {'load_s': 0.358, 'context_s': 0.039, 'check_isolation': 0.0, 'check_return_gap': 0.402, 'check_hot_loop': 0.024, 'check_return_via': 0.022, 'check_connector': 0.002, 'check_switch_node': 0.004, 'check_edge_decap': 0.286, 'check_io_ground': 0.027, 'check_stitching': 0.996, 'check_via_current': 0.105, 'check_slots': 0.004, 'plan_fixes': 4.366, 'usb_esd': 0.019, 'total_s': 6.847}
+
+ 1. [return_gap] score 0.532 (note: its longest opening is 1.3 mm; under 3 mm none was worth a change so far)  ENET0_TXD1 crosses a gap in its reference plane and changes reference (+3V3 → GND)
+    length over a gap, plus 2 mm counted for the reference change: 6.605 mm  sev 0.77 conf 0.75
+    4.60 mm of ENET0_TXD1 run over no ground or power copper on the reference layer (In2.Cu (+3V3)), in 6 places (the longest 1.25 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In4.Cu has copper behind 4.60 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current. ENET0_TXD1 changes reference: about 21.47 mm over +3V3 and 5.69 mm over GND. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges +3V3 and GND within 3 mm of where it changes (the nearest, C21, is 17.2 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 4.60 mm: 6.60 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between +3V3 and GND within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+ 2. [return_via] score 0.521 (note: layer changes are rarely worth a board change by themselves)  SDHC0_CLK changes layer between the GND and +3V3 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 9.38 mm  sev 0.72 conf 0.80
+    2 vias on SDHC0_CLK move the signal from F.Cu to In3.Cu, from over GND to over +3V3. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C29, the nearest capacitor between them, is 9.38 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 3. [return_via] score 0.488 (note: layer changes are rarely worth a board change by themselves)  ENET0_TXER changes layer between the +3V3 and GND planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 16.23 mm  sev 0.86 conf 0.70
+    2 vias on ENET0_TXER move the signal from In3.Cu to B.Cu, from over +3V3 to over GND. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C21, the nearest capacitor between them, is 16.23 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between +3V3 and GND within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 4. [return_gap] score 0.483 (note: its longest opening is 0.7 mm; under 3 mm none was worth a change so far)  ENET0_REFCLK crosses a gap in its reference plane and changes reference (+3V3 → GND)
+    length over a gap, plus 2 mm counted for the reference change: 3.645 mm  sev 0.57 conf 0.80
+    1.65 mm of ENET0_REFCLK run over no ground or power copper on the reference layer (In2.Cu (+3V3)), in 3 places (the longest 0.70 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In4.Cu has copper behind 1.65 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current. ENET0_REFCLK changes reference: about 24.61 mm over +3V3 and 1.50 mm over GND. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges +3V3 and GND within 3 mm of where it changes (the nearest, C44, is 11.4 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 1.65 mm: 3.65 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between +3V3 and GND within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+ 5. [return_via] score 0.426 (note: layer changes are rarely worth a board change by themselves)  ENET0_RXER changes layer between the +3V3 and GND planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 10.08 mm  sev 0.75 conf 0.70
+    2 vias on ENET0_RXER move the signal from In3.Cu to B.Cu, from over +3V3 to over GND. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C21, the nearest capacitor between them, is 10.08 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between +3V3 and GND within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 6. [return_via] score 0.389 (note: layer changes are rarely worth a board change by themselves)  SDHC0_D2 changes layer between the GND and +3V3 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 10.01 mm  sev 0.66 conf 0.75
+    1 via on SDHC0_D2 moves the signal from F.Cu to In3.Cu, from over GND to over +3V3. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C29, the nearest capacitor between them, is 10.01 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 7. [return_via] score 0.387 (note: layer changes are rarely worth a board change by themselves)  SDHC0_D4 changes layer between the GND and +3V3 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 9.85 mm  sev 0.66 conf 0.75
+    1 via on SDHC0_D4 moves the signal from F.Cu to In3.Cu, from over GND to over +3V3. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C29, the nearest capacitor between them, is 9.85 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 8. [return_gap] score 0.369 (note: its longest opening is 1.2 mm; under 3 mm none was worth a change so far)  SDHC0_D6 crosses a gap in its reference plane and changes reference (+3V3 → GND)
+    length over a gap, plus 2 mm counted for the reference change: 3.25 mm  sev 0.53 conf 0.75
+    1.25 mm of SDHC0_D6 run over no ground or power copper on the reference layer (In2.Cu (+3V3)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In4.Cu has copper behind 1.25 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current. SDHC0_D6 changes reference: about 16.38 mm over +3V3 and 1.60 mm over GND. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges +3V3 and GND within 3 mm of where it changes (the nearest, C29, is 8.1 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 1.25 mm: 3.25 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between +3V3 and GND within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+ 9. [return_gap] score 0.365 (note: its longest opening is 0.7 mm; under 3 mm none was worth a change so far)  ENET0_TXEN crosses a gap in its reference plane and changes reference (+3V3 → GND)
+    length over a gap, plus 2 mm counted for the reference change: 3.352 mm  sev 0.54 conf 0.70
+    1.35 mm of ENET0_TXEN run over no ground or power copper on the reference layer (In2.Cu (+3V3)), in 2 places (the longest 0.70 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In4.Cu has copper behind 1.35 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current. ENET0_TXEN changes reference: about 22.93 mm over +3V3 and 1.78 mm over GND. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges +3V3 and GND within 3 mm of where it changes (the nearest, C44, is 11.5 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 1.35 mm: 3.35 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between +3V3 and GND within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+10. [return_gap] score 0.358 (note: its longest opening is 1.1 mm; under 3 mm none was worth a change so far)  ENET0_RXD0 crosses a gap in its reference plane and changes reference (+3V3 → GND)
+    length over a gap, plus 2 mm counted for the reference change: 3.087 mm  sev 0.52 conf 0.75
+    1.09 mm of ENET0_RXD0 run over no ground or power copper on the reference layer (In2.Cu (+3V3)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In4.Cu has copper behind 1.09 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current. ENET0_RXD0 changes reference: about 17.27 mm over +3V3 and 1.71 mm over GND. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges +3V3 and GND within 3 mm of where it changes (the nearest, C44, is 10.9 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 1.09 mm: 3.09 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between +3V3 and GND within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+11. [return_gap] score 0.345 (note: its longest opening is 0.9 mm; under 3 mm none was worth a change so far)  ENET0_RXD1 crosses a gap in its reference plane and changes reference (+3V3 → GND)
+    length over a gap, plus 2 mm counted for the reference change: 2.904 mm  sev 0.50 conf 0.75
+    0.90 mm of ENET0_RXD1 run over no ground or power copper on the reference layer (In2.Cu (+3V3)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In4.Cu has copper behind 0.90 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current. ENET0_RXD1 changes reference: about 17.56 mm over +3V3 and 1.20 mm over GND. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges +3V3 and GND within 3 mm of where it changes (the nearest, C21, is 9.2 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 0.90 mm: 2.90 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between +3V3 and GND within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+12. [return_gap] score 0.340 (note: its longest opening is 1.0 mm; under 3 mm none was worth a change so far)  ENET0_RXDV crosses a gap in its reference plane and changes reference (+3V3 → GND)
+    length over a gap, plus 2 mm counted for the reference change: 2.981 mm  sev 0.51 conf 0.70
+    0.98 mm of ENET0_RXDV run over no ground or power copper on the reference layer (In2.Cu (+3V3)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In4.Cu has copper behind 0.98 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current. ENET0_RXDV changes reference: about 14.46 mm over +3V3 and 1.71 mm over GND. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges +3V3 and GND within 3 mm of where it changes (the nearest, C44, is 11.5 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 0.98 mm: 2.98 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between +3V3 and GND within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+13. [return_via] score 0.340 (note: layer changes are rarely worth a board change by themselves)  INT2/FSYNC/CLKIN changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.12 mm  sev 0.47 conf 0.80
+    1 via on INT2/FSYNC/CLKIN moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (GND)). The nearest ground via that joins them is 3.12 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+14. [switch_node] score 0.332 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node BST: 1 mm², near FB
+    switch-node copper area: 0.7 mm²  sev 0.60 conf 0.70
+    BST has 1 mm² of copper (warning above 25 mm²). Sensitive nets close to it: FB. Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. BST floats on U3.SW: keep the two together, without ground between.
+
+15. [return_via] score 0.312 (note: layer changes are rarely worth a board change by themselves)  ENET0_TRX_P changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.15 mm  sev 0.48 conf 0.95
+    1 via on ENET0_TRX_P moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (GND)). The nearest ground via that joins them is 3.15 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+16. [return_via] score 0.296 (note: layer changes are rarely worth a board change by themselves)  CAN1_CONN_N changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.93 mm  sev 0.45 conf 0.95
+    1 via on CAN1_CONN_N moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (GND)). The nearest ground via that joins them is 2.93 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+17. [return_via] score 0.296 (note: layer changes are rarely worth a board change by themselves)  CAN0_CONN_N changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.93 mm  sev 0.45 conf 0.95
+    1 via on CAN0_CONN_N moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (GND)). The nearest ground via that joins them is 2.93 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+18. [return_via] score 0.268 (note: layer changes are rarely worth a board change by themselves)  FC8_P3_SPI_PCS0 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.35 mm  sev 0.50 conf 0.60
+    1 via on FC8_P3_SPI_PCS0 moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (GND)). The nearest ground via that joins them is 3.35 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that FC8_P3_SPI_PCS0 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+19. [connector] score 0.267 (note: not a line known to need protection or a filter on a cable)  U14.SDO leaves the board on J10, and it is not clear whether it is protected
+    filter parts on net: 0   sev 0.60 conf 0.50
+    U14 (SK9822-EC20) on this line is a part the tool does not know. It may protect the line against static discharge, or not.
+    fix: Confirm first that U14.SDO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: changes nothing on the board): Check whether U14 (SK9822-EC20) protects this line against static discharge. If not, it needs a protection part right at J10.
+
+20. [edge_decap] score 0.213 (note: runs near an edge are rarely worth a change by themselves)  ENET0_REFCLK runs 2.6 mm within 2 mm of the board edge and 4.3 mm along the edge of its reference plane
+    length near an edge: 6.9 mm  sev 0.46 conf 0.80
+    ENET0_REFCLK runs 2.6 mm within 2 mm of the board edge and 4.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull ENET0_REFCLK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+21. [return_via] score 0.208 (note: layer changes are rarely worth a board change by themselves)  FLEXIO0_D0 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.62 mm  sev 0.41 conf 0.50
+    1 via on FLEXIO0_D0 moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (GND)). The nearest ground via that joins them is 2.62 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that FLEXIO0_D0 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+22. [return_via] score 0.206 (note: layer changes are rarely worth a board change by themselves)  SDHC0_D1 changes layer between the GND and +3V3 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.1 mm  sev 0.35 conf 0.75
+    1 via on SDHC0_D1 moves the signal from F.Cu to In3.Cu, from over GND to over +3V3. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C44, the nearest capacitor between them, is 4.10 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+23. [edge_decap] score 0.175 (note: runs near an edge are rarely worth a change by themselves)  ENET0_TXD0 runs 2.8 mm within 2 mm of the board edge and 4.0 mm along the edge of its reference plane
+    length near an edge: 6.7 mm  sev 0.46 conf 0.75
+    ENET0_TXD0 runs 2.8 mm within 2 mm of the board edge and 4.0 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more. 2.8 mm of it has ground vias between it and the board edge. That is not counted as a cure: a measured benefit is only known for traces between two ground planes.
+    fix: Pull ENET0_TXD0 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+24. [io_ground] score 0.160 (note: the ground via is close enough that moving it is rarely worth it)  D14 (TVS/ESD part) ground pad 1.6 mm from a ground via
+    ground pad to nearest ground via: 1.63 mm  sev 0.43 conf 0.95
+    1 ground pad(s) of D14 reach the ground plane only through 1.6 mm or more of copper. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad.
+
+25. [return_via] score 0.148 (note: layer changes are rarely worth a board change by themselves)  USB_DP changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.56 mm  sev 0.25 conf 0.75
+    1 via on USB_DP moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (GND)). The nearest ground via that joins them is 1.56 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+26. [edge_decap] score 0.131 (note: runs near an edge are rarely worth a change by themselves)  ENET0_TXEN runs 2.4 mm within 2 mm of the board edge and 2.1 mm along the edge of its reference plane
+    length near an edge: 4.5 mm  sev 0.36 conf 0.70
+    ENET0_TXEN runs 2.4 mm within 2 mm of the board edge and 2.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more. 2.4 mm of it has ground vias between it and the board edge. That is not counted as a cure: a measured benefit is only known for traces between two ground planes.
+    fix: Pull ENET0_TXEN at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+27. [edge_decap] score 0.112 (note: runs near an edge are rarely worth a change by themselves)  ENET0_TXER runs 1.8 mm within 2 mm of the board edge and 2.2 mm along the edge of its reference plane
+    length near an edge: 4.0 mm  sev 0.30 conf 0.70
+    ENET0_TXER runs 1.8 mm within 2 mm of the board edge and 2.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull ENET0_TXER at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+28. [edge_decap] score 0.068 (note: runs near an edge are rarely worth a change by themselves)  SDHC0_D6 runs 4.4 mm along the edge of its reference plane
+    length near an edge: 4.4 mm  sev 0.18 conf 0.75
+    SDHC0_D6 runs 4.4 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SDHC0_D6 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+29. [edge_decap] score 0.063 (note: runs near an edge are rarely worth a change by themselves)  SDHC0_D1 runs 4.0 mm along the edge of its reference plane
+    length near an edge: 4.0 mm  sev 0.17 conf 0.75
+    SDHC0_D1 runs 4.0 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SDHC0_D1 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+30. [edge_decap] score 0.054 (note: runs near an edge are rarely worth a change by themselves)  SDHC0_D5 runs 3.4 mm along the edge of its reference plane
+    length near an edge: 3.4 mm  sev 0.14 conf 0.75
+    SDHC0_D5 runs 3.4 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SDHC0_D5 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+31. [edge_decap] score 0.042 (note: runs near an edge are rarely worth a change by themselves)  SDHC0_D7 runs 2.5 mm along the edge of its reference plane
+    length near an edge: 2.5 mm  sev 0.11 conf 0.75
+    SDHC0_D7 runs 2.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SDHC0_D7 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+32. [return_gap] score 0.452 (note: the same fault as "ENET0_TXD1 crosses a gap in its reference plane and changes reference (+3V3 → GND)")  ENET0_TXD0 crosses a gap in its reference plane and changes reference (+3V3 → GND)
+    length over a gap, plus 2 mm counted for the reference change: 4.657 mm  sev 0.65 conf 0.75
+    2.66 mm of ENET0_TXD0 run over no ground or power copper on the reference layer (In2.Cu (+3V3)), in 3 places (the longest 1.71 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In4.Cu has copper behind 2.66 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current. ENET0_TXD0 changes reference: about 21.65 mm over +3V3 and 2.81 mm over GND. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges +3V3 and GND within 3 mm of where it changes (the nearest, C44, is 11.9 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 2.66 mm: 4.66 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between +3V3 and GND within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+33. [return_via] score 0.315 (note: the same fault as "ENET0_TXD1 crosses a gap in its reference plane and changes reference (+3V3 → GND)")  ENET0_TXD0 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.76 mm  sev 0.54 conf 0.75
+    1 via on ENET0_TXD0 moves the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (+3V3)). The nearest ground via that joins them is 3.76 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+34. [return_via] score 0.282 (note: the same fault as "ENET0_TXD1 crosses a gap in its reference plane and changes reference (+3V3 → GND)")  ENET0_TXD1 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.18 mm  sev 0.48 conf 0.75
+    1 via on ENET0_TXD1 moves the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (+3V3)). The nearest ground via that joins them is 3.18 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+35. [return_gap] score 0.369 (note: the same fault as "ENET0_TXER changes layer between the +3V3 and GND planes with no stitching cap within 3 mm")  ENET0_TXER crosses a gap in its reference plane and changes reference (+3V3 → GND)
+    length over a gap, plus 2 mm counted for the reference change: 3.416 mm  sev 0.55 conf 0.70
+    1.42 mm of ENET0_TXER run over no ground or power copper on the reference layer (In2.Cu (+3V3)), in 2 places (the longest 0.72 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In4.Cu has copper behind 1.42 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current. ENET0_TXER changes reference: about 15.87 mm over +3V3 and 1.39 mm over GND. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges +3V3 and GND within 3 mm of where it changes (the nearest, C44, is 11.5 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 1.42 mm: 3.42 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between +3V3 and GND within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+36. [return_via] score 0.224 (note: the same fault as "ENET0_REFCLK crosses a gap in its reference plane and changes reference (+3V3 → GND)")  ENET0_REFCLK changes layer between the GND and +3V3 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.68 mm  sev 0.31 conf 0.80
+    1 via on ENET0_REFCLK moves the signal from F.Cu to In3.Cu, from over GND to over +3V3. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C29, the nearest capacitor between them, is 3.68 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+37. [return_gap] score 0.086 (note: the same fault as "ENET0_RXER changes layer between the +3V3 and GND planes with no stitching cap within 3 mm")  ENET0_RXER crosses a gap in its reference plane
+    length over a gap: 0.651 mm  sev 0.13 conf 0.70
+    0.65 mm of ENET0_RXER run over no ground or power copper on the reference layer (In2.Cu (+3V3)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In4.Cu has copper behind 0.65 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+38. [return_via] score 0.163 (note: the same fault as "SDHC0_D2 changes layer between the GND and +3V3 planes with no stitching cap within 3 mm")  SDHC0_D0 changes layer between the GND and +3V3 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.34 mm  sev 0.28 conf 0.75
+    1 via on SDHC0_D0 moves the signal from F.Cu to In3.Cu, from over GND to over +3V3. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C44, the nearest capacitor between them, is 3.34 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+39. [return_gap] score 0.048 (note: the same fault as "SDHC0_D2 changes layer between the GND and +3V3 planes with no stitching cap within 3 mm")  SDHC0_D2 crosses a gap in its reference plane
+    length over a gap: 0.343 mm  sev 0.07 conf 0.75
+    0.34 mm of SDHC0_D2 run over no ground or power copper on the reference layer (In2.Cu (+3V3)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In4.Cu has copper behind 0.34 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+40. [return_gap] score 0.039 (note: the same fault as "SDHC0_D2 changes layer between the GND and +3V3 planes with no stitching cap within 3 mm")  SDHC0_D0 crosses a gap in its reference plane
+    length over a gap: 0.273 mm  sev 0.06 conf 0.75
+    0.27 mm of SDHC0_D0 run over no ground or power copper on the reference layer (In2.Cu (+3V3)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In4.Cu has copper behind 0.27 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+41. [return_via] score 0.177 (note: the same fault as "SDHC0_D4 changes layer between the GND and +3V3 planes with no stitching cap within 3 mm")  SDHC0_D4 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.85 mm  sev 0.30 conf 0.75
+    1 via on SDHC0_D4 moves the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (+3V3)). The nearest ground via that joins them is 1.85 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no via is proposed: the +3V3 pour would keep a way less than 1 mm wide there (now 1 mm or more), together with the other cuts planned there
+
+42. [return_gap] score 0.272 (note: the same fault as "SDHC0_D6 crosses a gap in its reference plane and changes reference (+3V3 → GND)")  SDHC0_D5 changes reference plane (+3V3 → GND)
+    length over a gap, plus 2 mm counted for the reference change: 2.0 mm  sev 0.39 conf 0.75
+    SDHC0_D5 changes reference: about 21.32 mm over +3V3 and 4.52 mm over GND. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges +3V3 and GND within 3 mm of where it changes (the nearest, C29, is 9.0 mm away). To rank it, the tool counts the reference change as 2 mm over a gap.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between +3V3 and GND within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+43. [return_via] score 0.254 (note: the same fault as "ENET0_TXEN crosses a gap in its reference plane and changes reference (+3V3 → GND)")  ENET0_TXEN changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.87 mm  sev 0.45 conf 0.70
+    1 via on ENET0_TXEN moves the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (+3V3)). The nearest ground via that joins them is 2.87 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there)
+
+44. [return_via] score 0.312 (note: the same fault as "ENET0_RXD1 crosses a gap in its reference plane and changes reference (+3V3 → GND)")  ENET0_RXD1 changes layer between the GND and +3V3 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 6.66 mm  sev 0.53 conf 0.75
+    1 via on ENET0_RXD1 moves the signal from F.Cu to In3.Cu, from over GND to over +3V3. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C44, the nearest capacitor between them, is 6.66 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+45. [return_via] score 0.238 (note: the same fault as "ENET0_TRX_P changes layer with no ground via within 1.5 mm")  ENET0_TRX_N changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.25 mm  sev 0.36 conf 0.95
+    1 via on ENET0_TRX_N moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (GND)). The nearest ground via that joins them is 2.25 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+46. [return_via] score 0.259 (note: the same fault as "CAN1_CONN_N changes layer with no ground via within 1.5 mm")  CAN1_CONN_P changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.48 mm  sev 0.40 conf 0.95
+    1 via on CAN1_CONN_P moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (GND)). The nearest ground via that joins them is 2.48 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+47. [return_via] score 0.268 (note: the same fault as "CAN0_CONN_N changes layer with no ground via within 1.5 mm")  CAN0_CONN_P changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.58 mm  sev 0.41 conf 0.95
+    1 via on CAN0_CONN_P moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (GND)). The nearest ground via that joins them is 2.58 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+48. [return_gap] score 0.041 (note: the same fault as "SDHC0_D1 changes layer between the GND and +3V3 planes with no stitching cap within 3 mm")  SDHC0_D1 crosses a gap in its reference plane
+    length over a gap: 0.293 mm  sev 0.06 conf 0.75
+    0.29 mm of SDHC0_D1 run over no ground or power copper on the reference layer (In2.Cu (+3V3)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In4.Cu has copper behind 0.29 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+Nothing worth changing found by these checks.
+    not fully checked: switching loops (partial): possible converters without a known switch node (L4)
+    not fully checked: switch nodes (partial): possible converters without a known switch node (L4)
+    This is not an approval. The checks see the layout only: not the schematic's choices, the cables, the enclosure or the firmware.

@@ -1,0 +1,331 @@
+{
+ "slug": "bedcooler",
+ "board_file": "BedCooler.kicad_pcb",
+ "source_url": "https://github.com/NicholasKorth/BedCooler",
+ "layers": "6",
+ "what_it_is": "motor driver / class-D audio: 2x DRV8701 H-bridge with 8 FETs, TAS5805M class-D amp, 3 bucks (TPS54331 x2, TPS54531), USB hub, STM32G474",
+ "built": "yes (README: built, used nightly)",
+ "entries": [
+  {
+   "kind": "finding",
+   "item": "f7a8ddca5023",
+   "check": "edge_decap",
+   "title": "U1.VBAT has no decoupling cap at all",
+   "explanation": "No capacitor on the board joins VBAT, the supply of U1.VBAT, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 99.0,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "VBAT"
+   ],
+   "refs": [
+    "U1"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    117.5,
+    101.6,
+    119.5,
+    101.9
+   ],
+   "subject": "U1.VBAT",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U1.VBAT, with short vias to ground.",
+   "fix_kind": "suggest"
+  },
+  {
+   "kind": "finding",
+   "item": "dbb766624079",
+   "check": "hot_loop",
+   "title": "The longest switching loop the tool could read: Q7, C19, 65 mm. Is this the path?",
+   "explanation": "The current that Q7 switches runs C19.1 to Q7.D to Q7.S to Q8.D to Q8.S to R10.1 to R10.2 to C19.2 and back: 65.0 mm round, 45.5 mm of it outside the parts. It lies 0.1 mm from the GND plane on In1.Cu. C19 (.1uF) closes it, 2.8 mm from Q7.D. Loops of the same kind on this supply: Q1 (61 mm), Q3 (63 mm), Q5 (63 mm).",
+   "metric_name": "hot-loop length",
+   "metric_value": 65.0,
+   "metric_unit": "mm",
+   "threshold": null,
+   "nets": [
+    "+12V",
+    "/H bridge (page 2)/SH2",
+    "/H bridge (page 2)/SP",
+    "GND"
+   ],
+   "refs": [
+    "Q7",
+    "C19",
+    "Q8",
+    "R10"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    138.825,
+    118.425,
+    165.225,
+    136.975
+   ],
+   "subject": "",
+   "assumptions": [
+    "asked from 20 mm on, our own choice",
+    "drawn through pad centres (half-bridge of separate transistors); trace routing is not followed"
+   ],
+   "fix_shown_to_user": "Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.",
+   "fix_kind": "flag"
+  },
+  {
+   "kind": "esd_place",
+   "item": "esd-14813373f4f0",
+   "connector": "J9",
+   "lines": [
+    "usb3-",
+    "usb3+"
+   ],
+   "part": "low-capacitance ESD protection for USB data lines",
+   "text": "Room for a low-capacitance ESD protection part for USB data lines at J9: a 3.8 mm square on F.Cu, 3.0 mm from its data pads. A ground via fits beside it.",
+   "notes": [
+    "One part for both lines: usb3-, usb3+.",
+    "usb3- and usb3+ do not cross this place on F.Cu: their tracks must be rerouted through it.",
+    "Lead the lines over the part's pads, not to it on a branch.",
+    "The ground via makes a small hole in the filled area of +5V on In3.Cu and +5V on In4.Cu when you refill the zones.",
+    "Its ground pad lies in or right beside the filled area of GND: join it there without thermal relief.",
+    "Size of the square: for a part up to about SOT-23-6.",
+    "4 faster lines of J9 (StdA_SSTX+, StdA_SSrx-, StdA_SSrx+, StdA_SSTX-) are not covered: they need a protection part made for their speed.",
+    "No ferrite and no capacitor on these lines.",
+    "The distances used here are this tool's own defaults, not limits from a standard."
+   ],
+   "square": {
+    "at": [
+     151.3,
+     67.25
+    ],
+    "size_mm": 3.8,
+    "side": "F",
+    "layer": "F.Cu",
+    "corners": [
+     [
+      149.4,
+      65.35
+     ],
+     [
+      153.2,
+      65.35
+     ],
+     [
+      153.2,
+      69.15
+     ],
+     [
+      149.4,
+      69.15
+     ]
+    ]
+   },
+   "ground_via": {
+    "at": [
+     153.71,
+     67.26
+    ],
+    "size": 0.6,
+    "drill": 0.3,
+    "net": "GND",
+    "new": true
+   },
+   "ground_via_reason": "",
+   "status": "found"
+  },
+  {
+   "kind": "finding",
+   "item": "e21d1ac88795",
+   "check": "edge_decap",
+   "title": "Nearest decoupling cap for U9.IN is 31.2 mm away",
+   "explanation": "The closest capacitor on +5V to U9.IN is C103 (100n), 31.2 mm away (warning above 5 mm, error above 8 mm). C103 sits closer to U13: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 31.2,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "+5V"
+   ],
+   "refs": [
+    "U9",
+    "C103"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    162.25,
+    58.39,
+    194.83,
+    63.71
+   ],
+   "subject": "U9.IN",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U9.IN, with short vias to ground.",
+   "fix_kind": "suggest"
+  },
+  {
+   "kind": "connector_via",
+   "item": "via-9cfabfb41e4f-0",
+   "for": "C76 (filter capacitor) ground pad 2.6 mm from a ground via",
+   "refs": [
+    "C76"
+   ],
+   "at": [
+    192.52,
+    149.649
+   ],
+   "size": 0.6,
+   "drill": 0.3,
+   "net": "GND",
+   "lands_in": [
+    "In1.Cu",
+    "B.Cu"
+   ],
+   "summary": "Add 1 ground via(s) next to the ground pad(s). The +12V and +5V pour is cut back around it (+12V on In3.Cu keeps a way at least 5 mm wide past it (at least 5 mm before); +5V on In4.Cu keeps a way at least 5 mm wide past it (at least 5 mm before)): refill zones in KiCad (B) after applying",
+   "tracks": [],
+   "pour_changes": [
+    {
+     "label": "Pour cut back",
+     "note": "The +12V and +5V pour gives way around the new via(s), as KiCad's own zone refill would. +12V on In3.Cu keeps a way at least 5 mm wide past it (at least 5 mm before); +5V on In4.Cu keeps a way at least 5 mm wide past it (at least 5 mm before). KiCad's DRC checks this cut fill, not a refilled board: refill zones (B) after applying, then run DRC"
+    }
+   ]
+  },
+  {
+   "kind": "finding",
+   "item": "67b662a4fca3",
+   "check": "return_gap",
+   "title": "StmUSb+ crosses a gap in its reference plane and changes reference (+12V \u2192 +3.3V)",
+   "explanation": "2.14 mm of StmUSb+ run over no ground or power copper on the reference layer (In1.Cu (GND); In3.Cu (+12V, +3.3V)), in 4 places (the longest 1.05 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In1.Cu has copper behind 1.52 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current. StmUSb+ changes reference: about 14.95 mm over +12V and 4.02 mm over +3.3V. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. Nothing bridges +12V and +3.3V within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 2.14 mm: 4.14 mm in all.",
+   "metric_name": "length over a gap, plus 2 mm counted for the reference change",
+   "metric_value": 4.142,
+   "metric_unit": "mm",
+   "threshold": 0.0,
+   "nets": [
+    "StmUSb+"
+   ],
+   "refs": [],
+   "layers": [
+    "F.Cu",
+    "In2.Cu"
+   ],
+   "bbox": [
+    82.825,
+    100.649,
+    107.0,
+    110.75
+   ],
+   "subject": "StmUSb+",
+   "assumptions": [
+    "role 'fast_digital' inferred: USB data pin D6.D+",
+    "the nearer plane alone is the reference when it carries at least 67% of the return current (far height / sum of heights); this weighting is our own choice, not a cited limit"
+   ],
+   "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep the signal over one plane, or add two capacitors (10\u2013100 nF, 0402 or smaller, short vias, each rated for its supply), one from +12V and one from +3.3V to GND, both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between +12V and +3.3V also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.",
+   "fix_kind": "flag",
+   "shown_as_one_entry": {
+    "title": "StmUSb+ crosses a gap in its reference plane and changes reference (+12V \u2192 +3.3V) (also StmUSb-: 2.511 mm)",
+    "note": "The same fault: StmUSb-: 2.511 mm, StmUSb-: 17.38 mm (distance to nearest stitching cap), StmUSb-: 3.09 mm (distance to nearest stitching cap). One look at the layout covers all 4.",
+    "members": [
+     {
+      "name": "StmUSb+",
+      "title": "StmUSb+ crosses a gap in its reference plane and changes reference (+12V \u2192 +3.3V)",
+      "metric_name": "length over a gap, plus 2 mm counted for the reference change",
+      "metric_value": 4.142,
+      "metric_unit": "mm"
+     },
+     {
+      "name": "StmUSb-",
+      "title": "StmUSb- crosses a gap in its reference plane and changes reference (+12V \u2192 +3.3V)",
+      "metric_name": "length over a gap, plus 2 mm counted for the reference change",
+      "metric_value": 2.511,
+      "metric_unit": "mm"
+     },
+     {
+      "name": "StmUSb-",
+      "title": "StmUSb- changes layer between the GND and +12V planes with no stitching cap within 3 mm",
+      "metric_name": "distance to nearest stitching cap",
+      "metric_value": 17.38,
+      "metric_unit": "mm"
+     },
+     {
+      "name": "StmUSb-",
+      "title": "StmUSb- changes layer between the GND and +3.3V planes with no stitching cap within 3 mm",
+      "metric_name": "distance to nearest stitching cap",
+      "metric_value": 3.09,
+      "metric_unit": "mm"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "finding",
+   "item": "53bd67ff95f8",
+   "check": "edge_decap",
+   "title": "Nearest decoupling cap for U11.IN is 42.2 mm away",
+   "explanation": "The closest capacitor on +5V to U11.IN is C94 (.1uF), 42.2 mm away (warning above 5 mm, error above 8 mm). C94 sits closer to U12: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 42.2,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "+5V"
+   ],
+   "refs": [
+    "U11",
+    "C94"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    83.95,
+    77.325,
+    119.475,
+    104.45
+   ],
+   "subject": "U11.IN",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U11.IN, with short vias to ground.",
+   "fix_kind": "suggest"
+  },
+  {
+   "kind": "connector_via",
+   "item": "via-6d16cc7809a0-0",
+   "for": "D12 (TVS/ESD part) ground pad 1.7 mm from a ground via",
+   "refs": [
+    "D12"
+   ],
+   "at": [
+    163.221,
+    61.35
+   ],
+   "size": 0.6,
+   "drill": 0.3,
+   "net": "GND",
+   "lands_in": [
+    "In1.Cu",
+    "B.Cu"
+   ],
+   "summary": "Add 1 ground via(s) next to the ground pad(s). The +5V pour is cut back around it (+5V on In3.Cu keeps a way at least 3 mm wide past it (at least 4 mm before); +5V on In4.Cu keeps a way at least 3 mm wide past it (at least 4 mm before)): refill zones in KiCad (B) after applying",
+   "tracks": [],
+   "pour_changes": [
+    {
+     "label": "Pour cut back",
+     "note": "The +5V pour gives way around the new via(s), as KiCad's own zone refill would. +5V on In3.Cu keeps a way at least 3 mm wide past it (at least 4 mm before); +5V on In4.Cu keeps a way at least 3 mm wide past it (at least 4 mm before). KiCad's DRC checks this cut fill, not a refilled board: refill zones (B) after applying, then run DRC"
+    }
+   ]
+  }
+ ]
+}

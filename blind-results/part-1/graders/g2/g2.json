@@ -1,0 +1,152 @@
+[
+ {
+  "slug": "pd-power-bank-30w",
+  "item": "via-26d2426f7d11-0",
+  "kind": "connector_via",
+  "verdict": "POINTLESS",
+  "confidence": 0.7,
+  "note": "J2 (USB-A, B.Cu) GND pad 4 at (104.13,88.6) already sits in the B.Cu GND pour and the 'ground via 1.8 mm away' is the plated shell hole J2.5 at (100.45,85.53), measured 1.77 mm pad edge to pad edge, which already joins F and B pours. Proposed via (103.45,89.85) lands mid-gap between the GND pad and the D+ pad (pad 3 /DPA): 0.33 mm to the D+ pad edge, so it also crowds a solder pad. No collision on F.Cu."
+ },
+ {
+  "slug": "pd-power-bank-30w",
+  "item": "09343e6e43fb",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "confidence": 0.75,
+  "note": "Distance is real (U2.28 at 160.1,109.5; Cvcc1 at 158.2,95.35, ~12-13 mm). U2 is a BM3451 battery protector fed through Rvcc1 1k: microamp, no fast supply current, so the stated mechanism does not apply. Good detail: the fix correctly names VC1 (pack minus), not board GND, as the return.",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "check": "edge_decap"
+ },
+ {
+  "slug": "pd-power-bank-30w",
+  "item": "ffb8f00f1631",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "confidence": 0.85,
+  "note": "Path is right: C8 0.1uF (B.Cu, 128.8,107.6/105.7) -> Q1.5 drain (137.15,106.98) -> Q1 source -> Q2.5 (137.1,113.3) -> Q2 source GND (131.8,109.5-112.1). Real SW3518 buck half-bridge. Worse than stated: C8 reaches Q1 drain through 8.7 mm of 0.2 mm track; the only bulk caps C17 10uF (140.6,93.7) and C26 100uF are 14-22 mm away through 0.5/0.2 mm tracks. Loop must be rebuilt. The finding does not mention the track width.",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "check": "hot_loop"
+ },
+ {
+  "slug": "pd-power-bank-30w",
+  "item": "555f45f36fc7",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "confidence": 0.75,
+  "note": "Geometry confirmed: Net-(U3-DP) F.Cu centre line has 5.6 mm with no B.Cu copper under it (180.2-183.9, 121.7-123.6); DM 2.5 mm F + 7.2 mm B. But these are IP2326 charger D+/D- handshake lines (DC levels), not USB data, on a 2-layer 1.5 mm board: role 'fast_digital' is wrong, no aggressor.",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "check": "return_gap"
+ },
+ {
+  "slug": "pd-power-bank-30w",
+  "item": "46229b1bdecc",
+  "kind": "finding",
+  "verdict": "FALSE",
+  "confidence": 0.6,
+  "note": "U1.11 VBUSA on SW3518 is the USB-A port voltage sense/discharge pin behind load switch Q4, not a supply pin; C16 (118.4,95.0) is the port output cap. The decoupling rule was applied to a non-supply pin; 'fast changes in the chip's supply current' is wrong. Distance itself (~14.7 mm) is true.",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "check": "edge_decap"
+ },
+ {
+  "slug": "pd-power-bank-30w",
+  "item": "bfd5bfee82c0",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "confidence": 0.75,
+  "note": "Geometry confirmed: /DPC 9.6 mm on F with no B copper under, 11.5 mm on B with no F copper over (104.8-116.5, y=108.1); /DMC 7.1 + 16.7 mm. Lines are SW3518 fast-charge handshake (QC/BC1.2 levels), not USB data; power bank has no data path. Role inference wrong, harmless net.",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "check": "return_gap"
+ },
+ {
+  "slug": "pd-power-bank-30w",
+  "item": "via-f2b18519d525-0",
+  "kind": "connector_via",
+  "verdict": "WORTH-ADDING",
+  "confidence": 0.6,
+  "note": "D4 SMF28A TVS (P+ to GND) GND pad at (146.3,92.4) sits only in the F.Cu pour; nearest GND via is 16.8 mm away (131.9,86.6); whole board has only 13 GND vias for 9 F.Cu pour islands. Proposed via (147.406,93.113) is fully inside GND fill on both layers, no other-net copper within 0.6 mm, 0.2 mm from the same-net pad. Cheap and useful. Caveat: D4 is on the battery bus, not at a cable connector."
+ },
+ {
+  "slug": "easercat-2000",
+  "item": "fca5b03e6361",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "confidence": 0.65,
+  "note": "U1.47 VDDIO at (191.7,103.7): nearest +3.3V cap C54 is 8.9 mm centre to centre (tool 7.5 mm edge); pin 37 6.2 mm. Real, but board has adjacent solid GND (In1) and +3.3V (In2) planes and the LAN9252 host bus is SPI-rate; adding one 100nF at pin 47 is cheap but not a pre-order blocker. Board is in use.",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "check": "edge_decap"
+ },
+ {
+  "slug": "easercat-2000",
+  "item": "a3e9794c1762",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "confidence": 0.7,
+  "note": "U4.75 VDD (169.0,90.5) to C50: 6.3 mm centre, 5.0 edge: exactly at the tool's own threshold. Pins 28 and 50 are equally far (5.8 mm) and are not listed. Plane pair present. Low value.",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "check": "edge_decap"
+ },
+ {
+  "slug": "easercat-2000",
+  "item": "4fc509c51dde",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "confidence": 0.7,
+  "note": "Geometry real: IO9 on B.Cu runs along y=117.63 from x=157.2 to 161.5, 2.5 mm of centre line with no In2 copper: it follows the merged antipads of J12 pins 3-5 (2.5 mm pitch, y=116.33). IO9 is a GPIO from STM32 pin 43 to JST header J12.2: slow. Asking the user to confirm the role first is the right call. Hidden fix (fill the void / reroute): the void is connector antipads and cannot be filled; rerouting 1 mm lower would work but gains nothing.",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "check": "return_gap",
+  "hidden_fix_verdict": "no effect"
+ },
+ {
+  "slug": "sc8703-buck-boost",
+  "item": "bd45461e6027",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "confidence": 0.7,
+  "note": "True: /D+ and /D- go from J3 (106.5,80-82) straight to U2 CH224Q (PD/BC sink controller, not a protection part), no clamp on the net. Lines carry only charger handshake; honest 'not known' wording. CC1/CC2 and VBUS (no TVS before D4) are equally bare and not mentioned.",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "check": "connector"
+ },
+ {
+  "slug": "sc8703-buck-boost",
+  "item": "ffb8f00f1631",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "confidence": 0.8,
+  "note": "Path is right: C9 100nF (131.0,65.0/63.9) -> R7 5 mOhm 1206 (132.8,65.3->62.2) -> Q1 (134.9->137.9) -> Q3 (140.1->143.1) -> GND back 12 mm to C9. In-line layout on B.Cu; the return cannot run straight (Q1-D and SW1 zones 131.8-142.3 x 58.7-63.4 in the way) so the real loop is larger than the 28.5 mm pad-centre path; 10uF C6-C8 are a further 2-7 mm out. 36 V / 10 A with 60 V FETs: worth the engineer's time.",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "check": "hot_loop"
+ },
+ {
+  "slug": "sc8703-buck-boost",
+  "item": "e4a416d83071",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "confidence": 0.7,
+  "note": "Path right, area reproduced: polygon C11.1(157.2,67.5)-R8-Q2-Q4.S(147.3,62.3)-C11.2(154.1,67.5) = 34.7 mm2, 26.9 mm. Confirmed Q4 source sits on a separate 58 mm2 B.Cu GND island joined only by vias (4 within 1.6 mm), not the fill C11.2 is in. Shown fix admits it gains under a fifth; the real lever (a cap whose ground pad sits at Q4 source, or caps opposite on F.Cu) is not proposed.",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "check": "hot_loop"
+ },
+ {
+  "slug": "sync-buck-58w",
+  "item": "e6d373c1c0e5",
+  "kind": "finding",
+  "verdict": "FALSE",
+  "confidence": 0.9,
+  "note": "Q4 is a 2N5401 TO-92 in the bootstrap gate driver (pads D9-/D8-/SW at 179.5-184.6,123.5), not a power switch; pin 3 is on /SW, which is the switch node, not a supply. The real switches are M1 (203.0,118.0) and M2 (203.0-205.6,125.0). The board does lack a low-ESL input cap, but on /VIN_FILTERED, not here. Hidden fix puts a >=100nF capacitor from /SW to ground: hard-switched 58 V into it every cycle, large loss and shoot-through current.",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "check": "hot_loop",
+  "hidden_fix_verdict": "harmful"
+ }
+]

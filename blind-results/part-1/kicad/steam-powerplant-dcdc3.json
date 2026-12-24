@@ -1,0 +1,56 @@
+{
+ "slug": "steam-powerplant-dcdc3",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 16.2,
+  "kicad_before": 1.2,
+  "torn": 0.6,
+  "kicad_after": 1.2
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127494.1020865,
+  "message": "6 proposed changes checked against the project's rules"
+ },
+ "check_s": 11.1,
+ "errors": [],
+ "findings": 10,
+ "main": 3,
+ "fixes": {
+  "passed": 2
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 5,
+  "tracks": 0,
+  "zones": 1,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "rounds": [
+  {
+   "board": "dcdc3.kicad_pcb",
+   "offered": 6,
+   "seconds": 3.6,
+   "rejected": []
+  },
+  {
+   "board": "dcdc3.kicad_pcb",
+   "offered": 6,
+   "seconds": 1.7,
+   "rejected": []
+  }
+ ],
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 19.3
+}

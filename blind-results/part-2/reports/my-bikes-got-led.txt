@@ -1,0 +1,112 @@
+MyBikesGotLED  2 layers  {'tracks': 641, 'vias': 102, 'footprints': 79, 'pads': 321, 'zones': 6, 'nets': 101}
+stackup: missing - The board has no stackup; heights to reference planes are KiCad-default guesses and every height-scaled number is unreliable.
+cable connectors (assumed): J51, USBC2, USBC1, J52
+timings: {'load_s': 0.138, 'context_s': 0.022, 'check_isolation': 0.0, 'check_return_gap': 0.23, 'check_hot_loop': 0.021, 'check_return_via': 0.019, 'check_connector': 0.014, 'check_switch_node': 0.003, 'check_edge_decap': 0.015, 'check_io_ground': 0.022, 'check_stitching': 0.0, 'check_via_current': 0.022, 'check_slots': 0.055, 'plan_fixes': 0.305, 'usb_esd': 1.355, 'total_s': 2.456}
+
+ 1. [return_gap] score 0.682  D+ ESP32 crosses a gap in its reference plane and changes reference (-BATT → GND)
+    length over a gap, plus 2 mm counted for the reference change: 17.123 mm  sev 0.99 conf 0.75
+    15.12 mm of D+ ESP32 run over no ground or power copper on the reference layer (F.Cu (+5V); B.Cu (-BATT, GND)), in 9 places (the longest 4.41 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. D+ ESP32 changes reference: about 22.18 mm over -BATT and 3.50 mm over GND. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges -BATT and GND within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 15.12 mm: 17.12 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep it over one plane. Never cut a moat to fix it.
+
+ 2. [hot_loop] score 0.450  U2 switches with no input capacitor nearby
+    pin to input capacitor: 8.2 mm  sev 0.52 conf 0.90
+    U2 draws its switched current at U2.VIN (VBUS) and has no capacitor of 100 nF or more within 10 mm that leads from there to -BATT and serves no other chip: the nearest one, C2 (10uF), is 8 mm away and serves USBC2. The switched current then flows through the supply copper across the board, and that large loop radiates. Through C2 the loop is 24 mm round, measured straight from pad centre to pad centre; the traces usually make it longer. Its ground ends are not joined on one layer, so the real way is longer still. This loop is the tool's reading. Please confirm or correct it.
+    fix: Add an input capacitor right at U2.VIN, on the same side as U2, with its other pad next to U2's ground. Leave the capacitors that serve other chips where they are. It takes 100 nF or more. The voltage between VBUS and -BATT is not known here. Check it, and pick a part that is rated clearly above it.
+
+ 3. [return_gap] score 0.396  ESP_IO1 crosses a gap in its reference plane
+    length over a gap: 3.937 mm  sev 0.63 conf 0.60
+    3.94 mm of ESP_IO1 run over no ground or power copper on the reference layer (B.Cu (GND)), in 2 places (the longest 3.29 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that ESP_IO1 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 4. [connector] score 0.289  D+ ESP32 leaves the board on USBC1 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    USBC1 (105450-0101) carries a cable. D+ ESP32 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on D+ ESP32, right at USBC1. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+ 5. [io_ground] score 0.189 (note: it stands with a more important one at USBC1; alone it would be a note: the ground via is close enough that moving it is rarely worth it)  USBC1 (cable connector) ground pad 2.7 mm from a ground via
+    ground pad to nearest ground via: 2.73 mm  sev 0.61 conf 0.64
+    1 ground pad(s) of USBC1 reach the ground plane only through 2.7 mm or more of copper. Whatever this cable connector passes to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad. No fix is offered automatically: a via fits within 1 mm of USBC1.A1, but the short track to it does not: in its way is the +5V pour on F.Cu
+
+ 6. [connector] score 0.289  D+ ESP32 leaves the board on USBC2 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    USBC2 (105450-0101) carries a cable. D+ ESP32 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on D+ ESP32, right at USBC2. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+ 7. [io_ground] score 0.167 (note: it stands with a more important one at USBC2; alone it would be a note: the ground via is close enough that moving it is rarely worth it)  USBC2 (cable connector) ground pads 2.2 mm from a ground via
+    ground pad to nearest ground via: 2.23 mm  sev 0.53 conf 0.64
+    2 ground pad(s) of USBC2 reach the ground plane only through 2.2 mm or more of copper. Whatever this cable connector passes to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad.
+
+ 8. [return_gap] score 0.668 (note: the same fault as "D+ ESP32 crosses a gap in its reference plane and changes reference (-BATT → GND)")  D- ESP32 crosses a gap in its reference plane and changes reference (-BATT → GND)
+    length over a gap, plus 2 mm counted for the reference change: 13.593 mm  sev 0.97 conf 0.75
+    11.59 mm of D- ESP32 run over no ground or power copper on the reference layer (F.Cu (+5V); B.Cu (-BATT, GND)), in 8 places (the longest 4.09 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. D- ESP32 changes reference: about 21.54 mm over -BATT and 1.53 mm over GND. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges -BATT and GND within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 11.59 mm: 13.59 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep it over one plane. Never cut a moat to fix it.
+
+ 9. [return_via] score 0.516 (note: the same fault as "D+ ESP32 crosses a gap in its reference plane and changes reference (-BATT → GND)")  D+ ESP32 changes layer between the -BATT and +5V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 99.0 mm  sev 0.88 conf 0.75
+    2 vias on D+ ESP32 move the signal from F.Cu to B.Cu, from over -BATT to over +5V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and nothing on the board does.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between -BATT and +5V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+10. [return_via] score 0.459 (note: the same fault as "D+ ESP32 crosses a gap in its reference plane and changes reference (-BATT → GND)")  D- ESP32 changes layer between the -BATT and +5V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 99.0 mm  sev 0.78 conf 0.75
+    1 via on D- ESP32 moves the signal from F.Cu to B.Cu, from over -BATT to over +5V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and nothing on the board does.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between -BATT and +5V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+11. [return_via] score 0.375 (note: the same fault as "ESP_IO1 crosses a gap in its reference plane")  ESP_IO4 changes layer between the GND and +3V3 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 11.53 mm  sev 0.70 conf 0.60
+    1 via on ESP_IO4 moves the signal from F.Cu to B.Cu, from over GND to over +3V3. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C11, the nearest capacitor between them, is 11.53 mm away.
+    fix: Confirm first that ESP_IO4 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+12. [return_gap] score 0.332 (note: the same fault as "ESP_IO1 crosses a gap in its reference plane")  ESP_IO4 crosses a gap in its reference plane
+    length over a gap: 2.974 mm  sev 0.52 conf 0.60
+    2.97 mm of ESP_IO4 run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that ESP_IO4 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+13. [return_via] score 0.314 (note: the same fault as "ESP_IO1 crosses a gap in its reference plane")  ESP_IO0 changes layer between the GND and +3V3 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 6.46 mm  sev 0.58 conf 0.60
+    2 vias on ESP_IO0 move the signal from F.Cu to B.Cu, from over GND to over +3V3. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C11, the nearest capacitor between them, is 6.46 mm away.
+    fix: Confirm first that ESP_IO0 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+14. [return_gap] score 0.233 (note: the same fault as "ESP_IO1 crosses a gap in its reference plane")  ESP_IO0 crosses a gap in its reference plane
+    length over a gap: 1.837 mm  sev 0.37 conf 0.60
+    1.84 mm of ESP_IO0 run over no ground or power copper on the reference layer (F.Cu (+3V3); B.Cu (GND)), in 3 places (the longest 0.85 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that ESP_IO0 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+15. [connector] score 0.289 (note: the same fault as "D+ ESP32 leaves the board on USBC1 with no filter or protection part")  D- ESP32 leaves the board on USBC1 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    USBC1 (105450-0101) carries a cable. D- ESP32 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on D- ESP32, right at USBC1. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+16. [connector] score 0.289 (note: the same fault as "D+ ESP32 leaves the board on USBC2 with no filter or protection part")  D- ESP32 leaves the board on USBC2 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    USBC2 (105450-0101) carries a cable. D- ESP32 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on D- ESP32, right at USBC2. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+17. [return_gap] score 0.878 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  U2.LX crosses a gap in its reference plane
+    length over a gap: 10.34 mm  sev 0.92 conf 0.90
+    10.34 mm of U2.LX run over no ground or power copper on the reference layer (F.Cu (+5V, +3V3)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+18. [return_via] score 0.360 (note: layer changes are rarely worth a board change by themselves)  ESP_IO3 changes layer between the GND and +3V3 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 8.06 mm  sev 0.67 conf 0.60
+    2 vias on ESP_IO3 move the signal from F.Cu to B.Cu, from over GND to over +3V3. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C11, the nearest capacitor between them, is 8.06 mm away.
+    fix: Confirm first that ESP_IO3 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+19. [return_gap] score 0.152 (note: the same fault as "ESP_IO3 changes layer between the GND and +3V3 planes with no stitching cap within 3 mm")  ESP_IO3 crosses a gap in its reference plane and changes reference (+3V3 → +5V)
+    length over a gap, plus 2 mm counted for the reference change: 12.953 mm  sev 0.24 conf 0.60
+    10.95 mm of ESP_IO3 run over no ground or power copper on the reference layer (F.Cu (+3V3, +5V); B.Cu (GND)), in 11 places (the longest 5.00 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. On ESP_IO3: only U1 on it and no part to exchange data with: this line is not fast, whatever its pin or name says. ESP_IO3 changes reference: about 6.76 mm over +3V3 and 2.80 mm over +5V. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. Nothing bridges +3V3 and +5V within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 10.95 mm: 12.95 mm in all.
+    fix: Confirm first that ESP_IO3 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace, add a part or via): Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +3V3 and one from +5V to GND, both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between +3V3 and +5V also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.
+
+20. [return_via] score 0.136 (note: the same fault as "ESP_IO3 changes layer between the GND and +3V3 planes with no stitching cap within 3 mm")  ESP_IO3 changes layer between the GND and +5V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.11 mm  sev 0.25 conf 0.60
+    1 via on ESP_IO3 moves the signal from F.Cu to B.Cu, from over GND to over +5V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C41, the nearest capacitor between them, is 3.11 mm away.
+    fix: Confirm first that ESP_IO3 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +5V within 3 mm of each via (dashed circle), or keep the signal over one plane.

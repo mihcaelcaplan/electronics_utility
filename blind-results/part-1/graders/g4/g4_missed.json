@@ -1,0 +1,58 @@
+[
+ {
+  "slug": "battiny-guard-pmg001",
+  "problem": "none found (significant). Minor: first plane under the IP2312 hot loop / SW node is the In1 power split (BATTERY/BAT_OUT/3V3), solid GND is In2 0.26 mm down; In3 GND is cut up by routing but In2/In4 are solid.",
+  "where": "IC4 (153.7,101.4), U$91 (147.4,101.4)",
+  "measured": "IC4 pin8 5V to C36/C39 pads 1.7-2.2 mm; C36 GND pad to EP 2.6 mm; 16 GND vias in EP; SW pad-to-pad pour with no tracks or vias",
+  "covered_by": null,
+  "importance": null
+ },
+ {
+  "slug": "steam-powerplant-dcdc3",
+  "problem": "Hot loop of each LM5145 stage is very large and necked: the only input capacitor (Cin 4.7 uF 1210) reaches the high-side FET drain through 0.25 mm track necks and returns from the low-side source through one 0.4 mm-drill via; no bulk input cap on the board; no plane under the loop.",
+  "where": "Channel 1: Cin-1 (66.6,134.3/137.3) -> M1-1 drain (68.67,126.67) -> SW -> M2-1 source (91.43,126.69) -> B.Cu pour -> via (66.4,138.6). Same on U2 (+40 mm x) and U3 (rotated).",
+  "measured": "loop polygon ~235 mm2, perimeter ~67 mm; Vin link Cin pad->1.0 mm track has 0.25 mm necks (66.6,134.32)-(68.03,132.9)-(69.08,132.9); Cin GND pad to B.Cu via ONE 0.8/0.4 via; only 26 vias on the whole board; TO-247-style FETs 5.45 mm pitch, 17.8 mm drain-to-source span between the two FETs",
+  "covered_by": null,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "steam-powerplant-dcdc3",
+  "problem": "Switch-node and Vin pours are large and unshielded, and controller ground/gate returns hang on a single via: SW pour 215 mm2 per channel with 0 mm2 of B.Cu GND beneath; U1 EP/PGND/AGND join the B.Cu ground through one via on a 0.25 mm trace.",
+  "where": "SW pour F.Cu x 70-88.5, y 107-130 (ch1); GND via (73.2,135.1); LO/HO gate loops",
+  "measured": "SW pour 215 mm2, overlap with B.Cu GND 0; Vin pour 225 mm2 overlap 0; LO return loop ~86 mm2; HO runs 13.5 mm on B.Cu with SW return on F.Cu not beneath it",
+  "covered_by": "73c7806f6539 / 161fa81b4c4d / faef155491d2 (gate-return part only)",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "vibecheck-mainboard",
+  "problem": "none found. (Minor only: USB-C shell is tied to GND only through 100k||100n on 23 mm of 0.2 mm track; In2 is split +5V/GND under B.Cu strobe traces but they are slow LED lines.)",
+  "where": "J301 shell (120.5-128.4, 110-119.5), R301/C301 (130.6-131.6,115.4-116.4)",
+  "measured": "4-layer, In1 solid GND 3524 mm2 of 3888; all linear regulation (AMS1117); USBLC6 5 mm from J301; U201 VDD pins 1.0-1.9 mm from a 100n, VCAP 2.5-3.0 mm; uncovered F.Cu signal length over In1 <= 3.3 mm per net (via antipads)",
+  "covered_by": null,
+  "importance": null
+ },
+ {
+  "slug": "artix-dev-board",
+  "problem": "none found. (ADP5054 input caps C217/C219/C224/C226 sit 2-3 mm from PVIN pins with via arrays; TMDS pairs stay on F.Cu over solid In1 GND, PCIe pairs on B.Cu over In2 GND with <1 mm off-plane.)",
+  "where": "U201 (63.8,83.6); HDMI J101-J105; J401",
+  "measured": "In1 GND 6434 of 6966 mm2 in one island; TMDS nets 33-44 mm all F.Cu, 0 vias; PCIe B.Cu 30.9 mm with 30.5 over GND; JTAG bundle (4 nets ~70 mm) routed on In2 plane layer is the only notable plane cut",
+  "covered_by": null,
+  "importance": null
+ },
+ {
+  "slug": "zynq-a9-mb",
+  "problem": "USB ESD array D22 sits at the PHY, not at the connector: an ESD strike on the USB-C pins travels the whole D+/D-/ID run before it is clamped.",
+  "where": "J14 USB-C pins at (51.0-51.5,96.2); D22 CDDFN10-0524P at (46.4,128.5); U14 USB3315 at (50.45,132.55)",
+  "measured": "USB_DP 44.6 mm / USB_DN 45.8 mm F.Cu, 0.15 mm wide, no vias; D22 is ~32 mm from J14 and ~4 mm from U14",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "zynq-a9-mb",
+  "problem": "In4 GND plane (reference for B.Cu and In3) is slotted by ~1 m of PL-IO routing between the Zynq and headers J5/J6; and the five TLV62130 input capacitors have their GND pad on the side away from PGND with one shared via.",
+  "where": "In4 routing bundle x 63-108, y 140-166; U1 C1/C6 (22.4,173.6/175.15) GND pads at x=20.8, PGND pins (25.6-26.1,173.5); same pattern U2-U5",
+  "measured": "In4 tracks 986 mm (390 segments), In4 GND 7940 of 9950 mm2 in 18 islands; B.Cu IO nets with 18-31 mm not over In4 copper (IO_N15 30.7 of 46.1); Cin Vin pad 2.0-3.7 mm from PVIN but Cin GND pad 3.8-6.9 mm from PGND, 0-1 GND via within 1.5 mm (In1 GND plane 0.1 mm below limits the damage)",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ }
+]

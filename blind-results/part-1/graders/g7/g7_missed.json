@@ -1,0 +1,42 @@
+[
+ {
+  "slug": "sync-buck-58w",
+  "problem": "Power stage has no input capacitor from VIN_FILTERED to GND. The only capacitor on the rail, C15 100u electrolytic, returns through damping resistor R10 0.51 ohm (C15.2 and R10.1 are net /DAMPING), so the whole switched current of M1/M2 runs through 0.51 ohm and a ~114 mm loop on a 2-layer THT board.",
+  "where": "C15 (195,123)/(190,123), M1 (203.0,118), M2 (203.0-205.6,125), R32 shunt (208.8,134.5)-(188.5,134.5), R10 (198.66,150.5)-(188.5,150.5)",
+  "measured": "loop perimeter ~114 mm: C15.1->M1.D 9.5, M1/M2 12, M2.S->R32 11, R32 20.3, R32.2->R10.2 19, R10 10.2, R10.1->C15.2 27.5, C15 5; 0.51 ohm + 10 mohm in series; raw file confirms pad nets",
+  "covered_by": null,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "azonenberg-common-ibc",
+  "problem": "none found (solid In1 GND plane, module converters with caps at 2.5-5.6 mm: C21 4.7u 3.2-5.6 mm from U8 VIN, C22 3.6 mm from U8 VOUT, C18 2.5 mm from U7 VIN). Only remark: 12V0_SWIN at load switch U6 has no local cap behind ferrite FB2.",
+  "where": "U6 (61.3,64.95)",
+  "measured": "nearest 12V0_SWIN cap 35.5 mm",
+  "covered_by": "4b199c89a36e",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "bedcooler",
+  "problem": "In2 signal layer is 0.1 mm from the split power layer In3 and 0.535 mm from GND In1, so its pairs reference power planes. The USB2 high-speed pair usb2+/- (hub U12) crosses the +3.3V/+5V split on In3; the USB3 SuperSpeed pairs run 25-30 mm on In2 over +5V with no +5V-to-GND capacitor within ~30 mm of either layer change.",
+  "where": "usb2+/- on In2 y=83.06/83.39, x=119.1->152.3, split at x~126-128; StdA_SSTX/SSrx on In2 around (148-175, 64-72)",
+  "measured": "usb2+: 6.8 mm over +3.3V, 1.06 mm over no In3 copper, then +5V; usb2-: 5.76 mm +3.3V, 2.1 mm gap, 25.3 mm +5V; nearest +5V cap to J9 is C103 at 31 mm",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "bedcooler",
+  "problem": "H-bridge half-bridges are bypassed at HF by a single 0.1 uF 0603 each (plus electrolytics); sense resistor return is 30 mm from that capacitor.",
+  "where": "Q7/Q8/R10/C19 (138.8-165.2, 118.4-137) and the three sister legs",
+  "measured": "65 mm loop perimeter, but 0.1 mm over In1 GND",
+  "covered_by": "dbb766624079",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "bedcooler",
+  "problem": "Footprint C105 (1uF, +5V/GND) sits ~36 mm outside the board outline; it will appear in BOM/placement output.",
+  "where": "C105 at (106.78,13.03); outline y=49.5..181.9",
+  "measured": "36.5 mm above the top edge",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ }
+]

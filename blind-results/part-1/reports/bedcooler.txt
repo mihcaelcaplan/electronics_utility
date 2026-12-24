@@ -1,0 +1,333 @@
+BedCooler  6 layers  {'tracks': 1941, 'vias': 966, 'footprints': 258, 'pads': 1093, 'zones': 53, 'nets': 312}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+info: Left out of the switching loops check: Q12: loop not known, pick it: it switches a coil outside the board: D1 leads from D1.A to +12V. If it is switched fast (PWM), the loop runs through D1 and a capacitor on +12V; Q13: loop not known, pick it: it switches a coil outside the board: D2 leads from D2.A to +12V. If it is switched fast (PWM), the loop runs through D2 and a capacitor on +12V; Q14: loop not known, pick it: it switches a coil outside the board: D3 leads from D3.A to +12V. If it is switched fast (PWM), the loop runs through D3 and a capacitor on +12V.
+    do: Look at these by eye.
+info: Not counted as return planes: Q18.S-Pad1 (411 mm², its role is not known). A gap reported over such a pour may not be one.
+    do: If a net listed here is a supply or ground, set its role in setup.
+cable connectors (assumed): J7, J4, J17, J19, J14, J23, J8, J15, J1, J11, J6, J12, J5, J9, J21, J18, J2, J13, J3
+timings: {'load_s': 0.468, 'context_s': 0.051, 'check_isolation': 0.0, 'check_return_gap': 0.76, 'check_hot_loop': 0.397, 'check_return_via': 0.026, 'check_connector': 0.003, 'check_switch_node': 0.043, 'check_edge_decap': 0.129, 'check_io_ground': 0.073, 'check_stitching': 0.411, 'check_via_current': 0.1, 'check_slots': 0.022, 'plan_fixes': 1.467, 'usb_esd': 1.109, 'total_s': 5.214}
+
+ 1. [hot_loop] score 0.255  The longest switching loop the tool could read: Q7, C19, 65 mm. Is this the path?
+    hot-loop length: 65.0 mm  sev 0.30 conf 0.85
+    The current that Q7 switches runs C19.1 to Q7.D to Q7.S to Q8.D to Q8.S to R10.1 to R10.2 to C19.2 and back: 65.0 mm round, 45.5 mm of it outside the parts. It lies 0.1 mm from the GND plane on In1.Cu. C19 (.1uF) closes it, 2.8 mm from Q7.D. Loops of the same kind on this supply: Q1 (61 mm), Q3 (63 mm), Q5 (63 mm).
+    fix: Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.
+
+ 2. [return_gap] score 0.431  StmUSb+ crosses a gap in its reference plane and changes reference (+12V → +3.3V)
+    length over a gap, plus 2 mm counted for the reference change: 4.142 mm  sev 0.62 conf 0.75
+    2.14 mm of StmUSb+ run over no ground or power copper on the reference layer (In1.Cu (GND); In3.Cu (+12V, +3.3V)), in 4 places (the longest 1.05 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In1.Cu has copper behind 1.52 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current. StmUSb+ changes reference: about 14.95 mm over +12V and 4.02 mm over +3.3V. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. Nothing bridges +12V and +3.3V within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 2.14 mm: 4.14 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +12V and one from +3.3V to GND, both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between +12V and +3.3V also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.
+
+ 3. [edge_decap] score 0.327  Nearest decoupling cap for U11.IN is 42.2 mm away
+    pin to decoupling cap: 42.2 mm  sev 1.00 conf 0.70
+    The closest capacitor on +5V to U11.IN is C94 (.1uF), 42.2 mm away (warning above 5 mm, error above 8 mm). C94 sits closer to U12: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U11.IN, with short vias to ground.
+
+ 4. [edge_decap] score 0.327  Nearest decoupling cap for U9.IN is 31.2 mm away
+    pin to decoupling cap: 31.2 mm  sev 1.00 conf 0.70
+    The closest capacitor on +5V to U9.IN is C103 (100n), 31.2 mm away (warning above 5 mm, error above 8 mm). C103 sits closer to U13: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U9.IN, with short vias to ground.
+
+ 5. [edge_decap] score 0.327  U1.VBAT has no decoupling cap at all
+    pin to decoupling cap: 99.0 mm  sev 1.00 conf 0.70
+    No capacitor on the board joins VBAT, the supply of U1.VBAT, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U1.VBAT, with short vias to ground.
+
+ 6. [return_via] score 0.452 (note: the same fault as "StmUSb+ crosses a gap in its reference plane and changes reference (+12V → +3.3V)")  StmUSb- changes layer between the GND and +12V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 17.38 mm  sev 0.77 conf 0.75
+    1 via on StmUSb- moves the signal from F.Cu to In2.Cu, from over GND to over +12V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C2, the nearest capacitor between them, is 17.38 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +12V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 7. [return_gap] score 0.315 (note: the same fault as "StmUSb+ crosses a gap in its reference plane and changes reference (+12V → +3.3V)")  StmUSb- crosses a gap in its reference plane and changes reference (+12V → +3.3V)
+    length over a gap, plus 2 mm counted for the reference change: 2.511 mm  sev 0.46 conf 0.75
+    0.51 mm of StmUSb- run over no ground or power copper on the reference layer (In3.Cu (+12V, +3.3V)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In1.Cu has copper behind 0.51 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current. StmUSb- changes reference: about 16.22 mm over +12V and 4.03 mm over +3.3V. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. Nothing bridges +12V and +3.3V within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 0.51 mm: 2.51 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +12V and one from +3.3V to GND, both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between +12V and +3.3V also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.
+
+ 8. [return_via] score 0.147 (note: the same fault as "StmUSb+ crosses a gap in its reference plane and changes reference (+12V → +3.3V)")  StmUSb- changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.09 mm  sev 0.25 conf 0.75
+    1 via on StmUSb- moves the signal from F.Cu to In2.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C51, the nearest capacitor between them, is 3.09 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 9. [edge_decap] score 0.327 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U10.IN is 24.7 mm away
+    pin to decoupling cap: 24.7 mm  sev 1.00 conf 0.70
+    The closest capacitor on +5V to U10.IN is C103 (100n), 24.7 mm away (warning above 5 mm, error above 8 mm). C103 sits closer to U13: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U10.IN, with short vias to ground.
+
+10. [edge_decap] score 0.264 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U4.DVDD is 8.9 mm away
+    pin to decoupling cap: 8.9 mm  sev 0.81 conf 0.70
+    The closest capacitor on DVDD to U4.DVDD is C4 (1uF), 8.9 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U4.DVDD, with short vias to ground.
+
+11. [edge_decap] score 0.146 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U2.VM is 5.7 mm away
+    pin to decoupling cap: 5.7 mm  sev 0.45 conf 0.70
+    The closest capacitor on +12V to U2.VM is C12 (.1uF), 5.7 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U2.VM, with short vias to ground.
+
+12. [connector] score 0.307 (note: a USB or Ethernet line without a protection part; 5 others rank higher)  StdA_SSTX+ leaves the board on J9 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    J9 (USB3_A) carries a cable. StdA_SSTX+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on StdA_SSTX+, right at J9. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+13. [hot_loop] score 0.005 (note: a switching loop the tool guessed; confirm it; 5 others rank higher)  U7 switching loop is 16 mm long, 0.73 mm above its plane (to be confirmed)
+    hot-loop length: 16.3 mm  sev 0.01 conf 0.70
+    The current that U7 switches on and off runs C64.1 to U7.PVDD to U7.PGND to C64.2 and back, around about 8 mm² and 16 mm long. It lies 0.73 mm from the +12V plane on In3.Cu; at that height a loop of this shape is reported from 16 mm. Closer to it, GND on In1.Cu, 0.1 mm away, lies under 52% of the path. The longer this loop and the higher above its plane, the more strongly it radiates. This loop is the tool's reading, and it is not sure: its output pins could also be a class-AB amplifier's, which does not switch. Please confirm or correct it.
+    fix: Confirm or correct this loop first. No change is proposed for a loop the tool is not sure about.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: changes nothing on the board): Confirm or correct this loop first. No change is proposed for a loop the tool is not sure about.
+
+14. [return_via] score 0.632 (note: layer changes are rarely worth a board change by themselves)  LRCLK changes layer between the GND and +5V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 36.35 mm  sev 0.88 conf 0.80
+    2 vias on LRCLK move the signal from F.Cu to B.Cu, from over GND to over +5V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C31, the nearest capacitor between them, is 36.35 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +5V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+15. [switch_node] score 0.586 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node SH1: 274 mm²
+    switch-node copper area: 273.8 mm²  sev 0.97 conf 0.85
+    SH1 has 274 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep U4.GH1 close to it, without ground between: it returns through this switch node. No automatic fix is offered: nearly all of the pour is needed to keep the ways between its pads and vias as wide as they are today.
+
+16. [switch_node] score 0.585 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node SH1: 270 mm²
+    switch-node copper area: 270.3 mm²  sev 0.97 conf 0.85
+    SH1 has 270 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep U2.GH1 close to it, without ground between: it returns through this switch node. No automatic fix is offered: nearly all of the pour is needed to keep the ways between its pads and vias as wide as they are today.
+
+17. [return_via] score 0.576 (note: layer changes are rarely worth a board change by themselves)  StdA_SSTX+ changes layer between the GND and +5V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 37.29 mm  sev 0.88 conf 0.95
+    2 vias on StdA_SSTX+ move the signal from F.Cu to In2.Cu, from over GND to over +5V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C95, the nearest capacitor between them, is 37.29 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +5V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+18. [return_via] score 0.562 (note: layer changes are rarely worth a board change by themselves)  SCLK changes layer between the GND and +5V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 37.34 mm  sev 0.78 conf 0.80
+    1 via on SCLK moves the signal from F.Cu to B.Cu, from over GND to over +5V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C31, the nearest capacitor between them, is 37.34 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +5V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+19. [switch_node] score 0.555 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node H bridge (page 2)/SH2: 191 mm²
+    switch-node copper area: 191.3 mm²  sev 0.92 conf 0.85
+    H bridge (page 2)/SH2 has 191 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep GH2 close to it, without ground between: it returns through this switch node. No automatic fix is offered: cut down to the ways it needs, the pour would have more than 10% more resistance between the parts that carry the current.
+
+20. [return_gap] score 0.549 (note: its longest opening is 1.6 mm; under 3 mm none was worth a change so far)  usb2- crosses a gap in its reference plane and changes reference (+5V → +3.3V)
+    length over a gap, plus 2 mm counted for the reference change: 5.25 mm  sev 0.71 conf 0.95
+    3.25 mm of usb2- run over no ground or power copper on the reference layer (In1.Cu (GND); In3.Cu (+3.3V, +5V)), in 3 places (the longest 1.62 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In1.Cu has copper behind 1.63 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current. usb2- changes reference: about 38.81 mm over +5V and 5.76 mm over +3.3V. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. Nothing bridges +5V and +3.3V within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 3.25 mm: 5.25 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +5V and one from +3.3V to GND, both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between +5V and +3.3V also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.
+
+21. [return_via] score 0.511 (note: layer changes are rarely worth a board change by themselves)  usb3+ changes layer between the GND and +5V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 25.54 mm  sev 0.78 conf 0.95
+    1 via on usb3+ moves the signal from F.Cu to In2.Cu, from over GND to over +5V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C103, the nearest capacitor between them, is 25.54 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +5V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+22. [return_via] score 0.511 (note: layer changes are rarely worth a board change by themselves)  StdA_SSrx- changes layer between the GND and +5V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 27.01 mm  sev 0.78 conf 0.95
+    1 via on StdA_SSrx- moves the signal from F.Cu to In2.Cu, from over GND to over +5V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C103, the nearest capacitor between them, is 27.01 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +5V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+23. [return_via] score 0.472 (note: layer changes are rarely worth a board change by themselves)  SDIN changes layer between the GND and +5V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 37.98 mm  sev 0.88 conf 0.60
+    2 vias on SDIN move the signal from F.Cu to B.Cu, from over GND to over +5V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C31, the nearest capacitor between them, is 37.98 mm away.
+    fix: Confirm first that SDIN is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +5V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+24. [return_via] score 0.443 (note: layer changes are rarely worth a board change by themselves)  HDMI0_HOTPLUG changes layer between the GND and +5V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 27.6 mm  sev 0.88 conf 0.50
+    2 vias on HDMI0_HOTPLUG move the signal from F.Cu to B.Cu, from over GND to over +5V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C103, the nearest capacitor between them, is 27.60 mm away.
+    fix: Confirm first that HDMI0_HOTPLUG is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +5V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+25. [switch_node] score 0.397 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node U3.PH: 76 mm²
+    switch-node copper area: 75.6 mm²  sev 0.64 conf 0.90
+    U3.PH has 76 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep BOOT close to it, without ground between: it returns through this switch node. No automatic fix is offered: nearly all of the pour is needed to keep the ways between its pads and vias as wide as they are today.
+
+26. [switch_node] score 0.314 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node U8.PH: 51 mm²
+    switch-node copper area: 51.5 mm²  sev 0.51 conf 0.90
+    U8.PH has 51 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep BOOT close to it, without ground between: it returns through this switch node. No automatic fix is offered: nearly all of the pour is needed to keep the ways between its pads and vias as wide as they are today.
+
+27. [switch_node] score 0.270 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node U5.PH: 41 mm²
+    switch-node copper area: 41.3 mm²  sev 0.44 conf 0.90
+    U5.PH has 41 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep BOOT close to it, without ground between: it returns through this switch node. No automatic fix is offered: nearly all of the pour is needed to keep the ways between its pads and vias as wide as they are today.
+
+28. [return_gap] score 0.236 (note: its longest opening is 1.3 mm; under 3 mm none was worth a change so far)  HDMI0_CK_N crosses a gap in its reference plane
+    length over a gap: 1.311 mm  sev 0.28 conf 0.80
+    1.31 mm of HDMI0_CK_N run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+29. [io_ground] score 0.219 (note: the ground via is close enough that moving it is rarely worth it)  C76 (filter capacitor) ground pad 2.6 mm from a ground via
+    ground pad to nearest ground via: 2.62 mm  sev 0.59 conf 0.95
+    1 ground pad(s) of C76 reach the ground plane only through 2.6 mm or more of copper. Whatever this filter capacitor shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad.
+
+30. [stitching] score 0.202 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 3 layers, with 3841 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 16.5 mm  sev 0.81 conf 0.95
+    GND is poured on F.Cu, In1.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 3841 mm² of the overlap is more than 5 mm from any GND via (up to 16.5 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one. No fix is offered automatically: a via at (138.0, 76.5) would mend 81 mm², but none fits here without cutting into the +5V pour on In3.Cu and the +5V pour on In4.Cu; a via at (91.0, 129.0) would mend 81 mm², but none fits here without cutting into the SH1 pour on F.Cu and the +12V pour on In3.Cu and the +5V pour on In4.Cu; a via at (160.5, 136.0) would mend 81 mm², but none fits here without cutting into the +12V pour on F.Cu and the +12V pour on In3.Cu and the +5V pour on In4.Cu
+
+31. [return_gap] score 0.185 (note: 2% of this data line's 61 mm lie over gaps, and it is neither a clock nor a line to a cable)  MIPIO_D0_N crosses a gap in its reference plane
+    length over a gap: 1.097 mm  sev 0.24 conf 0.95
+    1.10 mm of MIPIO_D0_N run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+32. [io_ground] score 0.168 (note: the ground via is close enough that moving it is rarely worth it)  D12 (TVS/ESD part) ground pad 1.7 mm from a ground via
+    ground pad to nearest ground via: 1.74 mm  sev 0.45 conf 0.95
+    1 ground pad(s) of D12 reach the ground plane only through 1.7 mm or more of copper. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad.
+
+33. [return_gap] score 0.151 (note: its longest opening is 0.8 mm; under 3 mm none was worth a change so far)  PF1 crosses a gap in its reference plane
+    length over a gap: 0.813 mm  sev 0.18 conf 0.75
+    0.81 mm of PF1 run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+34. [edge_decap] score 0.106 (note: runs near an edge are rarely worth a change by themselves)  StdA_SSTX- runs 7.0 mm along the edge of its reference plane
+    length near an edge: 7.0 mm  sev 0.25 conf 0.95
+    StdA_SSTX- runs 7.0 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull StdA_SSTX- at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+35. [edge_decap] score 0.072 (note: runs near an edge are rarely worth a change by themselves)  SCLK runs 3.7 mm along the edge of its reference plane
+    length near an edge: 3.7 mm  sev 0.15 conf 0.80
+    SCLK runs 3.7 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SCLK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+36. [edge_decap] score 0.071 (note: runs near an edge are rarely worth a change by themselves)  LRCLK runs 3.6 mm along the edge of its reference plane
+    length near an edge: 3.6 mm  sev 0.15 conf 0.80
+    LRCLK runs 3.6 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull LRCLK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+37. [edge_decap] score 0.064 (note: runs near an edge are rarely worth a change by themselves)  usb3+ runs 3.6 mm along the edge of its reference plane
+    length near an edge: 3.6 mm  sev 0.15 conf 0.95
+    usb3+ runs 3.6 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull usb3+ at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+38. [edge_decap] score 0.053 (note: runs near an edge are rarely worth a change by themselves)  usb2+ runs 2.9 mm along the edge of its reference plane
+    length near an edge: 2.9 mm  sev 0.12 conf 0.95
+    usb2+ runs 2.9 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull usb2+ at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+39. [edge_decap] score 0.048 (note: runs near an edge are rarely worth a change by themselves)  MIPIO_D0_P runs 2.6 mm along the edge of its reference plane
+    length near an edge: 2.6 mm  sev 0.11 conf 0.95
+    MIPIO_D0_P runs 2.6 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull MIPIO_D0_P at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+40. [edge_decap] score 0.042 (note: runs near an edge are rarely worth a change by themselves)  StdA_SSrx+ runs 2.2 mm along the edge of its reference plane
+    length near an edge: 2.2 mm  sev 0.10 conf 0.95
+    StdA_SSrx+ runs 2.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull StdA_SSrx+ at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+41. [edge_decap] score 0.038 (note: runs near an edge are rarely worth a change by themselves)  StmUSb+ runs 2.2 mm along the edge of its reference plane
+    length near an edge: 2.2 mm  sev 0.10 conf 0.75
+    StmUSb+ runs 2.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull StmUSb+ at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+42. [edge_decap] score 0.038 (note: runs near an edge are rarely worth a change by themselves)  SDIN runs 2.5 mm along the edge of its reference plane
+    length near an edge: 2.5 mm  sev 0.11 conf 0.60
+    SDIN runs 2.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SDIN at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+43. [connector] score 0.307 (note: the same fault as "StdA_SSTX+ leaves the board on J9 with no filter or protection part")  usb3- leaves the board on J9 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    J9 (USB3_A) carries a cable. usb3- reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on usb3-, right at J9. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+44. [connector] score 0.307 (note: the same fault as "StdA_SSTX+ leaves the board on J9 with no filter or protection part")  usb3+ leaves the board on J9 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    J9 (USB3_A) carries a cable. usb3+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on usb3+, right at J9. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+45. [connector] score 0.307 (note: the same fault as "StdA_SSTX+ leaves the board on J9 with no filter or protection part")  StdA_SSrx- leaves the board on J9 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    J9 (USB3_A) carries a cable. StdA_SSrx- reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on StdA_SSrx-, right at J9. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+46. [connector] score 0.307 (note: the same fault as "StdA_SSTX+ leaves the board on J9 with no filter or protection part")  StdA_SSrx+ leaves the board on J9 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    J9 (USB3_A) carries a cable. StdA_SSrx+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on StdA_SSrx+, right at J9. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+47. [connector] score 0.307 (note: the same fault as "StdA_SSTX+ leaves the board on J9 with no filter or protection part")  StdA_SSTX- leaves the board on J9 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    J9 (USB3_A) carries a cable. StdA_SSTX- reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on StdA_SSTX-, right at J9. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+48. [return_via] score 0.576 (note: the same fault as "StdA_SSTX+ changes layer between the GND and +5V planes with no stitching cap within 3 mm")  StdA_SSTX- changes layer between the GND and +5V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 36.83 mm  sev 0.88 conf 0.95
+    2 vias on StdA_SSTX- move the signal from F.Cu to In2.Cu, from over GND to over +5V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C95, the nearest capacitor between them, is 36.83 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +5V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+49. [return_gap] score 0.273 (note: the same fault as "SCLK changes layer between the GND and +5V planes with no stitching cap within 3 mm")  SCLK crosses a gap in its reference plane
+    length over a gap: 1.557 mm  sev 0.32 conf 0.80
+    1.56 mm of SCLK run over no ground or power copper on the reference layer (In4.Cu (+5V); In1.Cu (GND)), in 3 places (the longest 0.86 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+50. [switch_node] score 0.555 (note: the same fault as "Switch node H bridge (page 2)/SH2: 191 mm²")  Switch node H bridge (page 2)/SH21: 190 mm²
+    switch-node copper area: 190.2 mm²  sev 0.92 conf 0.85
+    H bridge (page 2)/SH21 has 190 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep GH21 close to it, without ground between: it returns through this switch node. No automatic fix is offered: nearly all of the pour is needed to keep the ways between its pads and vias as wide as they are today.
+
+51. [return_via] score 0.511 (note: the same fault as "usb2- crosses a gap in its reference plane and changes reference (+5V → +3.3V)")  usb2+ changes layer between the GND and +5V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 36.51 mm  sev 0.78 conf 0.95
+    1 via on usb2+ moves the signal from F.Cu to In2.Cu, from over GND to over +5V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C103, the nearest capacitor between them, is 36.51 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +5V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+52. [return_via] score 0.511 (note: the same fault as "usb2- crosses a gap in its reference plane and changes reference (+5V → +3.3V)")  usb2- changes layer between the GND and +5V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 36.35 mm  sev 0.78 conf 0.95
+    1 via on usb2- moves the signal from F.Cu to In2.Cu, from over GND to over +5V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C103, the nearest capacitor between them, is 36.35 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +5V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+53. [return_via] score 0.421 (note: the same fault as "usb2- crosses a gap in its reference plane and changes reference (+5V → +3.3V)")  usb2+ changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 9.34 mm  sev 0.64 conf 0.95
+    1 via on usb2+ moves the signal from F.Cu to In2.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C50, the nearest capacitor between them, is 9.34 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+54. [return_via] score 0.409 (note: the same fault as "usb2- crosses a gap in its reference plane and changes reference (+5V → +3.3V)")  usb2- changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 8.79 mm  sev 0.62 conf 0.95
+    1 via on usb2- moves the signal from F.Cu to In2.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C50, the nearest capacitor between them, is 8.79 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+55. [return_gap] score 0.384 (note: the same fault as "usb2- crosses a gap in its reference plane and changes reference (+5V → +3.3V)")  usb2+ crosses a gap in its reference plane and changes reference (+5V → +3.3V)
+    length over a gap, plus 2 mm counted for the reference change: 2.839 mm  sev 0.50 conf 0.95
+    0.84 mm of usb2+ run over no ground or power copper on the reference layer (In3.Cu (+3.3V, +5V)), in 2 places (the longest 0.51 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In1.Cu has copper behind 0.51 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current. usb2+ changes reference: about 40.25 mm over +5V and 6.80 mm over +3.3V. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. Nothing bridges +5V and +3.3V within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 0.84 mm: 2.84 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +5V and one from +3.3V to GND, both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between +5V and +3.3V also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.
+
+56. [return_via] score 0.511 (note: the same fault as "usb3+ changes layer between the GND and +5V planes with no stitching cap within 3 mm")  usb3- changes layer between the GND and +5V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 25.07 mm  sev 0.78 conf 0.95
+    1 via on usb3- moves the signal from F.Cu to In2.Cu, from over GND to over +5V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C103, the nearest capacitor between them, is 25.07 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +5V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+57. [return_gap] score 0.195 (note: the same fault as "usb3+ changes layer between the GND and +5V planes with no stitching cap within 3 mm")  usb3+ crosses a gap in its reference plane
+    length over a gap: 1.242 mm  sev 0.25 conf 0.95
+    1.24 mm of usb3+ run over no ground or power copper on the reference layer (In3.Cu (+5V)), in 3 places (the longest 0.46 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In1.Cu has copper behind 0.46 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+58. [return_gap] score 0.147 (note: the same fault as "usb3+ changes layer between the GND and +5V planes with no stitching cap within 3 mm")  usb3- crosses a gap in its reference plane
+    length over a gap: 0.922 mm  sev 0.19 conf 0.95
+    0.92 mm of usb3- run over no ground or power copper on the reference layer (In3.Cu (+5V)), in 2 places (the longest 0.46 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In1.Cu has copper behind 0.46 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+59. [return_via] score 0.511 (note: the same fault as "StdA_SSrx- changes layer between the GND and +5V planes with no stitching cap within 3 mm")  StdA_SSrx+ changes layer between the GND and +5V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 26.48 mm  sev 0.78 conf 0.95
+    1 via on StdA_SSrx+ moves the signal from F.Cu to In2.Cu, from over GND to over +5V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C103, the nearest capacitor between them, is 26.48 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +5V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+60. [return_gap] score 0.097 (note: the same fault as "StdA_SSrx- changes layer between the GND and +5V planes with no stitching cap within 3 mm")  StdA_SSrx- crosses a gap in its reference plane
+    length over a gap: 0.537 mm  sev 0.13 conf 0.95
+    0.54 mm of StdA_SSrx- run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+61. [return_gap] score 0.116 (note: the same fault as "SDIN changes layer between the GND and +5V planes with no stitching cap within 3 mm")  SDIN crosses a gap in its reference plane
+    length over a gap: 0.813 mm  sev 0.18 conf 0.60
+    0.81 mm of SDIN run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that SDIN is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+62. [return_gap] score 0.156 (note: the same fault as "HDMI0_HOTPLUG changes layer between the GND and +5V planes with no stitching cap within 3 mm")  HDMI0_HOTPLUG crosses a gap in its reference plane
+    length over a gap: 1.224 mm  sev 0.26 conf 0.50
+    1.22 mm of HDMI0_HOTPLUG run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that HDMI0_HOTPLUG is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+63. [edge_decap] score 0.043 (note: the same fault as "usb2+ runs 2.9 mm along the edge of its reference plane")  usb2- runs 2.3 mm along the edge of its reference plane
+    length near an edge: 2.3 mm  sev 0.10 conf 0.95
+    usb2- runs 2.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull usb2- at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+64. [edge_decap] score 0.045 (note: the same fault as "MIPIO_D0_P runs 2.6 mm along the edge of its reference plane")  MIPIO_D0_N runs 2.4 mm along the edge of its reference plane
+    length near an edge: 2.4 mm  sev 0.11 conf 0.95
+    MIPIO_D0_N runs 2.4 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull MIPIO_D0_N at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.

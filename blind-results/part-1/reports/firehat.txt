@@ -1,0 +1,64 @@
+firehat  4 layers  {'tracks': 852, 'vias': 216, 'footprints': 70, 'pads': 260, 'zones': 40, 'nets': 103}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+cable connectors (assumed): none
+timings: {'load_s': 0.116, 'context_s': 0.014, 'check_isolation': 0.0, 'check_return_gap': 0.074, 'check_hot_loop': 0.01, 'check_return_via': 0.006, 'check_connector': 0.0, 'check_switch_node': 0.001, 'check_edge_decap': 0.025, 'check_io_ground': 0.0, 'check_stitching': 0.111, 'check_via_current': 0.024, 'check_slots': 0.002, 'plan_fixes': 0.065, 'usb_esd': 0.014, 'total_s': 0.632}
+
+ 1. [edge_decap] score 0.327  OLED.VCC has no decoupling cap at all
+    pin to decoupling cap: 99.0 mm  sev 1.00 conf 0.70
+    No capacitor on the board joins +3.3V PIN, the supply of OLED.VCC, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of OLED.VCC, with short vias to ground.
+
+ 2. [edge_decap] score 0.115  Nearest decoupling cap for VIA_VT6315N1.VCCA_RX is 5.2 mm away
+    pin to decoupling cap: 5.2 mm  sev 0.35 conf 0.70
+    The closest capacitor on +1.2VA to VIA_VT6315N1.VCCA_RX is C24 (1uF), 5.2 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of VIA_VT6315N1.VCCA_RX, with short vias to ground.
+
+ 3. [return_via] score 0.396 (note: layer changes are rarely worth a board change by themselves)  PCIE_RX_P changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 10.47 mm  sev 0.67 conf 0.75
+    1 via on PCIE_RX_P moves the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C16, the nearest capacitor between them, is 10.47 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 4. [return_via] score 0.349 (note: layer changes are rarely worth a board change by themselves)  PCIE_TX_P changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 8.0 mm  sev 0.59 conf 0.75
+    1 via on PCIE_TX_P moves the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C16, the nearest capacitor between them, is 8.00 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 5. [return_via] score 0.241 (note: layer changes are rarely worth a board change by themselves)  PCIE_CLK_P changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.93 mm  sev 0.33 conf 0.80
+    1 via on PCIE_CLK_P moves the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C16, the nearest capacitor between them, is 3.93 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 6. [stitching] score 0.142 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 3 layers, with 210 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 10.06 mm  sev 0.57 conf 0.95
+    GND is poured on F.Cu, In1.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 210 mm² of the overlap is more than 5 mm from any GND via (up to 10.1 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one. No fix is offered automatically: a via at (103.5, 81.5) would mend 40 mm², but none fits here without cutting into the +3.3V pour on In2.Cu; a via at (127.5, 45.5) would mend 27 mm², but none fits here without cutting into the +3.3V pour on In2.Cu; a via at (117.5, 85.5) would mend 27 mm², but none fits here without cutting into the +3.3V pour on In2.Cu
+
+ 7. [edge_decap] score 0.059 (note: runs near an edge are rarely worth a change by themselves)  PCIE_CLK_N runs 2.9 mm along the edge of its reference plane
+    length near an edge: 2.9 mm  sev 0.13 conf 0.80
+    PCIE_CLK_N runs 2.9 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull PCIE_CLK_N at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+ 8. [edge_decap] score 0.035 (note: runs near an edge are rarely worth a change by themselves)  PCIE_TX_N runs 2.0 mm along the edge of its reference plane
+    length near an edge: 2.0 mm  sev 0.09 conf 0.75
+    PCIE_TX_N runs 2.0 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull PCIE_TX_N at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+ 9. [return_via] score 0.383 (note: the same fault as "PCIE_RX_P changes layer between the GND and +3.3V planes with no stitching cap within 3 mm")  PCIE_RX_N changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 9.63 mm  sev 0.65 conf 0.75
+    1 via on PCIE_RX_N moves the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C16, the nearest capacitor between them, is 9.63 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+10. [return_via] score 0.327 (note: the same fault as "PCIE_TX_P changes layer between the GND and +3.3V planes with no stitching cap within 3 mm")  PCIE_TX_N changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 7.17 mm  sev 0.56 conf 0.75
+    1 via on PCIE_TX_N moves the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C16, the nearest capacitor between them, is 7.17 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+11. [return_gap] score 0.056 (note: the same fault as "PCIE_TX_P changes layer between the GND and +3.3V planes with no stitching cap within 3 mm")  PCIE_TX_P crosses a gap in its reference plane
+    length over a gap: 0.338 mm  sev 0.08 conf 0.75
+    0.34 mm of PCIE_TX_P run over no ground or power copper on the reference layer (In2.Cu (+3.3V)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+12. [return_via] score 0.206 (note: the same fault as "PCIE_CLK_P changes layer between the GND and +3.3V planes with no stitching cap within 3 mm")  PCIE_CLK_N changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.44 mm  sev 0.29 conf 0.80
+    1 via on PCIE_CLK_N moves the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C16, the nearest capacitor between them, is 3.44 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.

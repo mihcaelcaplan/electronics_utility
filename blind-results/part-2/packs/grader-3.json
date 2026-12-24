@@ -1,0 +1,471 @@
+{
+ "grader": "grader-3",
+ "boards": [
+  {
+   "slug": "powercore-v3-boost-module",
+   "board_file": "/tmp/blind2/boards/powercore-v3-boost-module/dual-converter-boost-converter-module-V1.0.kicad_pcb",
+   "source_url": "https://github.com/Rack-Robotics/Powercore-V3",
+   "layers": "4",
+   "kicad_file_version": "20241229",
+   "what_it_is": "power converter: LM5156 boost controller stage for EDM supply",
+   "built": "unknown (company product repo, 14 images)",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "title": "Nearest decoupling cap for U2.BIAS is 6.6 mm away",
+     "text": "The closest capacitor on +48V to U2.BIAS is C1 (10 uF), 6.6 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U2.BIAS, with short vias to ground.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "pin to decoupling cap: 6.6 mm",
+     "nets": [
+      "+48V"
+     ],
+     "parts": [
+      "U2",
+      "C1"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      95.9,
+      44.35,
+      97.7,
+      54.102
+     ],
+     "item": 1
+    },
+    {
+     "kind": "finding",
+     "check": "hot_loop",
+     "title": "This is your longest switching loop: U3, C15, 47 mm. Is this the path?",
+     "text": "The current that U3 switches runs C15.1 to D1.K to D1.A to U3.D to U3.S to R9.1 to R9.2 to C15.2 and back: 46.7 mm round, 28.7 mm of it outside the parts. It lies 0.1 mm from the GND plane on In1.Cu. C15 (2.2 uF) closes it, 2.5 mm from D1.K.",
+     "fix_shown_to_user": "Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "hot-loop length: 46.7 mm",
+     "nets": [
+      "/BOOST_SWITCH_NET",
+      "/COUT_BOOST",
+      "/CURRENT_SENSE",
+      "GND"
+     ],
+     "parts": [
+      "U3",
+      "C15",
+      "D1",
+      "R9"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      59.3,
+      38.55,
+      76.025,
+      52.475
+     ],
+     "item": 2
+    }
+   ]
+  },
+  {
+   "slug": "rtb-c02-railcom-logger",
+   "board_file": "/tmp/blind2/boards/rtb-c02-railcom-logger/C02.kicad_pcb",
+   "source_url": "https://github.com/git4dcc/RTB_C02",
+   "layers": "4",
+   "kicad_file_version": "20241229",
+   "what_it_is": "measurement front end / isolated: ISO7742/ISO7740 isolators, NME0505 isolated DC-DC, FT230X USB, ATmega328PB",
+   "built": "likely (README: soldering advice, 14 images)",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "title": "Nearest input capacitor for U2.VIN+ is 9.4 mm away",
+     "text": "The closest capacitor on VUSB to U2.VIN+ is C6 (10u/25V), 9.4 mm away (warning above 5 mm, error above 8 mm). C6 sits closer to U6: leave it there. The module switches inside; the changes in its input current then run through long supply copper, over a larger area.",
+     "fix_shown_to_user": "Place an input capacitor, of the value its data sheet asks for, within a few mm of U2.VIN+, between VUSB and GNDS, the return of that supply, not to the board's ground. Keep it on its own side of the gap.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "pin to decoupling cap: 9.4 mm",
+     "nets": [
+      "VUSB"
+     ],
+     "parts": [
+      "U2",
+      "C6"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      48.653,
+      46.324,
+      59.936,
+      51.271
+     ],
+     "item": 1
+    },
+    {
+     "kind": "finding",
+     "check": "isolation",
+     "title": "U8 separates two circuits whose copper comes within 0.20 mm",
+     "text": "The circuit of GNDD and that of GNDio meet at U8 (digital isolator), made to separate two circuits. No conducting path was found between them. On In1.Cu, near (102.3, 33.4), GNDD and VCCio are 0.20 mm apart. The pads of U8 itself are 4.0 mm apart. Smallest distance per layer: F.Cu 1.42 mm, In1.Cu 0.20 mm, In2.Cu 0.20 mm, B.Cu 0.20 mm. Seen from above, the two also overlap on neighbouring layers, with only board material between them: 15 mm\u00b2 on F.Cu and In1.Cu. Whether that matters depends on what the isolation is for, which the board file does not say.",
+     "fix_shown_to_user": "Must these circuits stay isolated? If they must, check this distance and the rest of the gap against the spacing your standard asks for. Until you answer, the tool adds no copper, via or capacitor across or near the gap. Possible isolation here: no automatic fix is offered, and nothing should be added across the gap until you have confirmed it.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "copper between two separated circuits: 0.2 mm",
+     "nets": [
+      "GNDD",
+      "VCCio"
+     ],
+     "parts": [
+      "U8"
+     ],
+     "layers": [
+      "In1.Cu"
+     ],
+     "area_mm": [
+      92.177,
+      30.708,
+      103.226,
+      37.821
+     ],
+     "item": 2
+    }
+   ]
+  },
+  {
+   "slug": "uzab",
+   "board_file": "/tmp/blind2/boards/uzab/UZAB.kicad_pcb",
+   "source_url": "https://github.com/hennichodernich/uzab",
+   "layers": "6",
+   "kicad_file_version": "20241229",
+   "what_it_is": "FPGA with DDR: Zynq 7Z020 with DDR3, RTL8211E gigabit Ethernet, USB3320, ADS5294 ADC, AD9117 DAC, 5 bucks",
+   "built": "unknown (README shows a render)",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "title": "Nearest decoupling cap for U2.RSVDVCC1 is 9.8 mm away",
+     "text": "The closest capacitor on 3V3 to U2.RSVDVCC1 is C89 (470n), 9.8 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U2.RSVDVCC1, with short vias to ground.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "pin to decoupling cap: 9.8 mm",
+     "nets": [
+      "3V3"
+     ],
+     "parts": [
+      "U2",
+      "C89"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      124.85,
+      92.8,
+      133.275,
+      99.625
+     ],
+     "item": 1
+    },
+    {
+     "kind": "finding",
+     "check": "connector",
+     "title": "USB_D_P leaves the board on J5 with no filter or protection part",
+     "text": "J5 (USB_A) carries a cable. USB_D_P reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.",
+     "fix_shown_to_user": "Add a low-capacitance ESD part made for this interface on USB_D_P, right at J5. No ferrite or capacitor to ground: they would spoil a fast differential pair.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "filter parts on net: 0 ",
+     "nets": [
+      "/MIO/USB_D_P"
+     ],
+     "parts": [
+      "J5"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      165.375,
+      98.625,
+      171.825,
+      100.625
+     ],
+     "item": 2
+    },
+    {
+     "kind": "esd_place",
+     "connector": "J5",
+     "lines": [
+      "/MIO/USB_D_N",
+      "/MIO/USB_D_P"
+     ],
+     "part": "low-capacitance ESD protection for USB data lines",
+     "text": "Room for a low-capacitance ESD protection part for USB data lines at J5: a 1.6 mm square on F.Cu, 3.2 mm from its data pads. A ground via fits beside it.",
+     "notes": [
+      "One part for both lines: USB_D_N, USB_D_P.",
+      "The lines cross it beside its middle: shift them, or the part, a little.",
+      "Lead the lines over the part's pads, not to it on a branch. Their tracks inside the square have to move for that. Checked is only that the part fits once they are gone, not that there is room to lay them again.",
+      "The ground via makes a small hole in the filled area of SHIELD on In3.Cu when you refill the zones.",
+      "Size of the square: for a part up to about DFN1006-3 or SOT-883.",
+      "No ferrite and no capacitor on these lines.",
+      "The distances used here are this tool's own defaults, not limits from a standard."
+     ],
+     "square_mm": {
+      "at": [
+       166.175,
+       99.825
+      ],
+      "size_mm": 1.6,
+      "side": "F",
+      "layer": "F.Cu",
+      "corners": [
+       [
+        165.375,
+        99.025
+       ],
+       [
+        166.975,
+        99.025
+       ],
+       [
+        166.975,
+        100.625
+       ],
+       [
+        165.375,
+        100.625
+       ]
+      ]
+     },
+     "ground_via": {
+      "at": [
+       167.42,
+       99.83
+      ],
+      "size": 0.45,
+      "drill": 0.3,
+      "net": "GND",
+      "new": true
+     },
+     "item": 3
+    },
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "title": "Nearest decoupling cap for U6.VCC is 11.9 mm away",
+     "text": "The closest capacitor on 3V3 to U6.VCC is C49 (470n), 11.9 mm away (warning above 5 mm, error above 8 mm). C49 sits closer to U9: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U6.VCC, with short vias to ground.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "pin to decoupling cap: 11.9 mm",
+     "nets": [
+      "3V3"
+     ],
+     "parts": [
+      "U6",
+      "C49"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      144.335,
+      59.625,
+      149.33,
+      73.31
+     ],
+     "item": 4
+    },
+    {
+     "kind": "finding",
+     "check": "return_gap",
+     "title": "MDI0_N changes reference plane (3V3 \u2192 GND)",
+     "text": "MDI0_N changes reference: about 10.29 mm over 3V3 and 3.46 mm over GND. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges 3V3 and GND within 3 mm of where it changes (the nearest, C70, is 10.0 mm away). To rank it, the tool counts the reference change as 2 mm over a gap.",
+     "fix_shown_to_user": "Add a stitching capacitor (10\u2013100 nF, 0402 or smaller, short fat vias to both planes) between 3V3 and GND within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "length over a gap, plus 2 mm counted for the reference change: 2.0 mm",
+     "nets": [
+      "/MIO/MDI0_N"
+     ],
+     "parts": [],
+     "layers": [
+      "F.Cu",
+      "In2.Cu"
+     ],
+     "area_mm": [
+      157.325,
+      71.937,
+      160.56,
+      84.15
+     ],
+     "item": 5
+    },
+    {
+     "kind": "finding",
+     "check": "connector",
+     "title": "UD+ leaves the board on J12 with no filter or protection part",
+     "text": "J12 (USB_C_Receptacle_USB2.0_16P) carries a cable. UD+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.",
+     "fix_shown_to_user": "Add a low-capacitance ESD part made for this interface on UD+, right at J12. No ferrite or capacitor to ground: they would spoil a fast differential pair.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "filter parts on net: 0 ",
+     "nets": [
+      "Net-(U14-UD+)"
+     ],
+     "parts": [
+      "J12"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      179.63,
+      87.63,
+      181.08,
+      87.93
+     ],
+     "item": 6
+    }
+   ]
+  },
+  {
+   "slug": "rt-stack-ecu",
+   "board_file": "/tmp/blind2/boards/rt-stack-ecu/RT_STACK.kicad_pcb",
+   "source_url": "https://github.com/fupsrl/RT-STACK",
+   "layers": "6",
+   "kicad_file_version": "20241229",
+   "what_it_is": "motor driver / automotive: engine ECU: 12x IFX007 half bridges, 12 ignition IGBTs, 18 injector FETs with gate drivers, STM32G474, CAN",
+   "built": "unknown",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "title": "Nearest decoupling cap for IC7.VS is 32.8 mm away",
+     "text": "The closest capacitor on +BATT to IC7.VS is C105 (1uF), 32.8 mm away (warning above 5 mm, error above 8 mm). C105 sits closer to U43: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of IC7.VS, with short vias to ground.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "pin to decoupling cap: 32.8 mm",
+     "nets": [
+      "+BATT"
+     ],
+     "parts": [
+      "IC7",
+      "C105"
+     ],
+     "layers": [
+      "B.Cu"
+     ],
+     "area_mm": [
+      140.26,
+      112.737,
+      148.61,
+      149.93
+     ],
+     "item": 1
+    },
+    {
+     "kind": "finding",
+     "check": "hot_loop",
+     "title": "Q32 switches with no output capacitor nearby",
+     "text": "Q32 draws its switched current at D49.K (VBUS) and has no capacitor of 100 nF or more within 10 mm that leads from there to GND: the nearest one, C80 (0.22uF), is 12 mm away. The switched current then flows through the supply copper across the board, and that large loop radiates. Through C80 the loop is 54 mm round, measured straight from pad centre to pad centre; the traces usually make it longer. Its ground ends are not joined on one layer, so the real way is longer still. This loop is the tool's reading. Please confirm or correct it.",
+     "fix_shown_to_user": "Add an output capacitor right at D49.K, on the same side as D49, with its other pad next to Q32's ground. Leave the capacitors that serve other chips where they are. It takes several \u00b5F. No larger ceramic one is near, so take the value from the data sheet of the converter. The voltage between VBUS and GND is not known here. Check it, and pick a part that is rated clearly above it.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "pin to output capacitor: 11.7 mm",
+     "nets": [
+      "VBUS"
+     ],
+     "parts": [
+      "Q32",
+      "D49"
+     ],
+     "layers": [
+      "B.Cu"
+     ],
+     "area_mm": [
+      57.297,
+      58.0,
+      66.698,
+      81.225
+     ],
+     "item": 2
+    },
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "title": "Nearest decoupling cap for U49.VCC is 28.8 mm away",
+     "text": "The closest capacitor on +5V to U49.VCC is C119 (10uF), 28.8 mm away (warning above 5 mm, error above 8 mm). C119 sits closer to U50: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U49.VCC, with short vias to ground.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "pin to decoupling cap: 28.8 mm",
+     "nets": [
+      "+5V"
+     ],
+     "parts": [
+      "U49",
+      "C119"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      146.82,
+      59.0,
+      167.9,
+      83.895
+     ],
+     "item": 3
+    },
+    {
+     "kind": "finding",
+     "check": "hot_loop",
+     "title": "Q31 switches with no output capacitor nearby",
+     "text": "Q31 draws its switched current at D50.K (VBUS) and has no capacitor of 100 nF or more within 10 mm that leads from there to GND: the nearest one, C79 (0.22uF), is 12 mm away. The switched current then flows through the supply copper across the board, and that large loop radiates. Through C79 the loop is 57 mm round, measured straight from pad centre to pad centre; the traces usually make it longer. Its ground ends are not joined on one layer, so the real way is longer still. This loop is the tool's reading. Please confirm or correct it.",
+     "fix_shown_to_user": "Add an output capacitor right at D50.K, on the same side as D50, with its other pad next to Q31's ground. Leave the capacitors that serve other chips where they are. It takes several \u00b5F. No larger ceramic one is near, so take the value from the data sheet of the converter. The voltage between VBUS and GND is not known here. Check it, and pick a part that is rated clearly above it.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "pin to output capacitor: 11.7 mm",
+     "nets": [
+      "VBUS"
+     ],
+     "parts": [
+      "Q31",
+      "D50"
+     ],
+     "layers": [
+      "B.Cu"
+     ],
+     "area_mm": [
+      38.675,
+      58.0,
+      48.075,
+      81.225
+     ],
+     "item": 4
+    },
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "title": "Nearest decoupling cap for IC8.VS is 32.5 mm away",
+     "text": "The closest capacitor on +BATT to IC8.VS is C105 (1uF), 32.5 mm away (warning above 5 mm, error above 8 mm). C105 sits closer to U43: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of IC8.VS, with short vias to ground.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "pin to decoupling cap: 32.5 mm",
+     "nets": [
+      "+BATT"
+     ],
+     "parts": [
+      "IC8",
+      "C105"
+     ],
+     "layers": [
+      "B.Cu"
+     ],
+     "area_mm": [
+      133.937,
+      112.737,
+      140.88,
+      149.93
+     ],
+     "item": 5
+    }
+   ]
+  }
+ ]
+}

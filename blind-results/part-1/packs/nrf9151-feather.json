@@ -1,0 +1,176 @@
+{
+ "slug": "nrf9151-feather",
+ "board_file": "nRF9151_Feather.kicad_pcb",
+ "source_url": "https://github.com/circuitdojo/nrf9151-feather",
+ "layers": "4",
+ "what_it_is": "radio: nRF9151 LTE-M/GNSS with RF front end, nPM1300 PMIC, RP2040 USB",
+ "built": "yes (sold, store link)",
+ "entries": [
+  {
+   "kind": "connector_via",
+   "item": "via-afcbc4ec4194-0",
+   "for": "J4 (cable connector) ground pad 2.3 mm from a ground via",
+   "refs": [
+    "J4"
+   ],
+   "at": [
+    136.539,
+    97.219
+   ],
+   "size": 0.458,
+   "drill": 0.254,
+   "net": "GND",
+   "lands_in": [
+    "In1.Cu",
+    "B.Cu"
+   ],
+   "summary": "Add 1 ground via(s) next to the ground pad(s). The +3V3 pour is cut back around it (+3V3 on In2.Cu keeps a way at least 1.5 mm wide past it (at least 2 mm before)): refill zones in KiCad (B) after applying",
+   "tracks": [],
+   "pour_changes": [
+    {
+     "label": "Pour cut back",
+     "note": "The +3V3 pour gives way around the new via(s), as KiCad's own zone refill would. +3V3 on In2.Cu keeps a way at least 1.5 mm wide past it (at least 2 mm before). KiCad's DRC checks this cut fill, not a refilled board: refill zones (B) after applying, then run DRC"
+    }
+   ]
+  },
+  {
+   "kind": "connector_via",
+   "item": "via-83a893741af3-1",
+   "for": "J5 (cable connector) ground pads 3.8 mm from a ground via",
+   "refs": [
+    "J5"
+   ],
+   "at": [
+    135.636,
+    95.756
+   ],
+   "size": 0.458,
+   "drill": 0.254,
+   "net": "GND",
+   "lands_in": [
+    "F.Cu",
+    "In1.Cu"
+   ],
+   "summary": "Add 2 ground via(s) next to the ground pad(s). The +3V3 pour is cut back around it (+3V3 on In2.Cu keeps a way at least 1.5 mm wide past it (at least 2 mm before)): refill zones in KiCad (B) after applying",
+   "tracks": [],
+   "pour_changes": [
+    {
+     "label": "Pour cut back",
+     "note": "The +3V3 pour gives way around the new via(s), as KiCad's own zone refill would. +3V3 on In2.Cu keeps a way at least 1.5 mm wide past it (at least 2 mm before). KiCad's DRC checks this cut fill, not a refilled board: refill zones (B) after applying, then run DRC"
+    }
+   ]
+  },
+  {
+   "kind": "connector_via",
+   "item": "via-83a893741af3-0",
+   "for": "J5 (cable connector) ground pads 3.8 mm from a ground via",
+   "refs": [
+    "J5"
+   ],
+   "at": [
+    132.208,
+    95.035
+   ],
+   "size": 0.458,
+   "drill": 0.254,
+   "net": "GND",
+   "lands_in": [
+    "F.Cu",
+    "In1.Cu"
+   ],
+   "summary": "Add 2 ground via(s) next to the ground pad(s). The +3V3 pour is cut back around it (+3V3 on In2.Cu keeps a way at least 1.5 mm wide past it (at least 2 mm before)): refill zones in KiCad (B) after applying",
+   "tracks": [],
+   "pour_changes": [
+    {
+     "label": "Pour cut back",
+     "note": "The +3V3 pour gives way around the new via(s), as KiCad's own zone refill would. +3V3 on In2.Cu keeps a way at least 1.5 mm wide past it (at least 2 mm before). KiCad's DRC checks this cut fill, not a refilled board: refill zones (B) after applying, then run DRC"
+    }
+   ]
+  },
+  {
+   "kind": "finding",
+   "item": "6bd3faf4e928",
+   "check": "connector",
+   "title": "D- leaves the board on J3 with no protection part",
+   "explanation": "J3 (CON-USB-1003-030-01210-TR) carries a cable. D- reaches it only through L3. A series part does not stop a static discharge, and no protection part was found on either side of it.",
+   "metric_name": "filter parts on net",
+   "metric_value": 0,
+   "metric_unit": "",
+   "threshold": null,
+   "nets": [
+    "/Debugger/D-"
+   ],
+   "refs": [
+    "J3"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    128.5,
+    104.125,
+    129.5,
+    104.395
+   ],
+   "subject": "D-",
+   "assumptions": [
+    "J3 assumed to carry a cable from its footprint name; mark it in setup"
+   ],
+   "fix_shown_to_user": "Add a low-capacitance ESD part made for this interface on D-, right at J3. No ferrite or capacitor to ground: they would spoil a fast differential pair.",
+   "fix_kind": "flag",
+   "shown_as_one_entry": {
+    "title": "D- leaves the board on J3 with no protection part (also D+)",
+    "note": "The same fault: D+. One look at the layout covers all 2.",
+    "members": [
+     {
+      "name": "D-",
+      "title": "D- leaves the board on J3 with no protection part",
+      "metric_name": "filter parts on net",
+      "metric_value": 0,
+      "metric_unit": ""
+     },
+     {
+      "name": "D+",
+      "title": "D+ leaves the board on J3 with no protection part",
+      "metric_name": "filter parts on net",
+      "metric_value": 0,
+      "metric_unit": ""
+     }
+    ]
+   }
+  },
+  {
+   "kind": "finding",
+   "item": "b7bb70c3377f",
+   "check": "edge_decap",
+   "title": "U12.VDD has no decoupling cap at all",
+   "explanation": "No capacitor on the board joins VDD, the supply of U12.VDD, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 99.0,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "Net-(U12-VDD)"
+   ],
+   "refs": [
+    "U12"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    163.09,
+    110.855,
+    163.39,
+    111.305
+   ],
+   "subject": "U12.VDD",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U12.VDD, with short vias to ground.",
+   "fix_kind": "suggest"
+  }
+ ]
+}

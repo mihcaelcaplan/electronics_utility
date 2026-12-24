@@ -1,0 +1,34 @@
+{
+ "slug": "spirit-cm5-carrier",
+ "state": "not checked",
+ "why": "the check against the project's rules could not run: the board already breaks them in so many places that KiCad stops listing them (unconnected items), so a new problem could go unseen. Nothing is marked as passed.",
+ "steps_s": {
+  "advisor": 12.3,
+  "kicad_before": 0.0
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "unavailable",
+  "message": "the check against the project's rules could not run: the board already breaks them in so many places that KiCad stops listing them (unconnected items), so a new problem could go unseen. Nothing is marked as passed.",
+  "since": 1798127121.9163034,
+  "stopped": false
+ },
+ "check_s": 12.1,
+ "errors": [],
+ "findings": 25,
+ "main": 5,
+ "fixes": {
+  "unavailable": 1
+ },
+ "not_passed": [
+  {
+   "title": "AGND pours overlap on 2 layers, with no via between them",
+   "drc": "unavailable",
+   "why": "the check against the project's rules could not run: the board already breaks them in so many places that KiCad stops listing them (unconnected items), so a new problem could go unseen. Nothing is marked as passed."
+  }
+ ],
+ "left_out": [],
+ "seconds": 12.3
+}

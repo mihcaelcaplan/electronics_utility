@@ -1,0 +1,83 @@
+ZuluSCSI-Ultra-Wide-OSHW  4 layers  {'tracks': 1565, 'vias': 369, 'footprints': 179, 'pads': 708, 'zones': 7, 'nets': 170}
+stackup: placeholder - The stackup looks untouched: 3 dielectrics of 0.48 mm each with Er 4.5. Real outer prepregs are usually 0.1 to 0.2 mm, so distances to the reference plane are probably more than twice too large. A trace between two planes is checked against both together, because it is unknown which is nearer: a slot in only one of them is not reported until the stackup is set.
+cable connectors (assumed): J1, J303, J311
+timings: {'load_s': 0.291, 'context_s': 0.031, 'check_isolation': 0.0, 'check_return_gap': 0.348, 'check_hot_loop': 0.067, 'check_return_via': 0.005, 'check_connector': 0.0, 'check_switch_node': 0.004, 'check_edge_decap': 0.022, 'check_io_ground': 0.011, 'check_stitching': 0.643, 'check_via_current': 0.069, 'check_slots': 0.004, 'plan_fixes': 0.291, 'usb_esd': 0.015, 'total_s': 1.948}
+
+ 1. [return_via] score 0.481 (note: layer changes are rarely worth a board change by themselves)  I2S_CK changes layer between the GND and +2V8 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 12.08 mm  sev 0.71 conf 0.70
+    1 via on I2S_CK moves the signal from F.Cu to B.Cu, from over GND to over +2V8. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C3, the nearest capacitor between them, is 12.08 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +2V8 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 2. [return_via] score 0.390 (note: layer changes are rarely worth a board change by themselves)  I2S_SD changes layer between the GND and +2V8 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 9.44 mm  sev 0.73 conf 0.60
+    2 vias on I2S_SD move the signal from F.Cu to B.Cu, from over GND to over +2V8. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C3, the nearest capacitor between them, is 9.44 mm away.
+    fix: Confirm first that I2S_SD is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +2V8 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 3. [switch_node] score 0.370 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node SW: 7 mm², near FB
+    switch-node copper area: 7.5 mm²  sev 0.60 conf 0.90
+    SW has 7 mm² of copper (warning above 25 mm²). Sensitive nets close to it: FB. Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep BST close to it, without ground between: it returns through this switch node.
+
+ 4. [return_via] score 0.363 (note: layer changes are rarely worth a board change by themselves)  I2S_WS changes layer between the GND and +2V8 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 10.5 mm  sev 0.68 conf 0.60
+    1 via on I2S_WS moves the signal from F.Cu to B.Cu, from over GND to over +2V8. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C3, the nearest capacitor between them, is 10.50 mm away.
+    fix: Confirm first that I2S_WS is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +2V8 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 5. [stitching] score 0.228 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 3 layers, with 3350 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 24.27 mm  sev 0.91 conf 0.95
+    GND is poured on F.Cu, In1.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 3350 mm² of the overlap is more than 5 mm from any GND via (up to 24.3 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one. No fix is offered automatically: a via at (56.0, 54.3) would mend 81 mm², but none fits here without cutting into the +2V8 pour on In2.Cu; a via at (50.0, 63.3) would mend 81 mm², but none fits here without cutting into the +2V8 pour on In2.Cu; a via at (31.0, 65.3) would mend 81 mm², but none fits here without cutting into the +2V8 pour on In2.Cu
+
+ 6. [return_via] score 0.224 (note: layer changes are rarely worth a board change by themselves)  SDIO_D1 changes layer between the GND and +3V3 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.44 mm  sev 0.38 conf 0.75
+    1 via on SDIO_D1 moves the signal from F.Cu to B.Cu, from over GND to over +3V3. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C31, the nearest capacitor between them, is 4.44 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 7. [return_via] score 0.200 (note: layer changes are rarely worth a board change by themselves)  SDIO_D0 changes layer between the GND and +3V3 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.99 mm  sev 0.34 conf 0.75
+    1 via on SDIO_D0 moves the signal from F.Cu to B.Cu, from over GND to over +3V3. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C31, the nearest capacitor between them, is 3.99 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 8. [return_via] score 0.179 (note: layer changes are rarely worth a board change by themselves)  SDIO_CLK changes layer between the GND and +3V3 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.08 mm  sev 0.25 conf 0.80
+    1 via on SDIO_CLK moves the signal from F.Cu to B.Cu, from over GND to over +3V3. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C31, the nearest capacitor between them, is 3.08 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 9. [return_via] score 0.396 (note: the same fault as "I2S_CK changes layer between the GND and +2V8 planes with no stitching cap within 3 mm")  I2S_CK changes layer between the GND and +3V3 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 7.75 mm  sev 0.58 conf 0.70
+    1 via on I2S_CK moves the signal from F.Cu to B.Cu, from over GND to over +3V3. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C26, the nearest capacitor between them, is 7.75 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+10. [return_gap] score 0.314 (note: the same fault as "I2S_CK changes layer between the GND and +2V8 planes with no stitching cap within 3 mm")  I2S_CK changes reference plane (+3V3 → +2V8)
+    length over a gap, plus 2 mm counted for the reference change: 2.0 mm  sev 0.39 conf 0.70
+    I2S_CK changes reference: about 18.28 mm over +3V3 and 13.99 mm over +2V8. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. Nothing bridges +3V3 and +2V8 within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap.
+    fix: Keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +3V3 and one from +2V8 to GND, both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between +3V3 and +2V8 also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.
+
+11. [return_gap] score 0.274 (note: the same fault as "I2S_SD changes layer between the GND and +2V8 planes with no stitching cap within 3 mm")  I2S_SD crosses a gap in its reference plane and changes reference (+2V8 → +3V3)
+    length over a gap, plus 2 mm counted for the reference change: 2.268 mm  sev 0.43 conf 0.60
+    0.27 mm of I2S_SD run over no ground or power copper on the reference layer (In2.Cu (+2V8, +3V3)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. I2S_SD changes reference: about 30.91 mm over +2V8 and 19.37 mm over +3V3. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. Nothing bridges +2V8 and +3V3 within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 0.27 mm: 2.27 mm in all.
+    fix: Confirm first that I2S_SD is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace, add a part or via): Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +2V8 and one from +3V3 to GND, both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between +2V8 and +3V3 also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.
+
+12. [return_via] score 0.245 (note: the same fault as "I2S_SD changes layer between the GND and +2V8 planes with no stitching cap within 3 mm")  I2S_SD changes layer between the GND and +3V3 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 5.44 mm  sev 0.46 conf 0.60
+    1 via on I2S_SD moves the signal from F.Cu to B.Cu, from over GND to over +3V3. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C26, the nearest capacitor between them, is 5.44 mm away.
+    fix: Confirm first that I2S_SD is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+13. [return_via] score 0.304 (note: the same fault as "I2S_WS changes layer between the GND and +2V8 planes with no stitching cap within 3 mm")  I2S_WS changes layer between the GND and +3V3 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 7.36 mm  sev 0.57 conf 0.60
+    1 via on I2S_WS moves the signal from F.Cu to B.Cu, from over GND to over +3V3. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C26, the nearest capacitor between them, is 7.36 mm away.
+    fix: Confirm first that I2S_WS is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+14. [return_gap] score 0.274 (note: the same fault as "I2S_WS changes layer between the GND and +2V8 planes with no stitching cap within 3 mm")  I2S_WS crosses a gap in its reference plane and changes reference (+3V3 → +2V8)
+    length over a gap, plus 2 mm counted for the reference change: 2.268 mm  sev 0.43 conf 0.60
+    0.27 mm of I2S_WS run over no ground or power copper on the reference layer (In2.Cu (+2V8, +3V3)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. I2S_WS changes reference: about 17.69 mm over +3V3 and 15.48 mm over +2V8. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. Nothing bridges +3V3 and +2V8 within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 0.27 mm: 2.27 mm in all.
+    fix: Confirm first that I2S_WS is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace, add a part or via): Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +3V3 and one from +2V8 to GND, both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between +3V3 and +2V8 also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.
+
+Nothing worth changing found by these checks.
+    This is not an approval. The checks see the layout only: not the schematic's choices, the cables, the enclosure or the firmware.

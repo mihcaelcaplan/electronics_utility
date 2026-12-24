@@ -1,0 +1,189 @@
+PowerBankPD  2 layers  {'tracks': 919, 'vias': 88, 'footprints': 105, 'pads': 461, 'zones': 16, 'nets': 91}
+stackup: two_layer_default - 2-layer board on KiCad defaults. That is roughly right for a standard 1.6 mm board, so the analysis concentrates on copper continuity and loop size.
+cable connectors (assumed): J1, J3, J2
+timings: {'load_s': 0.089, 'context_s': 0.017, 'check_isolation': 0.0, 'check_return_gap': 0.12, 'check_hot_loop': 0.09, 'check_return_via': 0.009, 'check_connector': 0.001, 'check_switch_node': 0.008, 'check_edge_decap': 0.536, 'check_io_ground': 0.005, 'check_stitching': 0.077, 'check_via_current': 0.022, 'check_slots': 0.069, 'plan_fixes': 0.118, 'usb_esd': 0.538, 'total_s': 1.845}
+
+ 1. [hot_loop] score 0.386  This is your longest switching loop: Q1, C8, 36 mm. Is this the path?
+    hot-loop length: 36.4 mm  sev 0.44 conf 0.90
+    The current that Q1 switches runs C8.1 to Q1.D to Q1.S to Q2.D to Q2.S to C8.2 and back: 36.4 mm round, 22.5 mm of it outside the parts. The closest plane, GND on B.Cu, 1.5 mm away, lies under 40% of it. C8 (0.1uF/50V) closes it, 6.8 mm from Q1.D.
+    fix: Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.
+
+ 2. [return_gap] score 0.684  DPC crosses a gap in its reference plane
+    length over a gap: 18.518 mm  sev 0.99 conf 0.75
+    18.52 mm of DPC run over no ground or power copper on the reference layer (F.Cu (GND); B.Cu (GND)), in 6 places (the longest 5.25 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 3. [return_gap] score 0.526  DP crosses a gap in its reference plane
+    length over a gap: 5.736 mm  sev 0.76 conf 0.75
+    5.74 mm of DP run over no ground or power copper on the reference layer (B.Cu (GND)), in 3 places (the longest 3.48 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 4. [edge_decap] score 0.318  Nearest decoupling cap for U1.VBUSA is 14.7 mm away
+    pin to decoupling cap: 14.7 mm  sev 0.97 conf 0.70
+    The closest capacitor on VBUSA to U1.VBUSA is C16 (10uF/50V), 14.7 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U1.VBUSA, with short vias to ground.
+
+ 5. [edge_decap] score 0.305  Nearest decoupling cap for U2.VCC is 12.1 mm away
+    pin to decoupling cap: 12.1 mm  sev 0.93 conf 0.70
+    The closest capacitor on VCC to U2.VCC is Cvcc1 (10uF/50V), 12.1 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U2.VCC, between VCC and VC1, the return of that supply, not to the board's ground.
+
+ 6. [return_gap] score 0.683 (note: the same fault as "DPC crosses a gap in its reference plane")  DMC crosses a gap in its reference plane
+    length over a gap: 17.618 mm  sev 0.99 conf 0.75
+    17.62 mm of DMC run over no ground or power copper on the reference layer (F.Cu (GND); B.Cu (GND)), in 7 places (the longest 7.89 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 7. [return_via] score 0.410 (note: the same fault as "DPC crosses a gap in its reference plane")  DPC changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 6.61 mm  sev 0.70 conf 0.75
+    1 via on DPC moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (B.Cu (GND) to F.Cu (GND, VC1)). The nearest ground via that joins them is 6.61 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 8. [return_via] score 0.369 (note: the same fault as "DPC crosses a gap in its reference plane")  DMC changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 5.03 mm  sev 0.63 conf 0.75
+    1 via on DMC moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (B.Cu (GND) to F.Cu (GND, VC1)). The nearest ground via that joins them is 5.03 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 9. [return_gap] score 0.523 (note: the same fault as "DP crosses a gap in its reference plane")  DM crosses a gap in its reference plane
+    length over a gap: 5.663 mm  sev 0.76 conf 0.75
+    5.66 mm of DM run over no ground or power copper on the reference layer (F.Cu (GND)), in 2 places (the longest 4.35 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+10. [return_via] score 0.330 (note: the same fault as "DP crosses a gap in its reference plane")  DM changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 4.07 mm  sev 0.56 conf 0.75
+    1 via on DM moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (B.Cu (GND) to F.Cu (GND, VC1)). The nearest ground via that joins them is 4.07 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+11. [edge_decap] score 0.305 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U3.VSYS is 12.0 mm away
+    pin to decoupling cap: 12.0 mm  sev 0.93 conf 0.70
+    The closest capacitor on U3.VSYS to U3.VSYS is C30 (22uF/50V), 12.0 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U3.VSYS, with short vias to ground.
+
+12. [via_current] score 0.405 (note: switching current that has to pass one via; 5 others rank higher)  U1.VIN: one 0.3 mm via between C8 and Q1
+    vias that share this current: 1   sev 0.61 conf 0.90
+    Between C8 and Q1 the copper of U1.VIN changes layer through one via with a 0.3 mm hole, at (128.80, 107.60). No other copper joins the two parts, so the switched current of Q1's loop on its supply side passes there in full. The via at (128.80, 107.60) joins copper with a 1 mm track on F.Cu. Its barrel has about 0.020 mm² of copper, the widest track into it 0.035 mm²: 1.7 times as much, the copper of 2 such vias. Q1 is a transistor of the stage's own: it was built for more current than a chip switches alone. Vias side by side share the current and the inductance they add to the loop; fewer of them carry all of it and run warmer than the copper around them. The tool does not know the current: this says where the copper is tight, not that a via is overloaded.
+    fix: Put another via of this size beside it, joined to the same copper on both layers: 2 of them have the copper of the 1 mm track. Or bring C8 and Q1 onto one layer, so that this current need not change layer at all.
+
+13. [io_ground] score 0.367 (note: a clamp more than 5 mm from a ground via; 5 others rank higher)  D4 (TVS/ESD part) ground pad 14.4 mm from a ground via
+    ground pad to nearest ground via: 14.41 mm  sev 0.99 conf 0.95
+    1 ground pad(s) of D4 reach the ground plane only through 14.4 mm or more of copper. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad.
+
+14. [connector] score 0.289 (note: a USB or Ethernet line without a protection part; 5 others rank higher)  DM leaves the board on J3 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    J3 (USB_C) carries a cable. DM reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on DM, right at J3. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+15. [via_current] score 0.266 (note: switching current that has to pass one via; 5 others rank higher)  U1.SW: 2 single 0.3 mm vias in a row between Q1 and Q2
+    vias that share this current: 1   sev 0.40 conf 0.90
+    Between Q1 and Q2 the copper of U1.SW changes layer through 2 single vias one after the other (0.3 mm holes), at (131.85, 103.17); (137.15, 114.35). No other copper joins the two parts, so the switched current of Q1's loop on its supply side passes there in full. The via at (131.85, 103.17) joins copper with a 0.5 mm track on F.Cu; the via at (137.15, 114.35) joins copper with a 0.5 mm track on B.Cu. The smallest of these barrels has about 0.020 mm² of copper, the widest track into them 0.018 mm², which is no more. Q1 is a transistor of the stage's own: it was built for more current than a chip switches alone. Vias side by side share the current and the inductance they add to the loop; fewer of them carry all of it and run warmer than the copper around them. The tool does not know the current: this says where the copper is tight, not that a via is overloaded.
+    fix: Bring Q1 and Q2 together on one layer, so that this current need not change layer at all: the vias are 12 mm apart, and the 0.5 mm track that joins them on B.Cu has no more copper than one barrel. Another via beside each of them helps only once that track is wider.
+
+16. [via_current] score 0.266 (note: switching current that has to pass one via; 5 others rank higher)  U1.SW: one 0.3 mm via between Q2 and L1
+    vias that share this current: 1   sev 0.40 conf 0.90
+    Between Q2 and L1 the copper of U1.SW changes layer through one via with a 0.3 mm hole, at (137.15, 114.35). No other copper joins the two parts, so the inductor current of Q1 on its way from Q2 to L1 passes there in full. The via at (137.15, 114.35) joins copper with a 0.5 mm track on B.Cu. Its barrel has about 0.020 mm² of copper, the widest track into it 0.018 mm², which is no more. Q2 is a transistor of the stage's own: it was built for more current than a chip switches alone. Vias side by side share the current and the inductance they add to the loop; fewer of them carry all of it and run warmer than the copper around them. The tool does not know the current: this says where the copper is tight, not that a via is overloaded.
+    fix: Put another via of this size beside it, joined to the same copper on both layers. Or bring Q2 and L1 onto one layer, so that this current need not change layer at all.
+
+17. [switch_node] score 0.209 (note: the inductor is more than 10 mm from the switch pin; 5 others rank higher)  Switch node LX: 29 mm², inductor 14 mm away
+    switch-node copper area: 29.2 mm²  sev 0.34 conf 0.90
+    LX has 29 mm² of copper (warning above 25 mm²). Its inductor is 14 mm from U3, which switches it, so this copper has to span that distance. Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Move the inductor and U3 closer together. Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep BST close to it, without ground between: it returns through this switch node.
+
+18. [hot_loop] score 0.061 (note: a switching loop the tool guessed; confirm it; 5 others rank higher)  U3's input capacitor C33 is 5.4 mm from U3.VIN
+    pin to input capacitor: 5.4 mm  sev 0.07 conf 0.90
+    The current that U3 switches on and off runs C33.1 to U3.VIN to U3.PGND to C33.2 and back, around about 13 mm² and 21 mm long. It is judged by the distance of its capacitor alone, because no single piece of plane covers 90% of the loop (the largest covers 22%). The longer this loop and the higher above its plane, the more strongly it radiates. This loop is the tool's reading. Please confirm or correct it.
+    fix: Add a ceramic capacitor of 100 nF or more at U3.VIN, from VIN to GND. Loop today 21 mm through C33, at best about 8 mm. Voltage not known: check it, and rate the part clearly above it. Confirm this loop first.
+
+19. [return_gap] score 0.936 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  U1.SW crosses a gap in its reference plane
+    length over a gap: 16.922 mm  sev 0.99 conf 0.90
+    16.92 mm of U1.SW run over no ground or power copper on the reference layer (F.Cu (GND); B.Cu (GND)), in 5 places (the longest 8.98 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+20. [return_gap] score 0.903 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  LX crosses a gap in its reference plane and changes reference (VC1 → GND)
+    length over a gap, plus 2 mm counted for the reference change: 12.053 mm  sev 0.95 conf 0.90
+    10.05 mm of LX run over no ground or power copper on the reference layer (F.Cu (VC1, GND); B.Cu (GND)), in 6 places (the longest 4.41 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. LX changes reference: about 7.25 mm over VC1 and 4.19 mm over GND. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges VC1 and GND within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 10.05 mm: 12.05 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep it over one plane. Never cut a moat to fix it.
+
+21. [return_gap] score 0.554 (note: every opening it makes is under 3 mm)  VBUSA cuts a 32 mm slot in the ground on B.Cu, and DPA and DMA cross it
+    slot length: 32.34 mm  sev 0.80 conf 0.75
+    VBUSA runs 32.3 mm on B.Cu with ground on both sides, so it parts the ground there. DPA and DMA cross it on the next layer. The return current on B.Cu cannot follow across the slot. It has to go round its end, up to 10 mm away, or through another plane, and the loop grows by that much. The cause is this one track, so it is reported once instead of per crossing net.
+    fix: Route VBUSA on F.Cu, so that the ground on B.Cu stays whole under DPA and DMA. If it has to stay on B.Cu, keep that stretch short and away from where they cross.
+
+22. [return_gap] score 0.264 (note: its longest opening is 1.1 mm; under 3 mm none was worth a change so far)  U1.LGATE crosses a gap in its reference plane
+    length over a gap: 2.55 mm  sev 0.47 conf 0.75
+    2.55 mm of U1.LGATE run over no ground or power copper on the reference layer (F.Cu (GND); B.Cu (GND)), in 3 places (the longest 1.15 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+23. [switch_node] score 0.231 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node U1.SW: 33 mm²
+    switch-node copper area: 33.3 mm²  sev 0.37 conf 0.90
+    U1.SW has 33 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep BST and U1.HGATE close to it, without ground between: they return through this switch node.
+
+24. [stitching] score 0.224 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 2 layers, with 1456 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 22.8 mm  sev 0.90 conf 0.95
+    GND is poured on F.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 1456 mm² of the overlap is more than 5 mm from any GND via (up to 22.8 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.
+
+25. [edge_decap] score 0.167 (note: runs near an edge are rarely worth a change by themselves)  DPA runs 21.2 mm along the edge of its reference plane
+    length near an edge: 21.2 mm  sev 0.44 conf 0.75
+    DPA runs 21.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull DPA at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+26. [edge_decap] score 0.162 (note: runs near an edge are rarely worth a change by themselves)  DMA runs 19.1 mm along the edge of its reference plane
+    length near an edge: 19.1 mm  sev 0.43 conf 0.75
+    DMA runs 19.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull DMA at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+27. [io_ground] score 0.154 (note: the ground via is close enough that moving it is rarely worth it)  J2 (cable connector) ground pad 1.8 mm from a ground via
+    ground pad to nearest ground via: 1.78 mm  sev 0.46 conf 0.76
+    1 ground pad(s) of J2 reach the ground plane only through 1.8 mm or more of copper. Whatever this cable connector passes to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad.
+
+28. [edge_decap] score 0.135 (note: runs near an edge are rarely worth a change by themselves)  DPC runs 12.3 mm along the edge of its reference plane
+    length near an edge: 12.3 mm  sev 0.35 conf 0.75
+    DPC runs 12.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull DPC at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+29. [edge_decap] score 0.115 (note: runs near an edge are rarely worth a change by themselves)  DP runs 9.3 mm along the edge of its reference plane
+    length near an edge: 9.3 mm  sev 0.30 conf 0.75
+    DP runs 9.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull DP at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+30. [edge_decap] score 0.091 (note: runs near an edge are rarely worth a change by themselves)  DMC runs 6.6 mm along the edge of its reference plane
+    length near an edge: 6.6 mm  sev 0.24 conf 0.75
+    DMC runs 6.6 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull DMC at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+31. [connector] score 0.289 (note: the same fault as "DM leaves the board on J3 with no filter or protection part")  DP leaves the board on J3 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    J3 (USB_C) carries a cable. DP reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on DP, right at J3. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+32. [via_current] score 0.266 (note: the same fault as "U1.SW: one 0.3 mm via between Q2 and L1")  U1.SW: one 0.3 mm via between Q1 and L1
+    vias that share this current: 1   sev 0.40 conf 0.90
+    Between Q1 and L1 the copper of U1.SW changes layer through one via with a 0.3 mm hole, at (131.85, 103.17). No other copper joins the two parts, so the inductor current of Q1 on its way from Q1 to L1 passes there in full. The via at (131.85, 103.17) joins copper with a 0.5 mm track on F.Cu. Its barrel has about 0.020 mm² of copper, the widest track into it 0.018 mm², which is no more. Q1 is a transistor of the stage's own: it was built for more current than a chip switches alone. Vias side by side share the current and the inductance they add to the loop; fewer of them carry all of it and run warmer than the copper around them. The tool does not know the current: this says where the copper is tight, not that a via is overloaded.
+    fix: Put another via of this size beside it, joined to the same copper on both layers. Or bring Q1 and L1 onto one layer, so that this current need not change layer at all.
+
+33. [return_via] score 0.461 (note: the same fault as "VBUSA cuts a 32 mm slot in the ground on B.Cu, and DPA and DMA cross it")  DPA changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 12.34 mm  sev 0.78 conf 0.75
+    1 via on DPA moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (B.Cu (GND) to F.Cu (GND, VC1)). The nearest ground via that joins them is 12.34 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+34. [return_via] score 0.459 (note: the same fault as "VBUSA cuts a 32 mm slot in the ground on B.Cu, and DPA and DMA cross it")  DMA changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 11.74 mm  sev 0.78 conf 0.75
+    1 via on DMA moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (B.Cu (GND) to F.Cu (GND, VC1)). The nearest ground via that joins them is 11.74 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+35. [return_gap] score 0.424 (note: the same fault as "VBUSA cuts a 32 mm slot in the ground on B.Cu, and DPA and DMA cross it")  DPA crosses a gap in its reference plane
+    length over a gap: 3.797 mm  sev 0.61 conf 0.75
+    3.80 mm of DPA run over no ground or power copper on the reference layer (B.Cu (GND)), in 3 places (the longest 1.86 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+36. [return_gap] score 0.393 (note: the same fault as "VBUSA cuts a 32 mm slot in the ground on B.Cu, and DPA and DMA cross it")  DMA crosses a gap in its reference plane
+    length over a gap: 3.359 mm  sev 0.57 conf 0.75
+    3.36 mm of DMA run over no ground or power copper on the reference layer (B.Cu (GND)), in 2 places (the longest 1.86 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+37. [edge_decap] score 0.039 (note: the same fault as "DP runs 9.3 mm along the edge of its reference plane")  DM runs 2.3 mm along the edge of its reference plane
+    length near an edge: 2.3 mm  sev 0.10 conf 0.75
+    DM runs 2.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull DM at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.

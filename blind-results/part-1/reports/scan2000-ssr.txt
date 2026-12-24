@@ -1,0 +1,325 @@
+SCAN2000  4 layers  {'tracks': 1041, 'vias': 313, 'footprints': 157, 'pads': 631, 'zones': 21, 'nets': 233}
+stackup: ok - Stackup has explicit thicknesses and materials.
+warning: 188 of 356 IC pins have no pin name in this file. Converters, supply pins and clocks are then recognised from net names only, so switching loops, switch nodes and decoupling may be missed.
+    do: Update the PCB from the schematic in KiCad to bring the pin names in, or set the roles in setup.
+warning: Possible isolation between GND and GND1 (C13, U25, C14 sit across it). Automatic fixes near it are withheld; please confirm.
+    do: Treat every suggestion near this gap with care: add no copper, via or capacitor across it unless you know the circuits may be joined.
+cable connectors (assumed): J2, J3, J8, J6, J7, J1
+timings: {'load_s': 0.233, 'context_s': 0.028, 'check_isolation': 0.0, 'check_return_gap': 0.561, 'check_hot_loop': 0.014, 'check_return_via': 0.006, 'check_connector': 0.002, 'check_switch_node': 0.0, 'check_edge_decap': 0.058, 'check_io_ground': 0.001, 'check_stitching': 0.571, 'check_via_current': 0.0, 'check_slots': 0.028, 'plan_fixes': 0.322, 'usb_esd': 0.014, 'total_s': 2.01}
+
+ 1. [return_gap] score 0.626  DATA crosses a gap in its reference plane
+    length over a gap: 18.936 mm  sev 0.99 conf 0.60
+    18.94 mm of DATA run over no ground or power copper on the reference layer (In1.Cu (GND)), in 6 places (the longest 13.37 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that DATA is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 2. [return_gap] score 0.636 (note: its longest opening is 2.5 mm; under 3 mm none was worth a change so far)  SCK crosses a gap in its reference plane
+    length over a gap: 5.581 mm  sev 0.75 conf 0.80
+    5.58 mm of SCK run over no ground or power copper on the reference layer (In2.Cu (+3V3); In1.Cu (GND)), in 3 places (the longest 2.51 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 3. [return_gap] score 0.450 (note: its longest opening is 2.5 mm; under 3 mm none was worth a change so far)  SDI crosses a gap in its reference plane
+    length over a gap: 4.985 mm  sev 0.71 conf 0.60
+    4.98 mm of SDI run over no ground or power copper on the reference layer (In1.Cu (GND)), in 3 places (the longest 2.51 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that SDI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 4. [return_via] score 0.367 (note: layer changes are rarely worth a board change by themselves)  SDO changes layer between the GND and +3V3 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 8.35 mm  sev 0.68 conf 0.60
+    2 vias on SDO move the signal from F.Cu to B.Cu, from over GND to over +3V3. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C20, the nearest capacitor between them, is 8.35 mm away.
+    fix: Confirm first that SDO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 5. [stitching] score 0.168 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 4 layers, with 2555 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 11.12 mm  sev 0.67 conf 0.95
+    GND is poured on F.Cu, In1.Cu, In2.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 2555 mm² of the overlap is more than 5 mm from any GND via (up to 11.1 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.
+
+ 6. [edge_decap] score 0.111 (note: runs near an edge are rarely worth a change by themselves)  DATA runs 10.2 mm along the edge of its reference plane
+    length near an edge: 10.2 mm  sev 0.32 conf 0.60
+    DATA runs 10.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull DATA at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+ 7. [connector] score 0.110 (note: not a line known to need protection or a filter on a cable)  Sense_LOW leaves the board on J8 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J8 (Screw_Terminal_01x02) carries a cable. Sense_LOW reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that Sense_LOW is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on Sense_LOW, placed right at J8.
+
+ 8. [connector] score 0.110 (note: not a line known to need protection or a filter on a cable)  IN.LO9 leaves the board on J1 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J1 (Screw_Terminal_01x10) carries a cable. IN.LO9 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.LO9 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.LO9, placed right at J1.
+
+ 9. [connector] score 0.110 (note: not a line known to need protection or a filter on a cable)  IN.LO18 leaves the board on J6 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J6 (Screw_Terminal_01x10) carries a cable. IN.LO18 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.LO18 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.LO18, placed right at J6.
+
+10. [connector] score 0.110 (note: not a line known to need protection or a filter on a cable)  IN.LO5 leaves the board on J2 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J2 (Screw_Terminal_01x10) carries a cable. IN.LO5 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.LO5 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.LO5, placed right at J2.
+
+11. [connector] score 0.110 (note: not a line known to need protection or a filter on a cable)  IN.HI12 leaves the board on J7 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J7 (Screw_Terminal_01x10) carries a cable. IN.HI12 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.HI12 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.HI12, placed right at J7.
+
+12. [edge_decap] score 0.082 (note: runs near an edge are rarely worth a change by themselves)  SCK runs 4.3 mm along the edge of its reference plane
+    length near an edge: 4.3 mm  sev 0.18 conf 0.80
+    SCK runs 4.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SCK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+13. [edge_decap] score 0.054 (note: runs near an edge are rarely worth a change by themselves)  SDI runs 3.7 mm along the edge of its reference plane
+    length near an edge: 3.7 mm  sev 0.16 conf 0.60
+    SDI runs 3.7 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SDI at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+14. [edge_decap] score 0.044 (note: runs near an edge are rarely worth a change by themselves)  SDO runs 2.9 mm along the edge of its reference plane
+    length near an edge: 2.9 mm  sev 0.13 conf 0.60
+    SDO runs 2.9 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SDO at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+15. [return_via] score 0.519 (note: the same fault as "SCK crosses a gap in its reference plane")  SCK changes layer between the GND and +3V3 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 9.32 mm  sev 0.72 conf 0.80
+    2 vias on SCK move the signal from F.Cu to B.Cu, from over GND to over +3V3. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C20, the nearest capacitor between them, is 9.32 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+16. [return_via] score 0.275 (note: the same fault as "SDI crosses a gap in its reference plane")  SDI changes layer between the GND and +3V3 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 5.43 mm  sev 0.51 conf 0.60
+    2 vias on SDI move the signal from F.Cu to B.Cu, from over GND to over +3V3. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C20, the nearest capacitor between them, is 5.43 mm away.
+    fix: Confirm first that SDI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+17. [return_gap] score 0.143 (note: the same fault as "SDO changes layer between the GND and +3V3 planes with no stitching cap within 3 mm")  SDO crosses a gap in its reference plane
+    length over a gap: 1.027 mm  sev 0.23 conf 0.60
+    1.03 mm of SDO run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that SDO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+18. [connector] score 0.110 (note: the same fault as "Sense_LOW leaves the board on J8 with no filter or protection part")  Sense_HIGH leaves the board on J8 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J8 (Screw_Terminal_01x02) carries a cable. Sense_HIGH reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that Sense_HIGH is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on Sense_HIGH, placed right at J8.
+
+19. [connector] score 0.110 (note: the same fault as "IN.LO9 leaves the board on J1 with no filter or protection part")  IN.LO6 leaves the board on J1 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J1 (Screw_Terminal_01x10) carries a cable. IN.LO6 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.LO6 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.LO6, placed right at J1.
+
+20. [connector] score 0.110 (note: the same fault as "IN.LO9 leaves the board on J1 with no filter or protection part")  IN.LO7 leaves the board on J1 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J1 (Screw_Terminal_01x10) carries a cable. IN.LO7 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.LO7 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.LO7, placed right at J1.
+
+21. [connector] score 0.110 (note: the same fault as "IN.LO9 leaves the board on J1 with no filter or protection part")  IN.LO8 leaves the board on J1 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J1 (Screw_Terminal_01x10) carries a cable. IN.LO8 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.LO8 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.LO8, placed right at J1.
+
+22. [connector] score 0.110 (note: the same fault as "IN.LO9 leaves the board on J1 with no filter or protection part")  IN.LO10 leaves the board on J1 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J1 (Screw_Terminal_01x10) carries a cable. IN.LO10 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.LO10 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.LO10, placed right at J1.
+
+23. [connector] score 0.110 (note: the same fault as "IN.LO9 leaves the board on J1 with no filter or protection part")  IN.HI8 leaves the board on J1 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J1 (Screw_Terminal_01x10) carries a cable. IN.HI8 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.HI8 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.HI8, placed right at J1.
+
+24. [connector] score 0.110 (note: the same fault as "IN.LO9 leaves the board on J1 with no filter or protection part")  IN.HI6 leaves the board on J1 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J1 (Screw_Terminal_01x10) carries a cable. IN.HI6 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.HI6 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.HI6, placed right at J1.
+
+25. [connector] score 0.110 (note: the same fault as "IN.LO9 leaves the board on J1 with no filter or protection part")  IN.HI7 leaves the board on J1 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J1 (Screw_Terminal_01x10) carries a cable. IN.HI7 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.HI7 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.HI7, placed right at J1.
+
+26. [connector] score 0.110 (note: the same fault as "IN.LO9 leaves the board on J1 with no filter or protection part")  IN.HI10 leaves the board on J1 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J1 (Screw_Terminal_01x10) carries a cable. IN.HI10 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.HI10 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.HI10, placed right at J1.
+
+27. [connector] score 0.110 (note: the same fault as "IN.LO9 leaves the board on J1 with no filter or protection part")  IN.HI9 leaves the board on J1 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J1 (Screw_Terminal_01x10) carries a cable. IN.HI9 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.HI9 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.HI9, placed right at J1.
+
+28. [connector] score 0.110 (note: the same fault as "IN.LO18 leaves the board on J6 with no filter or protection part")  IN.HI17 leaves the board on J6 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J6 (Screw_Terminal_01x10) carries a cable. IN.HI17 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.HI17 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.HI17, placed right at J6.
+
+29. [connector] score 0.110 (note: the same fault as "IN.LO18 leaves the board on J6 with no filter or protection part")  IN.HI19 leaves the board on J6 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J6 (Screw_Terminal_01x10) carries a cable. IN.HI19 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.HI19 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.HI19, placed right at J6.
+
+30. [connector] score 0.110 (note: the same fault as "IN.LO18 leaves the board on J6 with no filter or protection part")  IN.LO17 leaves the board on J6 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J6 (Screw_Terminal_01x10) carries a cable. IN.LO17 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.LO17 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.LO17, placed right at J6.
+
+31. [connector] score 0.110 (note: the same fault as "IN.LO18 leaves the board on J6 with no filter or protection part")  IN.LO19 leaves the board on J6 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J6 (Screw_Terminal_01x10) carries a cable. IN.LO19 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.LO19 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.LO19, placed right at J6.
+
+32. [connector] score 0.110 (note: the same fault as "IN.LO18 leaves the board on J6 with no filter or protection part")  IN.HI20 leaves the board on J6 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J6 (Screw_Terminal_01x10) carries a cable. IN.HI20 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.HI20 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.HI20, placed right at J6.
+
+33. [connector] score 0.110 (note: the same fault as "IN.LO18 leaves the board on J6 with no filter or protection part")  IN.HI18 leaves the board on J6 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J6 (Screw_Terminal_01x10) carries a cable. IN.HI18 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.HI18 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.HI18, placed right at J6.
+
+34. [connector] score 0.110 (note: the same fault as "IN.LO18 leaves the board on J6 with no filter or protection part")  IN.LO20 leaves the board on J6 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J6 (Screw_Terminal_01x10) carries a cable. IN.LO20 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.LO20 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.LO20, placed right at J6.
+
+35. [connector] score 0.110 (note: the same fault as "IN.LO18 leaves the board on J6 with no filter or protection part")  IN.HI16 leaves the board on J6 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J6 (Screw_Terminal_01x10) carries a cable. IN.HI16 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.HI16 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.HI16, placed right at J6.
+
+36. [connector] score 0.110 (note: the same fault as "IN.LO18 leaves the board on J6 with no filter or protection part")  IN.LO16 leaves the board on J6 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J6 (Screw_Terminal_01x10) carries a cable. IN.LO16 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.LO16 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.LO16, placed right at J6.
+
+37. [connector] score 0.110 (note: the same fault as "IN.LO5 leaves the board on J2 with no filter or protection part")  IN.LO1 leaves the board on J2 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J2 (Screw_Terminal_01x10) carries a cable. IN.LO1 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.LO1 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.LO1, placed right at J2.
+
+38. [connector] score 0.110 (note: the same fault as "IN.LO5 leaves the board on J2 with no filter or protection part")  IN.HI3 leaves the board on J2 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J2 (Screw_Terminal_01x10) carries a cable. IN.HI3 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.HI3 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.HI3, placed right at J2.
+
+39. [connector] score 0.110 (note: the same fault as "IN.LO5 leaves the board on J2 with no filter or protection part")  IN.HI5 leaves the board on J2 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J2 (Screw_Terminal_01x10) carries a cable. IN.HI5 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.HI5 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.HI5, placed right at J2.
+
+40. [connector] score 0.110 (note: the same fault as "IN.LO5 leaves the board on J2 with no filter or protection part")  IN.LO4 leaves the board on J2 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J2 (Screw_Terminal_01x10) carries a cable. IN.LO4 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.LO4 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.LO4, placed right at J2.
+
+41. [connector] score 0.110 (note: the same fault as "IN.LO5 leaves the board on J2 with no filter or protection part")  IN.HI1 leaves the board on J2 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J2 (Screw_Terminal_01x10) carries a cable. IN.HI1 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.HI1 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.HI1, placed right at J2.
+
+42. [connector] score 0.110 (note: the same fault as "IN.LO5 leaves the board on J2 with no filter or protection part")  IN.LO3 leaves the board on J2 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J2 (Screw_Terminal_01x10) carries a cable. IN.LO3 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.LO3 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.LO3, placed right at J2.
+
+43. [connector] score 0.110 (note: the same fault as "IN.LO5 leaves the board on J2 with no filter or protection part")  IN.HI2 leaves the board on J2 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J2 (Screw_Terminal_01x10) carries a cable. IN.HI2 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.HI2 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.HI2, placed right at J2.
+
+44. [connector] score 0.110 (note: the same fault as "IN.LO5 leaves the board on J2 with no filter or protection part")  IN.LO2 leaves the board on J2 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J2 (Screw_Terminal_01x10) carries a cable. IN.LO2 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.LO2 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.LO2, placed right at J2.
+
+45. [connector] score 0.110 (note: the same fault as "IN.LO5 leaves the board on J2 with no filter or protection part")  IN.HI4 leaves the board on J2 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J2 (Screw_Terminal_01x10) carries a cable. IN.HI4 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.HI4 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.HI4, placed right at J2.
+
+46. [connector] score 0.110 (note: the same fault as "IN.HI12 leaves the board on J7 with no filter or protection part")  IN.LO13 leaves the board on J7 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J7 (Screw_Terminal_01x10) carries a cable. IN.LO13 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.LO13 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.LO13, placed right at J7.
+
+47. [connector] score 0.110 (note: the same fault as "IN.HI12 leaves the board on J7 with no filter or protection part")  IN.HI14 leaves the board on J7 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J7 (Screw_Terminal_01x10) carries a cable. IN.HI14 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.HI14 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.HI14, placed right at J7.
+
+48. [connector] score 0.110 (note: the same fault as "IN.HI12 leaves the board on J7 with no filter or protection part")  IN.LO11 leaves the board on J7 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J7 (Screw_Terminal_01x10) carries a cable. IN.LO11 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.LO11 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.LO11, placed right at J7.
+
+49. [connector] score 0.110 (note: the same fault as "IN.HI12 leaves the board on J7 with no filter or protection part")  IN.HI15 leaves the board on J7 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J7 (Screw_Terminal_01x10) carries a cable. IN.HI15 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.HI15 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.HI15, placed right at J7.
+
+50. [connector] score 0.110 (note: the same fault as "IN.HI12 leaves the board on J7 with no filter or protection part")  IN.LO12 leaves the board on J7 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J7 (Screw_Terminal_01x10) carries a cable. IN.LO12 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.LO12 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.LO12, placed right at J7.
+
+51. [connector] score 0.110 (note: the same fault as "IN.HI12 leaves the board on J7 with no filter or protection part")  IN.HI11 leaves the board on J7 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J7 (Screw_Terminal_01x10) carries a cable. IN.HI11 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.HI11 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.HI11, placed right at J7.
+
+52. [connector] score 0.110 (note: the same fault as "IN.HI12 leaves the board on J7 with no filter or protection part")  IN.LO15 leaves the board on J7 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J7 (Screw_Terminal_01x10) carries a cable. IN.LO15 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.LO15 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.LO15, placed right at J7.
+
+53. [connector] score 0.110 (note: the same fault as "IN.HI12 leaves the board on J7 with no filter or protection part")  IN.LO14 leaves the board on J7 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J7 (Screw_Terminal_01x10) carries a cable. IN.LO14 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.LO14 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.LO14, placed right at J7.
+
+54. [connector] score 0.110 (note: the same fault as "IN.HI12 leaves the board on J7 with no filter or protection part")  IN.HI13 leaves the board on J7 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J7 (Screw_Terminal_01x10) carries a cable. IN.HI13 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that IN.HI13 is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on IN.HI13, placed right at J7.

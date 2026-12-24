@@ -1,0 +1,42 @@
+{
+ "slug": "pen-oscilloscope",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 11.5,
+  "kicad_before": 2.1,
+  "torn": 0.6,
+  "kicad_after": 2.0
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127312.5526214,
+  "message": "1 proposed change checked against the project's rules"
+ },
+ "check_s": 8.1,
+ "errors": [],
+ "findings": 15,
+ "main": 1,
+ "fixes": {
+  "passed": 1
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 1,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 16.2
+}

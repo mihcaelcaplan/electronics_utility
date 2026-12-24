@@ -1,0 +1,16 @@
+Audio_classe_D_amplifier  2 layers  {'tracks': 493, 'vias': 34, 'footprints': 35, 'pads': 125, 'zones': 0, 'nets': 40}
+stackup: missing - The board has no stackup; heights to reference planes are KiCad-default guesses and every height-scaled number is unreliable.
+warning: This board has no ground or power pour at all. Every trace lacks a return plane: that is one fault, however many findings repeat it, and there is no plane edge, gap or stitching to check.
+    do: Add a ground pour, best on the layer next to the fast traces, and analyse again.
+cable connectors (assumed): none
+timings: {'load_s': 0.033, 'context_s': 0.009, 'check_isolation': 0.0, 'check_return_gap': 0.002, 'check_hot_loop': 0.003, 'check_return_via': 0.0, 'check_connector': 0.0, 'check_switch_node': 0.002, 'check_edge_decap': 0.002, 'check_io_ground': 0.0, 'check_stitching': 0.0, 'check_via_current': 0.0, 'check_slots': 0.0, 'plan_fixes': 0.0, 'usb_esd': 0.019, 'total_s': 0.223}
+
+ 1. [return_gap] score 0.539  No ground or power pour on this board
+    fast track with no plane next to it: 65.885 mm  sev 0.96 conf 0.75
+    66 mm of 66 mm of fast traces on F.Cu and B.Cu have no ground or power copper on the next layer: L10 (48 mm), L11 (18 mm). Without it the return current has no path close by, and the loop is as large as the board allows. This is one property of the board, so it is reported once instead of per net.
+    fix: Pour ground on the layer next to these traces, as unbroken as the routing allows, and tie it to the ground net with vias; or move the fastest nets to a layer that has a plane next to it.
+
+ 2. [edge_decap] score 0.253  Nearest decoupling cap for U4.VDD is 8.4 mm away
+    pin to decoupling cap: 8.4 mm  sev 0.77 conf 0.70
+    The closest capacitor on 5V to U4.VDD is 10uf/50V (2200uf/16V), 8.4 mm away (warning above 5 mm, error above 8 mm). 10uf/50V sits closer to U8: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U4.VDD, with short vias to ground.

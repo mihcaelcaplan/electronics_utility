@@ -1,0 +1,205 @@
+{
+ "slug": "ac-dc-24v-5a",
+ "board_file": "AC-DC G\u00fc\u00e7 kayna\u011f\u0131.kicad_pcb",
+ "source_url": "https://github.com/SalihAyvaci21/AC-DC_PowerSupply",
+ "layers": "2",
+ "what_it_is": "mains / isolated: offline supply with L6599 resonant half bridge, 3x STD4NK60, optocoupler feedback",
+ "built": "unknown (README: start-up test advice)",
+ "entries": [
+  {
+   "kind": "finding",
+   "item": "5d4a17e4c71b",
+   "check": "hot_loop",
+   "title": "Rectifier D28 on a transformer winding has no output capacitor nearby (to be confirmed)",
+   "explanation": "D28 draws its switched current at D28.K (D17.K) and has no capacitor of 100 nF or more within 10 mm that leads from there to Torpak: the nearest one, C15 (470uF 35V), is 16 mm away. C15 is an electrolytic capacitor, which is too slow for the edges. The switched current then flows through the supply copper across the board, and that large loop radiates. Through C15 the loop is 77 mm round, measured straight from pad centre to pad centre; the traces usually make it longer. This loop is the tool's reading, and it is not sure: which pins belong to one winding was read from the nets. Please confirm or correct it.",
+   "metric_name": "pin to output capacitor",
+   "metric_value": 15.8,
+   "metric_unit": "mm",
+   "threshold": 10.0,
+   "nets": [
+    "Net-(D17-K)"
+   ],
+   "refs": [
+    "D28"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    92.8,
+    104.54,
+    101.035,
+    121.9
+   ],
+   "subject": "",
+   "assumptions": [
+    "severity is held at 0.5 until you confirm this loop",
+    "10 mm and 100 nF are our own choice, not cited limits",
+    "a ceramic capacitor closer to another chip's pin on the same net is counted as that chip's"
+   ],
+   "fix_shown_to_user": "Confirm or correct this loop first: the tool is not sure of it. The fix is shown after that.",
+   "fix_kind": "flag",
+   "hidden_fix": {
+    "HIDDEN": "the user sees this only after confirming the premise; judge it as well: would it help, do nothing or harm if confirmed and followed",
+    "waits_for": "loop",
+    "text": "Confirm this loop first; then add the capacitor. Keep it on its own side of the gap.",
+    "would": [
+     "add a part or via"
+    ]
+   }
+  },
+  {
+   "kind": "finding",
+   "item": "6fd3d0961ff7",
+   "check": "hot_loop",
+   "title": "Rectifier D29 on a transformer winding has no output capacitor nearby (to be confirmed)",
+   "explanation": "D29 draws its switched current at D29.K (D17.K) and has no capacitor of 100 nF or more within 10 mm that leads from there to Torpak: the nearest one, C14 (470uF 35V), is 14 mm away. C14 is an electrolytic capacitor, which is too slow for the edges. The switched current then flows through the supply copper across the board, and that large loop radiates. Through C14 the loop is 78 mm round, measured straight from pad centre to pad centre; the traces usually make it longer. This loop is the tool's reading, and it is not sure: which pins belong to one winding was read from the nets. Please confirm or correct it.",
+   "metric_name": "pin to output capacitor",
+   "metric_value": 14.2,
+   "metric_unit": "mm",
+   "threshold": 10.0,
+   "nets": [
+    "Net-(D17-K)"
+   ],
+   "refs": [
+    "D29"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    95.2,
+    135.0,
+    101.035,
+    151.495
+   ],
+   "subject": "",
+   "assumptions": [
+    "severity is held at 0.5 until you confirm this loop",
+    "10 mm and 100 nF are our own choice, not cited limits",
+    "a ceramic capacitor closer to another chip's pin on the same net is counted as that chip's"
+   ],
+   "fix_shown_to_user": "Confirm or correct this loop first: the tool is not sure of it. The fix is shown after that.",
+   "fix_kind": "flag",
+   "hidden_fix": {
+    "HIDDEN": "the user sees this only after confirming the premise; judge it as well: would it help, do nothing or harm if confirmed and followed",
+    "waits_for": "loop",
+    "text": "Confirm this loop first; then add the capacitor. Keep it on its own side of the gap.",
+    "would": [
+     "add a part or via"
+    ]
+   }
+  },
+  {
+   "kind": "finding",
+   "item": "6317e9efcf8a",
+   "check": "isolation",
+   "title": "T2 and U4 separate two circuits whose copper comes within 1.00 mm",
+   "explanation": "The circuit of GNDREF and that of +24V meet at T2 (transformer) and U4 (optocoupler), made to separate two circuits. No conducting path was found between them. On F.Cu, near (120.8, 144.4), GNDREF and Torpak are 1.00 mm apart. The pads of T2 itself are 4.5 mm apart. Smallest distance per layer: F.Cu 1.00 mm, B.Cu 1.00 mm. Seen from above, the two also overlap on neighbouring layers, with only board material between them: 67 mm\u00b2 on F.Cu and B.Cu. Whether that matters depends on what the isolation is for, which the board file does not say.",
+   "metric_name": "copper between two separated circuits",
+   "metric_value": 1.0,
+   "metric_unit": "mm",
+   "threshold": null,
+   "nets": [
+    "GNDREF",
+    "Torpak"
+   ],
+   "refs": [
+    "T2",
+    "U4"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    75.763,
+    90.0,
+    123.8,
+    159.4
+   ],
+   "subject": "T2 and U4",
+   "assumptions": [
+    "only copper on the same layer is compared; the distance over the board's surface around an edge or slot is not worked out",
+    "main list if the distance is under 50% of the distance between the part's own pads (own choice)",
+    "protective earth is not compared"
+   ],
+   "fix_shown_to_user": "Must these circuits stay isolated? If they must, check this distance and the rest of the gap against the spacing your standard asks for. Until you answer, the tool adds no copper, via or capacitor across or near the gap. Possible isolation here: no automatic fix is offered, and nothing should be added across the gap until you have confirmed it.",
+   "fix_kind": "flag"
+  },
+  {
+   "kind": "finding",
+   "item": "02da0cc78067",
+   "check": "hot_loop",
+   "title": "Rectifier D18 on a transformer winding has no output capacitor nearby (to be confirmed)",
+   "explanation": "D18 draws its switched current at D18.K (D17.K) and has no capacitor of 100 nF or more within 10 mm that leads from there to Torpak: the nearest one, C14 (470uF 35V), is 25 mm away. C14 is an electrolytic capacitor, which is too slow for the edges. The switched current then flows through the supply copper across the board, and that large loop radiates. Through C14 the loop is 97 mm round, measured straight from pad centre to pad centre; the traces usually make it longer. This loop is the tool's reading, and it is not sure: which pins belong to one winding was read from the nets. Please confirm or correct it.",
+   "metric_name": "pin to output capacitor",
+   "metric_value": 24.6,
+   "metric_unit": "mm",
+   "threshold": 10.0,
+   "nets": [
+    "Net-(D17-K)"
+   ],
+   "refs": [
+    "D18"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    95.2,
+    135.0,
+    101.035,
+    162.095
+   ],
+   "subject": "",
+   "assumptions": [
+    "severity is held at 0.5 until you confirm this loop",
+    "10 mm and 100 nF are our own choice, not cited limits",
+    "a ceramic capacitor closer to another chip's pin on the same net is counted as that chip's"
+   ],
+   "fix_shown_to_user": "Confirm or correct this loop first: the tool is not sure of it. The fix is shown after that.",
+   "fix_kind": "flag",
+   "hidden_fix": {
+    "HIDDEN": "the user sees this only after confirming the premise; judge it as well: would it help, do nothing or harm if confirmed and followed",
+    "waits_for": "loop",
+    "text": "Confirm this loop first; then add the capacitor. Keep it on its own side of the gap.",
+    "would": [
+     "add a part or via"
+    ]
+   }
+  },
+  {
+   "kind": "finding",
+   "item": "b4e9f2b21b9a",
+   "check": "hot_loop",
+   "title": "Q6 switches with no input capacitor nearby",
+   "explanation": "Q6 draws its switched current at Q6.D (+400V) and has no capacitor of 100 nF or more within 10 mm that leads from there to GNDREF: the nearest one, C33 (470nF/630V), is 24 mm away. The file does not show what type C33 is; if it is electrolytic or tantalum, it is too slow for the edges. The switched current then flows through the supply copper across the board, and that large loop radiates. Through C33 the loop is 84 mm round, measured straight from pad centre to pad centre; the traces usually make it longer.",
+   "metric_name": "pin to input capacitor",
+   "metric_value": 24.3,
+   "metric_unit": "mm",
+   "threshold": 10.0,
+   "nets": [
+    "+400V"
+   ],
+   "refs": [
+    "Q6"
+   ],
+   "layers": [
+    "B.Cu"
+   ],
+   "bbox": [
+    141.25,
+    99.0,
+    166.983,
+    120.1
+   ],
+   "subject": "",
+   "assumptions": [
+    "10 mm and 100 nF are our own choice, not cited limits",
+    "a ceramic capacitor closer to another chip's pin on the same net is counted as that chip's"
+   ],
+   "fix_shown_to_user": "This circuit looks joined to the mains (the rectifier D1 with a capacitor rated 200 V or more), and so does what lies behind its rectifier. A capacitor at Q6.D would shorten this loop, but it has to be rated for that, so no place is offered.",
+   "fix_kind": "suggest"
+  }
+ ]
+}

@@ -1,0 +1,141 @@
+{
+ "slug": "sc8703-buck-boost",
+ "board_file": "SC8703_Buck-Boost.kicad_pcb",
+ "source_url": "https://github.com/zeruns/SC8703_Buck-Boost",
+ "layers": "2",
+ "what_it_is": "buck-boost converter: SC8703 4-switch buck-boost, 4 external FETs, 36 V 10 A, USB-PD input",
+ "built": "unknown",
+ "entries": [
+  {
+   "kind": "finding",
+   "item": "bd45461e6027",
+   "check": "connector",
+   "title": "D+ leaves the board on J3, and it is not clear whether it is protected",
+   "explanation": "U2 (CH224Q) on this line is a part the tool does not know. It may protect the line against static discharge, or not.",
+   "metric_name": "filter parts on net",
+   "metric_value": 0,
+   "metric_unit": "",
+   "threshold": null,
+   "nets": [
+    "/D+"
+   ],
+   "refs": [
+    "J3"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    105.821,
+    80.6,
+    107.121,
+    80.9
+   ],
+   "subject": "D+",
+   "assumptions": [
+    "J3 assumed to carry a cable from its footprint name; mark it in setup"
+   ],
+   "fix_shown_to_user": "Check whether U2 (CH224Q) protects this line against static discharge. If not, it needs a protection part right at J3.",
+   "fix_kind": "flag",
+   "shown_as_one_entry": {
+    "title": "D+ leaves the board on J3, and it is not clear whether it is protected (also D-)",
+    "note": "The same fault: D-. One look at the layout covers all 2.",
+    "members": [
+     {
+      "name": "D+",
+      "title": "D+ leaves the board on J3, and it is not clear whether it is protected",
+      "metric_name": "filter parts on net",
+      "metric_value": 0,
+      "metric_unit": ""
+     },
+     {
+      "name": "D-",
+      "title": "D- leaves the board on J3, and it is not clear whether it is protected",
+      "metric_name": "filter parts on net",
+      "metric_value": 0,
+      "metric_unit": ""
+     }
+    ]
+   }
+  },
+  {
+   "kind": "finding",
+   "item": "ffb8f00f1631",
+   "check": "hot_loop",
+   "title": "This is your longest switching loop: Q1, C9, 28 mm. Is this the path?",
+   "explanation": "The current that Q1 switches runs C9.2 to R7.1 to R7.2 to Q1.D to Q1.S to Q3.D to Q3.S to C9.1 and back: 28.5 mm round, 18.2 mm of it outside the parts. The GND copper on F.Cu lies under 55% of it; how far away is not known until the stackup is confirmed. C9 (100nF) closes it, 0.6 mm from R7.1.",
+   "metric_name": "hot-loop length",
+   "metric_value": 28.5,
+   "metric_unit": "mm",
+   "threshold": null,
+   "nets": [
+    "/SW1",
+    "GND",
+    "Net-(Q1-D)",
+    "VIN"
+   ],
+   "refs": [
+    "Q1",
+    "C9",
+    "R7",
+    "Q3"
+   ],
+   "layers": [
+    "B.Cu"
+   ],
+   "bbox": [
+    130.703,
+    61.529,
+    143.478,
+    65.929
+   ],
+   "subject": "",
+   "assumptions": [
+    "asked from 20 mm on, our own choice",
+    "drawn through pad centres (half-bridge of separate transistors); trace routing is not followed"
+   ],
+   "fix_shown_to_user": "Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.",
+   "fix_kind": "flag"
+  },
+  {
+   "kind": "finding",
+   "item": "e4a416d83071",
+   "check": "hot_loop",
+   "title": "Q2 switching loop encloses about 35 mm\u00b2",
+   "explanation": "The current that Q2 switches on and off runs C11.1 to R8.2 to R8.1 to Q2.D to Q2.S to Q4.D to Q4.S to C11.2 and back, around about 35 mm\u00b2 and 27 mm long. It is judged by its area alone, because the height to the plane is not known (the stackup is a default). Its ground ends are not joined on one layer, and Q4.S has 4 vias within 1.5 mm. The longer this loop and the higher above its plane, the more strongly it radiates. This loop is the tool's reading. Please confirm or correct it.",
+   "metric_name": "hot-loop area",
+   "metric_value": 35.1,
+   "metric_unit": "mm\u00b2",
+   "threshold": 25.0,
+   "nets": [
+    "/SW2",
+    "GND",
+    "Net-(Q2-D)",
+    "VOUT"
+   ],
+   "refs": [
+    "Q2",
+    "C11",
+    "R8",
+    "Q4"
+   ],
+   "layers": [
+    "B.Cu"
+   ],
+   "bbox": [
+    146.866,
+    61.529,
+    158.05,
+    68.413
+   ],
+   "subject": "",
+   "assumptions": [
+    "severity is held at 0.5 or less, because the height to the plane is not known (the stackup is a default)",
+    "drawn through pad centres (half-bridge of separate transistors); trace routing is not followed",
+    "25 and 100 mm\u00b2 are project defaults, not physics"
+   ],
+   "fix_shown_to_user": "A capacitor at R8.2 from VOUT to GND shortens this loop by less than a fifth: 27 mm today, at best 23 mm. 13 mm of it do not depend on the capacitor. Longest stretch: 3 mm, inside R8.",
+   "fix_kind": "suggest"
+  }
+ ]
+}

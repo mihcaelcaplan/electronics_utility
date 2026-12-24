@@ -1,0 +1,309 @@
+{
+ "grader": "second-2",
+ "boards": [
+  {
+   "slug": "imu-array-processing",
+   "board_file": "/tmp/blind2/boards/imu-array-processing/IMUArray_ProcessingBoard.kicad_pcb",
+   "source_url": "https://github.com/will127534/IMU_Array",
+   "layers": "4",
+   "kicad_file_version": "20240108",
+   "what_it_is": "sensor front end: RP2040 with FPC to 32-IMU array, TPSM828214 and LMZM23600 power modules",
+   "built": "yes (README: photos, PCBWay order link)",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "title": "IC2.VCC has no decoupling cap at all",
+     "text": "No capacitor on the board joins IC2.VCC, the supply of IC2.VCC, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of IC2.VCC, with short vias to ground.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "pin to decoupling cap: 99.0 mm",
+     "nets": [
+      "Net-(IC2-VCC)"
+     ],
+     "parts": [
+      "IC2"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      144.613,
+      116.699,
+      144.887,
+      116.874
+     ],
+     "item": 1
+    }
+   ]
+  },
+  {
+   "slug": "rt-stack-ecu",
+   "board_file": "/tmp/blind2/boards/rt-stack-ecu/RT_STACK.kicad_pcb",
+   "source_url": "https://github.com/fupsrl/RT-STACK",
+   "layers": "6",
+   "kicad_file_version": "20241229",
+   "what_it_is": "motor driver / automotive: engine ECU: 12x IFX007 half bridges, 12 ignition IGBTs, 18 injector FETs with gate drivers, STM32G474, CAN",
+   "built": "unknown",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "title": "Nearest decoupling cap for IC7.VS is 32.8 mm away",
+     "text": "The closest capacitor on +BATT to IC7.VS is C105 (1uF), 32.8 mm away (warning above 5 mm, error above 8 mm). C105 sits closer to U43: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of IC7.VS, with short vias to ground.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "pin to decoupling cap: 32.8 mm",
+     "nets": [
+      "+BATT"
+     ],
+     "parts": [
+      "IC7",
+      "C105"
+     ],
+     "layers": [
+      "B.Cu"
+     ],
+     "area_mm": [
+      140.26,
+      112.737,
+      148.61,
+      149.93
+     ],
+     "item": 1
+    },
+    {
+     "kind": "finding",
+     "check": "hot_loop",
+     "title": "Q32 switches with no output capacitor nearby",
+     "text": "Q32 draws its switched current at D49.K (VBUS) and has no capacitor of 100 nF or more within 10 mm that leads from there to GND: the nearest one, C80 (0.22uF), is 12 mm away. The switched current then flows through the supply copper across the board, and that large loop radiates. Through C80 the loop is 54 mm round, measured straight from pad centre to pad centre; the traces usually make it longer. Its ground ends are not joined on one layer, so the real way is longer still. This loop is the tool's reading. Please confirm or correct it.",
+     "fix_shown_to_user": "Add an output capacitor right at D49.K, on the same side as D49, with its other pad next to Q32's ground. Leave the capacitors that serve other chips where they are. It takes several \u00b5F. No larger ceramic one is near, so take the value from the data sheet of the converter. The voltage between VBUS and GND is not known here. Check it, and pick a part that is rated clearly above it.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "pin to output capacitor: 11.7 mm",
+     "nets": [
+      "VBUS"
+     ],
+     "parts": [
+      "Q32",
+      "D49"
+     ],
+     "layers": [
+      "B.Cu"
+     ],
+     "area_mm": [
+      57.297,
+      58.0,
+      66.698,
+      81.225
+     ],
+     "item": 2
+    },
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "title": "Nearest decoupling cap for U49.VCC is 28.8 mm away",
+     "text": "The closest capacitor on +5V to U49.VCC is C119 (10uF), 28.8 mm away (warning above 5 mm, error above 8 mm). C119 sits closer to U50: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U49.VCC, with short vias to ground.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "pin to decoupling cap: 28.8 mm",
+     "nets": [
+      "+5V"
+     ],
+     "parts": [
+      "U49",
+      "C119"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      146.82,
+      59.0,
+      167.9,
+      83.895
+     ],
+     "item": 3
+    },
+    {
+     "kind": "finding",
+     "check": "hot_loop",
+     "title": "Q31 switches with no output capacitor nearby",
+     "text": "Q31 draws its switched current at D50.K (VBUS) and has no capacitor of 100 nF or more within 10 mm that leads from there to GND: the nearest one, C79 (0.22uF), is 12 mm away. The switched current then flows through the supply copper across the board, and that large loop radiates. Through C79 the loop is 57 mm round, measured straight from pad centre to pad centre; the traces usually make it longer. Its ground ends are not joined on one layer, so the real way is longer still. This loop is the tool's reading. Please confirm or correct it.",
+     "fix_shown_to_user": "Add an output capacitor right at D50.K, on the same side as D50, with its other pad next to Q31's ground. Leave the capacitors that serve other chips where they are. It takes several \u00b5F. No larger ceramic one is near, so take the value from the data sheet of the converter. The voltage between VBUS and GND is not known here. Check it, and pick a part that is rated clearly above it.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "pin to output capacitor: 11.7 mm",
+     "nets": [
+      "VBUS"
+     ],
+     "parts": [
+      "Q31",
+      "D50"
+     ],
+     "layers": [
+      "B.Cu"
+     ],
+     "area_mm": [
+      38.675,
+      58.0,
+      48.075,
+      81.225
+     ],
+     "item": 4
+    },
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "title": "Nearest decoupling cap for IC8.VS is 32.5 mm away",
+     "text": "The closest capacitor on +BATT to IC8.VS is C105 (1uF), 32.5 mm away (warning above 5 mm, error above 8 mm). C105 sits closer to U43: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of IC8.VS, with short vias to ground.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "pin to decoupling cap: 32.5 mm",
+     "nets": [
+      "+BATT"
+     ],
+     "parts": [
+      "IC8",
+      "C105"
+     ],
+     "layers": [
+      "B.Cu"
+     ],
+     "area_mm": [
+      133.937,
+      112.737,
+      140.88,
+      149.93
+     ],
+     "item": 5
+    }
+   ]
+  },
+  {
+   "slug": "pdb-48v-5rail",
+   "board_file": "/tmp/blind2/boards/pdb-48v-5rail/PDB_48V_5Rail.kicad_pcb",
+   "source_url": "https://github.com/TPtanisha/PDB_48V_5Rail",
+   "layers": "2",
+   "kicad_file_version": "20241229",
+   "what_it_is": "buck converter: 5 bucks from 48 V: 2x TPS54360, 2x TPS54560, LM5164",
+   "built": "unknown",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "hot_loop",
+     "title": "This is your longest switching loop: U5, C502, 40 mm. Is this the path?",
+     "text": "The current that U5 switches runs C502.1 to U5.2 to U5.8 to D5.1 to D5.2 to C502.2 and back: 39.7 mm round, 24.4 mm of it outside the parts. The GND copper on B.Cu lies under 100% of it; how far away is not known until the stackup is confirmed. C502 (2.2u 100V) closes it, 0.7 mm from U5.2. The tool is not sure: the file has no pin names, so the chip's pins were read from their nets; if U5 has its own low-side switch, the loop closes in the chip and not through D5.",
+     "fix_shown_to_user": "Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "hot-loop length: 39.7 mm",
+     "nets": [
+      "+48V",
+      "/SW5",
+      "GND"
+     ],
+     "parts": [
+      "U5",
+      "C502",
+      "D5"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      34.15,
+      113.35,
+      48.25,
+      128.89
+     ],
+     "item": 1
+    },
+    {
+     "kind": "finding",
+     "check": "hot_loop",
+     "title": "U2 switching loop encloses about 59 mm\u00b2 (to be confirmed)",
+     "text": "The current that U2 switches on and off runs C202.1 to U2.2 to U2.8 to D2.1 to D2.2 to C202.2 and back, around about 59 mm\u00b2 and 40 mm long. It is judged by its area alone, because the height to the plane is not known (the stackup is a default). The longer this loop and the higher above its plane, the more strongly it radiates. This loop is the tool's reading, and it is not sure: the file has no pin names, so the chip's pins were read from their nets; if U2 has its own low-side switch, the loop closes in the chip and not through D2. Please confirm or correct it.",
+     "fix_shown_to_user": "Confirm or correct this loop first. No change is proposed for a loop the tool is not sure about.",
+     "fix_hidden_until_confirmed": "Confirm or correct this loop first. No change is proposed for a loop the tool is not sure about.",
+     "measured": "hot-loop area: 58.6 mm\u00b2",
+     "nets": [
+      "+48V",
+      "/SW2",
+      "GND"
+     ],
+     "parts": [
+      "U2",
+      "C202",
+      "D2"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      34.15,
+      32.35,
+      48.25,
+      47.89
+     ],
+     "item": 2
+    },
+    {
+     "kind": "finding",
+     "check": "hot_loop",
+     "title": "U1 switching loop encloses about 59 mm\u00b2 (to be confirmed)",
+     "text": "The current that U1 switches on and off runs C102.1 to U1.2 to U1.8 to D1.1 to D1.2 to C102.2 and back, around about 59 mm\u00b2 and 40 mm long. It is judged by its area alone, because the height to the plane is not known (the stackup is a default). The longer this loop and the higher above its plane, the more strongly it radiates. This loop is the tool's reading, and it is not sure: the file has no pin names, so the chip's pins were read from their nets; if U1 has its own low-side switch, the loop closes in the chip and not through D1. Please confirm or correct it.",
+     "fix_shown_to_user": "Confirm or correct this loop first. No change is proposed for a loop the tool is not sure about.",
+     "fix_hidden_until_confirmed": "Confirm or correct this loop first. No change is proposed for a loop the tool is not sure about.",
+     "measured": "hot-loop area: 58.6 mm\u00b2",
+     "nets": [
+      "+48V",
+      "/SW1",
+      "GND"
+     ],
+     "parts": [
+      "U1",
+      "C102",
+      "D1"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      34.15,
+      5.35,
+      48.25,
+      20.89
+     ],
+     "item": 3
+    },
+    {
+     "kind": "finding",
+     "check": "hot_loop",
+     "title": "U4 switching loop encloses about 59 mm\u00b2 (to be confirmed)",
+     "text": "The current that U4 switches on and off runs C402.1 to U4.2 to U4.8 to D4.1 to D4.2 to C402.2 and back, around about 59 mm\u00b2 and 40 mm long. It is judged by its area alone, because the height to the plane is not known (the stackup is a default). The longer this loop and the higher above its plane, the more strongly it radiates. This loop is the tool's reading, and it is not sure: the file has no pin names, so the chip's pins were read from their nets; if U4 has its own low-side switch, the loop closes in the chip and not through D4. Please confirm or correct it.",
+     "fix_shown_to_user": "Confirm or correct this loop first. No change is proposed for a loop the tool is not sure about.",
+     "fix_hidden_until_confirmed": "Confirm or correct this loop first. No change is proposed for a loop the tool is not sure about.",
+     "measured": "hot-loop area: 59.0 mm\u00b2",
+     "nets": [
+      "+48V",
+      "/SW4",
+      "GND"
+     ],
+     "parts": [
+      "U4",
+      "C402",
+      "D4"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      34.15,
+      86.35,
+      48.25,
+      101.89
+     ],
+     "item": 4
+    }
+   ]
+  }
+ ]
+}

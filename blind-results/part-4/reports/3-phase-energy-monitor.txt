@@ -1,0 +1,280 @@
+Smart_Switch_with_Energy_Monitoring  4 layers  {'tracks': 1714, 'vias': 228, 'footprints': 206, 'pads': 674, 'zones': 6, 'nets': 171}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+warning: L1 looks like part of a switching converter or filter, but no switch node was recognised there, so its loop and copper area were not checked.
+    do: Set the role of the net between the inductor and the switch in setup.
+info: Not counted as return planes: P_GND (1844 mm², its role is not known). A gap reported over such a pour may not be one.
+    do: If a net listed here is a supply or ground, set its role in setup.
+warning: Possible isolation between TPS23_VDC- / GND and ISO_GND (U6, U1, U5, U7 sit across it). Automatic fixes near it are withheld; please confirm.
+    do: Treat every suggestion near this gap with care: add no copper, via or capacitor across it unless you know the circuits may be joined.
+cable connectors (assumed): J4, J6, J5, J7, J2, J1
+timings: {'load_s': 0.348, 'context_s': 0.064, 'check_isolation': 0.398, 'check_return_gap': 0.699, 'check_hot_loop': 0.016, 'check_return_via': 0.036, 'check_connector': 0.002, 'check_switch_node': 0.001, 'check_edge_decap': 0.111, 'check_io_ground': 0.004, 'check_stitching': 0.475, 'check_via_current': 0.038, 'check_slots': 0.045, 'plan_fixes': 0.642, 'usb_esd': 0.221, 'total_s': 3.269}
+
+ 1. [isolation] score 0.950  U6, U7 and U1 separate two circuits whose copper comes within 0.20 mm
+    copper between two separated circuits: 0.2 mm  sev 1.00 conf 0.90
+    The circuit of GND and that of ISO_GND meet at U6 (digital isolator), U7 (digital isolator) and U1 (isolated converter), made to separate two circuits. No conducting path was found between them. Other parts with pads on both sides: chip U5, taken not to join the sides, which the file does not show. On B.Cu, near (98.8, 104.5), GND and ICN are 0.20 mm apart. The pads of U6 itself are 7.2 mm apart. Smallest distance per layer: F.Cu 0.20 mm, In1.Cu 0.50 mm, In2.Cu 0.20 mm, B.Cu 0.20 mm. Seen from above, the two also overlap on neighbouring layers, with only board material between them: 75 mm² on F.Cu and In1.Cu, 43 mm² on In1.Cu and In2.Cu, 2386 mm² on In2.Cu and B.Cu. Whether that matters depends on what the isolation is for, which the board file does not say.
+    fix: Must these circuits stay isolated? If they must, check this distance and the rest of the gap against the spacing your standard asks for. Until you answer, the tool adds no copper, via or capacitor across or near the gap. Possible isolation here: no automatic fix is offered, and nothing should be added across the gap until you have confirmed it.
+
+ 2. [hot_loop] score 0.598  U1 switches with no input capacitor nearby
+    pin to input capacitor: 99.0 mm  sev 1.00 conf 0.30
+    U1 draws its switched current at U1.VIN+ (+5V_SYS) and has no capacitor of 100 nF or more within 10 mm that leads from there to ISO_GND: there is none farther away either. The switched current then flows through the supply copper across the board, and that large loop radiates. VOUT+ and VOUT- both draw on this pin. This loop is the tool's reading. Please confirm or correct it.
+    fix: Possible isolation between TPS23_VDC- / GND and ISO_GND. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+ 3. [return_gap] score 0.492  OSCO crosses a gap in its reference plane
+    length over a gap: 3.485 mm  sev 0.58 conf 0.80
+    3.49 mm of OSCO run over no ground or power copper on the reference layer (In2.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between TPS23_VDC- / GND and ISO_GND. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+ 4. [return_gap] score 0.592  ATM9_SPI_MISO crosses a gap in its reference plane
+    length over a gap: 11.082 mm  sev 0.94 conf 0.60
+    11.08 mm of ATM9_SPI_MISO run over no ground or power copper on the reference layer (In2.Cu (GND)), in 2 places (the longest 9.10 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that ATM9_SPI_MISO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace): Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between TPS23_VDC- / GND and ISO_GND. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+ 5. [connector] score 0.289  USB_D- leaves the board on J2 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    J2 (USB_C_Receptacle_USB2.0_14P) carries a cable. USB_D- reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on USB_D-, right at J2. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+ 6. [connector] score 0.289 (note: the same fault as "USB_D- leaves the board on J2 with no filter or protection part")  USB_D+ leaves the board on J2 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    J2 (USB_C_Receptacle_USB2.0_14P) carries a cable. USB_D+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on USB_D+, right at J2. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+ 7. [return_gap] score 0.559 (note: every opening it makes is under 3 mm)  +48V and ISO_+3.3V cut a 22 mm slot in the ground on In2.Cu, and SCLK, SDI and SDO cross it
+    slot length: 21.648 mm  sev 0.66 conf 0.80
+    +48V runs 21.6 mm on In2.Cu with ground on both sides, so it parts the ground there, and ISO_+3.3V cuts it beside +48V, where the nets cross. SCLK, SDI and SDO cross it on the next layer. The return current on In2.Cu cannot follow across the slot. It has to go round its end, up to 7 mm away, or through another plane, and the loop grows by that much. The cause is these tracks together, so it is reported once instead of per crossing net.
+    fix: Route +48V and ISO_+3.3V on F.Cu or B.Cu, so that the ground on In2.Cu stays whole under SCLK, SDI and SDO, not on In1.Cu: that would only cut the plane there. Move all of them: one that stays leaves the slot. If they have to stay on In2.Cu, keep that stretch short and away from where they cross.
+
+ 8. [return_gap] score 0.501 (note: its longest opening is 2.2 mm; under 3 mm none was worth a change so far)  LAN87_TXD0 crosses a gap in its reference plane
+    length over a gap: 5.845 mm  sev 0.77 conf 0.65
+    5.84 mm of LAN87_TXD0 run over no ground or power copper on the reference layer (In2.Cu (GND)), in 5 places (the longest 2.23 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that LAN87_TXD0 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 9. [return_gap] score 0.491 (note: its longest opening is 1.6 mm; under 3 mm none was worth a change so far)  LAN87_RXD0 crosses a gap in its reference plane
+    length over a gap: 5.607 mm  sev 0.75 conf 0.65
+    5.61 mm of LAN87_RXD0 run over no ground or power copper on the reference layer (In2.Cu (GND); In1.Cu (GND)), in 5 places (the longest 1.58 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that LAN87_RXD0 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace): Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between TPS23_VDC- / GND and ISO_GND. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+10. [return_gap] score 0.336 (note: its longest opening is 1.1 mm; under 3 mm none was worth a change so far)  USB_D+ crosses a gap in its reference plane
+    length over a gap: 2.667 mm  sev 0.49 conf 0.75
+    2.67 mm of USB_D+ run over no ground or power copper on the reference layer (In1.Cu (GND)), in 4 places (the longest 1.14 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between TPS23_VDC- / GND and ISO_GND. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+11. [return_gap] score 0.329 (note: 6% of this data line's 46 mm lie over gaps, and it is neither a clock nor a line to a cable)  LAN87_TXEN crosses a gap in its reference plane
+    length over a gap: 2.805 mm  sev 0.50 conf 0.65
+    2.81 mm of LAN87_TXEN run over no ground or power copper on the reference layer (In1.Cu (GND)), in 3 places (the longest 1.43 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that LAN87_TXEN is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace): Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between TPS23_VDC- / GND and ISO_GND. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+12. [return_gap] score 0.308 (note: its longest opening is 1.8 mm; under 3 mm none was worth a change so far)  OSCI crosses a gap in its reference plane
+    length over a gap: 1.812 mm  sev 0.36 conf 0.80
+    1.81 mm of OSCI run over no ground or power copper on the reference layer (In2.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between TPS23_VDC- / GND and ISO_GND. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+13. [return_via] score 0.292 (note: layer changes are rarely worth a board change by themselves)  LAN87_CRS_DV changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.65 mm  sev 0.53 conf 0.65
+    1 via on LAN87_CRS_DV moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 3.65 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that LAN87_CRS_DV is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+14. [return_gap] score 0.288 (note: its longest opening is 1.7 mm; under 3 mm none was worth a change so far)  XTAL2 crosses a gap in its reference plane
+    length over a gap: 1.664 mm  sev 0.34 conf 0.80
+    1.66 mm of XTAL2 run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between TPS23_VDC- / GND and ISO_GND. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+15. [hot_loop] score 0.262 (note: a question about a loop takes no place that a finding with a clear fix needs; you can still check it on the loop screen)  The longest switching loop the tool could read: U3, C10, 24 mm. Is this the path?
+    hot-loop length: 24.1 mm  sev 0.30 conf 0.90
+    The current that U3 switches runs C10.2 to U3.V_{IN} to U3.SW to D4.K to D4.A to C10.1 and back: 24.1 mm round, 16.5 mm of it outside the parts. It lies 0.1 mm from the GND plane on In1.Cu. C10 (10uF) closes it, 1.2 mm from U3.V_{IN}. The tool is not sure: if U3 has its own low-side switch, the loop closes in the chip and not through D4.
+    fix: Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.
+
+16. [stitching] score 0.241 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 4 layers, with 4370 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 33.63 mm  sev 0.97 conf 0.95
+    GND is poured on F.Cu, In1.Cu, In2.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 4370 mm² of the overlap is more than 5 mm from any GND via (up to 33.6 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.
+
+17. [return_gap] score 0.237 (note: its longest opening is 1.9 mm; under 3 mm none was worth a change so far)  ATM9_SPI_MOSI crosses a gap in its reference plane
+    length over a gap: 1.884 mm  sev 0.38 conf 0.60
+    1.88 mm of ATM9_SPI_MOSI run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that ATM9_SPI_MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace): Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between TPS23_VDC- / GND and ISO_GND. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+18. [return_gap] score 0.183 (note: its longest opening is 1.4 mm; under 3 mm none was worth a change so far)  RXD0/MODE0 crosses a gap in its reference plane
+    length over a gap: 1.37 mm  sev 0.29 conf 0.60
+    1.37 mm of RXD0/MODE0 run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that RXD0/MODE0 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace): Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between TPS23_VDC- / GND and ISO_GND. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+19. [io_ground] score 0.175 (note: the ground via is close enough that moving it is rarely worth it)  U2 (TVS/ESD part) ground pad 1.8 mm from a ground via
+    ground pad to nearest ground via: 1.85 mm  sev 0.47 conf 0.95
+    1 ground pad(s) of U2 reach the ground plane only through 1.8 mm or more of copper. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad. No fix is offered automatically: no legal spot within 1 mm of U2.2: in the way are a gap that may be there for isolation, 0.30 mm too close; pad U5.24 on B.Cu, 0.20 mm too close; pad U2.3 on F.Cu, 0.16 mm too close; and 1 more
+
+20. [return_gap] score 0.141 (note: 100 nF to ground (C66): this line is not fast, whatever its pin or name says)  RJ45_RX- crosses a gap in its reference plane
+    length over a gap: 10.234 mm  sev 0.23 conf 0.55
+    10.23 mm of RJ45_RX- run over no ground or power copper on the reference layer (In1.Cu (GND)), in 4 places (the longest 3.72 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. On RJ45_RX-: 100 nF to ground (C66): this line is not fast, whatever its pin or name says.
+    fix: Confirm first that RJ45_RX- is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace): Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between TPS23_VDC- / GND and ISO_GND. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+21. [edge_decap] score 0.130 (note: runs near an edge are rarely worth a change by themselves)  LAN87_TXD1 runs 1.3 mm within 2 mm of the board edge and 5.5 mm along the edge of its reference plane
+    length near an edge: 6.8 mm  sev 0.36 conf 0.65
+    LAN87_TXD1 runs 1.3 mm within 2 mm of the board edge and 5.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull LAN87_TXD1 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+22. [edge_decap] score 0.117 (note: runs near an edge are rarely worth a change by themselves)  LAN87_RXD1 runs 10.7 mm along the edge of its reference plane
+    length near an edge: 10.7 mm  sev 0.33 conf 0.65
+    LAN87_RXD1 runs 10.7 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull LAN87_RXD1 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+23. [return_gap] score 0.115 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  U3.SW crosses a gap in its reference plane
+    length over a gap: 0.514 mm  sev 0.12 conf 0.90
+    0.51 mm of U3.SW run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between TPS23_VDC- / GND and ISO_GND. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+24. [return_gap] score 0.109 (note: its longest opening is 0.6 mm; under 3 mm none was worth a change so far)  ATM9_SPI_SCLK crosses a gap in its reference plane
+    length over a gap: 0.588 mm  sev 0.14 conf 0.70
+    0.59 mm of ATM9_SPI_SCLK run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between TPS23_VDC- / GND and ISO_GND. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+25. [return_gap] score 0.103 (note: 100 nF to ground (C66): this line is not fast, whatever its pin or name says)  RJ45_TX- crosses a gap in its reference plane
+    length over a gap: 4.491 mm  sev 0.17 conf 0.55
+    4.49 mm of RJ45_TX- run over no ground or power copper on the reference layer (In1.Cu (GND)), in 6 places (the longest 1.30 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. On RJ45_TX-: 100 nF to ground (C66): this line is not fast, whatever its pin or name says.
+    fix: Confirm first that RJ45_TX- is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace): Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between TPS23_VDC- / GND and ISO_GND. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+26. [edge_decap] score 0.088 (note: runs near an edge are rarely worth a change by themselves)  USB_D+ runs 6.2 mm along the edge of its reference plane
+    length near an edge: 6.2 mm  sev 0.23 conf 0.75
+    USB_D+ runs 6.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull USB_D+ at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+27. [edge_decap] score 0.084 (note: runs near an edge are rarely worth a change by themselves)  LAN87_TXD0 runs 6.3 mm along the edge of its reference plane
+    length near an edge: 6.3 mm  sev 0.23 conf 0.65
+    LAN87_TXD0 runs 6.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull LAN87_TXD0 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+28. [edge_decap] score 0.083 (note: runs near an edge are rarely worth a change by themselves)  RJ45_TX- runs 6.8 mm along the edge of its reference plane
+    length near an edge: 6.8 mm  sev 0.25 conf 0.55
+    RJ45_TX- runs 6.8 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull RJ45_TX- at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+29. [edge_decap] score 0.062 (note: runs near an edge are rarely worth a change by themselves)  LAN87_TXEN runs 4.2 mm along the edge of its reference plane
+    length near an edge: 4.2 mm  sev 0.17 conf 0.65
+    LAN87_TXEN runs 4.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull LAN87_TXEN at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+30. [edge_decap] score 0.058 (note: runs near an edge are rarely worth a change by themselves)  SDO runs 4.1 mm along the edge of its reference plane
+    length near an edge: 4.1 mm  sev 0.17 conf 0.60
+    SDO runs 4.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SDO at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+31. [edge_decap] score 0.057 (note: runs near an edge are rarely worth a change by themselves)  SCLK runs 2.8 mm along the edge of its reference plane
+    length near an edge: 2.8 mm  sev 0.12 conf 0.80
+    SCLK runs 2.8 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SCLK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+32. [edge_decap] score 0.054 (note: runs near an edge are rarely worth a change by themselves)  RJ45_RX+ runs 3.9 mm along the edge of its reference plane
+    length near an edge: 3.9 mm  sev 0.16 conf 0.55
+    RJ45_RX+ runs 3.9 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull RJ45_RX+ at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+33. [edge_decap] score 0.054 (note: runs near an edge are rarely worth a change by themselves)  LAN87_RXD0 runs 3.6 mm along the edge of its reference plane
+    length near an edge: 3.6 mm  sev 0.15 conf 0.65
+    LAN87_RXD0 runs 3.6 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull LAN87_RXD0 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+34. [return_gap] score 0.011 (note: only U8 on it and no part to exchange data with: this line is not fast, whatever its pin or name says)  RXER/PHYAD0 crosses a gap in its reference plane
+    length over a gap: 0.301 mm  sev 0.02 conf 0.60
+    0.30 mm of RXER/PHYAD0 run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. On RXER/PHYAD0: only U8 on it and no part to exchange data with: this line is not fast, whatever its pin or name says.
+    fix: Confirm first that RXER/PHYAD0 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace): Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between TPS23_VDC- / GND and ISO_GND. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+35. [return_via] score 0.542 (note: the same fault as "+48V and ISO_+3.3V cut a 22 mm slot in the ground on In2.Cu, and SCLK, SDI and SDO cross it")  SCLK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 5.88 mm  sev 0.75 conf 0.80
+    2 vias on SCLK move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 5.88 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no via is proposed this close to a circuit that may be isolated or carry a high voltage
+
+36. [return_gap] score 0.536 (note: the same fault as "+48V and ISO_+3.3V cut a 22 mm slot in the ground on In2.Cu, and SCLK, SDI and SDO cross it")  SDO crosses a gap in its reference plane
+    length over a gap: 7.523 mm  sev 0.85 conf 0.60
+    7.52 mm of SDO run over no ground or power copper on the reference layer (In2.Cu (GND)), in 4 places (the longest 2.94 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that SDO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace): Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between TPS23_VDC- / GND and ISO_GND. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+37. [return_gap] score 0.447 (note: the same fault as "+48V and ISO_+3.3V cut a 22 mm slot in the ground on In2.Cu, and SCLK, SDI and SDO cross it")  SDI crosses a gap in its reference plane
+    length over a gap: 4.904 mm  sev 0.71 conf 0.60
+    4.90 mm of SDI run over no ground or power copper on the reference layer (In2.Cu (GND)), in 3 places (the longest 2.08 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that SDI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace): Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between TPS23_VDC- / GND and ISO_GND. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+38. [return_gap] score 0.318 (note: the same fault as "+48V and ISO_+3.3V cut a 22 mm slot in the ground on In2.Cu, and SCLK, SDI and SDO cross it")  SCLK crosses a gap in its reference plane
+    length over a gap: 1.885 mm  sev 0.38 conf 0.80
+    1.89 mm of SCLK run over no ground or power copper on the reference layer (In2.Cu (GND)), in 2 places (the longest 1.51 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between TPS23_VDC- / GND and ISO_GND. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+39. [return_gap] score 0.390 (note: the same fault as "LAN87_TXD0 crosses a gap in its reference plane")  LAN87_TXD1 crosses a gap in its reference plane
+    length over a gap: 3.643 mm  sev 0.60 conf 0.65
+    3.64 mm of LAN87_TXD1 run over no ground or power copper on the reference layer (In2.Cu (GND); In1.Cu (GND)), in 2 places (the longest 2.25 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that LAN87_TXD1 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+40. [return_via] score 0.230 (note: the same fault as "LAN87_TXD0 crosses a gap in its reference plane")  LAN87_TXD1 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.62 mm  sev 0.41 conf 0.65
+    1 via on LAN87_TXD1 moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 2.62 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that LAN87_TXD1 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+41. [return_via] score 0.216 (note: the same fault as "LAN87_TXD0 crosses a gap in its reference plane")  LAN87_TXD0 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.43 mm  sev 0.39 conf 0.65
+    1 via on LAN87_TXD0 moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 2.43 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that LAN87_TXD0 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+42. [return_gap] score 0.344 (note: the same fault as "LAN87_RXD0 crosses a gap in its reference plane")  LAN87_RXD1 crosses a gap in its reference plane
+    length over a gap: 2.998 mm  sev 0.53 conf 0.65
+    3.00 mm of LAN87_RXD1 run over no ground or power copper on the reference layer (In2.Cu (GND); In1.Cu (GND)), in 3 places (the longest 1.22 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that LAN87_RXD1 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace): Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between TPS23_VDC- / GND and ISO_GND. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+43. [return_via] score 0.318 (note: the same fault as "LAN87_RXD0 crosses a gap in its reference plane")  LAN87_RXD0 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.47 mm  sev 0.57 conf 0.65
+    2 vias on LAN87_RXD0 move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 3.47 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that LAN87_RXD0 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+44. [return_via] score 0.154 (note: the same fault as "LAN87_RXD0 crosses a gap in its reference plane")  LAN87_RXD1 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.72 mm  sev 0.28 conf 0.65
+    1 via on LAN87_RXD1 moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 1.72 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that LAN87_RXD1 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+45. [return_gap] score 0.269 (note: the same fault as "USB_D+ crosses a gap in its reference plane")  USB_D- crosses a gap in its reference plane
+    length over a gap: 1.973 mm  sev 0.39 conf 0.75
+    1.97 mm of USB_D- run over no ground or power copper on the reference layer (In1.Cu (GND)), in 2 places (the longest 1.74 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Reroute the trace over solid copper and leave the opening as it is: the opening is part of the gap between circuits that may be isolated. Never cut a moat to fix it.
+
+46. [return_gap] score 0.291 (note: the same fault as "LAN87_CRS_DV changes layer with no ground via within 1.5 mm")  LAN87_CRS_DV crosses a gap in its reference plane
+    length over a gap: 2.369 mm  sev 0.45 conf 0.65
+    2.37 mm of LAN87_CRS_DV run over no ground or power copper on the reference layer (In2.Cu (GND); In1.Cu (GND)), in 3 places (the longest 1.58 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that LAN87_CRS_DV is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace): Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between TPS23_VDC- / GND and ISO_GND. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+47. [return_gap] score 0.098 (note: the same fault as "RJ45_TX- crosses a gap in its reference plane")  RJ45_TX+ crosses a gap in its reference plane
+    length over a gap: 4.113 mm  sev 0.16 conf 0.55
+    4.11 mm of RJ45_TX+ run over no ground or power copper on the reference layer (In1.Cu (GND)), in 3 places (the longest 1.77 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. On RJ45_TX+: 100 nF to ground (C66): this line is not fast, whatever its pin or name says.
+    fix: Confirm first that RJ45_TX+ is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace): Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between TPS23_VDC- / GND and ISO_GND. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+48. [edge_decap] score 0.062 (note: the same fault as "USB_D+ runs 6.2 mm along the edge of its reference plane")  USB_D- runs 4.0 mm along the edge of its reference plane
+    length near an edge: 4.0 mm  sev 0.16 conf 0.75
+    USB_D- runs 4.0 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull USB_D- at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+49. [edge_decap] score 0.080 (note: the same fault as "RJ45_TX- runs 6.8 mm along the edge of its reference plane")  RJ45_TX+ runs 6.4 mm along the edge of its reference plane
+    length near an edge: 6.4 mm  sev 0.24 conf 0.55
+    RJ45_TX+ runs 6.4 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull RJ45_TX+ at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+50. [edge_decap] score 0.047 (note: the same fault as "RJ45_RX+ runs 3.9 mm along the edge of its reference plane")  RJ45_RX- runs 3.3 mm along the edge of its reference plane
+    length near an edge: 3.3 mm  sev 0.14 conf 0.55
+    RJ45_RX- runs 3.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull RJ45_RX- at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.

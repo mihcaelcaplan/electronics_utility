@@ -1,0 +1,56 @@
+[
+ {
+  "slug": "steam-powerplant-dcdc3",
+  "item": "73c7806f6539",
+  "kind": "finding",
+  "check": "return_gap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "U1: LO gate trace (F.Cu, 7.9 mm incl. pad ends: U pin13 -> M2 gate, e.g. (77.71,133.44)->(80.53,126.69)) has 0 mm of B.Cu copper beneath it: B GND zone outline starts at y=134 for x<82 (measured ASCII map; tool says 5.91 mm). Geometry true. Return from M2 source pin (10.9 mm from gate pin, TO-247 pitch) runs B pour down to y~131-134 then to the single GND via 3.3 mm from the EP; gate loop ~50 mm2, of which filling the pour removes perhaps half. Real but secondary: gate loop is dominated by the through-hole pin pitch and the single controller GND via, and the board's serious fault (Cin on 0.25 mm tracks, one via) is elsewhere. Extending the pour is free and helps a little. Same finding repeated per phase; HO (14 mm on B) not mentioned."
+ },
+ {
+  "slug": "steam-powerplant-dcdc3",
+  "item": "161fa81b4c4d",
+  "kind": "finding",
+  "check": "return_gap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "U2: LO gate trace (F.Cu, 7.9 mm incl. pad ends: U pin13 -> M2 gate, e.g. (77.71,133.44)->(80.53,126.69)) has 0 mm of B.Cu copper beneath it: B GND zone outline starts at y=134 for x<82 (measured ASCII map; tool says 5.91 mm). Geometry true. Return from M2 source pin (10.9 mm from gate pin, TO-247 pitch) runs B pour down to y~131-134 then to the single GND via 3.3 mm from the EP; gate loop ~50 mm2, of which filling the pour removes perhaps half. Real but secondary: gate loop is dominated by the through-hole pin pitch and the single controller GND via, and the board's serious fault (Cin on 0.25 mm tracks, one via) is elsewhere. Extending the pour is free and helps a little. Same finding repeated per phase; HO (14 mm on B) not mentioned."
+ },
+ {
+  "slug": "steam-powerplant-dcdc3",
+  "item": "faef155491d2",
+  "kind": "finding",
+  "check": "return_gap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "U3: LO gate trace (F.Cu, 7.9 mm incl. pad ends: U pin13 -> M2 gate, e.g. (77.71,133.44)->(80.53,126.69)) has 0 mm of B.Cu copper beneath it: B GND zone outline starts at y=134 for x<82 (measured ASCII map; tool says 5.91 mm). Geometry true. Return from M2 source pin (10.9 mm from gate pin, TO-247 pitch) runs B pour down to y~131-134 then to the single GND via 3.3 mm from the EP; gate loop ~50 mm2, of which filling the pour removes perhaps half. Real but secondary: gate loop is dominated by the through-hole pin pitch and the single controller GND via, and the board's serious fault (Cin on 0.25 mm tracks, one via) is elsewhere. Extending the pour is free and helps a little. Same finding repeated per phase; HO (14 mm on B) not mentioned."
+ },
+ {
+  "slug": "icepi-sbc",
+  "item": "via-d67f3c531621-0",
+  "kind": "connector_via",
+  "verdict": "WORTH-ADDING",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.5,
+  "note": "C135 = 100 nF 0402 on B.Cu at (113.83,89.92) from /H3/EPHY_SPD_LED (RJ45 J8 pin 11 LED line) to GND. Nearest GND via measured 3.71 mm at (114.28,85.53), as claimed. Proposed via (113.824,89.207) d0.6 sits in GND fill on F, In1 and B, no track within 0.6 mm, 7.2 mm from edge, antipad in the +5V In2 pour is harmless. Low value (static LED line; ~3 nH saved) but it is a cable-side filter cap and the via is free. Placement nit: via centre is 0.5 mm from BOTH pads, i.e. 0.2 mm copper gap to the signal pad; slide ~0.4 mm toward pad 2. Marginal call versus POINTLESS."
+ },
+ {
+  "slug": "icepi-sbc",
+  "item": "8e3dcd7d060c",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "FALSE",
+  "fix_verdict": "harmful",
+  "explanation_ok": "wrong",
+  "confidence": 0.9,
+  "note": "Pin-role classification failed. U24 (AP6212) pin 21 VIN_LDO_OUT at (127.19,117.91) is the output of the module's internal switching regulator: its net has exactly two pads, U24.21 and L7.1 (2.2 uH); L7.2 goes to U24.23 VIN_LDO with C130 10 uF. It is a switch node, not a supply rail, and must have no capacitor. '99 mm to decap' is a sentinel, not a measurement. Following the fix (100 nF from the switch node to ground) would be hard-switched by the internal FETs every cycle: current spikes, loss, more EMI."
+ }
+]

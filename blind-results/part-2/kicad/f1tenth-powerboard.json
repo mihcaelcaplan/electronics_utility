@@ -1,0 +1,42 @@
+{
+ "slug": "f1tenth-powerboard",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 12.2,
+  "kicad_before": 1.7,
+  "torn": 0.5,
+  "kicad_after": 1.6
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127333.018754,
+  "message": "1 proposed change checked against the project's rules"
+ },
+ "check_s": 10.1,
+ "errors": [],
+ "findings": 2,
+ "main": 1,
+ "fixes": {
+  "passed": 1
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 0,
+  "tracks": 0,
+  "zones": 1,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 16.0
+}

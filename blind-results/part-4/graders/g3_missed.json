@@ -1,0 +1,82 @@
+[
+ {
+  "slug": "sisyphus-soundboard",
+  "problem": "None found that I would call must-fix. Buck U3 (C19 1.8 mm from VIN, GND via 0.65 mm from cap), charger U4 (PMID cap C23 1.3 mm, GND via 0.67 mm, EP thermal vias) and class-D U7 (C25/C24 1.5-2.2 mm) all have tight loops; B.Cu ground is one piece (1687 mm2) apart from one 27 mm2 island.",
+  "where": "U3 118.6,82.4; U4 112.2,88.3; U7 108.4,97.8",
+  "measured": "see problem",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "sisyphus-soundboard",
+  "problem": "Class-D outputs SPK+/SPK- go straight from MAX98357A to the speaker header J10 with no ferrite/capacitor footprints (nets hold only U7 and J10). With speaker leads of more than a few cm the filterless output edges radiate from the cable. Also USB VBUS has no capacitor or TVS at J4 (VBUS net: J4, J6, D2 only).",
+  "where": "U7 pads 9/10 (109.16,96.35 / 108.66,96.35) to J10 (111.2,93.75 / 108.66,93.75)",
+  "measured": "SPK+ 3.4 mm, SPK- 2.6 mm of track, no series or shunt part on either net",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "pocketpd",
+  "problem": "none found. No converter on board; USB-C ESD array D1 sits 2.5 mm from J1 with GND vias 1.5-1.8 mm away; VBUS TVS D3 at the connector; VBUS pins land in the VBUS pour; B.Cu GND is one 2008 mm2 piece; power path is pours. (Only cosmetic: J1 GND pins A12/B1 leave on a 0.4 mm track 1.25 mm long, shell pins carry the rest.)",
+  "where": "-",
+  "measured": "see problem",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "internal-usb-hub",
+  "problem": "SuperSpeed pair /USB-C1/USB3_IN.TX1+/- (U1 USB7206 to U3 HD3SS3220, 5 Gbit/s) changes F.Cu<->B.Cu twice (reference In1 GND <-> In4 GND) with no ground via near either transition, so the return current has no local path between the two ground planes.",
+  "where": "vias at (112.35,58.48)/(112.67,58.80) and (119.91,50.62)/(120.36,50.62)",
+  "measured": "nearest GND via 7.2-7.7 mm from the first pair, 4.8-5.1 mm from the second; median over all 52 SS-net vias on this board is 0.8 mm, only these 4 exceed 2 mm. 25.8 mm on F.Cu + 11.3 mm on B.Cu.",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "internal-usb-hub",
+  "problem": "Both HD3SS3220 muxes have no bypass capacitor on VCC33 (fed by >20 mm of thin track).",
+  "where": "U26 pad 8 (121.42,94.80); U3 pad 8 (120.74,47.61)",
+  "measured": "nearest +3V3 cap 17.7 mm and 11.3 mm",
+  "covered_by": "internal-usb-hub#2, internal-usb-hub#5",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "internal-usb-hub",
+  "problem": "Otherwise none found: In1/In4 are whole GND planes (9001 mm2 each), all SS routing is on F/B directly over them, TPS25762 (C39/C40 at the IN/PGND strips), MP8795 and MIC23201 (C115 1.0 mm) loops are tight, ESD arrays sit 5-10 mm from every USB connector. Manufacturing note: 124 vias are 0.25/0.15 mm and all 756 have a 0.05 mm annular ring on a 1.56 mm board; inside some fabs' advanced limits only.",
+  "where": "-",
+  "measured": "see problem",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "pic0rick-adc",
+  "problem": "The 65 Msps ADC (IC1 ADC10065) has no decoupling near any supply or reference pin; all its capacitors are 1206 parts 6.5-13 mm away on 0.45-0.5 mm tracks with no vias to the planes at the pins.",
+  "where": "IC1 (172.75,112.21): VDDIO pad 22 (169.81,112.54); VDDA pads 2/9/10 (175.69,110.6-115.8); VREFT/VREFB pads 7/8",
+  "measured": "VDDIO: nearest caps C8 100nF / C7 4.7uF at 9.6-9.8 mm straight, 15.5 mm of 0.5 mm track. VDDA: C3/C4 7.7 mm (pad 10) to 12.9 mm (pad 2), 12.5 mm of track from R1. VREFT C15 7.3 mm, VREFB C16 6.5 mm, VREF C14 8.3 mm, VCOM C13 8.9 mm. Ten outputs toggling at up to 65 MHz draw their edge current through ~15 nH.",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "pic0rick-adc",
+  "problem": "In2.Cu, the reference layer for all B.Cu signals (0.1 mm away), is used for 1.0 mm power tracks (+5V 178 mm, +3.3V 104 mm, 5VVGA 39 mm) that slice its GND fill; long B.Cu GPIO lines (GPIO11/12 43 mm, GPIO18-21 19-36 mm) run over it.",
+  "where": "In2.Cu, whole board",
+  "measured": "each crossing opens a ~2 mm gap; lines are slow GPIO/SPI, In1 is an unbroken GND plane",
+  "covered_by": "pic0rick-adc#2 (only the +3.3V track and SCLK/MOSI)",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "ha-voice-pe",
+  "problem": "F.Cu, the main signal layer (3019 mm of signal track), has as its adjacent reference In1.Cu, which is not a ground plane: it carries a ring-shaped +5V pour (385 + 203 mm2), VDD and +3V3 pours and 366 mm of tracks. 502 mm of F.Cu signal track runs over power pours and 329 mm over no In1 copper. Continuous clocks cross the GND/+5V boundary with almost no bridging capacitors.",
+  "where": "In1.Cu whole board; e.g. I2S_MCLK and I2S_BCLK between (184,55) and (232,62)",
+  "measured": "I2S_MCLK 62.0 mm over GND, 26.9 mm over +5V, 7.6 mm over nothing; I2S_BCLK 62.7 / 24.9 / 6.6 mm; 10 capacitors join +5V and GND on the whole board",
+  "covered_by": "ha-voice-pe#5",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "ha-voice-pe",
+  "problem": "ESP32-S3 flash SPI bus is routed on In1.Cu (the plane layer) and F.Cu although flash and ESP32 are both on B.Cu over solid In2 GND; on In1 it has no F.Cu copper above for most of its length.",
+  "where": "In1.Cu y=69.85-70.76, x=178-190 (SPI_CLK, SPI_D, SPI_HD; also SPI_WP, SPI_Q, CS0)",
+  "measured": "SPI_CLK 39 mm total (F 21.2, In1 11.8, B 5.8) for chips ~20 mm apart; 8.2 of 11.8 mm on In1 with no F.Cu ground above (voids 5.8 and 2.1 mm); layer-change vias 2.3-3.3 mm from the nearest GND via",
+  "covered_by": "ha-voice-pe#7 (names only the 2.1 mm void under WS2812_5V/LED11.DO, not the 5.8 mm one, and not the reroute)",
+  "importance": "worth-fixing"
+ }
+]

@@ -1,0 +1,26 @@
+dual-converter-boost-converter-module-V1.0  4 layers  {'tracks': 132, 'vias': 102, 'footprints': 54, 'pads': 109, 'zones': 24, 'nets': 20}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+info: Not counted as return planes: COUT_BOOST (362 mm², its role is not known). A gap reported over such a pour may not be one.
+    do: If a net listed here is a supply or ground, set its role in setup.
+cable connectors (assumed): none
+timings: {'load_s': 0.055, 'context_s': 0.008, 'check_isolation': 0.0, 'check_return_gap': 0.062, 'check_hot_loop': 0.02, 'check_return_via': 0.0, 'check_connector': 0.0, 'check_switch_node': 0.004, 'check_edge_decap': 0.004, 'check_io_ground': 0.0, 'check_stitching': 0.128, 'check_via_current': 0.017, 'check_slots': 0.0, 'plan_fixes': 0.286, 'usb_esd': 0.023, 'total_s': 0.839}
+
+ 1. [hot_loop] score 0.248  This is your longest switching loop: U3, C15, 47 mm. Is this the path?
+    hot-loop length: 46.7 mm  sev 0.30 conf 0.80
+    The current that U3 switches runs C15.1 to D1.K to D1.A to U3.D to U3.S to R9.1 to R9.2 to C15.2 and back: 46.7 mm round, 28.7 mm of it outside the parts. It lies 0.1 mm from the GND plane on In1.Cu. C15 (2.2 uF) closes it, 2.5 mm from D1.K.
+    fix: Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.
+
+ 2. [edge_decap] score 0.195  Nearest decoupling cap for U2.BIAS is 6.6 mm away
+    pin to decoupling cap: 6.6 mm  sev 0.60 conf 0.70
+    The closest capacitor on +48V to U2.BIAS is C1 (10 uF), 6.6 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U2.BIAS, with short vias to ground.
+
+ 3. [switch_node] score 0.451 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node BOOST_SWITCH_NET: 109 mm²
+    switch-node copper area: 108.7 mm²  sev 0.77 conf 0.80
+    BOOST_SWITCH_NET has 109 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground.
+
+ 4. [stitching] score 0.177 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 4 layers, with 549 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 12.75 mm  sev 0.71 conf 0.95
+    GND is poured on F.Cu, In1.Cu, In2.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 549 mm² of the overlap is more than 5 mm from any GND via (up to 12.7 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.

@@ -1,0 +1,192 @@
+[
+ {
+  "slug": "qsic",
+  "item": "qsic#1",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.85,
+  "note": "Artix-7 core rail. /1V0 has only 2 caps on the whole board: C304 10uF at (136.5,109.0) and C309 22uF at the regulator (146.6,135.2); no part at all on B side, so nothing under the 1 mm BGA. C304 pad edge to VCCINT balls: 9.3 mm (H8) to 17.4 mm (T10) - the 17.4 quoted is the farthest ball, not the nearest. C304 GND pad's nearest GND via is 4.1 mm off. Worse than stated: by copper /1V0 is 3 separate islands (FPGA balls + 32 mm2 In4 island; C304 + via at (136.5,107.2); U304/C309 F.Cu pour at (143-147,134-140)) with no track or zone joining them - raw file checked, only 2 /1V0 zones. So the VCCINT island has no capacitor at all. One 100 nF is far too little (Xilinx asks for 100uF+2x4.7uF+3x0.47uF on VCCINT) but the direction is right."
+ },
+ {
+  "slug": "qsic",
+  "item": "qsic#2",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "note": "/IO/D- and /IO/D+ have exactly two pads each: J201.2/.3 (37.56,65.10/65.75) and U201.7/.8 (FT2232H, ~2 kV HBM only), joined by 17 mm of 0.254 mm track on F.Cu. External micro-B device port with no ESD part: worth adding before ordering. Explanation is weakly worded (the reason is ESD into the PHY, not that 'anything on the net is carried onto the cable' - it is a data line); the fix text (low-cap ESD part, no ferrite/cap) is correct."
+ },
+ {
+  "slug": "qsic",
+  "item": "qsic#3",
+  "kind": "esd_place",
+  "verdict": "USABLE-WITH-REWORK",
+  "fix_verdict": null,
+  "explanation_ok": null,
+  "confidence": 0.6,
+  "note": "Square (38.82-41.62, 63.58-66.38) on F.Cu is free apart from the D-/D+ tracks at y=65.15/65.65, starts 0.07 mm outside J201 courtyard (x<=38.75), 2.6 mm from the data pads; new GND via (40.57,63.16) is clear on all layers and lands on In1 GND. But the part at (40.22,64.26) sits 0.9 mm north of D- with pads 1,2 side by side: D+ (south track) cannot reach pad 2 without crossing D- or leaving a stub of ~1.2 mm, so flow-through as the note demands is not possible with a 3-pad DFN1006 on a 0.5 mm-pitch pair; a short stub is acceptable for USB2 HS. Package text is inconsistent (SOT-553/563 in the note, DFN1006-3 in the fit). Not checked: the handle drawing (Dwgs.User) covers x 33.06-45.56 over the whole board height, which includes this spot; J201 and both SD sockets sit in the same strip, so assumed free."
+ },
+ {
+  "slug": "qsic",
+  "item": "qsic#4",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "Net-(J203-D+/D-) have two pads each: J203.3/.2 (86.92,114.5/112.5) and U205.18/.19, ~18 mm of 0.254 mm track. True that no discrete part is on them, but U205 is a USB3340, whose DP/DM/VBUS/ID pins carry integrated IEC 61000-4-2 protection (datasheet: +-8 kV contact / +-15 kV air without external devices; from memory, not re-read). An external array adds capacitance on a HS pair for little gain. Tool has no knowledge of PHY-internal protection."
+ },
+ {
+  "slug": "qsic",
+  "item": "qsic#5",
+  "kind": "esd_place",
+  "verdict": "POOR",
+  "fix_verdict": null,
+  "explanation_ok": null,
+  "confidence": 0.75,
+  "note": "Square (78.18-81.98, 107.39-111.19), part at (79.455,110.015) and its ground via (77.76,110.02) all lie under the body of J203: the footprint's silk outline spans x 73.34-86.94, y 107.0-120.1 (13.6 x 13.1 mm, right-angle USB-A shell lying on the board) and the footprint has no courtyard, which is presumably why the spot looked free. A part cannot be assembled there. Also the part sits 0.9 mm beyond D+ on the far side from D- (tracks are 45 deg diagonals y=x+27.96 and y=x+29.36), so D- would have to cross D+. A usable spot is on the vertical run x=77.57/78.05, y 100-106, outside the shell next to U205."
+ },
+ {
+  "slug": "qsic",
+  "item": "qsic#6",
+  "kind": "connector_via",
+  "verdict": "WORTH-ADDING",
+  "fix_verdict": null,
+  "explanation_ok": null,
+  "confidence": 0.65,
+  "note": "J203.4 GND pad (86.92,117.0) reaches a real via only at (92.93,117.0): 6.0 mm of 0.254 mm track; the other branch is 4.3 mm to shield hole (83.34,120.07), which has zero annular ring. Proposed via (86.387,117.962) with 1.1 mm of 0.4 mm track: no copper on any layer within 0.5 mm except same-net GND, In1 GND plane present, In4 3V3 keeps its width. It is under the edge of the connector shell (silk to x=86.94); harmless if tented, but a via just east of the pad end (x>88.4) would be the cleaner place."
+ },
+ {
+  "slug": "qsic",
+  "item": "qsic#7",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.65,
+  "note": "All 7 GND pads of J201 (6 shell tabs + pin 5) hang on 0.254 mm tracks to only two vias: (34.62,66.10) and (38.82,67.10). Shell tab (37.48,63.26) reaches the via through ~6.8 mm of 0.254 mm track, tab (34.9,62.38) ~5.5 mm, tab (34.9,69.12) ~3.4 mm; no F.Cu ground pour here. ESD / cable common-mode current on an external USB shell: real aggressor, cheap fix. 2.72 mm metric is straight-line pad edge to via and understates the routed length."
+ },
+ {
+  "slug": "qsic",
+  "item": "qsic#8",
+  "kind": "connector_via",
+  "verdict": "WORTH-ADDING",
+  "fix_verdict": null,
+  "explanation_ok": null,
+  "confidence": 0.7,
+  "note": "Via (35.427,70.357) + 1.34 mm track from tab (34.9,69.125). 0.21 mm from the tab edge (y 69.95), 2.4 mm from the board edge, no copper on any other layer, In1 GND present, In4 3V3 only pierced. Shortens that tab's path from ~3.4 mm of 0.254 mm track to 1.3 mm of 0.4 mm. Tent it or move 0.2 mm further out to avoid solder wicking from the tab."
+ },
+ {
+  "slug": "qsic",
+  "item": "qsic#9",
+  "kind": "connector_via",
+  "verdict": "WORTH-ADDING",
+  "fix_verdict": null,
+  "explanation_ok": null,
+  "confidence": 0.75,
+  "note": "Via (35.959,62.672) sits on the existing GND track between tabs (34.9,62.38) and (37.48,63.26): 0.21 mm / 0.54 mm from their edges, serves both (they are today ~5.5 and ~6.8 mm of thin track from a via). Clear on all layers. Best of the three."
+ },
+ {
+  "slug": "qsic",
+  "item": "qsic#10",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "J203.4 (USB-A GND pin, 86.92,117.0). The 2.15 mm quoted is to shield hole J203.5 (83.34,120.07), a plated hole with size 2.3 = drill 2.3, i.e. no annular ring - not a dependable plane connection. The nearest true GND via is (92.93,117.0), 6.0 mm away through 0.254 mm track. So the claim holds and is understated: the only ground pin of a host port (VBUS return up to the TPS2561 limit, HS return) goes through 6 mm of 10-mil track."
+ },
+ {
+  "slug": "qsic",
+  "item": "qsic#11",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "U201.4 VPHY (54.59,63.65) to C207.1 (47.1,63.57): 6.61 mm edge to edge over one 0.254 mm track, behind ferrite FB202; C207 GND pad has a via at 1.08 mm, U201.5 GND is the adjacent pin with a via at 0.84 mm, In1 plane 0.274 mm below. About 3 nH extra; FT2232H PHY supplies routinely work like this. VPLL (C209, 5.1 mm) is the same and was not listed. Moving C207 2-3 mm closer is free but not a reason to hold an order."
+ },
+ {
+  "slug": "eload-slave-module",
+  "item": "eload-slave-module#1",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "wrong",
+  "confidence": 0.75,
+  "note": "LMT86LP TO-92 analog temperature sensor, ~5 uA static supply current, no switching: there are no 'fast changes in the chip's supply current', so the stated mechanism is wrong. Distance confirmed: U19.1 (176.1,80.52) to C104 2.2u (163.5,83.6) 11.58 mm edge; next iso_+3V3 cap C62 16.5 mm. C104 is the U32 LDO output cap (true). TI only suggests a local 100 nF in noisy surroundings; next to 600 V FETs it does a little for noise pickup on the ADC reading, nothing for EMC."
+ },
+ {
+  "slug": "eload-slave-module",
+  "item": "eload-slave-module#2",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "wrong",
+  "confidence": 0.75,
+  "note": "LMT86LP TO-92 analog temperature sensor, ~5 uA static supply current, no switching: there are no 'fast changes in the chip's supply current', so the stated mechanism is wrong. Distance confirmed: U20.1 (230.75,80.52) to C67 1u (215.8,76.0) 14.27 mm edge. Same remark as U19."
+ },
+ {
+  "slug": "eload-slave-module",
+  "item": "eload-slave-module#3",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "note": "U34 THP210 VS+ pin 3 (233.04,71.0) to C110 100n (238.9,69.3): 5.15 mm edge, 0.15 mm over the tool's own 5 mm line. VS- pin 6 has C42/C111 at 2.0/2.4 mm. Precision 9 MHz FDA driving the ADS131A04; 5 mm is fine. The fix text asks for the capacitor between +5V and -5V 'not to the board's ground': a rail-to-rail cap is legitimate for an FDA, but every existing bypass on this board goes to iso_GND and that should stay; as an instruction it is misleading."
+ },
+ {
+  "slug": "eload-slave-module",
+  "item": "eload-slave-module#4",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "note": "U37 THP210 VS+ pin 3 (238.97,82.75) to C134 100n (237.3,88.6): 5.15 mm edge; C52 at 6.4 mm, C118 (B side) 7.3 mm. C134 is 4.12 mm from U35.3 (true). Same as U34."
+ },
+ {
+  "slug": "eload-slave-module",
+  "item": "eload-slave-module#5",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "wrong",
+  "confidence": 0.75,
+  "note": "LMT86LP TO-92 analog temperature sensor, ~5 uA static supply current, no switching: there are no 'fast changes in the chip's supply current', so the stated mechanism is wrong. Distance confirmed: U18.1 (121.5,80.52) to C104 (163.5,83.6) 40.89 mm edge; next cap 71 mm. 'C104 sits closer to U17' is an odd remark: C104 is 34 mm from U17 (the MCU) and is the U32 output cap. Of the three sensors this is the one where a local 100 nF is most justified (41 mm from any cap), still low value."
+ },
+ {
+  "slug": "catalina-mini",
+  "item": "catalina-mini#1",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "wrong",
+  "confidence": 0.75,
+  "note": "/VBAT has two pads: U4.B1 (73.58,69.34) and J2.58 (74.6,63.35), 7.9 mm of 0.2 mm track (B.Cu 2.7 + In3 5.2) and 2 vias; no capacitor, confirmed in the raw file. VBAT is the uA backup-domain supply of the STM32H750: there are no fast supply-current changes, so the explanation is wrong, and the '99.0 mm' metric is a placeholder. On a module the carrier can carry the cap; ST does recommend 100 nF at VBAT, so adding an 0402 is harmless and slightly useful."
+ },
+ {
+  "slug": "classe-d-v2",
+  "item": "classe-d-v2#1",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.65,
+  "note": "U4.11 VDD (52.66,33.33) to the 5V electrolytic '10uf/50V' value 2200uf/16V (60.73,39.53): 8.39 mm edge; nearest 5V ceramic '104' at (62.16,24.48) 11.3 mm. VDD is the IR2110 logic supply (uA-mA): low value. The same driver's gate-drive supply is the one that matters and was not listed: U4.3 VCC (56.47,42.63) to the nearest VCC ceramic (62.81,50.17) 8.15 mm, electrolytic 12.6 mm, with 2 A gate pulses. 'Short vias to ground' does not apply to a board with no plane."
+ },
+ {
+  "slug": "classe-d-v2",
+  "item": "classe-d-v2#2",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.65,
+  "note": "No zone in the file (raw checked); F.Cu holds only jumpers (5V 37 mm, GND 44 mm, few signals). L10 (U4 LO) is 48.4 mm of 1.0 mm track from (59.0,42.6) round by y=52.9 and x=82.7 to the header row at (80.79,36.28); L11 17.7 mm. A GND pour on the almost empty F.Cu costs nothing and gives the gate-drive and logic returns a path. Overstated: 'the loop is as large as the board allows' - a GND track runs within 3 mm of L10 for 33 of its 48 mm. Incomplete: the fast-net list leaves out the high-side nets H10 (74 mm) and Vs10 (62 mm), which are longer and swing with the switch node."
+ }
+]

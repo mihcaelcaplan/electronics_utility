@@ -1,0 +1,73 @@
+foc8313  4 layers  {'tracks': 1093, 'vias': 223, 'footprints': 155, 'pads': 381, 'zones': 9, 'nets': 88}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+warning: Possible isolation between GND and CAN.GND (PS1, U10 sit across it). Automatic fixes near it are withheld; please confirm.
+    do: Treat every suggestion near this gap with care: add no copper, via or capacitor across it unless you know the circuits may be joined.
+cable connectors (assumed): USB2
+timings: {'load_s': 0.207, 'context_s': 0.021, 'check_isolation': 0.267, 'check_return_gap': 0.17, 'check_hot_loop': 0.029, 'check_return_via': 0.006, 'check_connector': 0.001, 'check_switch_node': 0.01, 'check_edge_decap': 0.028, 'check_io_ground': 0.002, 'check_stitching': 0.086, 'check_via_current': 0.044, 'check_slots': 0.008, 'plan_fixes': 0.1, 'usb_esd': 0.556, 'total_s': 1.744}
+
+ 1. [isolation] score 0.950  U10 and PS1 separate two circuits whose copper comes within 0.15 mm
+    copper between two separated circuits: 0.15 mm  sev 1.00 conf 0.90
+    The circuit of GND and that of CAN.GND meet at U10 (digital isolator) and PS1 (digital isolator), made to separate two circuits. No conducting path was found between them. Other parts with pads on both sides: open jumpers JP2, JP4, JP5 and 2 more, which would join the sides if closed. On F.Cu, near (128.4, 108.2), VSENSE and CAN.GND are 0.15 mm apart. The pads of U10 itself are 2.1 mm apart. Smallest distance per layer: F.Cu 0.15 mm, In1.Cu 0.20 mm, In2.Cu 0.20 mm, B.Cu 0.15 mm. Seen from above, the two also overlap on neighbouring layers, with only board material between them: 5 mm² on F.Cu and In1.Cu, 37 mm² on In1.Cu and In2.Cu, 12 mm² on In2.Cu and B.Cu. Whether that matters depends on what the isolation is for, which the board file does not say.
+    fix: Must these circuits stay isolated? JP2, JP4, JP5 and 2 more would join them if closed, so keeping them apart may be optional here. If they must, check this distance and the rest of the gap against the spacing your standard asks for. Until you answer, the tool adds no copper, via or capacitor across or near the gap. Possible isolation here: no automatic fix is offered, and nothing should be added across the gap until you have confirmed it.
+
+ 2. [edge_decap] score 0.217  Nearest decoupling cap for U10.VCC2 is 7.2 mm away
+    pin to decoupling cap: 7.2 mm  sev 0.66 conf 0.70
+    The closest capacitor on +3.3V to U10.VCC2 is C4 (100n), 7.2 mm away (warning above 5 mm, error above 8 mm). C4 sits closer to U4: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U10.VCC2, with short vias to ground. Keep it on its own side of the gap.
+
+ 3. [edge_decap] score 0.147  Nearest decoupling cap for U2.Vin is 5.7 mm away
+    pin to decoupling cap: 5.7 mm  sev 0.45 conf 0.70
+    The closest capacitor on +5V to U2.Vin is C14 (22u), 5.7 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U2.Vin, with short vias to ground.
+
+ 4. [connector] score 0.289  USB_DM_EXT leaves the board on USB2 with no protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    USB2 (TYPE-C 16PIN 2MD(073)) carries a cable. USB_DM_EXT reaches it only through R16. A series part does not stop a static discharge, and no protection part was found on either side of it.
+    fix: Add a low-capacitance ESD part made for this interface on USB_DM_EXT, right at USB2. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+ 5. [connector] score 0.289 (note: the same fault as "USB_DM_EXT leaves the board on USB2 with no protection part")  USB_DP_EXT leaves the board on USB2 with no protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    USB2 (TYPE-C 16PIN 2MD(073)) carries a cable. USB_DP_EXT reaches it only through R11. A series part does not stop a static discharge, and no protection part was found on either side of it.
+    fix: Add a low-capacitance ESD part made for this interface on USB_DP_EXT, right at USB2. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+ 6. [return_via] score 0.338 (note: layer changes are rarely worth a board change by themselves)  USB_DP_EXT changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 6.32 mm  sev 0.58 conf 0.75
+    2 vias on USB_DP_EXT move the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C18, the nearest capacitor between them, is 6.32 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 7. [switch_node] score 0.187 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node OUTA: 27 mm²
+    switch-node copper area: 27.1 mm²  sev 0.32 conf 0.80
+    OUTA has 27 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground.
+
+ 8. [return_via] score 0.174 (note: layer changes are rarely worth a board change by themselves)  SPI2_MOSI changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.8 mm  sev 0.32 conf 0.60
+    1 via on SPI2_MOSI moves the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C4, the nearest capacitor between them, is 3.80 mm away.
+    fix: Confirm first that SPI2_MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 9. [return_via] score 0.171 (note: layer changes are rarely worth a board change by themselves)  SPI2_MISO changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.76 mm  sev 0.32 conf 0.60
+    1 via on SPI2_MISO moves the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C4, the nearest capacitor between them, is 3.76 mm away.
+    fix: Confirm first that SPI2_MISO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+10. [stitching] score 0.105 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 4 layers, with 74 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 8.06 mm  sev 0.42 conf 0.95
+    GND is poured on F.Cu, In1.Cu, In2.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 74 mm² of the overlap is more than 5 mm from any GND via (up to 8.1 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one. No fix is offered automatically: a via at (142.5, 83.5) would mend 22 mm², but none fits here without cutting into the +3.3V pour on In2.Cu; a via at (156.5, 112.0) would mend 13 mm², but in its way are the VCC pour on B.Cu; pad H11.1 on F.Cu, 0.04 mm too close; a via at (123.5, 111.5) would mend 11 mm², but in its way are the VCC pour on B.Cu; a gap that may be there for isolation, 0.25 mm too close
+
+11. [return_gap] score 0.075 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  PHB crosses a gap in its reference plane
+    length over a gap: 0.346 mm  sev 0.08 conf 0.80
+    0.35 mm of PHB run over no ground or power copper on the reference layer (In2.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Reroute the trace over solid copper and leave the opening as it is: the opening is part of the gap between circuits that may be isolated. Never cut a moat to fix it.
+
+12. [return_gap] score 0.072 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  PHC crosses a gap in its reference plane
+    length over a gap: 0.336 mm  sev 0.08 conf 0.80
+    0.34 mm of PHC run over no ground or power copper on the reference layer (In1.Cu (+3.3VA, GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Reroute the trace over solid copper and leave the opening as it is: the opening is part of the gap between circuits that may be isolated. Never cut a moat to fix it.
+
+13. [return_gap] score 0.050 (note: its longest opening is 0.3 mm; under 3 mm none was worth a change so far)  USB_DM_EXT crosses a gap in its reference plane
+    length over a gap: 0.298 mm  sev 0.07 conf 0.75
+    0.30 mm of USB_DM_EXT run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.

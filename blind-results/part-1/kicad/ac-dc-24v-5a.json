@@ -1,0 +1,61 @@
+{
+ "slug": "ac-dc-24v-5a",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 23.7,
+  "kicad_before": 1.9,
+  "torn": 0.7,
+  "kicad_after": 2.8
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127513.574063,
+  "message": "80 proposed changes checked against the project's rules"
+ },
+ "check_s": 16.4,
+ "errors": [],
+ "findings": 11,
+ "main": 5,
+ "fixes": {
+  "passed": 1
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 80,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "rounds": [
+  {
+   "board": "AC-DC G\u00fc\u00e7 kayna\u011f\u0131.kicad_pcb",
+   "offered": 80,
+   "seconds": 9.9,
+   "rejected": []
+  },
+  {
+   "board": "AC-DC G\u00fc\u00e7 kayna\u011f\u0131.kicad_pcb",
+   "offered": 80,
+   "seconds": 3.4,
+   "rejected": []
+  }
+ ],
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {
+  "warning:isolated_copper": [
+   25,
+   22
+  ]
+ },
+ "seconds": 35.2
+}

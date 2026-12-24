@@ -1,0 +1,24 @@
+{
+ "slug": "glider-mainboard",
+ "state": "nothing to write",
+ "why": "",
+ "steps_s": {
+  "advisor": 6.3,
+  "kicad_before": 0.0
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "message": ""
+ },
+ "check_s": 6.0,
+ "errors": [],
+ "findings": 171,
+ "main": 9,
+ "fixes": {},
+ "not_passed": [],
+ "left_out": [],
+ "seconds": 6.3
+}

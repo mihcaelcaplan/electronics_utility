@@ -1,0 +1,50 @@
+Bluetooth-Speaker-KiCad  4 layers  {'tracks': 128, 'vias': 23, 'footprints': 36, 'pads': 155, 'zones': 7, 'nets': 43}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+cable connectors (assumed): J1, J2, J3
+timings: {'load_s': 0.041, 'context_s': 0.01, 'check_isolation': 0.0, 'check_return_gap': 0.012, 'check_hot_loop': 0.01, 'check_return_via': 0.002, 'check_connector': 0.0, 'check_switch_node': 0.001, 'check_edge_decap': 0.011, 'check_io_ground': 0.001, 'check_stitching': 0.092, 'check_via_current': 0.005, 'check_slots': 0.004, 'plan_fixes': 0.091, 'usb_esd': 0.015, 'total_s': 0.442}
+
+ 1. [hot_loop] score 0.262  This is your longest switching loop: U3, C3, 24 mm. Is this the path?
+    hot-loop length: 23.8 mm  sev 0.30 conf 0.90
+    The current that U3 switches runs C3.1 to U3.VIN to U3.GND to C3.2 and back: 23.8 mm round, 21.1 mm of it outside the parts. It lies 0.1 mm from the GND plane on In1.Cu. C3 (47u) closes it, 8.4 mm from U3.VIN.
+    fix: Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.
+
+ 2. [edge_decap] score 0.267  Nearest decoupling cap for U3.VINA is 9.0 mm away
+    pin to decoupling cap: 9.0 mm  sev 0.82 conf 0.70
+    The closest capacitor on U3.VIN to U3.VINA is C3 (47u), 9.0 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U3.VINA, with short vias to ground.
+
+ 3. [edge_decap] score 0.161  Nearest decoupling cap for U5.3V3 is 6.0 mm away
+    pin to decoupling cap: 6.0 mm  sev 0.49 conf 0.70
+    The closest capacitor on +3.3V to U5.3V3 is C8 (0.1u), 6.0 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U5.3V3, with short vias to ground.
+
+ 4. [return_via] score 0.647 (note: layer changes are rarely worth a board change by themselves)  I2S_BCLK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 24.04 mm  sev 0.90 conf 0.80
+    2 vias on I2S_BCLK move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 24.04 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 5. [return_via] score 0.647 (note: layer changes are rarely worth a board change by themselves)  I2S_LRCLK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 22.55 mm  sev 0.90 conf 0.80
+    2 vias on I2S_LRCLK move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 22.55 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 6. [return_via] score 0.483 (note: layer changes are rarely worth a board change by themselves)  I2S_DIN changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 21.07 mm  sev 0.90 conf 0.60
+    2 vias on I2S_DIN move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 21.07 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that I2S_DIN is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 7. [io_ground] score 0.283 (note: the ground via is close enough that moving it is rarely worth it)  U1 (TVS/ESD part) ground pads 4.3 mm from a ground via
+    ground pad to nearest ground via: 4.26 mm  sev 0.76 conf 0.95
+    2 ground pad(s) of U1 reach the ground plane only through 4.3 mm or more of copper. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad. No fix is offered automatically: a via fits within 1 mm of U1.3, but the short track to it does not: in its way is pad U1.9 on F.Cu, 0.07 mm too close; a via fits within 1 mm of U1.8, but the short track to it does not
+
+ 8. [stitching] score 0.238 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 4 layers, with 1273 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 30.3 mm  sev 0.95 conf 0.95
+    GND is poured on F.Cu, In1.Cu, In2.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 1273 mm² of the overlap is more than 5 mm from any GND via (up to 30.3 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.
+
+ 9. [return_gap] score 0.074 (note: the same fault as "I2S_BCLK changes layer with no ground via within 1.5 mm")  I2S_BCLK crosses a gap in its reference plane
+    length over a gap: 0.366 mm  sev 0.09 conf 0.80
+    0.37 mm of I2S_BCLK run over no ground or power copper on the reference layer (In2.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.

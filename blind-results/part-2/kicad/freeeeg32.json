@@ -1,0 +1,22 @@
+{
+ "slug": "freeeeg32",
+ "state": "nothing to write",
+ "why": "",
+ "steps_s": {
+  "advisor": 6.2,
+  "kicad_before": 0.0
+ },
+ "project_files": [],
+ "check": {
+  "state": "done",
+  "message": ""
+ },
+ "check_s": 6.1,
+ "errors": [],
+ "findings": 41,
+ "main": 8,
+ "fixes": {},
+ "not_passed": [],
+ "left_out": [],
+ "seconds": 6.2
+}

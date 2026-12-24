@@ -1,0 +1,62 @@
+{
+ "slug": "artix-dev-board",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 66.0,
+  "torn": 2.4,
+  "kicad_before": 10.1,
+  "kicad_after": 7.9
+ },
+ "project_files": [
+  ".kicad_pro",
+  ".kicad_dru"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127378.0227063,
+  "message": "38 proposed changes checked against the project's rules"
+ },
+ "check_s": 43.5,
+ "errors": [],
+ "findings": 42,
+ "main": 5,
+ "fixes": {
+  "passed": 14
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 38,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "rounds": [
+  {
+   "board": "ArtixDevBoard.kicad_pcb",
+   "offered": 38,
+   "seconds": 32.8,
+   "rejected": []
+  },
+  {
+   "board": "ArtixDevBoard.kicad_pcb",
+   "offered": 38,
+   "seconds": 10.5,
+   "rejected": []
+  }
+ ],
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {
+  "warning:lib_footprint_mismatch": [
+   199,
+   199
+  ]
+ },
+ "kicad": {},
+ "seconds": 78.6
+}

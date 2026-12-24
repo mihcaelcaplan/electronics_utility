@@ -1,0 +1,56 @@
+{
+ "slug": "vibecheck-mainboard",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 22.2,
+  "kicad_before": 2.9,
+  "torn": 1.3,
+  "kicad_after": 3.1
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127465.8940325,
+  "message": "4 proposed changes checked against the project's rules"
+ },
+ "check_s": 16.1,
+ "errors": [],
+ "findings": 20,
+ "main": 0,
+ "fixes": {
+  "passed": 3
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 4,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "rounds": [
+  {
+   "board": "vibecheck_mainboard.kicad_pcb",
+   "offered": 4,
+   "seconds": 10.5,
+   "rejected": []
+  },
+  {
+   "board": "vibecheck_mainboard.kicad_pcb",
+   "offered": 4,
+   "seconds": 3.1,
+   "rejected": []
+  }
+ ],
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 28.2
+}

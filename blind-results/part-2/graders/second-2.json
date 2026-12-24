@@ -1,0 +1,122 @@
+[
+ {
+  "slug": "imu-array-processing",
+  "item": 1,
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "wrong",
+  "confidence": 0.9,
+  "note": "Premise wrong: IC2 (SKY55950 GNSS LNA) pins VCC (144.75,116.79) and VEN (145.25,116.79) sit on a 1.3 mm2 F.Cu island fed by C33, a 3-terminal feedthrough capacitor (footprint NFM18CC101R1C3D, value 'C_Feedthrough') at (145.0,114.75): pad 3 (145.0,115.55) is on Net-(IC2-VCC), 1.24 mm from the VCC pin; pads 2 (144.6/145.4,114.75) are GND; pad 1 is +3.3VA with a via at (145.0,113.3). The rule failed on the input: it only counts 2-pad capacitors between rail and ground, so a 3-terminal filter cap in series with the rail is read as 'no capacitor' (the 99 mm is a distance to some unrelated part). Load is a ~mA constant-current LNA, no fast supply current. Adding 100 nF after the filter is harmless, changes nothing of value."
+ },
+ {
+  "slug": "pdb-48v-5rail",
+  "item": 1,
+  "kind": "finding",
+  "check": "hot_loop",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "no effect",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "right",
+  "confidence": 0.65,
+  "note": "Path is right: U5 is a TPS54360 (non-synchronous, external catch diode; pin 2 VIN, pin 8 SW match the nets), so the hedge about an internal low-side switch does not apply. Measured from pad centres: C502.1 (35.5,125.37) -> U5.2 (38.3,125.36) 2.8 mm -> U5.8 (43.7,124.09) -> D5.1 (46.6,121.4) 3.95 mm -> D5.2 (46.6,114.6) 6.8 mm -> C502.2 (35.5,128.31) 17.6 mm, total 39.7 mm as stated. Diode GND pad and input-cap GND pad are 17.6 mm apart; on F.Cu the +48V stub (2.5 mm track at y=125.4) and the chip lie between them, so the return goes through one 0.4 mm-drill via at each end ((45.5,117.16) and (35.5,129.6)) into the solid B.Cu plane 1.6 mm below. Aggressor is real: 48 V input, 3.5 A converter, with the SS510 commutating. Roughly 10-15 nH of loop on a 60 V-rated switch at 48 V; turning the diode so its anode lands beside the input cap GND would cut it by 2-3x, worth doing before ordering. B.Cu GND is one piece (13217 mm2), so 100% under the loop is true. Slips: C502 to U5.2 is 2.8 mm centre to centre and 1.45 mm pad edge to pad edge, not 0.7 mm; calling it the longest loop is arbitrary, U1/U2/U4 are identical. Shown fix only asks for confirmation, which changes nothing on the board by itself."
+ },
+ {
+  "slug": "pdb-48v-5rail",
+  "item": 2,
+  "kind": "finding",
+  "check": "hot_loop",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "no effect",
+  "hidden_fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "Path is right: U2 is a TPS54560 (non-synchronous, external catch diode; pin 2 VIN, pin 8 SW match the nets), so the hedge about an internal low-side switch does not apply. Measured from pad centres: same placement as U1: C102.1 (35.5,17.36) -> U1.2 (38.44,17.36) -> U1.8 (43.56,16.09) -> D1.1 (46.6,13.4) -> D1.2 (46.6,6.6) -> C102.2 (35.5,20.32), 39.7 mm round. Diode GND pad and input-cap GND pad are 17.6 mm apart; on F.Cu the +48V stub (2.5 mm track at y=44.4) and the chip lie between them, so the return goes through one 0.4 mm-drill via at each end (vias mirror those of U1) into the solid B.Cu plane 1.6 mm below. Aggressor is real: 48 V input, 5 A converter, with the SS510 commutating. Roughly 10-15 nH of loop on a 60 V-rated switch at 48 V; turning the diode so its anode lands beside the input cap GND would cut it by 2-3x, worth doing before ordering. Number is off: the polygon through the tool's own six pad centres encloses 32 mm2; 58.6 mm2 is the convex hull of those points; with the real via return it is about 45 mm2 in plan plus about 30 mm2 standing in the 1.6 mm board thickness. Length is right. Shown and hidden fix are the same sentence and propose no change."
+ },
+ {
+  "slug": "pdb-48v-5rail",
+  "item": 3,
+  "kind": "finding",
+  "check": "hot_loop",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "no effect",
+  "hidden_fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "Path is right: U1 is a TPS54560 (non-synchronous, external catch diode; pin 2 VIN, pin 8 SW match the nets), so the hedge about an internal low-side switch does not apply. Measured from pad centres: C102.1 (35.5,17.36) -> U1.2 (38.44,17.36) -> U1.8 (43.56,16.09) -> D1.1 (46.6,13.4) -> D1.2 (46.6,6.6) -> C102.2 (35.5,20.32), 39.7 mm round. Diode GND pad and input-cap GND pad are 17.6 mm apart; on F.Cu the +48V stub (2.5 mm track at y=17.4) and the chip lie between them, so the return goes through one 0.4 mm-drill via at each end ((45.5,4.1) and (35.5,21.94)) into the solid B.Cu plane 1.6 mm below. Aggressor is real: 48 V input, 5 A converter, with the SS510 commutating. Roughly 10-15 nH of loop on a 60 V-rated switch at 48 V; turning the diode so its anode lands beside the input cap GND would cut it by 2-3x, worth doing before ordering. Number is off: the polygon through the tool's own six pad centres encloses 32 mm2; 58.6 mm2 is the convex hull of those points; with the real via return it is about 45 mm2 in plan plus about 30 mm2 standing in the 1.6 mm board thickness. Length is right. Shown and hidden fix are the same sentence and propose no change."
+ },
+ {
+  "slug": "pdb-48v-5rail",
+  "item": 4,
+  "kind": "finding",
+  "check": "hot_loop",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "no effect",
+  "hidden_fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "Path is right: U4 is a TPS54360 (non-synchronous, external catch diode; pin 2 VIN, pin 8 SW match the nets), so the hedge about an internal low-side switch does not apply. Measured from pad centres: same placement as U1: C102.1 (35.5,17.36) -> U1.2 (38.44,17.36) -> U1.8 (43.56,16.09) -> D1.1 (46.6,13.4) -> D1.2 (46.6,6.6) -> C102.2 (35.5,20.32), 39.7 mm round. Diode GND pad and input-cap GND pad are 17.6 mm apart; on F.Cu the +48V stub (2.5 mm track at y=98.4) and the chip lie between them, so the return goes through one 0.4 mm-drill via at each end (vias mirror those of U5) into the solid B.Cu plane 1.6 mm below. Aggressor is real: 48 V input, 3.5 A converter, with the SS510 commutating. Roughly 10-15 nH of loop on a 60 V-rated switch at 48 V; turning the diode so its anode lands beside the input cap GND would cut it by 2-3x, worth doing before ordering. Number is off: the polygon through the tool's own six pad centres encloses 32 mm2; 58.6 mm2 is the convex hull of those points; with the real via return it is about 45 mm2 in plan plus about 30 mm2 standing in the 1.6 mm board thickness. Length is right. Shown and hidden fix are the same sentence and propose no change."
+ },
+ {
+  "slug": "rt-stack-ecu",
+  "item": 1,
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "right",
+  "confidence": 0.8,
+  "note": "IC7 = IFX007T half bridge (B.Cu). VS pin 7 at (148.21,115.04) goes by 3 vias (148.21,114.39/115.04/115.69) to the +BATT plane In4; GND pin 1 at (140.59,115.04). No capacitor on +BATT anywhere in the 12-bridge block x125-178, y95-148: nearest are C105 1uF 0402 (140.6,150.1), 35.9 mm centre to centre (tool: 32.8, small difference of reference point), and C113 (159.4,150.1) 36.8 mm; both are the UB caps of the CJ125s. The five 330 uF +BATT electrolytics are 45-90 mm away and each returns to GND through a 5.1 ohm resistor (e.g. C81.2 -> R173 -> GND), so the bridge has no low-impedance supply bypass at all. +BATT plane In4 and GND plane In1 are 1.27 mm apart (2 planes between), so the plane pair is a poor substitute. Half bridge switching amps into inductive loads; the IFX007 data sheet asks for a ceramic directly at VS-GND plus bulk. Fix helps; it should add that a bulk cap per bridge group is also needed. Text slip: C105 is 2.6 mm from U42.UB (141.8,147.8), not U43 (20 mm)."
+ },
+ {
+  "slug": "rt-stack-ecu",
+  "item": 2,
+  "kind": "finding",
+  "check": "hot_loop",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "right",
+  "confidence": 0.85,
+  "note": "Real boost stage: L2 10uH (+BATT -> /DCDC/Vdrive_coil2), Q32 BUK9230-100B drain tab (63.5,66.5) B.Cu, source (57.2,64.22) in the B.Cu GND pour, D49 STTH802G anodes (71.15,73.28/78.37), cathode tab (62.0,75.83) on VBUS, gate from TC4427 U40. VBUS leaves the tab only through a via group (61.3-62.6,75.2-76.5) into 4 mm tracks on In4: (62,75.8)->(54,75.8)->(55.2,74.6)->(55.2,56.5)->C85 pin (53.55,54.8), about 30 mm, or 35 mm to C87 (67.6,54.8). The only ceramic, C80 0.22uF (59.62,58.0), hangs on a 0.3 mm F.Cu track from the C85 pin, 17.9 mm centre to centre from the tab (12.4 mm from its edge; tool 11.7/12). Return from the electrolytic GND pin (53.55,49.8) to Q32.S is another 15 mm. So the diode-to-capacitor-to-switch loop is >50 mm round and closes through THT electrolytics: tool's 54 mm is fair. Proposed fix is exactly right: Q32.S pad and the D49.K tab edge (y=70.4) are about 5 mm apart on B.Cu with GND pour between, a 100 V ceramic there shrinks the loop to ~15 mm. Voltage caveat is sensible (injector boost rail)."
+ },
+ {
+  "slug": "rt-stack-ecu",
+  "item": 3,
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "wrong",
+  "confidence": 0.7,
+  "note": "True as geometry: U49 ADCMP354 VCC (147.02,83.52); no +5V capacitor nearer than C119 10uF electrolytic (168.6,59.8), about 32 mm (tool 28.8); none of the nine comparators U46-U54 has a bypass cap. But the pin has a via 0.6 mm away (147.02,84.11) into the +5V plane In2 and a GND via 1.0 mm away (147.6,82.7) into In1, and the part is a micropower, microsecond-class comparator: there is no fast supply current, so the stated mechanism does not apply. The real (functional, not EMC) reason for one or two 100 nF here is supply noise on the timing-input comparators. Cheap to add, low value as an EMC finding."
+ },
+ {
+  "slug": "rt-stack-ecu",
+  "item": 4,
+  "kind": "finding",
+  "check": "hot_loop",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "right",
+  "confidence": 0.85,
+  "note": "Mirror of item 2: L1, Q31 (drain tab (41.88,66.5), source (48.17,68.78) in GND pour), D50 cathode tab (43.38,75.83). VBUS goes by vias (42.7-44.0,75.2-76.5) into In4 4 mm tracks (52.5,75.8)->(42.1,65.5)->(39.5,62.9)->C83 pin (39.5,54.8), about 30 mm; C79 0.22uF (45.57,58.0) is on a 0.3 mm track from the C83 pin, 18 mm from the tab centre. Loop >50 mm through an electrolytic; tool's 57 mm is fair. Fix (ceramic between D50.K tab and Q31 source on B.Cu) is right."
+ },
+ {
+  "slug": "rt-stack-ecu",
+  "item": 5,
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "right",
+  "confidence": 0.8,
+  "note": "Same as item 1 for IC8 (IFX007T): VS pin 7 at (134.34,115.04), nearest +BATT cap C105 1uF at (140.6,150.1), 35.6 mm centre to centre (tool 32.5). No VS-GND ceramic or bulk at any of the 12 half bridges; +BATT bulk only through 5.1 ohm. Same slip (C105 belongs to U42, not U43)."
+ }
+]

@@ -1,0 +1,9 @@
+{
+ "slug": "adum3165-usb-isolator",
+ "board_file": "ADUMx165_USB_Isolator.kicad_pcb",
+ "source_url": "https://github.com/acha666/ADUMx165_USB_Isolator",
+ "layers": "4",
+ "what_it_is": "USB interface / isolated: ADUM3165 480 Mbit/s USB isolator, CH334 hub, SN6505 push-pull isolated supply with transformer",
+ "built": "yes (README: fabrication and validation ticked)",
+ "entries": []
+}

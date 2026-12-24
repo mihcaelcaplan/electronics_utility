@@ -1,0 +1,602 @@
+[
+ {
+  "slug": "the-tick",
+  "board_file": "/tmp/blind4/grading/g4/boards/the-tick/Tick.kicad_pcb",
+  "source_url": "https://github.com/jkramarz/TheTick",
+  "what_it_is": "power converter / RS-485: TPS54202 buck, THVD1410 RS-485, ESP32-C3 module",
+  "layers": "2",
+  "built": "yes (README: PCB batches made)",
+  "entries": [
+   {
+    "kind": "finding",
+    "check": "hot_loop",
+    "title": "U1's input capacitor C5 is 5.1 mm from U1.VIN",
+    "explanation": "The current that U1 switches on and off runs C5.1 to U1.VIN to U1.GND to C5.2 and back, around about 6 mm\u00b2 and 14 mm long. It is judged by the distance of its capacitor alone, because no single piece of plane covers 90% of the loop (the largest covers 54%). The longer this loop and the higher above its plane, the more strongly it radiates. This loop is the tool's reading. Please confirm or correct it.",
+    "fix_shown_to_user": "Add a ceramic capacitor of 100 nF or more at U1.VIN, from VIN to GND. Loop today 14 mm through C5, at best about 4 mm. Voltage not known: check it, and rate the part clearly above it. Confirm this loop first.",
+    "metric": "pin to input capacitor: 5.1 mm",
+    "nets": [
+     "GND",
+     "Net-(U1-VIN)"
+    ],
+    "parts": [
+     "U1",
+     "C5"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     147.468,
+     93.275,
+     154.08,
+     97.441
+    ],
+    "assumptions": [
+     "no capacitor within 5 mm of U1.VIN closes this loop: the one that does, C5, is 5.1 mm away, 14 mm round",
+     "drawn through pad centres (buck); trace routing is not followed",
+     "5 mm is a project default, not physics",
+     "the path crosses itself, so its area is that of its outer hull"
+    ],
+    "item": "the-tick#1"
+   }
+  ]
+ },
+ {
+  "slug": "lc-rfe-reva2",
+  "board_file": "/tmp/blind4/grading/g4/boards/lc-rfe-reva2/LC_RFE-RevA2.kicad_pcb",
+  "source_url": "https://github.com/myriadrf/lc-rfe",
+  "what_it_is": "radio: cellular RF front end: 4 LNAs, RF switches, attenuators, power detectors, 2x TPSM63604 buck modules",
+  "layers": "4",
+  "built": "likely (LibreCellular project hardware)",
+  "entries": [
+   {
+    "kind": "finding",
+    "check": "return_gap",
+    "title": "STM32_PB3_SPI3_SCK crosses a gap in its reference plane",
+    "explanation": "14.46 mm of STM32_PB3_SPI3_SCK run over no ground or power copper on the reference layer (In2.Cu (GND)), in 6 places (the longest 9.90 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.",
+    "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.",
+    "metric": "length over a gap: 14.46 mm",
+    "nets": [
+     "/MCU/STM32_PB3_SPI3_SCK"
+    ],
+    "parts": [],
+    "layers": [
+     "B.Cu"
+    ],
+    "bbox_mm": [
+     89.0,
+     121.25,
+     140.25,
+     133.0
+    ],
+    "assumptions": [
+     "role 'clock' inferred: IC pin function 'CLK'"
+    ],
+    "same_fault_also": [
+     "STM32_PB3_SPI3_SCK changes layer with no ground via within 1.5 mm"
+    ],
+    "item": "lc-rfe-reva2#1"
+   },
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "IC1201.VDD has no decoupling cap at all",
+    "explanation": "No capacitor on the board joins IC1201.VDD, the supply of IC1201.VDD, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of IC1201.VDD, with short vias to ground.",
+    "metric": "pin to decoupling cap: 99.0 mm",
+    "nets": [
+     "Net-(IC1201-VDD)"
+    ],
+    "parts": [
+     "IC1201"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     112.35,
+     84.125,
+     112.65,
+     84.875
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "lc-rfe-reva2#2"
+   },
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "IC1101.VDD has no decoupling cap at all",
+    "explanation": "No capacitor on the board joins IC1101.VDD, the supply of IC1101.VDD, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of IC1101.VDD, with short vias to ground.",
+    "metric": "pin to decoupling cap: 99.0 mm",
+    "nets": [
+     "Net-(IC1101-VDD)"
+    ],
+    "parts": [
+     "IC1101"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     86.35,
+     84.125,
+     86.65,
+     84.875
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "lc-rfe-reva2#3"
+   },
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "IC1401.VDD has no decoupling cap at all",
+    "explanation": "No capacitor on the board joins IC1401.VDD, the supply of IC1401.VDD, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of IC1401.VDD, with short vias to ground.",
+    "metric": "pin to decoupling cap: 99.0 mm",
+    "nets": [
+     "Net-(IC1401-VDD)"
+    ],
+    "parts": [
+     "IC1401"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     98.35,
+     82.125,
+     98.65,
+     82.875
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "lc-rfe-reva2#4"
+   },
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "IC1301.VDD has no decoupling cap at all",
+    "explanation": "No capacitor on the board joins IC1301.VDD, the supply of IC1301.VDD, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of IC1301.VDD, with short vias to ground.",
+    "metric": "pin to decoupling cap: 99.0 mm",
+    "nets": [
+     "Net-(IC1301-VDD)"
+    ],
+    "parts": [
+     "IC1301"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     72.35,
+     82.125,
+     72.65,
+     82.875
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "lc-rfe-reva2#5"
+   },
+   {
+    "kind": "connector_via",
+    "for": "D501 (TVS/ESD part) ground pad 2.7 mm from a ground via",
+    "via": {
+     "at": [
+      125.251,
+      143.746
+     ],
+     "size": 0.5,
+     "drill": 0.25,
+     "net": "GND",
+     "layers": [
+      "F.Cu",
+      "B.Cu"
+     ]
+    },
+    "plan": "Add 1 ground via(s) next to the ground pad(s)",
+    "tracks_added": [],
+    "item": "lc-rfe-reva2#6"
+   }
+  ]
+ },
+ {
+  "slug": "llc-battery-charger",
+  "board_file": "/tmp/blind4/grading/g4/boards/llc-battery-charger/2025_11_17_ver6.0.kicad_pcb",
+  "source_url": "https://github.com/samanmo/12V_Battery_Charger",
+  "what_it_is": "mains / isolated: PFC front end and UCC256404 half-bridge LLC with 2x 600 V FETs, UCC27517 drivers, LMR51430 buck",
+  "layers": "2",
+  "built": "unknown",
+  "entries": [
+   {
+    "kind": "finding",
+    "check": "isolation",
+    "title": "TR2 and U1 separate two circuits whose copper comes within 0.51 mm",
+    "explanation": "The circuit of PGND1 and that of SGND and SGND1 meet at TR2 (transformer) and U1 (optocoupler), made to separate two circuits. No conducting path was found between them. On B.Cu, near (116.4, 112.3), PGND1 and SGND are 0.51 mm apart. The pads of TR2 itself are 2.0 mm apart. Smallest distance per layer: F.Cu 0.86 mm, B.Cu 0.51 mm. Seen from above, the two also overlap on neighbouring layers, with only board material between them: 39 mm\u00b2 on F.Cu and B.Cu. Whether that matters depends on what the isolation is for, which the board file does not say.",
+    "fix_shown_to_user": "Must these circuits stay isolated? If they must, check this distance and the rest of the gap against the spacing your standard asks for. Until you answer, the tool adds no copper, via or capacitor across or near the gap. Possible isolation here: no automatic fix is offered, and nothing should be added across the gap until you have confirmed it.",
+    "metric": "copper between two separated circuits: 0.51 mm",
+    "nets": [
+     "PGND1",
+     "SGND"
+    ],
+    "parts": [
+     "TR2",
+     "U1"
+    ],
+    "layers": [
+     "B.Cu"
+    ],
+    "bbox_mm": [
+     112.402,
+     73.03,
+     197.64,
+     113.57
+    ],
+    "assumptions": [
+     "only copper on the same layer is compared; the distance over the board's surface around an edge or slot is not worked out",
+     "main list if the distance is under 50% of the distance between the part's own pads (own choice)",
+     "protective earth is not compared"
+    ],
+    "item": "llc-battery-charger#1"
+   },
+   {
+    "kind": "finding",
+    "check": "hot_loop",
+    "title": "The longest switching loop the tool could read: rectifier D18 on a transformer winding, C91, 133 mm. Is this the path?",
+    "explanation": "The current that D18 switches runs C91.1 to R86.1 to R86.2 to D18.K to D18.A to TR2.14 to TR2.15 to C91.2 and back: 133.4 mm round, 116.7 mm of it outside the parts. No plane was found under it. C91 (330uF/25V) closes it, 3.0 mm from R86.1. The tool is not sure: which pins belong to one winding was read from the nets.",
+    "fix_shown_to_user": "Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.",
+    "metric": "hot-loop length: 133.4 mm",
+    "nets": [
+     "/LLC_Power/VCCP",
+     "/LLC_Power/VCCP2",
+     "/LLC_Power/VCCP3",
+     "PGND1"
+    ],
+    "parts": [
+     "D18",
+     "C91",
+     "R86",
+     "TR2"
+    ],
+    "layers": [
+     "B.Cu",
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     107.353,
+     85.14,
+     164.14,
+     108.219
+    ],
+    "assumptions": [
+     "asked from 20 mm on, our own choice",
+     "drawn through pad centres (transformer secondary side); trace routing is not followed"
+    ],
+    "item": "llc-battery-charger#2"
+   },
+   {
+    "kind": "finding",
+    "check": "return_gap",
+    "title": "No ground or power pour on this board",
+    "explanation": "29 mm of 30 mm of fast traces on F.Cu and B.Cu have no ground or power copper on the next layer: +3.3V_Sec_SW (21 mm), LO (8 mm). Without it the return current has no path close by, and the loop is as large as the board allows. This is one property of the board, so it is reported once instead of per net.",
+    "fix_shown_to_user": "Pour ground on the layer next to these traces, as unbroken as the routing allows, and tie it to the ground net with vias; or move the fastest nets to a layer that has a plane next to it. Possible isolation between PGND1 and SGND1 / SGND2 / SGND and GND_STM32. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated, and keep each pour on its own side. Possible isolation here: no automatic fix is offered, and nothing should be added across the gap until you have confirmed it.",
+    "metric": "fast track with no plane next to it: 29.038 mm",
+    "nets": [
+     "/Output_Filtering/STM32Controller/+3.3V_Sec_SW",
+     "Net-(U2-LO)"
+    ],
+    "parts": [],
+    "layers": [
+     "F.Cu",
+     "B.Cu"
+    ],
+    "bbox_mm": [
+     89.13,
+     81.67,
+     134.25,
+     124.65
+    ],
+    "assumptions": [
+     "a layer counts as having no plane when more than 50% of its fast track has none next to it and that copper covers less than 25% of the board (own choices)"
+    ],
+    "item": "llc-battery-charger#3"
+   },
+   {
+    "kind": "finding",
+    "check": "hot_loop",
+    "title": "Q11 switches with no input capacitor nearby",
+    "explanation": "Q11 draws its switched current at Q11.E (LLC-LOA1) and has no capacitor of 100 nF or more within 10 mm that leads from there to PGND1: there is none farther away either. The switched current then flows through the supply copper across the board, and that large loop radiates.",
+    "fix_shown_to_user": "Confirm or correct this loop first: the tool is not sure of it. The fix is shown after that.",
+    "metric": "pin to input capacitor: 99.0 mm",
+    "nets": [
+     "/LLC_Power/LLC-LOA1"
+    ],
+    "parts": [
+     "Q11"
+    ],
+    "layers": [
+     "B.Cu"
+    ],
+    "bbox_mm": [
+     138.137,
+     55.81,
+     139.613,
+     56.41
+    ],
+    "assumptions": [
+     "severity is held at 0.5 until you confirm this loop",
+     "10 mm and 100 nF are our own choice, not cited limits",
+     "a ceramic capacitor closer to another chip's pin on the same net is counted as that chip's"
+    ],
+    "fix_HIDDEN_until_user_confirms": "Add an input capacitor right at Q11.E, on the same side as Q11, with its other pad next to the low side's ground. Leave the capacitors that serve other chips where they are. Keep it on its own side of the gap.",
+    "hidden_waits_for": "loop",
+    "item": "llc-battery-charger#4"
+   },
+   {
+    "kind": "finding",
+    "check": "hot_loop",
+    "title": "Q3 switches with no input capacitor nearby",
+    "explanation": "Q3 draws its switched current at Q3.D (V_BUS) and has no capacitor of 100 nF or more within 10 mm that leads from there to PGND1: the nearest one, C2 (1.0uF Safety Cap 275VAC), is 45 mm away. The switched current then flows through the supply copper across the board, and that large loop radiates. Through C2 the loop is 166 mm round, measured straight from pad centre to pad centre; the traces usually make it longer. Its ground ends are not joined on one layer, so the real way is longer still.",
+    "fix_shown_to_user": "This circuit looks joined to the mains (the name ACN), and so does what lies behind its rectifier. A capacitor at Q3.D would shorten this loop, but it has to be rated for that, so no place is offered.",
+    "metric": "pin to input capacitor: 45.0 mm",
+    "nets": [
+     "/LLC_Power/V_BUS"
+    ],
+    "parts": [
+     "Q3"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     99.993,
+     48.99,
+     114.623,
+     95.03
+    ],
+    "assumptions": [
+     "10 mm and 100 nF are our own choice, not cited limits",
+     "a ceramic capacitor closer to another chip's pin on the same net is counted as that chip's"
+    ],
+    "item": "llc-battery-charger#5"
+   }
+  ]
+ },
+ {
+  "slug": "bike-dynamo-rectifier",
+  "board_file": "/tmp/blind4/grading/g4/boards/bike-dynamo-rectifier/REV2_Dyno_Rectifier_PCB_2.kicad_pcb",
+  "source_url": "https://github.com/zumdar/ContactlessBikeDynamo",
+  "what_it_is": "power converter: rectifier with TPS63070 buck-boost and PAM2803 LED driver",
+  "layers": "2",
+  "built": "yes (README: workshop build; OSHWA listed)",
+  "entries": [
+   {
+    "kind": "finding",
+    "check": "hot_loop",
+    "title": "This is your longest switching loop: U2, C9, 51 mm. Is this the path?",
+    "explanation": "The current that U2 switches runs C9.1 to D5.K to D5.A to U2.SW to U2.GND to C9.2 and back: 51.4 mm round, 47.7 mm of it outside the parts. The GND copper on B.Cu lies under 22% of it; how far away is not known until the stackup is confirmed. C9 (10uF) closes it, 4.6 mm from D5.K.",
+    "fix_shown_to_user": "Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.",
+    "metric": "hot-loop length: 51.4 mm",
+    "nets": [
+     "GND",
+     "Net-(D5-A)",
+     "V_out"
+    ],
+    "parts": [
+     "U2",
+     "C9",
+     "D5"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     57.095,
+     36.07,
+     76.24,
+     53.32
+    ],
+    "assumptions": [
+     "asked from 20 mm on, our own choice",
+     "drawn through pad centres (boost); trace routing is not followed"
+    ],
+    "item": "bike-dynamo-rectifier#1"
+   },
+   {
+    "kind": "finding",
+    "check": "hot_loop",
+    "title": "U1's output capacitor C8 is 8.2 mm from U1.Vout",
+    "explanation": "The current that U1 switches on and off runs C8.1 to U1.Vout to U1.PGND to C8.2 and back, around about 13 mm\u00b2 and 24 mm long. It is judged by the distance of its capacitor alone, because the height to the plane is not known (the stackup is a default). Its ground ends are not joined on one layer, and U1.PGND has no via within 1.5 mm. The longer this loop and the higher above its plane, the more strongly it radiates. This loop is the tool's reading. Please confirm or correct it.",
+    "fix_shown_to_user": "Add a ceramic capacitor of 100 nF or more at U1.Vout, from 2.7V to GND. Loop today 24 mm through C8, at best about 7 mm. 2.7 V here: rated 4 V or more. Confirm this loop first.",
+    "metric": "pin to output capacitor: 8.2 mm",
+    "nets": [
+     "2.7V",
+     "GND"
+    ],
+    "parts": [
+     "U1",
+     "C8"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     57.525,
+     34.575,
+     67.2,
+     44.475
+    ],
+    "assumptions": [
+     "no capacitor within 5 mm of U1.Vout closes this loop: the one that does, C8, is 8.2 mm away, 24 mm round",
+     "drawn through pad centres (buck-boost, output side); trace routing is not followed",
+     "5 mm is a project default, not physics",
+     "the path crosses itself, so its area is that of its outer hull"
+    ],
+    "item": "bike-dynamo-rectifier#2"
+   }
+  ]
+ },
+ {
+  "slug": "3-phase-energy-monitor",
+  "board_file": "/tmp/blind4/grading/g4/boards/3-phase-energy-monitor/Smart_Switch_with_Energy_Monitoring.kicad_pcb",
+  "source_url": "https://github.com/MbFredys/PCB-3-Phase-Energy-Monitor",
+  "what_it_is": "mains / isolated: ATM90E32AS 3-phase metering on mains, Si8660/Si8641 isolators, NMA0505 isolated DC-DC, TPS2378 PoE with MCP16331 buck, LAN8720 Ethernet",
+  "layers": "4",
+  "built": "no (README: not fabricated)",
+  "entries": [
+   {
+    "kind": "finding",
+    "check": "return_gap",
+    "title": "ATM9_SPI_MISO crosses a gap in its reference plane",
+    "explanation": "11.08 mm of ATM9_SPI_MISO run over no ground or power copper on the reference layer (In2.Cu (GND)), in 2 places (the longest 9.10 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.",
+    "fix_shown_to_user": "Confirm first that ATM9_SPI_MISO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.",
+    "metric": "length over a gap: 11.082 mm",
+    "nets": [
+     "/Control Block/ESP32{slash}ATM9_SPI_MISO"
+    ],
+    "parts": [],
+    "layers": [
+     "B.Cu"
+    ],
+    "bbox_mm": [
+     97.039,
+     62.209,
+     97.57,
+     75.831
+    ],
+    "assumptions": [
+     "role 'fast_digital' inferred: name 'ATM9_SPI_MISO' matches fast digital pattern"
+    ],
+    "fix_HIDDEN_until_user_confirms": "Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between TPS23_VDC- / GND and ISO_GND. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.",
+    "hidden_waits_for": "net",
+    "item": "3-phase-energy-monitor#1"
+   },
+   {
+    "kind": "finding",
+    "check": "connector",
+    "title": "USB_D- leaves the board on J2 with no filter or protection part",
+    "explanation": "J2 (USB_C_Receptacle_USB2.0_14P) carries a cable. USB_D- reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.",
+    "fix_shown_to_user": "Add a low-capacitance ESD part made for this interface on USB_D-, right at J2. No ferrite or capacitor to ground: they would spoil a fast differential pair.",
+    "metric": "filter parts on net: 0",
+    "nets": [
+     "/Control Block/ESP32{slash}USB_D-"
+    ],
+    "parts": [
+     "J2"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     79.664,
+     67.196,
+     80.364,
+     67.896
+    ],
+    "assumptions": [
+     "J2 assumed to carry a cable from its footprint name; mark it in setup"
+    ],
+    "same_fault_also": [
+     "USB_D+ leaves the board on J2 with no filter or protection part"
+    ],
+    "item": "3-phase-energy-monitor#2"
+   },
+   {
+    "kind": "finding",
+    "check": "return_gap",
+    "title": "OSCO crosses a gap in its reference plane",
+    "explanation": "3.49 mm of OSCO run over no ground or power copper on the reference layer (In2.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.",
+    "fix_shown_to_user": "Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between TPS23_VDC- / GND and ISO_GND. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.",
+    "metric": "length over a gap: 3.485 mm",
+    "nets": [
+     "Net-(U5-OSCO)"
+    ],
+    "parts": [],
+    "layers": [
+     "B.Cu"
+    ],
+    "bbox_mm": [
+     87.535,
+     96.049,
+     95.624,
+     97.711
+    ],
+    "assumptions": [
+     "role 'clock' inferred: IC pin function 'OSCO'"
+    ],
+    "item": "3-phase-energy-monitor#3"
+   },
+   {
+    "kind": "finding",
+    "check": "isolation",
+    "title": "U6, U7 and U1 separate two circuits whose copper comes within 0.20 mm",
+    "explanation": "The circuit of GND and that of ISO_GND meet at U6 (digital isolator), U7 (digital isolator) and U1 (isolated converter), made to separate two circuits. No conducting path was found between them. Other parts with pads on both sides: chip U5, taken not to join the sides, which the file does not show. On B.Cu, near (98.8, 104.5), GND and ICN are 0.20 mm apart. The pads of U6 itself are 7.2 mm apart. Smallest distance per layer: F.Cu 0.20 mm, In1.Cu 0.50 mm, In2.Cu 0.20 mm, B.Cu 0.20 mm. Seen from above, the two also overlap on neighbouring layers, with only board material between them: 75 mm\u00b2 on F.Cu and In1.Cu, 43 mm\u00b2 on In1.Cu and In2.Cu, 2386 mm\u00b2 on In2.Cu and B.Cu. Whether that matters depends on what the isolation is for, which the board file does not say.",
+    "fix_shown_to_user": "Must these circuits stay isolated? If they must, check this distance and the rest of the gap against the spacing your standard asks for. Until you answer, the tool adds no copper, via or capacitor across or near the gap. Possible isolation here: no automatic fix is offered, and nothing should be added across the gap until you have confirmed it.",
+    "metric": "copper between two separated circuits: 0.2 mm",
+    "nets": [
+     "GND",
+     "/Energy Measurement Block/ICN"
+    ],
+    "parts": [
+     "U6",
+     "U7",
+     "U1"
+    ],
+    "layers": [
+     "B.Cu"
+    ],
+    "bbox_mm": [
+     94.17,
+     80.471,
+     129.153,
+     106.845
+    ],
+    "assumptions": [
+     "only copper on the same layer is compared; the distance over the board's surface around an edge or slot is not worked out",
+     "main list if the distance is under 50% of the distance between the part's own pads (own choice)",
+     "protective earth is not compared"
+    ],
+    "item": "3-phase-energy-monitor#4"
+   },
+   {
+    "kind": "finding",
+    "check": "hot_loop",
+    "title": "U1 switches with no input capacitor nearby",
+    "explanation": "U1 draws its switched current at U1.VIN+ (+5V_SYS) and has no capacitor of 100 nF or more within 10 mm that leads from there to ISO_GND: there is none farther away either. The switched current then flows through the supply copper across the board, and that large loop radiates. VOUT+ and VOUT- both draw on this pin. This loop is the tool's reading. Please confirm or correct it.",
+    "fix_shown_to_user": "Possible isolation between TPS23_VDC- / GND and ISO_GND. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.",
+    "metric": "pin to input capacitor: 99.0 mm",
+    "nets": [
+     "+5V_SYS"
+    ],
+    "parts": [
+     "U1"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     120.782,
+     105.147,
+     122.282,
+     106.647
+    ],
+    "assumptions": [
+     "10 mm and 100 nF are our own choice, not cited limits",
+     "a ceramic capacitor closer to another chip's pin on the same net is counted as that chip's"
+    ],
+    "item": "3-phase-energy-monitor#5"
+   }
+  ]
+ }
+]

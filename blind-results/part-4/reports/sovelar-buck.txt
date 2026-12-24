@@ -1,0 +1,76 @@
+buck  2 layers  {'tracks': 410, 'vias': 107, 'footprints': 95, 'pads': 285, 'zones': 92, 'nets': 81}
+stackup: two_layer_default - 2-layer board on KiCad defaults. That is roughly right for a standard 1.6 mm board, so the analysis concentrates on copper continuity and loop size.
+info: Left out of the switching loops check: Q3: loop not known, pick it: it switches a coil outside the board: D5 leads from D5.A to +12V. If it is switched fast (PWM), the loop runs through D5 and a capacitor on +12V; Q4: loop not known, pick it: it switches a coil outside the board: D6 leads from D6.A to +12V. If it is switched fast (PWM), the loop runs through D6 and a capacitor on +12V.
+    do: Look at these by eye.
+info: Not counted as return planes: J1.Pin_3 (872 mm², its role is not known), D3.A (790 mm², its role is not known), U3.- (735 mm², its role is not known) and 2 more. A gap reported over such a pour may not be one.
+    do: If a net listed here is a supply or ground, set its role in setup.
+cable connectors (assumed): J1, J2
+timings: {'load_s': 0.123, 'context_s': 0.017, 'check_isolation': 0.0, 'check_return_gap': 0.134, 'check_hot_loop': 0.013, 'check_return_via': 0.005, 'check_connector': 0.0, 'check_switch_node': 0.004, 'check_edge_decap': 0.342, 'check_io_ground': 0.0, 'check_stitching': 0.167, 'check_via_current': 0.009, 'check_slots': 0.086, 'plan_fixes': 0.31, 'usb_esd': 0.025, 'total_s': 1.473}
+
+ 1. [hot_loop] score 0.425  Q1 has only an electrolytic input capacitor nearby
+    pin to ceramic input capacitor: 21.3 mm  sev 0.50 conf 0.85
+    Q1 draws its switched current at Q1.D (U3.-), and C8 (10uF), an electrolytic capacitor, is the only one of 100 nF or more within 10 mm that leads from there to GND. The nearest one from U3.- to GND that serves no other chip that is not of such a type is 21.3 mm away. C8 is an electrolytic capacitor, which is too slow for the edges, and their current then looks for a longer way. This loop is the tool's reading. Please confirm or correct it.
+    fix: Add a ceramic input capacitor right at Q1.D, and keep C8. It takes several µF. No larger ceramic one is near, so take the value from the data sheet of the part that drives the transistors. The voltage between U3.- and GND is not known here. Check it, and pick a part that is rated clearly above it.
+
+ 2. [return_gap] score 0.804  CLK crosses a gap in its reference plane
+    length over a gap: 11.976 mm  sev 0.95 conf 0.80
+    11.98 mm of CLK run over no ground or power copper on the reference layer (B.Cu (GND)), in 4 places (the longest 4.98 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 3. [switch_node] score 0.601  Switch node U5.HS: 1168 mm², inductor 31 mm away, near U5.LO
+    switch-node copper area: 1168.0 mm²  sev 1.00 conf 0.85
+    U5.HS has 1168 mm² of copper (warning above 25 mm²). Sensitive nets close to it: U5.LO. Its inductor is 31 mm from Q1, which switches it, so this copper has to span that distance. Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Move the inductor and Q1 closer together. Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep D2.A and HB and U5.HO close to it, without ground between: they return through this switch node. No automatic fix is offered: it would take away less than 1 mm² of copper.
+
+ 4. [return_gap] score 0.537  U5.LO crosses a gap in its reference plane
+    length over a gap: 12.73 mm  sev 0.96 conf 0.75
+    12.73 mm of U5.LO run over no ground or power copper on the reference layer (F.Cu (GND); B.Cu (GND)), in 4 places (the longest 5.19 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 5. [return_gap] score 0.571 (note: the same fault as "CLK crosses a gap in its reference plane")  MISO crosses a gap in its reference plane
+    length over a gap: 9.347 mm  sev 0.90 conf 0.60
+    9.35 mm of MISO run over no ground or power copper on the reference layer (F.Cu (GND); B.Cu (GND)), in 5 places (the longest 3.11 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that MISO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 6. [return_gap] score 0.522 (note: the same fault as "CLK crosses a gap in its reference plane")  MOSI crosses a gap in its reference plane
+    length over a gap: 6.994 mm  sev 0.83 conf 0.60
+    6.99 mm of MOSI run over no ground or power copper on the reference layer (B.Cu (GND)), in 3 places (the longest 3.11 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 7. [return_via] score 0.356 (note: the same fault as "CLK crosses a gap in its reference plane")  MISO changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 4.43 mm  sev 0.66 conf 0.60
+    2 vias on MISO move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (B.Cu (GND, +) to F.Cu (GND, +)). The nearest ground via that joins them is 4.43 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that MISO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 8. [return_gap] score 0.846 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  U5.HS crosses a gap in its reference plane
+    length over a gap: 9.841 mm  sev 0.91 conf 0.85
+    9.84 mm of U5.HS run over no ground or power copper on the reference layer (F.Cu (GND); B.Cu (GND)), in 3 places (the longest 5.47 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 9. [return_gap] score 0.468 (note: every opening it makes is under 3 mm)  U0TXD/GPIO43 cuts a 16 mm slot in the ground on B.Cu, and CLK and MOSI cross it
+    slot length: 16.1 mm  sev 0.55 conf 0.80
+    U0TXD/GPIO43 runs 16.1 mm on B.Cu with ground on both sides, so it parts the ground there. CLK and MOSI cross it on the next layer. The return current on B.Cu cannot follow across the slot. It has to go round its end, up to 3 mm away, or through another plane, and the loop grows by that much. The cause is this one track, so it is reported once instead of per crossing net.
+    fix: Route U0TXD/GPIO43 on F.Cu, so that the ground on B.Cu stays whole under CLK and MOSI. If it has to stay on B.Cu, keep that stretch short and away from where they cross.
+
+10. [stitching] score 0.245 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 2 layers, with 3018 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 39.46 mm  sev 0.98 conf 0.95
+    GND is poured on F.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 3018 mm² of the overlap is more than 5 mm from any GND via (up to 39.5 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.
+
+11. [edge_decap] score 0.220 (note: runs near an edge are rarely worth a change by themselves)  CLK runs 28.7 mm along the edge of its reference plane
+    length near an edge: 28.7 mm  sev 0.47 conf 0.80
+    CLK runs 28.7 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull CLK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+12. [edge_decap] score 0.169 (note: runs near an edge are rarely worth a change by themselves)  MISO runs 35.6 mm along the edge of its reference plane
+    length near an edge: 35.6 mm  sev 0.49 conf 0.60
+    MISO runs 35.6 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull MISO at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+13. [edge_decap] score 0.165 (note: runs near an edge are rarely worth a change by themselves)  MOSI runs 30.1 mm along the edge of its reference plane
+    length near an edge: 30.1 mm  sev 0.48 conf 0.60
+    MOSI runs 30.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull MOSI at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.

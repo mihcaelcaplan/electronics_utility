@@ -1,0 +1,53 @@
+{
+ "grader-1": [
+  "spinali-mcxn-t1-hub",
+  "hvgene",
+  "rusty-probe",
+  "rioctrl-controller",
+  "pdb-48v-5rail"
+ ],
+ "grader-2": [
+  "ribbit-frog-solar",
+  "smartled-4ch",
+  "lm5116-buck-120w",
+  "my-bikes-got-led",
+  "shio88w"
+ ],
+ "grader-3": [
+  "powercore-v3-boost-module",
+  "rtb-c02-railcom-logger",
+  "uzab",
+  "rt-stack-ecu"
+ ],
+ "grader-4": [
+  "smart-motor-driver",
+  "pen-oscilloscope",
+  "tinkerforge-evse-v3",
+  "pico2-ice",
+  "kururugi-esc"
+ ],
+ "grader-5": [
+  "llc-1200w-v4",
+  "spirit-cm5-carrier",
+  "powerline-usb-c",
+  "qzsi-leg-board",
+  "imu-array-processing"
+ ],
+ "grader-6": [
+  "rpi-managed-switch",
+  "f1tenth-powerboard",
+  "adc-module-4ch",
+  "freeeeg32",
+  "foc8313"
+ ],
+ "second-1": [
+  "kururugi-esc",
+  "f1tenth-powerboard",
+  "pen-oscilloscope"
+ ],
+ "second-2": [
+  "imu-array-processing",
+  "rt-stack-ecu",
+  "pdb-48v-5rail"
+ ]
+}

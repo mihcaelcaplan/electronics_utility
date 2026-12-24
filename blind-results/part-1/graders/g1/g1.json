@@ -1,0 +1,163 @@
+[
+ {
+  "slug": "raziz1-bt-speaker",
+  "item": "dd094410018e",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "note": "Measured: only capacitor on Net-(D1-K) is C3 47u pad1 (151.21,110.96); U3 VINA pin 8 (141.52,111.69) is 9.7 mm away straight, reached by its own 0.3 mm In2 branch from via (149.0,112.66) to via (141.52,110.5). Distance claim right. VINA is the low-current analog supply of the RT6150; its own branch from the cap is not the main harm. The defect that matters is the power VIN pin 5 (covered by the hot-loop entry). A 100 nF at VINA helps a little; the proper fix is >=10 uF at VIN pin 5 (142.52,114.14). Duplicate of the hot-loop entry in effect."
+ },
+ {
+  "slug": "raziz1-bt-speaker",
+  "item": "bd799b13cec7",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "confidence": 0.75,
+  "note": "U5 is an ESP32-C3-WROOM-02 module with its own decoupling under the can. Pin 1 3V3 (137.19,96.70); C8 0.1u pad1 (130.00,96.70) = 7.2 mm centre to centre (6.0 edge to edge), C7 10u (128.43,96.70), on a straight 0.5 mm F.Cu trace over a GND plane 0.1 mm below. Number right, but a module is not a bare IC; moving the caps 3 mm closer is tidy-up only."
+ },
+ {
+  "slug": "raziz1-bt-speaker",
+  "item": "b09af6077af1",
+  "kind": "finding",
+  "check": "hot_loop",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.8,
+  "note": "Path is right. RT6150B buck-boost VIN pin 5 (142.52,114.14); the only input capacitor C3 47u is at (151.21,110.96), 9.2 mm away, joined by about 11 mm of 0.3 mm F.Cu trace through D1.K (144.12,114.14) and R3 pad (145.91,111.69). Return: U3 GND pin 3 (141.52,114.14)/EP to C3.2 (152.94,110.96) through F.Cu pour only (board has zero GND vias, so the In1 plane 0.1 mm below is not actually tied in near the loop). From a Li cell the part runs in buck mode most of the time, so the input loop carries the chopped current at about 1 MHz. Real aggressor, real loop: put >=10 uF 0603 at pin 5 with GND to the EP. The entry is only a question; it should also say that no GND via exists near either end."
+ },
+ {
+  "slug": "tobor-arm-v3",
+  "item": "via-d7601bbece87-0",
+  "kind": "connector_via",
+  "verdict": "POINTLESS",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "confidence": 0.75,
+  "note": "J108 is a 4-pin JST-SH I2C cable connector (SCL, SDA, +3V3, GND). Pin 4 GND pad (225.33,204.01), 0.6x1.55 mm, already sits in the F.Cu GND pour with existing GND vias at (226.9,201.72), 2.8 mm centre to centre (1.6 mm from the pad edge as stated), and (229.1,205.42). Proposed via (226.135,205.006) is 1.28 mm from the pad centre, about 0.1 mm copper to copper beside the pad: no short, but it gains about 1.5 mm on a 100-400 kHz bus. Cutting the +3V3 plane on In1 for it does no harm (plane stays wide) and no good. Not harmful: point is inside GND fill on F, In2 and B, 3.8 mm from the board edge, no track within 1.2 mm."
+ },
+ {
+  "slug": "micromanipulator-control",
+  "item": "dd24b684a80c",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.75,
+  "note": "U3 is a plug-in ROB-14450 (TB6612FNG breakout) on pin headers, not an IC: the breakout carries its own ceramic and bulk capacitors on VM next to the chip (from memory of the breakout, not checked against its schematic), so the header pin is not where the switched current closes. Geometry is as stated (measured on U1/C1; the three sites are copies 23.88 mm apart): VM header pin (205.74,113.87) to the 8 mm electrolytic C3 +pad 9.7 mm centre to centre, 7.9 mm edge to edge, through a solid +12V pour on F.Cu with GND pour on B.Cu. The 0603 near it (C4/C5/C6 at x=202.95, on B.Cu) is on +3.3V, not +12V. A 100 nF at the header pin adds little the module lacks. Explanation wrong in calling the header a chip supply pin. Three identical entries for one repeated pattern."
+ },
+ {
+  "slug": "micromanipulator-control",
+  "item": "d80c04617f46",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.75,
+  "note": "U2 is a plug-in ROB-14450 (TB6612FNG breakout) on pin headers, not an IC: the breakout carries its own ceramic and bulk capacitors on VM next to the chip (from memory of the breakout, not checked against its schematic), so the header pin is not where the switched current closes. Geometry is as stated (measured on U1/C1; the three sites are copies 23.88 mm apart): VM header pin (205.74,90.00) to the 8 mm electrolytic C2 +pad 9.7 mm centre to centre, 7.9 mm edge to edge, through a solid +12V pour on F.Cu with GND pour on B.Cu. The 0603 near it (C4/C5/C6 at x=202.95, on B.Cu) is on +3.3V, not +12V. A 100 nF at the header pin adds little the module lacks. Explanation wrong in calling the header a chip supply pin. Three identical entries for one repeated pattern."
+ },
+ {
+  "slug": "micromanipulator-control",
+  "item": "eec06b6883de",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.75,
+  "note": "U1 is a plug-in ROB-14450 (TB6612FNG breakout) on pin headers, not an IC: the breakout carries its own ceramic and bulk capacitors on VM next to the chip (from memory of the breakout, not checked against its schematic), so the header pin is not where the switched current closes. Geometry is as stated (measured on U1/C1; the three sites are copies 23.88 mm apart): VM header pin (205.74,66.12) to the 8 mm electrolytic C1 +pad 9.7 mm centre to centre, 7.9 mm edge to edge, through a solid +12V pour on F.Cu with GND pour on B.Cu. The 0603 near it (C4/C5/C6 at x=202.95, on B.Cu) is on +3.3V, not +12V. A 100 nF at the header pin adds little the module lacks. Explanation wrong in calling the header a chip supply pin. Three identical entries for one repeated pattern."
+ },
+ {
+  "slug": "bedcooler",
+  "item": "f7a8ddca5023",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "wrong",
+  "confidence": 0.75,
+  "note": "Net VBAT has four pads only: U1 pin 1 (118.5,101.8), CM5 pin 76 (175.7,102.0) and the CR2032 holder B1 (171.2,122.7/132.7); no capacitor, as stated, on 93 mm of 0.2 mm track. But VBAT is a microamp backup-domain pin fed from a coin cell: there is no fast supply current, so the mechanism given (fast current through long copper) is wrong and 99 mm is a placeholder, not a measurement. A 100 nF at pin 1 is the vendor's usual note and does a little good against pickup on the long track; not an EMC item."
+ },
+ {
+  "slug": "bedcooler",
+  "item": "dbb766624079",
+  "kind": "finding",
+  "check": "hot_loop",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.65,
+  "note": "Path is right: Q7 drain is +12V (tab 157.0,137.0), source SH2; Q8 drain SH2 (146.87,129.67), source SP; R10 SP (140.5,124.96) to GND (140.5,119.04); C19 +12V pad (163.22,136.5) 2.8 mm from Q7 drain pads. Legs measured: R10.2 to C19.2 (164.78,136.5) is 29.9 mm straight; total about 65 mm. Forward path of 36 mm lies over In1 GND except 1.3 mm, so the inductance is far below what 65 mm suggests. What makes it worth acting on: the only ceramics at this half-bridge (C19 0.1u, C28 0.1u, C60 1u, GND pads at x=164.8-165.0, y=136.5-140.9) have no GND via within 5.1-6.1 mm (nearest (169.9,137.0)), whereas C13/C58/C14/C17 at the other half-bridges have a via in the GND pad and R10.2 has 16 within 4 mm. So the return from In1 reaches these capacitors only through 5 mm of F.Cu pour; the electrolytic C20 (GND vias at 0.5 mm) carries the edge current instead. 1 mohm FETs with a 5 mohm sense resistor (tens of amps). Add GND vias at C19/C28/C60 and a few uF of ceramic at Q7 drain. The entry is a question and does not say the vias are missing."
+ },
+ {
+  "slug": "bedcooler",
+  "item": "esd-14813373f4f0",
+  "kind": "esd_place",
+  "verdict": "USABLE-WITH-REWORK",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "note": "J9 (USB3-A) D-/D+ pins (152.3,61.75)/(150.3,61.75) have no protection part (only CM5 pins 163/165 and J9 on these nets). The square (149.4-153.2, 65.35-69.15) on F.Cu is empty on F.Cu (no pad, track or footprint), 3.0 mm from the pad edges, inside F.Cu GND pour, existing GND via at (154.3,68.55). Rework needed, as the entry says: the pair leaves the through-hole pins on In2 ((150.44,62.89)-(151.38,64.11) and on to (156.28,69.01)), so both lines must be brought up on F.Cu between the rear-row pins at x=149.3/151.3/153.3, y=63.25 (0.8 mm between pads), through the part and down again: two more vias per line and the In2 section removed, else the old In2 path stays as a bypass or stub. Proposed ground via (153.71,67.26) is 0.22 mm copper to copper from the present usb3+ In2 track and 1.0 mm from StdA_SSrx+; it is only 1.42 mm from the existing GND via, so it can be dropped. Entry is right that the four SuperSpeed lines stay unprotected."
+ },
+ {
+  "slug": "bedcooler",
+  "item": "e21d1ac88795",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "U9 AP22811 USB power switch, IN pin 5 (162.80,63.40) with a +5V via in the pad to the +5V planes on In3 and In4. Nearest +5V capacitors measured: C103 100n 32.1 mm, C95 10u 45.6, C54 100u 46.4. No capacitor on Net-(J9-VBUS) either (pads: J9.1 and U9.1 only). Statement right. It is a load switch, not a fast-switching IC: the load steps are hot-plug inrush and current-limit trips, and the pin sits on two +5V planes 0.1 mm from ground copper, so droop from 30 mm of plane is small. The missing datasheet input capacitor (and the missing VBUS output capacitor, which the entry does not mention) is worth adding when next editing, 1-10 uF rather than 100 nF."
+ },
+ {
+  "slug": "bedcooler",
+  "item": "53bd67ff95f8",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "U11 AP22811 feeding J21 VBUS; IN pin 5 (84.50,104.14), +5V via at (85.6,103.8), 1.15 mm. Nearest +5V capacitors measured: C94 0.1u 43.4 mm, C95 10u 45.3 mm, then 90 mm. Statement right; same judgement as U9: load switch on a plane, datasheet capacitor missing, low EMC weight. A 1-10 uF part is the useful size."
+ },
+ {
+  "slug": "bedcooler",
+  "item": "via-9cfabfb41e4f-0",
+  "kind": "connector_via",
+  "verdict": "WORTH-ADDING",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.55,
+  "note": "C76 2200 pF is the shunt capacitor of the TAS5805M output filter on Net-(J19-Pin_2) (after bead L5), GND pad (192.00,150.55). Nearest existing GND via (191.0,147.275), 3.4 mm centre to centre, reached through F.Cu pour. Proposed via (192.52,149.649): 0.20 mm from the C76 GND pad, 0.85 mm clear of R53 pad 1, no track within 1.5 mm on any layer, inside GND fill on F, In1 and B, holes in +12V (In3) and +5V (In4) are 2 mm from the nearest existing hole, 7.5 mm from the board edge. A 2.2 nF capacitor meant to work at tens to hundreds of MHz on a speaker lead gains from a via at the pad. Modest but real, and harmless."
+ },
+ {
+  "slug": "bedcooler",
+  "item": "67b662a4fca3",
+  "kind": "finding",
+  "check": "return_gap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.65,
+  "note": "StmUSb+/- is the STM32 full-speed (12 Mbit/s) pair, U1 PA11/PA12 (107.0,100.2/100.8) to R62/R63 and D6 at J21. On In2 it runs 15 mm over +12V and 4 mm over +3.3V on In3 (my 0.25 mm sampling: 61 and 16 points) and crosses the 0.50 mm split near (98.3-103.5,100.8-101.2); In1 GND is 0.535 mm away on the other side. Numbers agree with the entry. For 12 Mbit/s over 19 mm this is harmless to the signal. The better reason to move it, which the entry does not give, is that +12V is the Peltier bridge supply and the pair then leaves on a cable. Two stitching capacitors are more than the case deserves; rerouting on F.Cu over In1 costs nothing. The same layer carries the 480 Mbit/s pair usb2+/- across the +3.3V/+5V split at (126.7,83.1), which matters more and is not in my pack."
+ },
+ {
+  "slug": "bedcooler",
+  "item": "via-6d16cc7809a0-0",
+  "kind": "connector_via",
+  "verdict": "WORTH-ADDING",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "D12 TPD2EUSB30 clamp on usb1+/- at J17; GND pad 3 (163.90,61.44) is 0.2 x 0.3 mm. Nearest GND vias: (166.08,61.81) 2.2 mm centre to centre but on the far side of the D+/D- pads (164.36,62.39)/(164.85,61.90) and their tracks, and (160.43,59.81) 3.8 mm. Proposed via (163.221,61.35): 0.20 mm from pad 3, 0.79 mm clear of the nearest usb1+ track, 1.08 mm from R47, no In2 or B.Cu track within 1.5 mm, inside GND fill on F, In1, B; +5V holes on In3/In4 stay 2.3 mm from other holes. A clamp's ground is the one place where a via at the pad pays: the clamp current has no direct way into In1 now."
+ }
+]

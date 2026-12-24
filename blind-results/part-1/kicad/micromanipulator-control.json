@@ -1,0 +1,56 @@
+{
+ "slug": "micromanipulator-control",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 14.8,
+  "kicad_before": 1.8,
+  "torn": 0.4,
+  "kicad_after": 1.7
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127274.407569,
+  "message": "29 proposed changes checked against the project's rules"
+ },
+ "check_s": 10.1,
+ "errors": [],
+ "findings": 10,
+ "main": 3,
+ "fixes": {
+  "passed": 1
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 29,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "rounds": [
+  {
+   "board": "ControlBoard_v1.kicad_pcb",
+   "offered": 29,
+   "seconds": 5.7,
+   "rejected": []
+  },
+  {
+   "board": "ControlBoard_v1.kicad_pcb",
+   "offered": 29,
+   "seconds": 3.5,
+   "rejected": []
+  }
+ ],
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 18.6
+}

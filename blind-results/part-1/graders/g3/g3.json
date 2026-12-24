@@ -1,0 +1,146 @@
+[
+ {
+  "slug": "ac-dc-24v-5a",
+  "item": "6317e9efcf8a",
+  "kind": "finding",
+  "check": "isolation",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.9,
+  "note": "Verified from fills: GNDREF (primary return, D1 minus, Q7 source) to Torpak (secondary return, J2 pin 2, T2 pin 13) is 1.00 mm on F.Cu and B.Cu, e.g. at T2 pin 10 (113.3,145; primary aux winding return sitting inside the secondary pour) and under 3 mm along the whole x=119.3-121 boundary for y=100-157 (57 mm). Primary aux net Net-(D15-A) is also 1.0 mm from Torpak at (112.8,139.2). F.Cu GNDREF overlaps B.Cu Torpak by 57 mm2 at x118-165,y145-166 (tool says 67). A mains LLC needs about 6.4-8 mm reinforced creepage; 1 mm is a safety fault. Flag-only fix is the right behaviour; explanation correct, though it could have said outright that the primary is mains-connected (it knows this in the Q6 finding)."
+ },
+ {
+  "slug": "ac-dc-24v-5a",
+  "item": "b4e9f2b21b9a",
+  "kind": "finding",
+  "check": "hot_loop",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.65,
+  "note": "Q6 (high side, D at 164.1,116.9 on +400V) and Q7 (low side, S at 143.9,123.7 on GNDREF) form the L6599 half bridge driving T2 pin 1. Only HF capacitor on +400V is C33 470nF/630V at (141.25,99)/(141.25,101) reached by a 25 mm x 2 mm B.Cu track (161.65,116.9)-(143.88,99.12); C34 1uF at (133.75,97.75). Loop C33-Q6-1P+-Q7-GNDREF encloses about 230 mm2. Real switching loop; LLC is ZVS so edges are softer than a hard-switched bridge, but turn-off commutation still rings in this loop on a 2-layer board. Moving C33 (or adding a 630 V film/MLCC) between Q6.D and Q7.S is the normal fix. Tool distance 24.3 mm matches pad-edge measurement. Explanation should say the cap must return to Q7 source, not just sit at Q6.D."
+ },
+ {
+  "slug": "ac-dc-24v-5a",
+  "item": "5d4a17e4c71b",
+  "kind": "finding",
+  "check": "hot_loop",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "hidden_fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "Loop is correctly read: T2 pin 14 (113.26,117) - D28/D17 anodes - K (100.03,105.5) - C15 (92.8,121.9/126.9) - Torpak - T2 pin 13 centre tap (113.26,124). C15 is a 10 mm electrolytic 16-18 mm from D28.K. But this is the secondary of an LLC: rectifier current is quasi-sinusoidal with zero-current turn-off of Schottkys, so 'too slow for the edges' overstates it; distance is set by TO-220 and 10 mm can sizes. A 50 V ceramic across D17-K/Torpak near the diodes is cheap and mildly useful, not a reason to re-lay-out. One of three near-duplicate entries for one rectifier bank."
+ },
+ {
+  "slug": "ac-dc-24v-5a",
+  "item": "6fd3d0961ff7",
+  "kind": "finding",
+  "check": "hot_loop",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "hidden_fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "Same rectifier bank, other half winding: T2 pin 12 (113.26,131) - D29 A (100.03,145.4) - K (100.03,150.5) - C14 (95.2,135)/(90.2,135) - Torpak - pin 13. 14-16 mm measured. Same reasoning as D28: resonant secondary, soft currents; duplicate of the D28/D18 entries."
+ },
+ {
+  "slug": "ac-dc-24v-5a",
+  "item": "02da0cc78067",
+  "kind": "finding",
+  "check": "hot_loop",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "hidden_fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "D18 (K 100.03,161.1) is in parallel with D29 on Net-(D18-A); C14 at (95.2,135) is 26 mm away. True, same loop as D29 reported again; three entries should be one. Soft-switched LLC secondary, low value."
+ },
+ {
+  "slug": "dpf-monitor-esp32p4",
+  "item": "67183262b86b",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "U10 is the microSD socket, pin 4 VDD at (130.0,131.5). Nearest +3V3 capacitors: C1 100n at (139.92,127.7) 9.8 mm, C5 2.2uF at (140.73,135.13) 10.8 mm; distance confirmed. In2 +3V3 plane 0.1 mm from In1/In3 GND is present under the socket. True and cheap to fix, but the text treats a socket as a chip; the real reason for a cap here is card hot-insert inrush, and that wants 1-10 uF, not just 100 nF. Slip: C1 is U2's decoupler (4.6 mm from U2.VCC 142.53,123.86), not U8's."
+ },
+ {
+  "slug": "dpf-monitor-esp32p4",
+  "item": "2dc006811c3b",
+  "kind": "finding",
+  "check": "connector",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.75,
+  "note": "Confirmed: Net-(J1-D+-PadA6) has only J1 A6/B6 and R27 (0R); /USB_D_P then runs 38 mm on B.Cu straight to U1 pin 53 with no other pad. Same for D-. The board does protect CAN (D2 PESD1CAN), supply (D1 SMF30CA) and SD (D4-D9), so the user-accessible USB-C port is the one unprotected external interface, going directly to SoC pins. A low-capacitance TVS pair at J1 is the normal change; room exists by R26/R27 (127.5,125-126)."
+ },
+ {
+  "slug": "dpf-monitor-esp32p4",
+  "item": "5faece58aca1",
+  "kind": "finding",
+  "check": "return_gap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "note": "FLASH_CK is 11.4 mm on In3 between U1 pin 32 (153.9,127.3) and U7 pin 6 (163.0,133.8). Centre line has no In2 (+3V3) copper above it for 5.4 mm, mainly the 4.0 mm run at y=130.4 x=155.1-159.1 that sits in the clearance trench beside an LDO_VO1 track routed on In2. In4 GND is solid under all of it (0 mm missing) at 0.535 mm, and In1 GND is solid too. So the return simply moves to In4 for 4 mm: a small impedance step on an electrically short trace, no detour and no slot crossing. Measurement right; consequence overstated ('return must detour'; the 16% figure applies only where In2 copper exists). Not worth a re-route."
+ },
+ {
+  "slug": "dpf-monitor-esp32p4",
+  "item": "via-f2b18519d525-0",
+  "kind": "connector_via",
+  "verdict": "POINTLESS",
+  "confidence": 0.65,
+  "note": "D4 (0201) ground pad at (134.68,133.0) on B.Cu sits in a continuous 760 mm2 B.Cu GND pour 0.1 mm from the solid In4 GND plane; nearest existing GND via (135.75,135.5) is 2.7 mm away. 2-3 mm of pour 0.1 mm over a plane is about 0.1-0.2 nH, less than the via would add. Proposed via at (133.362,132.761), 0.5 mm pad: copper lands 0.215 mm from U10 pin 1 pad (/SD_D2, pad edge y=132.3) on F.Cu, against a 0.2 mm rule, squeezed between that pad and the U10 shell pad (edge x=133.86). Legal by 15 um, crowds an SMD pad, electrically no gain."
+ },
+ {
+  "slug": "silkscreen-ereader",
+  "item": "e00bd4f21065",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.75,
+  "note": "U11 is a BQ21040 linear charger, pin 6 = IN at (83.15,96.15). C2 10u/25V has its USB_VBUS pad at (81.1,95.46), 2.2 mm from the pin, and returns to GND through R84 1 ohm (81.01,92.2)->(79.19,92.2): a deliberately damped input capacitor (hot-plug ringing). The tool skipped it because its second pad is not GND directly, so 'closest capacitor is C25, 6.7 mm' is wrong. A linear charger also has no fast supply-current edges, so the mechanism given does not apply. Adding 100 nF is harmless but changes nothing. Rule failure: capacitor-to-ground through a small series resistor not recognised."
+ },
+ {
+  "slug": "silkscreen-ereader",
+  "item": "e6d373c1c0e5",
+  "kind": "finding",
+  "check": "hot_loop",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "Path is right: e-paper boost L1 (88.5,114.15) - Q4.D (87.63,117.01) - Q4.S - R14 2.2 ohm (86.8,118.34/120.16) - GND, rectifier D5 A (84.6,114.35) K (84.6,117.65), then via (85.6,117.65), 7.5 mm of 0.25 mm F.Cu track, via (84.0,124.5) to C14.2 (82.97,125.55), the only capacitor on PREVGH. C14.1 GND (85.04,125.55) is 5.7 mm from R14 GND. About 30 mm round with two vias, as stated. Low value though: panel-driven gate (slow edges), 47 uH, peak current limited by the 2.2 ohm sense resistor to a few hundred mA, runs only during refresh, antenna 35 mm away, F.Cu ground under most of it. Moving C14 next to D5.K would be free on a respin but is not a reason to hold an order."
+ },
+ {
+  "slug": "silkscreen-ereader",
+  "item": "de243ab78f6f",
+  "kind": "finding",
+  "check": "return_gap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "confidence": 0.65,
+  "note": "GDR runs 36.3 mm from J2 pin 2 (68.24,124.33) to Q4.G (89.5,116.06): 28.0 mm on F.Cu with 12.0 mm not over B.Cu ground and 8.3 mm on B.Cu with 2.6 mm not over F.Cu ground (centre line; tool 15.6 mm with width). On a 2-layer board the 'reference' is the pour on the other side, which is chopped up by parts everywhere, so this is true of most nets here. GDR is a weak panel-driver output at a few hundred kHz with slow edges; RESE runs beside it. Real but harmless; filling B.Cu voids under an F.Cu trace on the component side is mostly not possible."
+ },
+ {
+  "slug": "scan2000-ssr",
+  "item": "42949ffdaf69",
+  "kind": "finding",
+  "check": "return_gap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "hidden_fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "note": "Geometry confirmed: /DATA leaves J4 a15/b15 (30.7/33.24,43.19) and its F.Cu segment (31.98,44.45)-(31.98,69.11), 24.7 mm, runs between the two pin columns of the DIN41612 connector where In1 GND is removed by the pin antipads: 16.0 mm of that segment has no In1 copper under the centre line (24.5 mm on the whole net; tool 18.9 mm, longest 13.4). But DATA is the DMM's shift-register data input passed to jumper JP1 (40.03,77.47): it toggles only when a channel is changed, at low rate, inside a connector pin field full of ground pins. Not a fast line; the name-based 'fast_digital' guess is wrong, and the tool rightly asks before advising. Asking first is the useful part; the hidden re-route advice would change nothing measurable."
+ }
+]

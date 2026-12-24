@@ -1,0 +1,70 @@
+{
+ "slug": "icepi-sbc",
+ "board_file": "cm0.kicad_pcb",
+ "source_url": "https://github.com/cheyao/icepi-sbc",
+ "layers": "4",
+ "what_it_is": "SoC with DDR: Allwinner H3 with DDR3, eMMC, USB, HDMI, AP6212 Wi-Fi, several bucks",
+ "built": "unknown (README: JLCPCB mentioned)",
+ "entries": [
+  {
+   "kind": "connector_via",
+   "item": "via-d67f3c531621-0",
+   "for": "C135 (filter capacitor) ground pad 3.8 mm from a ground via",
+   "refs": [
+    "C135"
+   ],
+   "at": [
+    113.824,
+    89.207
+   ],
+   "size": 0.6,
+   "drill": 0.3,
+   "net": "GND",
+   "lands_in": [
+    "F.Cu",
+    "In1.Cu"
+   ],
+   "summary": "Add 1 ground via(s) next to the ground pad(s). The +5V pour is cut back around it (+5V on In2.Cu keeps a way at least 3 mm wide past it (at least 3 mm before)): refill zones in KiCad (B) after applying",
+   "tracks": [],
+   "pour_changes": [
+    {
+     "label": "Pour cut back",
+     "note": "The +5V pour gives way around the new via(s), as KiCad's own zone refill would. +5V on In2.Cu keeps a way at least 3 mm wide past it (at least 3 mm before). KiCad's DRC checks this cut fill, not a refilled board: refill zones (B) after applying, then run DRC"
+    }
+   ]
+  },
+  {
+   "kind": "finding",
+   "item": "8e3dcd7d060c",
+   "check": "edge_decap",
+   "title": "U24.VIN_LDO_OUT has no decoupling cap at all",
+   "explanation": "No capacitor on the board joins VIN_LDO_OUT, the supply of U24.VIN_LDO_OUT, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 99.0,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "Net-(U24-VIN_LDO_OUT)"
+   ],
+   "refs": [
+    "U24"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    126.438,
+    117.657,
+    127.938,
+    118.157
+   ],
+   "subject": "U24.VIN_LDO_OUT",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U24.VIN_LDO_OUT, with short vias to ground.",
+   "fix_kind": "suggest"
+  }
+ ]
+}

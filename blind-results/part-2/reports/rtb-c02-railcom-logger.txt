@@ -1,0 +1,35 @@
+C02  4 layers  {'tracks': 594, 'vias': 77, 'footprints': 85, 'pads': 299, 'zones': 16, 'nets': 112}
+stackup: missing - The board has no stackup; heights to reference planes are KiCad-default guesses and every height-scaled number is unreliable. A trace between two planes is checked against both together, because it is unknown which is nearer: a slot in only one of them is not reported until the stackup is set.
+info: Left out of the switching loops check: U2: loop not known, pick it: it is called a converter, but which of its pins is the supply was not recognised.
+    do: Look at these by eye.
+info: Not counted as return planes: DCC-2 (317 mm², a supply with no capacitor to ground), DCC-1 (280 mm², a supply with no capacitor to ground). A gap reported over such a pour may not be one.
+    do: If a net listed here is a supply or ground, set its role in setup.
+warning: Possible isolation between GNDD and GNDS and GNDio (U7, U2, U8 sit across it). Automatic fixes near it are withheld; please confirm.
+    do: Treat every suggestion near this gap with care: add no copper, via or capacitor across it unless you know the circuits may be joined.
+cable connectors (assumed): J1, J6
+timings: {'load_s': 0.129, 'context_s': 0.023, 'check_isolation': 0.197, 'check_return_gap': 0.224, 'check_hot_loop': 0.014, 'check_return_via': 0.008, 'check_connector': 0.001, 'check_switch_node': 0.0, 'check_edge_decap': 0.01, 'check_io_ground': 0.005, 'check_stitching': 0.03, 'check_via_current': 0.001, 'check_slots': 0.002, 'plan_fixes': 0.098, 'usb_esd': 0.024, 'total_s': 0.992}
+
+ 1. [isolation] score 0.950  U8 separates two circuits whose copper comes within 0.20 mm
+    copper between two separated circuits: 0.2 mm  sev 1.00 conf 0.90
+    The circuit of GNDD and that of GNDio meet at U8 (digital isolator), made to separate two circuits. No conducting path was found between them. On In1.Cu, near (102.3, 33.4), GNDD and VCCio are 0.20 mm apart. The pads of U8 itself are 4.0 mm apart. Smallest distance per layer: F.Cu 1.42 mm, In1.Cu 0.20 mm, In2.Cu 0.20 mm, B.Cu 0.20 mm. Seen from above, the two also overlap on neighbouring layers, with only board material between them: 15 mm² on F.Cu and In1.Cu. Whether that matters depends on what the isolation is for, which the board file does not say.
+    fix: Must these circuits stay isolated? If they must, check this distance and the rest of the gap against the spacing your standard asks for. Until you answer, the tool adds no copper, via or capacitor across or near the gap. Possible isolation here: no automatic fix is offered, and nothing should be added across the gap until you have confirmed it.
+
+ 2. [edge_decap] score 0.275  Nearest input capacitor for U2.VIN+ is 9.4 mm away
+    pin to decoupling cap: 9.4 mm  sev 0.84 conf 0.70
+    The closest capacitor on VUSB to U2.VIN+ is C6 (10u/25V), 9.4 mm away (warning above 5 mm, error above 8 mm). C6 sits closer to U6: leave it there. The module switches inside; the changes in its input current then run through long supply copper, over a larger area.
+    fix: Place an input capacitor, of the value its data sheet asks for, within a few mm of U2.VIN+, between VUSB and GNDS, the return of that supply, not to the board's ground. Keep it on its own side of the gap.
+
+ 3. [return_via] score 0.516 (note: layer changes are rarely worth a board change by themselves)  J1.D- changes layer between the VCCIO and VUSB planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 99.0 mm  sev 0.88 conf 0.75
+    2 vias on J1.D- move the signal from F.Cu to In1.Cu, from over VCCIO to over VUSB. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor from each to GNDS, and nothing on the board does.
+    fix: Keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from VCCIO and one from VUSB to GNDS, both within 3 mm of each via (dashed circle). One capacitor straight between VCCIO and VUSB also lets the noise of one supply into the other: only if you choose that.
+
+ 4. [stitching] score 0.161 (note: more stitching is good practice, but was never worth a change by itself so far)  GNDD pours overlap on 2 layers, with 158 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 13.14 mm  sev 0.64 conf 0.95
+    GNDD is poured on In1.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 158 mm² of the overlap is more than 5 mm from any GNDD via (up to 13.1 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GNDD stitching vias so no point of the overlap is more than 5 mm from one. No fix is offered automatically: a via at (97.0, 33.7) would mend 52 mm², but in its way are the 5V pour on In2.Cu; a gap that may be there for isolation, 0.25 mm too close; a via at (98.0, 45.7) would mend 29 mm², but in its way are the 5V pour on In2.Cu; a gap that may be there for isolation, 0.25 mm too close; a via at (75.0, 31.2) would mend 21 mm², but in its way are the 5V pour on In2.Cu; the board edge, 0.03 mm too close
+
+ 5. [return_gap] score 0.096 (note: the same fault as "J1.D- changes layer between the VCCIO and VUSB planes with no stitching cap within 3 mm")  J1.D- crosses a gap in its reference plane
+    length over a gap: 0.601 mm  sev 0.14 conf 0.75
+    0.60 mm of J1.D- run over no ground or power copper on the reference layer (F.Cu (no plane) and In2.Cu (VUSB)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Reroute the trace over solid copper and leave the opening as it is: the opening is part of the gap between circuits that may be isolated. Never cut a moat to fix it.

@@ -1,0 +1,42 @@
+{
+ "slug": "pico-console-v2",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "kicad_before": 4.7,
+  "advisor": 57.9,
+  "torn": 1.2,
+  "kicad_after": 3.7
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127549.669626,
+  "message": "87 proposed changes checked against the project's rules"
+ },
+ "check_s": 31.8,
+ "errors": [],
+ "findings": 61,
+ "main": 11,
+ "fixes": {
+  "passed": 5
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 87,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 61.6
+}

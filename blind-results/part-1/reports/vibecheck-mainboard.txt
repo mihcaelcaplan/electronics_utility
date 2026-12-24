@@ -1,0 +1,122 @@
+vibecheck_mainboard  4 layers  {'tracks': 1619, 'vias': 512, 'footprints': 206, 'pads': 605, 'zones': 5, 'nets': 170}
+stackup: ok - Stackup has explicit thicknesses and materials.
+warning: L301, L302 look like part of a switching converter or filter, but no switch node was recognised there, so its loop and copper area were not checked.
+    do: Set the role of the net between the inductor and the switch in setup.
+cable connectors (assumed): J601, J801, J201, J701, J901, J301
+timings: {'load_s': 0.211, 'context_s': 0.025, 'check_isolation': 0.0, 'check_return_gap': 0.149, 'check_hot_loop': 0.012, 'check_return_via': 0.019, 'check_connector': 0.002, 'check_switch_node': 0.0, 'check_edge_decap': 0.033, 'check_io_ground': 0.02, 'check_stitching': 0.35, 'check_via_current': 0.001, 'check_slots': 0.005, 'plan_fixes': 0.091, 'usb_esd': 0.014, 'total_s': 1.105}
+
+ 1. [return_via] score 0.298 (note: layer changes are rarely worth a board change by themselves)  SPI ACCELEROMETER3/ACCEL_SCK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.44 mm  sev 0.44 conf 0.70
+    2 vias on SPI ACCELEROMETER3/ACCEL_SCK move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +5V)). The nearest ground via that joins them is 2.44 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 2. [return_via] score 0.291 (note: layer changes are rarely worth a board change by themselves)  ACCEL.MISO2 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.81 mm  sev 0.54 conf 0.60
+    1 via on ACCEL.MISO2 moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +5V)). The nearest ground via that joins them is 3.81 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that ACCEL.MISO2 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 3. [connector] score 0.276 (note: not a line known to need protection or a filter on a cable)  ACCEL.MOSI1 leaves the board on J601 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.55
+    J601 (Conn_01x08_Socket) carries a cable. ACCEL.MOSI1 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that ACCEL.MOSI1 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a low-capacitance ESD part made for this interface on ACCEL.MOSI1, right at J601. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+ 4. [connector] score 0.276 (note: not a line known to need protection or a filter on a cable)  ACCEL.MISO3 leaves the board on J801 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.55
+    J801 (Conn_01x08_Socket) carries a cable. ACCEL.MISO3 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that ACCEL.MISO3 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a low-capacitance ESD part made for this interface on ACCEL.MISO3, right at J801. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+ 5. [connector] score 0.276 (note: not a line known to need protection or a filter on a cable)  ACCEL.MOSI2 leaves the board on J701 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.55
+    J701 (Conn_01x08_Socket) carries a cable. ACCEL.MOSI2 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that ACCEL.MOSI2 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a low-capacitance ESD part made for this interface on ACCEL.MOSI2, right at J701. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+ 6. [return_via] score 0.214 (note: layer changes are rarely worth a board change by themselves)  USB_DM changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.0 mm  sev 0.33 conf 0.95
+    1 via on USB_DM moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +5V)). The nearest ground via that joins them is 2.00 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 7. [return_via] score 0.183 (note: layer changes are rarely worth a board change by themselves)  ACCEL.MOSI3 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.09 mm  sev 0.34 conf 0.60
+    1 via on ACCEL.MOSI3 moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +5V)). The nearest ground via that joins them is 2.09 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that ACCEL.MOSI3 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 8. [return_via] score 0.174 (note: layer changes are rarely worth a board change by themselves)  ACCEL.MOSI1 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.99 mm  sev 0.32 conf 0.60
+    1 via on ACCEL.MOSI1 moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +5V)). The nearest ground via that joins them is 1.99 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that ACCEL.MOSI1 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 9. [return_via] score 0.160 (note: layer changes are rarely worth a board change by themselves)  ACCEL.MISO1 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.83 mm  sev 0.30 conf 0.60
+    1 via on ACCEL.MISO1 moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +5V)). The nearest ground via that joins them is 1.83 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that ACCEL.MISO1 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+10. [return_via] score 0.148 (note: layer changes are rarely worth a board change by themselves)  ACCEL.MOSI2 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.7 mm  sev 0.28 conf 0.60
+    1 via on ACCEL.MOSI2 moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +5V)). The nearest ground via that joins them is 1.70 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that ACCEL.MOSI2 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+11. [connector] score 0.124 (note: not a line known to need protection or a filter on a cable)  AUDIO_R leaves the board on J901 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.72
+    J901 (PH-313D) carries a cable. AUDIO_R reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a filter (ferrite plus capacitor to ground) or TVS on AUDIO_R, placed right at J901.
+
+12. [stitching] score 0.070 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 4 layers, with 14 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 6.21 mm  sev 0.28 conf 0.95
+    GND is poured on F.Cu, In1.Cu, In2.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 14 mm² of the overlap is more than 5 mm from any GND via (up to 6.2 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one. No automatic fix is offered: the vias that fit would mend only 5 of the 14 mm² more than 5 mm from one, too little to be worth them. a via at (145.5, 66.0) would mend 5 mm², but in its way are the +5V pour on In2.Cu; the trace FET2_D on B.Cu, 0.53 mm too close; a via at (124.0, 123.0) would mend 5 mm², but in its way are the +5V pour on In2.Cu; the trace FET2_D on B.Cu, 0.07 mm too close
+
+13. [edge_decap] score 0.047 (note: runs near an edge are rarely worth a change by themselves)  ACCEL.MOSI1 runs 3.1 mm along the edge of its reference plane
+    length near an edge: 3.1 mm  sev 0.13 conf 0.60
+    ACCEL.MOSI1 runs 3.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull ACCEL.MOSI1 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+14. [edge_decap] score 0.033 (note: runs near an edge are rarely worth a change by themselves)  ACCEL.MISO1 runs 2.1 mm along the edge of its reference plane
+    length near an edge: 2.1 mm  sev 0.09 conf 0.60
+    ACCEL.MISO1 runs 2.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull ACCEL.MISO1 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+15. [return_gap] score 0.074 (note: the same fault as "SPI ACCELEROMETER3/ACCEL_SCK changes layer with no ground via within 1.5 mm")  SPI ACCELEROMETER1/ACCEL_SCK crosses a gap in its reference plane
+    length over a gap: 0.39 mm  sev 0.09 conf 0.70
+    0.39 mm of SPI ACCELEROMETER1/ACCEL_SCK run over no ground or power copper on the reference layer (In2.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+16. [connector] score 0.276 (note: the same fault as "ACCEL.MOSI1 leaves the board on J601 with no filter or protection part")  ACCEL.MISO1 leaves the board on J601 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.55
+    J601 (Conn_01x08_Socket) carries a cable. ACCEL.MISO1 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that ACCEL.MISO1 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a low-capacitance ESD part made for this interface on ACCEL.MISO1, right at J601. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+17. [connector] score 0.276 (note: the same fault as "ACCEL.MISO3 leaves the board on J801 with no filter or protection part")  ACCEL.MOSI3 leaves the board on J801 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.55
+    J801 (Conn_01x08_Socket) carries a cable. ACCEL.MOSI3 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that ACCEL.MOSI3 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a low-capacitance ESD part made for this interface on ACCEL.MOSI3, right at J801. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+18. [connector] score 0.276 (note: the same fault as "ACCEL.MOSI2 leaves the board on J701 with no filter or protection part")  ACCEL.MISO2 leaves the board on J701 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.55
+    J701 (Conn_01x08_Socket) carries a cable. ACCEL.MISO2 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that ACCEL.MISO2 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a low-capacitance ESD part made for this interface on ACCEL.MISO2, right at J701. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+19. [return_via] score 0.174 (note: the same fault as "USB_DM changes layer with no ground via within 1.5 mm")  USB_DP changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.65 mm  sev 0.27 conf 0.95
+    1 via on USB_DP moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +5V)). The nearest ground via that joins them is 1.65 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+20. [connector] score 0.124 (note: the same fault as "AUDIO_R leaves the board on J901 with no filter or protection part")  AUDIO_L leaves the board on J901 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.72
+    J901 (PH-313D) carries a cable. AUDIO_L reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a filter (ferrite plus capacitor to ground) or TVS on AUDIO_L, placed right at J901.
+
+Nothing worth changing found by these checks.
+    not fully checked: switching loops (partial): possible converters without a known switch node (L301, L302)
+    not fully checked: switch nodes (partial): possible converters without a known switch node (L301, L302)
+    This is not an approval. The checks see the layout only: not the schematic's choices, the cables, the enclosure or the firmware.

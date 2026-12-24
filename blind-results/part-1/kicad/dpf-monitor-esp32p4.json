@@ -1,0 +1,49 @@
+{
+ "slug": "dpf-monitor-esp32p4",
+ "state": "not checked",
+ "why": "the check against the project's rules could not run: the board already breaks them in so many places that KiCad stops listing them (annular width), so a new problem could go unseen. Nothing is marked as passed.",
+ "steps_s": {
+  "advisor": 12.4,
+  "kicad_before": 0.0
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "unavailable",
+  "message": "the check against the project's rules could not run: the board already breaks them in so many places that KiCad stops listing them (annular width), so a new problem could go unseen. Nothing is marked as passed.",
+  "since": 1798127455.8126025,
+  "stopped": false
+ },
+ "check_s": 12.2,
+ "errors": [],
+ "findings": 36,
+ "main": 5,
+ "fixes": {
+  "unavailable": 4
+ },
+ "not_passed": [
+  {
+   "title": "VBACKUP changes layer with no ground via within 1.5 mm",
+   "drc": "unavailable",
+   "why": "the check against the project's rules could not run: the board already breaks them in so many places that KiCad stops listing them (annular width), so a new problem could go unseen. Nothing is marked as passed."
+  },
+  {
+   "title": "USB_D_N changes layer with no ground via within 1.5 mm",
+   "drc": "unavailable",
+   "why": "the check against the project's rules could not run: the board already breaks them in so many places that KiCad stops listing them (annular width), so a new problem could go unseen. Nothing is marked as passed."
+  },
+  {
+   "title": "D4 (TVS/ESD part) ground pad 2.3 mm from a ground via",
+   "drc": "unavailable",
+   "why": "the check against the project's rules could not run: the board already breaks them in so many places that KiCad stops listing them (annular width), so a new problem could go unseen. Nothing is marked as passed."
+  },
+  {
+   "title": "USB_D_P changes layer with no ground via within 1.5 mm",
+   "drc": "unavailable",
+   "why": "the check against the project's rules could not run: the board already breaks them in so many places that KiCad stops listing them (annular width), so a new problem could go unseen. Nothing is marked as passed."
+  }
+ ],
+ "left_out": [],
+ "seconds": 12.4
+}

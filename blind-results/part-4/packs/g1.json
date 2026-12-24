@@ -1,0 +1,583 @@
+[
+ {
+  "slug": "sovelar-buck",
+  "board_file": "/tmp/blind4/grading/g1/boards/sovelar-buck/buck.kicad_pcb",
+  "source_url": "https://github.com/shadowsnow124/Sovelar",
+  "what_it_is": "buck converter: non-synchronous buck: 2x IRFB4115 with UCC27211 driver, INA241 sensing, ESP32-S3 dev kit socket",
+  "layers": "2",
+  "built": "unknown",
+  "entries": [
+   {
+    "kind": "finding",
+    "check": "switch_node",
+    "title": "Switch node U5.HS: 1168 mm\u00b2, inductor 31 mm away, near U5.LO",
+    "explanation": "U5.HS has 1168 mm\u00b2 of copper (warning above 25 mm\u00b2). Sensitive nets close to it: U5.LO. Its inductor is 31 mm from Q1, which switches it, so this copper has to span that distance. Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.",
+    "fix_shown_to_user": "Move the inductor and Q1 closer together. Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep D2.A and HB and U5.HO close to it, without ground between: they return through this switch node. No automatic fix is offered: it would take away less than 1 mm\u00b2 of copper.",
+    "metric": "switch-node copper area: 1168.0 mm\u00b2",
+    "nets": [
+     "Net-(Q1-S)",
+     "Net-(D4-K)"
+    ],
+    "parts": [],
+    "layers": [
+     "B.Cu",
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     167.4,
+     92.975,
+     205.0,
+     133.67
+    ],
+    "assumptions": [
+     "proximity threshold 1.0 mm is our own choice"
+    ],
+    "item": "sovelar-buck#1"
+   },
+   {
+    "kind": "finding",
+    "check": "hot_loop",
+    "title": "Q1 has only an electrolytic input capacitor nearby",
+    "explanation": "Q1 draws its switched current at Q1.D (U3.-), and C8 (10uF), an electrolytic capacitor, is the only one of 100 nF or more within 10 mm that leads from there to GND. The nearest one from U3.- to GND that serves no other chip that is not of such a type is 21.3 mm away. C8 is an electrolytic capacitor, which is too slow for the edges, and their current then looks for a longer way. This loop is the tool's reading. Please confirm or correct it.",
+    "fix_shown_to_user": "Add a ceramic input capacitor right at Q1.D, and keep C8. It takes several \u00b5F. No larger ceramic one is near, so take the value from the data sheet of the part that drives the transistors. The voltage between U3.- and GND is not known here. Check it, and pick a part that is rated clearly above it.",
+    "metric": "pin to ceramic input capacitor: 21.3 mm",
+    "nets": [
+     "Net-(D1-A)"
+    ],
+    "parts": [
+     "Q1",
+     "C8"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     154.7,
+     119.61,
+     185.795,
+     123.75
+    ],
+    "assumptions": [
+     "electrolytic and tantalum capacitors are recognised by their footprint and value",
+     "10 mm and 100 nF are our own choice, not cited limits"
+    ],
+    "item": "sovelar-buck#2"
+   },
+   {
+    "kind": "finding",
+    "check": "return_gap",
+    "title": "U5.LO crosses a gap in its reference plane",
+    "explanation": "12.73 mm of U5.LO run over no ground or power copper on the reference layer (F.Cu (GND); B.Cu (GND)), in 4 places (the longest 5.19 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.",
+    "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.",
+    "metric": "length over a gap: 12.73 mm",
+    "nets": [
+     "Net-(D4-K)"
+    ],
+    "parts": [],
+    "layers": [
+     "B.Cu",
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     161.1,
+     125.5,
+     177.787,
+     137.205
+    ],
+    "assumptions": [
+     "role 'gate_drive' inferred: gate driver output U5.LO"
+    ],
+    "item": "sovelar-buck#3"
+   },
+   {
+    "kind": "finding",
+    "check": "return_gap",
+    "title": "CLK crosses a gap in its reference plane",
+    "explanation": "11.98 mm of CLK run over no ground or power copper on the reference layer (B.Cu (GND)), in 4 places (the longest 4.98 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.",
+    "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.",
+    "metric": "length over a gap: 11.976 mm",
+    "nets": [
+     "CLK"
+    ],
+    "parts": [],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     160.06,
+     167.815,
+     189.5,
+     198.485
+    ],
+    "assumptions": [
+     "role 'clock' inferred: IC pin function 'CLK'"
+    ],
+    "same_fault_also": [
+     "MISO crosses a gap in its reference plane",
+     "MOSI crosses a gap in its reference plane",
+     "MISO changes layer with no ground via within 1.5 mm"
+    ],
+    "item": "sovelar-buck#4"
+   }
+  ]
+ },
+ {
+  "slug": "sata-backplane-3port",
+  "board_file": "/tmp/blind4/grading/g1/boards/sata-backplane-3port/sata_backplane_3_port.kicad_pcb",
+  "source_url": "https://github.com/HeartOfGermany/Dirt-Cheap-SATA-Backplane",
+  "what_it_is": "power converter / SATA: 2x TPS563201 buck, 3 SATA pass-through ports",
+  "layers": "2",
+  "built": "likely (README: use instructions, 26 fabrication files)",
+  "entries": []
+ },
+ {
+  "slug": "fan32",
+  "board_file": "/tmp/blind4/grading/g1/boards/fan32/fan32.kicad_pcb",
+  "source_url": "https://github.com/PfannenHans/fan32-hardware",
+  "what_it_is": "power converter: 2x TPS61170 boost, TPS562201 buck, CH224K USB-PD sink, ESP32-C3 module",
+  "layers": "4",
+  "built": "yes (README: photos of assembled board)",
+  "entries": [
+   {
+    "kind": "finding",
+    "check": "hot_loop",
+    "title": "This is your longest switching loop: U301, C305, 28 mm. Is this the path?",
+    "explanation": "The current that U301 switches runs C305.1 to D301.K to D301.A to C304.2 to C304.1 to U301.SW to U301.GND to C305.2 and back: 27.9 mm round, 17.1 mm of it outside the parts. It lies 0.21 mm from the GND plane on In1.Cu. C305 (10u) closes it, 0.7 mm from D301.K.",
+    "fix_shown_to_user": "Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.",
+    "metric": "hot-loop length: 27.9 mm",
+    "nets": [
+     "/FAN1/D_FAN",
+     "/FAN1/SW_FAN",
+     "/FAN1/V_Fan",
+     "GND"
+    ],
+    "parts": [
+     "U301",
+     "C305",
+     "D301",
+     "C304"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     93.913,
+     78.298,
+     102.889,
+     88.042
+    ],
+    "assumptions": [
+     "asked from 20 mm on, our own choice",
+     "drawn through pad centres (boost); trace routing is not followed"
+    ],
+    "item": "fan32#1"
+   }
+  ]
+ },
+ {
+  "slug": "brainsmoke-usb2-hub",
+  "board_file": "/tmp/blind4/grading/g1/boards/brainsmoke-usb2-hub/project.kicad_pcb",
+  "source_url": "https://github.com/brainsmoke/usb2_hub",
+  "what_it_is": "USB interface: FE1.1 4-port USB 2.0 hub, per-port power switches",
+  "layers": "4",
+  "built": "yes (README: assembled at JLCPCB)",
+  "entries": [
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "Nearest decoupling cap for U1.VD_PLL is 5.7 mm away",
+    "explanation": "The closest capacitor on 1V8 to U1.VD_PLL is C28 (100nF), 5.7 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U1.VD_PLL, with short vias to ground.",
+    "metric": "pin to decoupling cap: 5.7 mm",
+    "nets": [
+     "1V8"
+    ],
+    "parts": [
+     "U1",
+     "C28"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     134.55,
+     98.425,
+     141.4,
+     99.9
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "brainsmoke-usb2-hub#1"
+   }
+  ]
+ },
+ {
+  "slug": "mr-core",
+  "board_file": "/tmp/blind4/grading/g1/boards/mr-core/MR-Core.kicad_pcb",
+  "source_url": "https://github.com/hansgaensbauer/MR-Core",
+  "what_it_is": "measurement front end / FPGA: MRI console: Artix-7, LTC2145-14 ADC, DAC5687, FT601 USB 3.0, LAN8742 Ethernet, STM32F767",
+  "layers": "4",
+  "built": "yes (README: operating instructions, photos)",
+  "entries": [
+   {
+    "kind": "connector_via",
+    "for": "J23 (cable connector) ground pads 9.5 mm from a ground via",
+    "via": {
+     "at": [
+      184.308,
+      41.939
+     ],
+     "size": 0.45,
+     "drill": 0.3,
+     "net": "GND",
+     "layers": [
+      "F.Cu",
+      "B.Cu"
+     ]
+    },
+    "plan": "Add 4 ground via(s) next to the ground pad(s). The +3V3 pour is cut back around it (+3V3 on In2.Cu keeps a way at least 3 mm wide past it (at least 5 mm before)): refill zones in KiCad (B) after applying",
+    "tracks_added": [],
+    "item": "mr-core#1"
+   },
+   {
+    "kind": "finding",
+    "check": "hot_loop",
+    "title": "U22 has only an electrolytic input capacitor nearby",
+    "explanation": "U22 draws its switched current at U22.VM (+13V8), and C202 (150u), an electrolytic capacitor, and C196 are the only ones of 100 nF or more within 10 mm that lead from there to GND and serves no other chip. Also there, at 9 mm, is C201 (10u), but it sits closer to U18 and is counted as that chip's. There is no ceramic one from +13V8 to GND that serves no other chip. C202 is an electrolytic capacitor, which is too slow for the edges, and their current then looks for a longer way. This loop is the tool's reading. Please confirm or correct it.",
+    "fix_shown_to_user": "Add a ceramic input capacitor right at U22.VM, and keep C202. It takes 100 nF or more. There are 13.8 V between +13V8 and GND. Pick a part that is rated clearly above that, for 18 V or more.",
+    "metric": "pin to ceramic input capacitor: 99.0 mm",
+    "nets": [
+     "+13V8"
+    ],
+    "parts": [
+     "U22",
+     "C202"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     95.05,
+     98.7,
+     104.7,
+     105.8
+    ],
+    "assumptions": [
+     "electrolytic and tantalum capacitors are recognised by their footprint and value",
+     "10 mm and 100 nF are our own choice, not cited limits"
+    ],
+    "item": "mr-core#2"
+   },
+   {
+    "kind": "connector_via",
+    "for": "D2 (TVS/ESD part) ground pad 5.2 mm from a ground via",
+    "via": {
+     "at": [
+      173.033,
+      98.866
+     ],
+     "size": 0.45,
+     "drill": 0.3,
+     "net": "GND",
+     "layers": [
+      "F.Cu",
+      "B.Cu"
+     ]
+    },
+    "plan": "Add 1 ground via(s) next to the ground pad(s). The +3V3 pour is cut back around it (+3V3 on In2.Cu keeps a way at least 5 mm wide past it (at least 5 mm before)): refill zones in KiCad (B) after applying",
+    "tracks_added": [],
+    "item": "mr-core#3"
+   },
+   {
+    "kind": "finding",
+    "check": "return_gap",
+    "title": "DACSPI.SCK crosses a gap in its reference plane",
+    "explanation": "29.43 mm of DACSPI.SCK run over no ground or power copper on the reference layer (In2.Cu (+3V3); In1.Cu (GND)), in 7 places (the longest 19.95 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.",
+    "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.",
+    "metric": "length over a gap: 29.426 mm",
+    "nets": [
+     "/Controller/DACSPI.SCK"
+    ],
+    "parts": [],
+    "layers": [
+     "B.Cu",
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     109.572,
+     75.25,
+     152.95,
+     123.77
+    ],
+    "assumptions": [
+     "role 'clock' inferred: IC pin function 'SCLK'"
+    ],
+    "same_fault_also": [
+     "DACSPI.SCK changes layer between the GND and +3V3 planes with no stitching cap within 3 mm"
+    ],
+    "item": "mr-core#4"
+   },
+   {
+    "kind": "connector_via",
+    "for": "J18 (cable connector) ground pads 2.1 mm from a ground via",
+    "via": {
+     "at": [
+      152.849,
+      139.358
+     ],
+     "size": 0.45,
+     "drill": 0.3,
+     "net": "GND",
+     "layers": [
+      "F.Cu",
+      "B.Cu"
+     ]
+    },
+    "plan": "Add 1 ground via(s) next to the ground pad(s). The +3V3 pour is cut back around it (+3V3 on In2.Cu keeps a way at least 2.5 mm wide past it (at least 2.5 mm before)): refill zones in KiCad (B) after applying",
+    "tracks_added": [],
+    "item": "mr-core#5"
+   },
+   {
+    "kind": "connector_via",
+    "for": "J23 (cable connector) ground pads 9.5 mm from a ground via",
+    "via": {
+     "at": [
+      177.17,
+      35.021
+     ],
+     "size": 0.45,
+     "drill": 0.3,
+     "net": "GND",
+     "layers": [
+      "F.Cu",
+      "B.Cu"
+     ]
+    },
+    "plan": "Add 4 ground via(s) next to the ground pad(s). The +3V3 pour is cut back around it (+3V3 on In2.Cu keeps a way at least 3 mm wide past it (at least 5 mm before)): refill zones in KiCad (B) after applying",
+    "tracks_added": [],
+    "item": "mr-core#6"
+   },
+   {
+    "kind": "esd_place",
+    "connector": "J23",
+    "lines": [
+     "/Controller/USB_D-",
+     "/Controller/USB_D+"
+    ],
+    "part_kind": "low-capacitance ESD protection for USB data lines",
+    "text": "Room for a low-capacitance ESD protection part for USB data lines at J23: a 1.6 mm square on F.Cu, 0.5 mm from its data pads. A ground via fits beside it.",
+    "notes": [
+     "One part for both lines: USB_D-, USB_D+.",
+     "Lead the lines over the part's pads, not to it on a branch. Their tracks inside the square have to move for that. Checked is only that the part fits once they are gone, not that there is room to lay them again.",
+     "The ground via makes a small hole in the filled area of +3V3 on In2.Cu when you refill the zones.",
+     "Its ground pad lies in or right beside the filled area of GND: join it there without thermal relief.",
+     "Size of the square: for a part up to about DFN1006-3 or SOT-883.",
+     "No ferrite and no capacitor on these lines.",
+     "The distances used here are this tool's own defaults, not limits from a standard."
+    ],
+    "square": {
+     "at": [
+      174.575,
+      38.0
+     ],
+     "size_mm": 1.6,
+     "side": "F",
+     "layer": "F.Cu",
+     "corners": [
+      [
+       173.775,
+       37.2
+      ],
+      [
+       175.375,
+       37.2
+      ],
+      [
+       175.375,
+       38.8
+      ],
+      [
+       173.775,
+       38.8
+      ]
+     ]
+    },
+    "ground_via": {
+     "at": [
+      174.57,
+      36.76
+     ],
+     "size": 0.45,
+     "drill": 0.3,
+     "net": "GND",
+     "new": true
+    },
+    "package": "DFN1006-3 or SOT-883",
+    "fit": {
+     "footprint": "DFN1006-3",
+     "at": [
+      174.575,
+      38.0
+     ],
+     "angle": 90,
+     "nets": {
+      "1": "/Controller/USB_D+",
+      "2": "/Controller/USB_D-",
+      "3": "GND"
+     },
+     "mask_ok": true,
+     "tracks_move": true
+    },
+    "item": "mr-core#7"
+   },
+   {
+    "kind": "connector_via",
+    "for": "D3 (TVS/ESD part) ground pad 4.3 mm from a ground via",
+    "via": {
+     "at": [
+      173.033,
+      98.866
+     ],
+     "size": 0.45,
+     "drill": 0.3,
+     "net": "GND",
+     "layers": [
+      "F.Cu",
+      "B.Cu"
+     ]
+    },
+    "plan": "Add 1 ground via(s) next to the ground pad(s). The +3V3 pour is cut back around it (+3V3 on In2.Cu keeps a way at least 5 mm wide past it (at least 5 mm before)): refill zones in KiCad (B) after applying",
+    "tracks_added": [],
+    "item": "mr-core#8"
+   },
+   {
+    "kind": "connector_via",
+    "for": "J23 (cable connector) ground pads 9.5 mm from a ground via",
+    "via": {
+     "at": [
+      184.308,
+      33.139
+     ],
+     "size": 0.45,
+     "drill": 0.3,
+     "net": "GND",
+     "layers": [
+      "F.Cu",
+      "B.Cu"
+     ]
+    },
+    "plan": "Add 4 ground via(s) next to the ground pad(s). The +3V3 pour is cut back around it (+3V3 on In2.Cu keeps a way at least 3 mm wide past it (at least 5 mm before)): refill zones in KiCad (B) after applying",
+    "tracks_added": [],
+    "item": "mr-core#9"
+   },
+   {
+    "kind": "finding",
+    "check": "hot_loop",
+    "title": "U27 has only an electrolytic input capacitor nearby",
+    "explanation": "U27 draws its switched current at U27.VM (+13V8), and C196 (150u), an electrolytic capacitor, and C138 are the only ones of 100 nF or more within 10 mm that lead from there to GND. There is no ceramic one from +13V8 to GND that serves no other chip. C196 is an electrolytic capacitor, which is too slow for the edges, and their current then looks for a longer way. This loop is the tool's reading. Please confirm or correct it.",
+    "fix_shown_to_user": "Add a ceramic input capacitor right at U27.VM, and keep C196. It takes several \u00b5F. No larger ceramic one is near, so take the value from the data sheet of U27. There are 13.8 V between +13V8 and GND. Pick a part that is rated clearly above that, for 18 V or more.",
+    "metric": "pin to ceramic input capacitor: 99.0 mm",
+    "nets": [
+     "+13V8"
+    ],
+    "parts": [
+     "U27",
+     "C196"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     95.05,
+     87.45,
+     104.7,
+     94.3
+    ],
+    "assumptions": [
+     "electrolytic and tantalum capacitors are recognised by their footprint and value",
+     "10 mm and 100 nF are our own choice, not cited limits"
+    ],
+    "item": "mr-core#10"
+   },
+   {
+    "kind": "finding",
+    "check": "return_gap",
+    "title": "FPGA_CLK+ crosses a gap in its reference plane",
+    "explanation": "3.02 mm of FPGA_CLK+ run over no ground or power copper on the reference layer (In2.Cu (+3V3)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.",
+    "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.",
+    "metric": "length over a gap: 3.025 mm",
+    "nets": [
+     "/FPGA_CLK+"
+    ],
+    "parts": [],
+    "layers": [
+     "B.Cu"
+    ],
+    "bbox_mm": [
+     118.45,
+     92.5,
+     146.0,
+     104.288
+    ],
+    "assumptions": [
+     "role 'clock' inferred: IC pin function 'Y2'"
+    ],
+    "same_fault_also": [
+     "FPGA_CLK+ changes layer between the GND and +3V3 planes with no stitching cap within 3 mm"
+    ],
+    "item": "mr-core#11"
+   },
+   {
+    "kind": "connector_via",
+    "for": "J23 (cable connector) ground pads 9.5 mm from a ground via",
+    "via": {
+     "at": [
+      178.808,
+      41.939
+     ],
+     "size": 0.45,
+     "drill": 0.3,
+     "net": "GND",
+     "layers": [
+      "F.Cu",
+      "B.Cu"
+     ]
+    },
+    "plan": "Add 4 ground via(s) next to the ground pad(s). The +3V3 pour is cut back around it (+3V3 on In2.Cu keeps a way at least 3 mm wide past it (at least 5 mm before)): refill zones in KiCad (B) after applying",
+    "tracks_added": [],
+    "item": "mr-core#12"
+   },
+   {
+    "kind": "finding",
+    "check": "hot_loop",
+    "title": "U23 has only an electrolytic input capacitor nearby",
+    "explanation": "U23 draws its switched current at U23.VM (+13V8), and C138 (150u), an electrolytic capacitor, is the only one of 100 nF or more within 10 mm that leads from there to GND. There is no ceramic one from +13V8 to GND that serves no other chip. C138 is an electrolytic capacitor, which is too slow for the edges, and their current then looks for a longer way. This loop is the tool's reading. Please confirm or correct it.",
+    "fix_shown_to_user": "Add a ceramic input capacitor right at U23.VM, and keep C138. It takes several \u00b5F. No larger ceramic one is near, so take the value from the data sheet of U23. There are 13.8 V between +13V8 and GND. Pick a part that is rated clearly above that, for 18 V or more.",
+    "metric": "pin to ceramic input capacitor: 99.0 mm",
+    "nets": [
+     "+13V8"
+    ],
+    "parts": [
+     "U23",
+     "C138"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     95.05,
+     76.45,
+     104.7,
+     83.3
+    ],
+    "assumptions": [
+     "electrolytic and tantalum capacitors are recognised by their footprint and value",
+     "10 mm and 100 nF are our own choice, not cited limits"
+    ],
+    "item": "mr-core#13"
+   }
+  ]
+ }
+]

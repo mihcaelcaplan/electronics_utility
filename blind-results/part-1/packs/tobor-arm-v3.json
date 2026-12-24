@@ -1,0 +1,37 @@
+{
+ "slug": "tobor-arm-v3",
+ "board_file": "arm_v3.kicad_pcb",
+ "source_url": "https://github.com/evezor/tobor_v00",
+ "layers": "4",
+ "what_it_is": "motor driver: 2x DRV8825 stepper drivers, XL1509 buck",
+ "built": "yes (vendor's robot arm)",
+ "entries": [
+  {
+   "kind": "connector_via",
+   "item": "via-d7601bbece87-0",
+   "for": "J108 (cable connector) ground pad 1.6 mm from a ground via",
+   "refs": [
+    "J108"
+   ],
+   "at": [
+    226.135,
+    205.006
+   ],
+   "size": 0.8,
+   "drill": 0.4,
+   "net": "GND",
+   "lands_in": [
+    "In2.Cu",
+    "B.Cu"
+   ],
+   "summary": "Add 1 ground via(s) next to the ground pad(s). The +3V3 pour is cut back around it (+3V3 on In1.Cu keeps a way at least 3 mm wide past it (at least 3 mm before)): refill zones in KiCad (B) after applying",
+   "tracks": [],
+   "pour_changes": [
+    {
+     "label": "Pour cut back",
+     "note": "The +3V3 pour gives way around the new via(s), as KiCad's own zone refill would. +3V3 on In1.Cu keeps a way at least 3 mm wide past it (at least 3 mm before). KiCad's DRC checks this cut fill, not a refilled board: refill zones (B) after applying, then run DRC"
+    }
+   ]
+  }
+ ]
+}

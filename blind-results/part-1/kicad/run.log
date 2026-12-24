@@ -1,0 +1,32 @@
+passed            raziz1-bt-speaker                      16 s  fixes {'passed': 3}  written {'vias': 43, 'tracks': 0, 'zones': 0, 'moves': 0}  
+passed            creapunk-cln17-v2-5                    32 s  fixes {'passed': 1}  written {'vias': 1, 'tracks': 0, 'zones': 1, 'moves': 0}  
+passed            azonenberg-common-ibc                  18 s  fixes {'passed': 1}  written {'vias': 9, 'tracks': 0, 'zones': 0, 'moves': 0}  
+passed            nrf9151-feather                        23 s  fixes {'passed': 2}  written {'vias': 3, 'tracks': 0, 'zones': 1, 'moves': 0}  
+passed            sc8703-buck-boost                      18 s  fixes {'passed': 1}  written {'vias': 18, 'tracks': 0, 'zones': 0, 'moves': 0}  
+passed            scan2000-ssr                           32 s  fixes {'passed': 1}  written {'vias': 80, 'tracks': 0, 'zones': 0, 'moves': 0}  
+passed            icepi-sbc                              66 s  fixes {'passed': 1}  written {'vias': 1, 'tracks': 0, 'zones': 1, 'moves': 0}  
+nothing to write  battiny-guard-pmg001                    4 s  fixes {}  written None  
+passed            micromanipulator-control               19 s  fixes {'passed': 1}  written {'vias': 29, 'tracks': 0, 'zones': 0, 'moves': 0}  
+passed            adum3165-usb-isolator                  20 s  fixes {'passed': 5}  written {'vias': 17, 'tracks': 0, 'zones': 0, 'moves': 0}  
+passed            silkscreen-ereader                     63 s  fixes {'passed': 2}  written {'vias': 32, 'tracks': 0, 'zones': 0, 'moves': 0}  
+passed            tobor-arm-v3                           73 s  fixes {'passed': 1}  written {'vias': 1, 'tracks': 0, 'zones': 1, 'moves': 0}  
+passed            bedcooler                             149 s  fixes {'passed': 2}  written {'vias': 2, 'tracks': 0, 'zones': 3, 'moves': 0}  
+passed            artix-dev-board                        79 s  fixes {'passed': 14}  written {'vias': 38, 'tracks': 0, 'zones': 0, 'moves': 0}  
+nothing to write  firehat                                 4 s  fixes {}  written None  
+nothing to write  easercat-2000                           4 s  fixes {}  written None  
+nothing to write  zuluscsi-ultra-wide                     5 s  fixes {}  written None  
+not checked       dpf-monitor-esp32p4                    12 s  fixes {'unavailable': 4}  written None  the check against the project's rules could not run: the board already breaks them in so many places that KiCad stops listing them (annular width), so a new problem could go unseen. Nothing is marked 
+nothing to write  sdr-trx                                 4 s  fixes {}  written None  
+passed            icx453-ccd-board                       17 s  fixes {'passed': 2}  written {'vias': 81, 'tracks': 0, 'zones': 0, 'moves': 0}  
+nothing to write  overlord-cm5                            4 s  fixes {}  written None  
+passed            vibecheck-mainboard                    28 s  fixes {'passed': 3}  written {'vias': 4, 'tracks': 0, 'zones': 0, 'moves': 0}  
+nothing to write  torxhat                                 5 s  fixes {}  written None  
+nothing to write  photon-power-zero                       4 s  fixes {}  written None  
+passed            steam-powerplant-dcdc3                 19 s  fixes {'passed': 2}  written {'vias': 5, 'tracks': 0, 'zones': 1, 'moves': 0}  
+passed            sync-buck-58w                          19 s  fixes {'passed': 1}  written {'vias': 80, 'tracks': 0, 'zones': 0, 'moves': 0}  
+passed            ac-dc-24v-5a                           35 s  fixes {'passed': 1}  written {'vias': 80, 'tracks': 0, 'zones': 0, 'moves': 0}  
+passed            pd-power-bank-30w                      30 s  fixes {'passed': 8}  written {'vias': 82, 'tracks': 0, 'zones': 0, 'moves': 0}  
+passed            zynq-a9-mb                            217 s  fixes {'passed': 7}  written {'vias': 8, 'tracks': 0, 'zones': 8, 'moves': 0}  
+29 boards: {'passed': 20, 'nothing to write': 8, 'not checked': 1}
+20 boards with a log of 29; 40 rounds, 0 of them rejected something (0 of 442 s of checking)
+kind                         rejected boards  rounds for it alone  named/guessed/searched   median short of limit

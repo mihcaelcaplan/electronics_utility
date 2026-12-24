@@ -1,0 +1,56 @@
+{
+ "slug": "raziz1-bt-speaker",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 12.6,
+  "kicad_before": 1.5,
+  "kicad_after": 1.6,
+  "torn": 0.3
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127208.853957,
+  "message": "43 proposed changes checked against the project's rules"
+ },
+ "check_s": 9.1,
+ "errors": [],
+ "findings": 9,
+ "main": 3,
+ "fixes": {
+  "passed": 3
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 43,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "rounds": [
+  {
+   "board": "Bluetooth-Speaker-KiCad.kicad_pcb",
+   "offered": 43,
+   "seconds": 5.1,
+   "rejected": []
+  },
+  {
+   "board": "Bluetooth-Speaker-KiCad.kicad_pcb",
+   "offered": 43,
+   "seconds": 2.6,
+   "rejected": []
+  }
+ ],
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 16.0
+}

@@ -1,0 +1,56 @@
+{
+ "slug": "azonenberg-common-ibc",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 12.5,
+  "kicad_before": 1.3,
+  "kicad_after": 1.1,
+  "torn": 0.5
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127225.0053382,
+  "message": "9 proposed changes checked against the project's rules"
+ },
+ "check_s": 10.1,
+ "errors": [],
+ "findings": 6,
+ "main": 5,
+ "fixes": {
+  "passed": 1
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 9,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "rounds": [
+  {
+   "board": "common-ibc.kicad_pcb",
+   "offered": 9,
+   "seconds": 6.0,
+   "rejected": []
+  },
+  {
+   "board": "common-ibc.kicad_pcb",
+   "offered": 9,
+   "seconds": 1.4,
+   "rejected": []
+  }
+ ],
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 17.9
+}

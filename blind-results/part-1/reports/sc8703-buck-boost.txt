@@ -1,0 +1,69 @@
+SC8703_Buck-Boost  2 layers  {'tracks': 401, 'vias': 294, 'footprints': 64, 'pads': 217, 'zones': 173, 'nets': 49}
+stackup: missing - The board has no stackup; heights to reference planes are KiCad-default guesses and every height-scaled number is unreliable.
+cable connectors (assumed): J3, J2, J1
+timings: {'load_s': 0.097, 'context_s': 0.012, 'check_isolation': 0.0, 'check_return_gap': 0.149, 'check_hot_loop': 0.042, 'check_return_via': 0.004, 'check_connector': 0.0, 'check_switch_node': 0.006, 'check_edge_decap': 0.002, 'check_io_ground': 0.005, 'check_stitching': 0.026, 'check_via_current': 0.021, 'check_slots': 0.052, 'plan_fixes': 0.105, 'usb_esd': 0.002, 'total_s': 0.672}
+
+ 1. [hot_loop] score 0.262  This is your longest switching loop: Q1, C9, 28 mm. Is this the path?
+    hot-loop length: 28.5 mm  sev 0.30 conf 0.90
+    The current that Q1 switches runs C9.2 to R7.1 to R7.2 to Q1.D to Q1.S to Q3.D to Q3.S to C9.1 and back: 28.5 mm round, 18.2 mm of it outside the parts. The GND copper on F.Cu lies under 55% of it; how far away is not known until the stackup is confirmed. C9 (100nF) closes it, 0.6 mm from R7.1.
+    fix: Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.
+
+ 2. [hot_loop] score 0.378  Q2 switching loop encloses about 35 mm²
+    hot-loop area: 35.1 mm²  sev 0.43 conf 0.90
+    The current that Q2 switches on and off runs C11.1 to R8.2 to R8.1 to Q2.D to Q2.S to Q4.D to Q4.S to C11.2 and back, around about 35 mm² and 27 mm long. It is judged by its area alone, because the height to the plane is not known (the stackup is a default). Its ground ends are not joined on one layer, and Q4.S has 4 vias within 1.5 mm. The longer this loop and the higher above its plane, the more strongly it radiates. This loop is the tool's reading. Please confirm or correct it.
+    fix: A capacitor at R8.2 from VOUT to GND shortens this loop by less than a fifth: 27 mm today, at best 23 mm. 13 mm of it do not depend on the capacitor. Longest stretch: 3 mm, inside R8.
+
+ 3. [connector] score 0.289  D+ leaves the board on J3, and it is not clear whether it is protected
+    filter parts on net: 0   sev 0.60 conf 0.62
+    U2 (CH224Q) on this line is a part the tool does not know. It may protect the line against static discharge, or not.
+    fix: Check whether U2 (CH224Q) protects this line against static discharge. If not, it needs a protection part right at J3.
+
+ 4. [connector] score 0.289 (note: the same fault as "D+ leaves the board on J3, and it is not clear whether it is protected")  D- leaves the board on J3, and it is not clear whether it is protected
+    filter parts on net: 0   sev 0.60 conf 0.62
+    U2 (CH224Q) on this line is a part the tool does not know. It may protect the line against static discharge, or not.
+    fix: Check whether U2 (CH224Q) protects this line against static discharge. If not, it needs a protection part right at J3.
+
+ 5. [return_gap] score 0.751 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  SW1 crosses a gap in its reference plane
+    length over a gap: 6.262 mm  sev 0.79 conf 0.90
+    6.26 mm of SW1 run over no ground or power copper on the reference layer (B.Cu (GND)), in 5 places (the longest 1.53 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 6. [switch_node] score 0.354 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node SW2: 62 mm²
+    switch-node copper area: 62.2 mm²  sev 0.57 conf 0.90
+    SW2 has 62 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep Q2.G close to it, without ground between: it returns through this switch node. No automatic fix is offered: nearly all of the pour is needed to keep the ways between its pads and vias as wide as they are today.
+
+ 7. [return_via] score 0.329 (note: layer changes are rarely worth a board change by themselves)  D- changes layer between the GND and VBUS planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 6.09 mm  sev 0.56 conf 0.75
+    2 vias on D- move the signal from F.Cu to B.Cu, from over GND to over VBUS. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C23, the nearest capacitor between them, is 6.09 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and VBUS within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 8. [stitching] score 0.098 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 2 layers, with 74 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 7.44 mm  sev 0.39 conf 0.95
+    GND is poured on F.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 74 mm² of the overlap is more than 5 mm from any GND via (up to 7.4 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.
+
+ 9. [return_gap] score 0.663 (note: the same fault as "SW1 crosses a gap in its reference plane")  SW2 crosses a gap in its reference plane
+    length over a gap: 4.783 mm  sev 0.70 conf 0.90
+    4.78 mm of SW2 run over no ground or power copper on the reference layer (F.Cu (GND); B.Cu (GND, VCC)), in 5 places (the longest 1.63 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+10. [switch_node] score 0.340 (note: the same fault as "Switch node SW2: 62 mm²")  Switch node SW1: 58 mm²
+    switch-node copper area: 58.1 mm²  sev 0.55 conf 0.90
+    SW1 has 58 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep Q1.G close to it, without ground between: it returns through this switch node. No automatic fix is offered: nearly all of the pour is needed to keep the ways between its pads and vias as wide as they are today.
+
+11. [return_gap] score 0.298 (note: the same fault as "D- changes layer between the GND and VBUS planes with no stitching cap within 3 mm")  D+ crosses a gap in its reference plane
+    length over a gap: 2.26 mm  sev 0.43 conf 0.75
+    2.26 mm of D+ run over no ground or power copper on the reference layer (B.Cu (GND)), in 4 places (the longest 0.86 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+12. [return_via] score 0.291 (note: the same fault as "D- changes layer between the GND and VBUS planes with no stitching cap within 3 mm")  D+ changes layer between the GND and VBUS planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 6.05 mm  sev 0.50 conf 0.75
+    1 via on D+ moves the signal from F.Cu to B.Cu, from over GND to over VBUS. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C23, the nearest capacitor between them, is 6.05 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and VBUS within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+13. [return_gap] score 0.276 (note: the same fault as "D- changes layer between the GND and VBUS planes with no stitching cap within 3 mm")  D- crosses a gap in its reference plane
+    length over a gap: 2.037 mm  sev 0.40 conf 0.75
+    2.04 mm of D- run over no ground or power copper on the reference layer (F.Cu (VBUS); B.Cu (GND)), in 4 places (the longest 1.26 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.

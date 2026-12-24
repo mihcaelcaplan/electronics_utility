@@ -1,0 +1,42 @@
+{
+ "slug": "pico2-ice",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 40.9,
+  "kicad_before": 3.5,
+  "torn": 1.2,
+  "kicad_after": 3.5
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127265.1772423,
+  "message": "2 proposed changes checked against the project's rules"
+ },
+ "check_s": 25.3,
+ "errors": [],
+ "findings": 48,
+ "main": 16,
+ "fixes": {
+  "passed": 1
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 1,
+  "tracks": 0,
+  "zones": 1,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 49.1
+}

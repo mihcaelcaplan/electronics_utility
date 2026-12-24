@@ -1,0 +1,17 @@
+soleil  4 layers  {'tracks': 542, 'vias': 115, 'footprints': 81, 'pads': 254, 'zones': 6, 'nets': 64}
+stackup: ok - Stackup has explicit thicknesses and materials.
+cable connectors (assumed): J1, J4, J3, J5
+timings: {'load_s': 0.123, 'context_s': 0.012, 'check_isolation': 0.0, 'check_return_gap': 0.056, 'check_hot_loop': 0.024, 'check_return_via': 0.0, 'check_connector': 0.001, 'check_switch_node': 0.003, 'check_edge_decap': 0.006, 'check_io_ground': 0.004, 'check_stitching': 0.09, 'check_via_current': 0.021, 'check_slots': 0.0, 'plan_fixes': 0.175, 'usb_esd': 0.02, 'total_s': 0.734}
+
+ 1. [switch_node] score 0.370 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node U6.SW: 18 mm², near FB
+    switch-node copper area: 18.0 mm²  sev 0.60 conf 0.90
+    U6.SW has 18 mm² of copper (warning above 25 mm²). Sensitive nets close to it: FB. Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. No automatic fix is offered: cut down to the ways it needs, the pour would have more than 10% more resistance between the parts that carry the current, and a wider one would gain too little.
+
+ 2. [stitching] score 0.142 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 3 layers, with 275 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 9.57 mm  sev 0.57 conf 0.95
+    GND is poured on F.Cu, In1.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 275 mm² of the overlap is more than 5 mm from any GND via (up to 9.6 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one. No fix is offered automatically: a via at (164.8, 86.3) would mend 80 mm², but none fits here without cutting into the +3V3 pour on In2.Cu; a via at (154.8, 85.3) would mend 61 mm², but none fits here without cutting into the +3V3 pour on In2.Cu; a via at (150.8, 95.3) would mend 24 mm², but none fits here without cutting into the +3V3 pour on In2.Cu
+
+Nothing worth changing found by these checks.
+    This is not an approval. The checks see the layout only: not the schematic's choices, the cables, the enclosure or the firmware.

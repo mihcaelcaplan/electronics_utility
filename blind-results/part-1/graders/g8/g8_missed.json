@@ -1,0 +1,34 @@
+[
+ {
+  "slug": "steam-powerplant-dcdc3",
+  "problem": "Hot loop of all three LM5145 stages: the only ceramic input capacitor (4.7 uF 1210) is tied in with 0.25 mm tracks and one 0.8/0.4 mm via, and the loop through the two through-hole FETs is very large on a 2-layer board with no plane under it.",
+  "where": "Phase 1: Cin-1 (66.6,134.33/137.28), M1-1 drain (68.67,126.67), M1 source (74.12,126.67), M2-1 drain (85.98,126.69), M2 source (91.43,126.69), GND via (66.4,138.6); same in phases 2 and 3",
+  "measured": "Cin+ to drain: 2 mm of 0.25 mm track + 5.8 mm of 1.0 mm track; Cin- to B.Cu GND: 0.25 mm tracks to a single 0.4 mm-drill via; M1 source to M2 drain 11.9 mm; return on B.Cu ~34 mm; loop perimeter ~65 mm, area ~250 mm2; Vin pour stops at y=129.1 and never touches Cin",
+  "covered_by": null,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "steam-powerplant-dcdc3",
+  "problem": "Power pours run to the board edge on both layers (project edge clearance set to 0).",
+  "where": "Vin F.Cu at x=60.0 (y 89.8-129.1); GND F+B and V12out F at y=60.0; GND B within 0.01 mm of y=140",
+  "measured": "0.00-0.01 mm copper-to-edge on 9 fills",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "icepi-sbc",
+  "problem": "B.Cu signals are referenced to the split power layer In2 (1.265 mm core away from GND In1) and cross the splits: SDIO bus to the Wi-Fi module, Ethernet pairs, BT UART.",
+  "where": "SDIO_CLK crosses +3V3_IO -> +5V at (144.24,115.44) and +5V -> +3V3_WIFI at (133.62,116.65); EPHY_TX/RX pairs cross +3V3_IO -> +5V near (144.3,109)",
+  "measured": "SDIO_CLK on B: 17.8 mm over +3V3_IO, 10.9 mm over +5V, 3.5 mm over +3V3_WIFI; EPHY pairs ~38-41 mm over +5V and 11-13 mm over +3V3_IO; no stitching capacitor identified at the crossings (not exhaustively checked)",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "torxhat",
+  "problem": "U3 (LMR60440) input capacitors are not at the VIN/PGND pins; SW pin sits between VIN pin and the capacitors. U4 is fine (C42 1.5 mm from VIN).",
+  "where": "U3 VIN (98.14,73.78), C41 100 nF VBUS pad (101.0,77.61) / GND pad (101.0,75.89), U3 PGND (99.06,73.58)",
+  "measured": "VIN to C41: 6.8 mm of 1.0 mm track (4.8 mm straight); C41 GND to PGND 3.0 mm on the same F.Cu island; B.Cu GND solid beneath (83% of the buck area)",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ }
+]

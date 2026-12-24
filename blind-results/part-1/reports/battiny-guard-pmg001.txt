@@ -1,0 +1,15 @@
+bATtiny_guard_PMG001_module  6 layers  {'tracks': 371, 'vias': 146, 'footprints': 45, 'pads': 178, 'zones': 19, 'nets': 44}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+warning: 108 of 108 IC pins have no pin name in this file. Converters, supply pins and clocks are then recognised from net names only, so switching loops, switch nodes and decoupling may be missed.
+    do: Update the PCB from the schematic in KiCad to bring the pin names in, or set the roles in setup.
+warning: No clock, RF, switching or fast digital net was recognised, so the checks on fast nets had nothing to look at.
+    do: Set the roles of the board's fastest nets in setup.
+info: Not counted as return planes: BATTERY (127 mm², its role is not known). A gap reported over such a pour may not be one.
+    do: If a net listed here is a supply or ground, set its role in setup.
+cable connectors (assumed): none
+timings: {'load_s': 0.085, 'context_s': 0.01, 'check_isolation': 0.0, 'check_return_gap': 0.119, 'check_hot_loop': 0.005, 'check_return_via': 0.0, 'check_connector': 0.0, 'check_switch_node': 0.0, 'check_edge_decap': 0.005, 'check_io_ground': 0.0, 'check_stitching': 0.133, 'check_via_current': 0.0, 'check_slots': 0.0, 'plan_fixes': 0.0, 'usb_esd': 0.019, 'total_s': 0.541}
+
+ 1. [edge_decap] score 0.245  Nearest decoupling cap for U$1.P$15/P$16 is 8.1 mm away
+    pin to decoupling cap: 8.1 mm  sev 0.75 conf 0.70
+    The closest capacitor on 5V to U$1.P$15/P$16 is C36 (10uF), 8.1 mm away (warning above 5 mm, error above 8 mm). C36 sits closer to IC4: leave it there. The board has no pin names: which of these pins is the supply, and which is only tied to 5V, is not known. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U$1.P$15/P$16, with short vias to ground.

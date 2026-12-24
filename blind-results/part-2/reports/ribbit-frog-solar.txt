@@ -1,0 +1,49 @@
+solar-ribbit  6 layers  {'tracks': 1766, 'vias': 493, 'footprints': 171, 'pads': 652, 'zones': 70, 'nets': 181}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+info: Left out of the switching loops check: U5: loop not known, pick it: one inductor joins two of its switch pins, but the output they feed was not recognised; Q6: loop not known, pick it: Q6 and Q5 are in series on BAT_P_POL, which looks like a half-bridge, but no capacitor across the two was found on this board.
+    do: Look at these by eye.
+info: Not counted as return planes: PWR_BAT_IN (326 mm², a supply with no capacitor to ground), BAT_P (247 mm², its role is not known). A gap reported over such a pour may not be one.
+    do: If a net listed here is a supply or ground, set its role in setup.
+cable connectors (assumed): J16, J10, CN1
+timings: {'load_s': 0.395, 'context_s': 0.106, 'check_isolation': 0.0, 'check_return_gap': 0.111, 'check_hot_loop': 0.049, 'check_return_via': 0.024, 'check_connector': 0.001, 'check_switch_node': 0.009, 'check_edge_decap': 0.028, 'check_io_ground': 0.024, 'check_stitching': 0.288, 'check_via_current': 0.093, 'check_slots': 0.0, 'plan_fixes': 0.146, 'usb_esd': 0.017, 'total_s': 1.521}
+!! check_return_gap: GEOSException: TopologyException: side location conflict at 90.976634563791649 149.82663456379166. This can occur if the input geometry is invalid.
+Traceback (most recent call last):
+  File "/tmp/emc/emc_advisor/analysis.py", line 507, in analyse
+    findings.extend(check(ctx))
+                    ^^^^^^^^^^
+  File "/tmp/emc/emc_advisor/checks.py", line 163, in check_return_gap
+    clearings = {"antenna": under_line.antenna_clearing(ctx, net), "cleared": under_line.cleared_for(ctx, net)}
+                                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/emc/emc_advisor/under_line.py", line 131, in cleared_for
+    drawn = _polys(_no_pour_everywhere(ctx.board))
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/emc/emc_advisor/under_line.py", line 112, in _no_pour_everywhere
+    g = _no_pour_zones(board, layer)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+shapely.errors.GEOSException: TopologyException: side location conflict at 90.976634563791649 149.82663456379166. This can occur if the input geometry is invalid.
+
+
+ 1. [edge_decap] score 0.322  Nearest decoupling cap for U3.VCC is 16.3 mm away
+    pin to decoupling cap: 16.3 mm  sev 0.98 conf 0.70
+    The closest capacitor on VCC to U3.VCC is C15 (100n 16V), 16.3 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U3.VCC, with short vias to ground.
+
+ 2. [switch_node] score 0.370 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node LX1: 3 mm², near FB
+    switch-node copper area: 2.9 mm²  sev 0.60 conf 0.90
+    LX1 has 3 mm² of copper (warning above 25 mm²). Sensitive nets close to it: FB. Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground.
+
+ 3. [switch_node] score 0.370 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node LX2: 3 mm², near FB
+    switch-node copper area: 2.9 mm²  sev 0.60 conf 0.90
+    LX2 has 3 mm² of copper (warning above 25 mm²). Sensitive nets close to it: FB. Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground.
+
+ 4. [io_ground] score 0.327 (note: the ground via is close enough that moving it is rarely worth it)  J16 (cable connector) ground pad on BAT_N, which has no ground via at all
+    ground pad to nearest ground via: 99.0 mm  sev 1.00 conf 0.72
+    No via and no plated pad takes BAT_N to another layer, so J16's ground has no way into a plane and there is no distance to give. Whatever this cable connector passes to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: A via alone does not help: no other layer has a BAT_N pour it could lead to. That ground needs an area of its own first. No fix is offered automatically: no other layer has a BAT_N pour that a via at J16.1 could lead to
+
+ 5. [stitching] score 0.106 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 4 layers, with 143 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 7.28 mm  sev 0.42 conf 0.95
+    GND is poured on F.Cu, In1.Cu, In4.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 143 mm² of the overlap is more than 5 mm from any GND via (up to 7.3 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.

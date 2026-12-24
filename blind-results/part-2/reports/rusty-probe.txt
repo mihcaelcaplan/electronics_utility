@@ -1,0 +1,32 @@
+rs-probe  4 layers  {'tracks': 1197, 'vias': 160, 'footprints': 108, 'pads': 373, 'zones': 4, 'nets': 88}
+stackup: placeholder - The stackup looks untouched: 3 dielectrics of 0.48 mm each with Er 4.5. Real outer prepregs are usually 0.1 to 0.2 mm, so distances to the reference plane are probably more than twice too large. A trace between two planes is checked against both together, because it is unknown which is nearer: a slot in only one of them is not reported until the stackup is set.
+warning: Possible isolation between GND and GNDDetect (U4, U6 sit across it). Automatic fixes near it are withheld; please confirm.
+    do: Treat every suggestion near this gap with care: add no copper, via or capacitor across it unless you know the circuits may be joined.
+cable connectors (assumed): J1
+timings: {'load_s': 0.185, 'context_s': 0.019, 'check_isolation': 0.0, 'check_return_gap': 0.54, 'check_hot_loop': 0.025, 'check_return_via': 0.008, 'check_connector': 0.0, 'check_switch_node': 0.0, 'check_edge_decap': 0.028, 'check_io_ground': 0.004, 'check_stitching': 0.164, 'check_via_current': 0.001, 'check_slots': 0.019, 'plan_fixes': 0.042, 'usb_esd': 0.021, 'total_s': 1.277}
+
+ 1. [hot_loop] score 0.414  Q1 switch with no input capacitor nearby
+    pin to input capacitor: 99.0 mm  sev 0.50 conf 0.80
+    Q1 draws its switched current at Q1.S2 (PROTECTED_5V) and has no capacitor of 100 nF or more within 10 mm that leads from there to GND: there is none farther away either. The switched current then flows through the supply copper across the board, and that large loop radiates.
+    fix: Confirm or correct this loop first: the tool is not sure of it. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add an input capacitor right at Q1.S2 and at each of the others, on the same side as Q1, with its other pad next to the low side's ground. Leave the capacitors that serve other chips where they are.
+
+ 2. [edge_decap] score 0.327  U7.VBUS has no decoupling cap at all
+    pin to decoupling cap: 99.0 mm  sev 1.00 conf 0.70
+    No capacitor on the board joins +5V, the supply of U7.VBUS, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U7.VBUS, with short vias to ground.
+
+ 3. [edge_decap] score 0.370 (note: runs near an edge are rarely worth a change by themselves)  5V_KEY runs 32.3 mm within 2 mm of the board edge
+    length near an edge: 32.3 mm  sev 0.80 conf 0.80
+    5V_KEY runs 32.3 mm within 2 mm of the board edge. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more. 4.6 mm of it has ground vias between it and the board edge. That is not counted as a cure: a measured benefit is only known for traces between two ground planes.
+    fix: Pull 5V_KEY at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+ 4. [return_via] score 0.333 (note: layer changes are rarely worth a board change by themselves)  5V_KEY changes layer between the +3.3V and GND planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 5.53 mm  sev 0.46 conf 0.80
+    1 via on 5V_KEY moves the signal from In1.Cu to In2.Cu, from over +3.3V to over GND. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C19, the nearest capacitor between them, is 5.53 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between +3.3V and GND within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 5. [return_gap] score 0.210 (note: the same fault as "5V_KEY changes layer between the +3.3V and GND planes with no stitching cap within 3 mm")  5V_KEY crosses a gap in its reference plane
+    length over a gap: 1.141 mm  sev 0.25 conf 0.80
+    1.14 mm of 5V_KEY run over no ground or power copper on the reference layer (F.Cu (GND) and In2.Cu (+3.3V, GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Reroute the trace over solid copper and leave the opening as it is: the opening is part of the gap between circuits that may be isolated. Never cut a moat to fix it.

@@ -1,0 +1,13 @@
+g1 | raziz1-bt-speaker | no ground via on the board (0 of 23 vias) | held | 0 ground vias of 23
+g5/g7 | azonenberg-common-ibc | U5.IN_N net joins only U5 and shunt R18; U5 is an AD8218 | held | ['R18.1', 'U5.8']; U5 = AD8218
+g8 | icepi-sbc | U24.VIN_LDO_OUT net has only two pads, U24.21 and L7.1 | held | ['L7.1', 'U24.21']
+g2/g7 | sync-buck-58w | C15 returns through R10 (net /DAMPING); no capacitor from /VIN_FILTERED to /GND | held | C15 {'1': '/VIN_FILTERED', '2': '/DAMPING'}, R10 {'1': '/DAMPING', '2': '/GND'}, caps VIN_FILTERED-GND: []
+g2/g7 | sync-buck-58w | Q4 is a 2N5401 with a pad on /SW | held | Q4 = 2N5401, nets ['/SW', 'Net-(D8--)', 'Net-(D9--)']
+g3 | silkscreen-ereader | C2 is on U11.6's net about 2.2 mm from the pin; its other pad goes to R84, not straight to ground | held | C2 pad on USB_VBUS, 2.16 mm centre to centre; other pad net Net-(C2-Pad2): ['C2.2', 'R84.1']
+g4 | zynq-a9-mb | the VCCBATT net has exactly two pads, U10.F11 and R15.1 | held | /SOC_POWER_BATT: ['R15.1', 'U10.F11']
+g3 | ac-dc-24v-5a | net FET+ has only two pads, Q5 drain and D23 anode | held | FET+: ['D23.2', 'Q5.2']
+g2 | pd-power-bank-30w | Q1.5 (net of D3.K) is fed by 0.2 mm track | held | net Net-(D3-K): track widths touching Q1.5: [0.2]; all widths on the net [0.2, 0.5, 1.0]
+g7 | bedcooler | C105 sits about 36 mm outside the board outline | held | C105 at (106.78, 13.03), 36.5 mm outside the outline
+g3 | dpf-monitor-esp32p4 | nearest ground via to D4's ground pad (134.68,133.0) is at (135.75,135.5), 2.7 mm away | held | nearest ground via at (135.75, 135.5), 2.72 mm
+g8 | steam-powerplant-dcdc3 | the project's copper-to-edge clearance is set to 0 | held | min_copper_edge_clearance = 0.0
+12 of 12 held

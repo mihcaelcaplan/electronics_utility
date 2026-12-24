@@ -1,0 +1,9 @@
+{
+ "slug": "vibecheck-mainboard",
+ "board_file": "vibecheck_mainboard.kicad_pcb",
+ "source_url": "https://github.com/harrislab-brown/VibeCheck",
+ "layers": "4",
+ "what_it_is": "sensor front end: STM32H723 with USB HS, TPA6111 amplifier, accelerometer ports",
+ "built": "yes (README: ordered from JLCPCB, used in course; OSHWA listed)",
+ "entries": []
+}

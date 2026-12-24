@@ -1,0 +1,42 @@
+{
+ "slug": "am32-esc-natsumi",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 26.6,
+  "kicad_before": 1.6,
+  "kicad_after": 1.6,
+  "torn": 0.4
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127287.4579155,
+  "message": "2 proposed changes checked against the project's rules"
+ },
+ "check_s": 19.3,
+ "errors": [],
+ "findings": 17,
+ "main": 5,
+ "fixes": {
+  "passed": 1
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 2,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 30.7
+}

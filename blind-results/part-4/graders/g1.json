@@ -1,0 +1,192 @@
+[
+ {
+  "slug": "sovelar-buck",
+  "item": "sovelar-buck#1",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.55,
+  "note": "Net-(Q1-S) pour exists on BOTH layers, bbox 167.4-205 x 93-121.7; roughly 580 mm2 per side (tool's 1168 is the two sides summed), so there is no ground under it. Q1.S (168.44,120.55) to L1.1 (194.6,100.3) = 33 mm centre to centre. Half bridge is 2x IRFB4115 (150 V FET), so a large dV/dt plate on a 2-layer board. Inductor is a 28 mm radial part and the area above the FETs (130-190 x 90-114) is copper-free (heatsink), so only partly avoidable, but L1 pin 1 can come ~15 mm closer and the pour can be narrowed. Sub-claim 'sensitive net U5.LO' is wrong: LO is a gate drive, not a victim. No auto fix offered, text advice is sound."
+ },
+ {
+  "slug": "sovelar-buck",
+  "item": "sovelar-buck#2",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.8,
+  "note": "Real synchronous half bridge: Q1.D (165.9,120.55) on input net, Q1.S/Q2.D = switch node, Q2.S (184.85,120.55) = GND. Only caps near: C8 10uF THT electrolytic (155.5,122.95) ~10.7 mm, C7 same type; bulk C5/C6 220uF electrolytic at (149.8,134.75/152.3). Nearest ceramics on the input net: C14 2.2uF 1210 at (158.97,143.1) = 23.6 mm centre (tool 21.3), C10 100nF at (159.4,152.3). So the commutation loop Q1.D -> Q2.S (19 mm apart) closes through electrolytics 10-35 mm away. This is the board's main fault. Fix should say the ceramic goes from Q1.D to Q2.S, not only 'at Q1.D'; voltage caveat is correctly given."
+ },
+ {
+  "slug": "sovelar-buck",
+  "item": "sovelar-buck#3",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.65,
+  "note": "LO runs U5.8 (163.69,137.21) F.Cu -> via (161.1,131.88) -> B.Cu -> via (172.1,125.5) -> F.Cu -> R16/D4. I measure 15.3 mm on F.Cu with 7.5 mm over B.Cu GND and 14.9 mm on B.Cu with 8.3 mm under F.Cu GND, i.e. ~14.5 mm unreferenced (tool 12.7). True, but on a 1.5 mm 2-layer core a 'reference' is weak anyway, GND pour flanks the trace on its own layer, and LO is a gate drive through 2 ohm. Low value next to the missing input ceramic."
+ },
+ {
+  "slug": "sovelar-buck",
+  "item": "sovelar-buck#4",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "note": "CLK is the MCP3208 SPI clock from the ESP32 socket (U6 J1_18 -> U1.13), 53.9 mm on F.Cu, 41.1 mm over B.Cu GND, 12.8 mm not (tool 11.98), in short pieces where B.Cu traces cross. Slow SPI, short gaps: correct, harmless."
+ },
+ {
+  "slug": "fan32",
+  "item": "fan32#1",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "Path is right, and it is a SEPIC loop, not a boost (tool note says 'boost'): VBUS-L301-SW, C304 2u2 SW->D_FAN, L302 D_FAN->GND, D301 A=D_FAN K=V_Fan, C305 output. Loop U301.SW (96.84,78.65) -> C304 (101.9,81.35/84.3) -> D301 (101.64/97.64,87.14) -> C305 (94.81,87.09/84.14) -> U301 GND pad (95.95,78): I get ~28 mm, encloses about 7x8 mm on F.Cu. In1 GND is solid 0.21 mm below (checked, only thermal-via holes), TPS61170 switch is 1.2 A. Layout with 1206 parts and an SMA diode is already compact; C305 could be turned towards U301 GND for maybe 30 %. Right question, small gain; board is built and works."
+ },
+ {
+  "slug": "brainsmoke-usb2-hub",
+  "item": "brainsmoke-usb2-hub#1",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "note": "U1.9 VD_PLL (141.25,99.16); C28.1 (135.0,99.2) = 6.25 mm centre, 5.7 edge: number right. Pin 9 goes by a 0.4 mm F.Cu track to vias at (140.7,98) and (138.1,98) into the B.Cu 1V8 pour (135-143 x 85.7-100.7), which lies 0.1 mm over the In2 GND plane; C28/C29 tie into the same pour. Extra inductance of 6 mm of pour at 0.1 mm height is ~0.3 nH, less than one via. Crystal Y1 and C1/C2 occupy the space below the pin. C29 (second 100 nF beside C28) could have gone nearer, low value."
+ },
+ {
+  "slug": "mr-core",
+  "item": "mr-core#1",
+  "kind": "connector_via",
+  "verdict": "WORTH-ADDING",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "J23 mini-B is all SMD on F.Cu: GND pin 5 (177.12,35.7) and four shield pads (177.12/182.62, 32.9/41.7). Nearest existing GND via to them is 8.6-14.5 mm away (174.25,49.25); the only closer tie to In1 is J9's THT shield pin 3.3-5.4 mm from pin 5. So shell and USB ground reach the plane through F.Cu pour only. Via (184.308,41.939): 0.21 mm from shield pad, inside GND fill on F/In1/B, in +3V3 on In2 (plane edge notch only). 0.69 mm from board edge (x=185), ring edge 0.47 mm: check fab edge rule, move 0.3 mm inward if needed."
+ },
+ {
+  "slug": "mr-core",
+  "item": "mr-core#6",
+  "kind": "connector_via",
+  "verdict": "WORTH-ADDING",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.8,
+  "note": "J23 mini-B is all SMD on F.Cu: GND pin 5 (177.12,35.7) and four shield pads (177.12/182.62, 32.9/41.7). Nearest existing GND via to them is 8.6-14.5 mm away (174.25,49.25); the only closer tie to In1 is J9's THT shield pin 3.3-5.4 mm from pin 5. So shell and USB ground reach the plane through F.Cu pour only. Via (177.17,35.021): 0.20 mm from GND pin 5, 1.0 mm from ID pad, 0.9 mm from shield pad; nothing cut. The most useful of the four."
+ },
+ {
+  "slug": "mr-core",
+  "item": "mr-core#9",
+  "kind": "connector_via",
+  "verdict": "WORTH-ADDING",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "J23 mini-B is all SMD on F.Cu: GND pin 5 (177.12,35.7) and four shield pads (177.12/182.62, 32.9/41.7). Nearest existing GND via to them is 8.6-14.5 mm away (174.25,49.25); the only closer tie to In1 is J9's THT shield pin 3.3-5.4 mm from pin 5. So shell and USB ground reach the plane through F.Cu pour only. Via (184.308,33.139): 0.21 mm from shield pad, same edge distance 0.69 mm as #1."
+ },
+ {
+  "slug": "mr-core",
+  "item": "mr-core#12",
+  "kind": "connector_via",
+  "verdict": "WORTH-ADDING",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "note": "J23 mini-B is all SMD on F.Cu: GND pin 5 (177.12,35.7) and four shield pads (177.12/182.62, 32.9/41.7). Nearest existing GND via to them is 8.6-14.5 mm away (174.25,49.25); the only closer tie to In1 is J9's THT shield pin 3.3-5.4 mm from pin 5. So shell and USB ground reach the plane through F.Cu pour only. Via (178.808,41.939): 0.21 mm from shield pad, 0.69 mm clear of the USB_VBUS track, 6.2 mm from edge."
+ },
+ {
+  "slug": "mr-core",
+  "item": "mr-core#3",
+  "kind": "connector_via",
+  "verdict": "WORTH-ADDING",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.75,
+  "note": "D2.1 GND (172.0,98.75) and D3.1 (174.5,98.0) sit on thermal reliefs in F.Cu pour; nearest vias are +3V3 (170.4,97.4) and signal vias, nearest GND via 4-5 mm. Via (173.033,98.866) is 0.21 mm from D2.1, 0.41 mm clear of USB_GPIO_1 on F.Cu, 0.72 mm clear of ~INIT on B.Cu, inside GND on F/In1/B. Gives the clamps a direct path to In1."
+ },
+ {
+  "slug": "mr-core",
+  "item": "mr-core#8",
+  "kind": "connector_via",
+  "verdict": "WORTH-ADDING",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "Same via as mr-core#3 (173.033,98.866), listed again for D3: 0.82 mm from D3.1 (174.5,98.0). Valid, but it is one via, not two; the list double counts."
+ },
+ {
+  "slug": "mr-core",
+  "item": "mr-core#5",
+  "kind": "connector_via",
+  "verdict": "POINTLESS",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "confidence": 0.55,
+  "note": "J18 edge SMA ground pads (147.43/153.07,141.89) on F and B. Proposed (152.849,139.358), 0.20 mm above the right pad. Existing GND vias at (152.5,137.5) 1.9 mm away, (150,137.5), and one on the left pad at (147.5,140). In1 solid. At DAC output frequencies 2 mm of pour is ~1 nH: harmless, symmetric, but no real gain."
+ },
+ {
+  "slug": "mr-core",
+  "item": "mr-core#7",
+  "kind": "esd_place",
+  "verdict": "USABLE-WITH-REWORK",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.5,
+  "note": "STM32 USB (PA11/PA12) has no ESD part at all, so the part is wanted. Square 173.775-175.375 x 37.2-38.8 on F.Cu, 0.5 mm left of the data pad ends (pads end x=175.87), clear of the connector body, in open GND pour. Both 0.2 mm tracks run through it: D+ (177.12,37.3)->(175.13,37.3)->(173.53,38.91), D- (175.35,38.1)->(175.16,37.91)->(173.97,39.09), so both must be re-laid (tool says so). Pad pitch 0.8 mm at J23 vs ~0.65 at the part: small shift. Ground via (174.57,36.76) is 0.44 mm north of the square and today 0.45 mm from the D+ track; with GND pad on the far side D+ has to pass between part and via (about 0.2 mm) or the via moves ~0.5 mm. Room is ample; not drop-in."
+ },
+ {
+  "slug": "mr-core",
+  "item": "mr-core#2",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.65,
+  "note": "DRV8220 with OUT1+OUT2 tied (half bridge, driven by FPGA GRIN* lines), VM from the In2 +13V8 area through a 6-via group. Whole +13V8 net carries only C138/C196/C202 150u (CP_Elec_6.3x5.8 aluminium), C200 47u THT, C201 10u 1206, C155 1u, C154 330n: no ceramic at any driver. Data sheet wants 100 nF ceramic at VM. U22.VM (104.45,100.25): C202.1 5.3 mm, C196.1 7.1 mm, C201 10u ceramic 9.9 mm (at U18 input). Fix (100 nF+, 18 V or more) is right; 25 V is the normal choice."
+ },
+ {
+  "slug": "mr-core",
+  "item": "mr-core#10",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.65,
+  "note": "DRV8220 with OUT1+OUT2 tied (half bridge, driven by FPGA GRIN* lines), VM from the In2 +13V8 area through a 6-via group. Whole +13V8 net carries only C138/C196/C202 150u (CP_Elec_6.3x5.8 aluminium), C200 47u THT, C201 10u 1206, C155 1u, C154 330n: no ceramic at any driver. Data sheet wants 100 nF ceramic at VM. U27.VM (104.45,89.0): C196.1 5.0 mm, C138.1 6.9 mm, both aluminium; no ceramic within 16 mm. Text 'C196 ... and C138 are the only ones' is right."
+ },
+ {
+  "slug": "mr-core",
+  "item": "mr-core#13",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.65,
+  "note": "DRV8220 with OUT1+OUT2 tied (half bridge, driven by FPGA GRIN* lines), VM from the In2 +13V8 area through a 6-via group. Whole +13V8 net carries only C138/C196/C202 150u (CP_Elec_6.3x5.8 aluminium), C200 47u THT, C201 10u 1206, C155 1u, C154 330n: no ceramic at any driver. Data sheet wants 100 nF ceramic at VM. U23.VM (104.45,78.0): C138.1 5.0 mm aluminium; next is C155 1u at 13.9 mm (LM7805 input)."
+ },
+ {
+  "slug": "mr-core",
+  "item": "mr-core#4",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "wrong",
+  "confidence": 0.6,
+  "note": "The 19.36 mm piece is B.Cu (109.57,78.17)-(109.57,97.53), w 0.09. It is not over a void: a +1V8 TRACK on In2 (w 0.349, x=109.5, y 57-101.5) lies exactly under it, with the +3V3 plane cut away either side. The tool counts zone fills only, so 'over no ground or power copper' is false there, and 'fill the void' cannot be done (the void holds a rail); 'reroute' (0.5 mm sideways) can. The condition is still real: 19 mm of SCK, and the DAC control bus beside it (SEN/SDO/SDI/TXEN/RST, 22-34 mm each in 106-113 x 68-100), has a thin rail instead of a plane as reference. SCK is slow config SPI from the STM32 (U9.69 -> U1.29)."
+ },
+ {
+  "slug": "mr-core",
+  "item": "mr-core#11",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.65,
+  "note": "FPGA_CLK+ is single ended (U7 Y2 -> U2.N14, 120 MHz osc U3 through a 1:4 buffer). Gap is on B.Cu (143.77,100.92)-(137.19,100.92): 6.58 mm long, 3.62 over +3V3; the other ~3 mm cross two 1.0 mm wide In2 TRACKS, +1V8 (x=141-141.35) and +1V0 (x=139.45-139.85), not an empty void; both are decoupled to GND on B.Cu right there. So three narrow clearance gaps, not a 3 mm hole; cannot be filled, and any B.Cu route to N14 crosses the same feeds. Real aggressor, negligible effect. Bigger point (tool lists it as same fault): the F->B change at (119.5,93.55) swaps GND for +3V3 as reference with nearest GND via 9.9 mm away."
+ }
+]

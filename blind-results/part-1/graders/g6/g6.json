@@ -1,0 +1,144 @@
+[
+ {
+  "slug": "creapunk-cln17-v2-5",
+  "item": "c737c65667fb",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "confidence": 0.75,
+  "note": "Geometry confirmed: USB_DP has 12.7 mm on B.Cu; over In2.Cu it sits 6.0 mm over GND, 3.1 mm over +5V (x35.2-37.7,y44.9), 0.8 mm over +3V3 and 2.8 mm over no copper (around 38.2,44.9 and 44.1,42-43.2). But this is STM32G431 full-speed USB (12 Mbit/s, ~4-20 ns edges), whole run 19 mm, B.Cu GND pour alongside. No real aggressor; a stitching cap changes nothing measurable.",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "check": "return_gap"
+ },
+ {
+  "slug": "creapunk-cln17-v2-5",
+  "item": "23eeeaf16cbb",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "confidence": 0.65,
+  "note": "MAX22208 VM pins 22/23 (35.25-35.75,24.27), 28/29 (32.25-32.75,24.27), 16 (37.45,26.75) have no ceramic within 5 mm: nearest VBUS-GND parts are the 10u/100V 1210s C5.2 (41.4,23.1) at 5.4-6.3 mm and C1.2 (26.6,23.1) at 5.8-6.3 mm, reached through vias and the In1/In2 VBUS pour, not on F.Cu (motor output pours lie between). C11 1u at 1.9 mm is VBUS-VCP, not to ground. 48 V chopped bridge current is a real aggressor; a 100 nF/100 V 0603 at the VM pins is the datasheet practice. Detail wrong: PGND pins are 1 mm from the EP via-in-pad array (39 thru pads), so 'no via within 1.5 mm' is a parser artefact; does not change the verdict.",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "check": "hot_loop"
+ },
+ {
+  "slug": "creapunk-cln17-v2-5",
+  "item": "82c925adebcd",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "confidence": 0.8,
+  "note": "U5 H5VU25U (DFN-2510, 34.0,45.5) is a 4-line 5 V TVS array on USB_DP/DN/SWDIO/SWCLK, 3 mm from J3 pads; the line is protected. The tool only says it does not know the part, which is honest but there is nothing to change.",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "check": "connector"
+ },
+ {
+  "slug": "creapunk-cln17-v2-5",
+  "item": "ab98bdae9447",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "confidence": 0.55,
+  "note": "IC1 pin 23 VDD (39.12,40.0): nearest +3V3 caps are C3 100n at 7.4 mm (it serves pin 35, 2.1 mm), C2/C16 10u at 7.9-8.1 mm; pin reaches the In2 +3V3 pour by a via 1.26 mm away. Pins 48/1 have C4 (1.0/1.7 mm), pin 35 has C3; pin 23 is the one VDD pin of a 170 MHz MCU without its own 100 nF (ST asks for one per VDD). Cheap to add next to C17. Tool's 6.8 mm vs my 7.4 mm centre-to-centre.",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "check": "edge_decap"
+ },
+ {
+  "slug": "creapunk-cln17-v2-5",
+  "item": "9c49d88afaa2",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "confidence": 0.65,
+  "note": "Path is right: BL9362 is a SOT-23-6 buck with BST pin and external Schottky D3 (SS210) from /SW to GND, so the loop closes through D3. C12.2 (26.1,45.6) -> U9.5 VIN (23.26,43.62) -> U9.6 SW (23.26,42.67) -> D3.K (20.8,40.2) -> D3.A (20.8,37.4) -> GND -> C12.1 (29.5,45.6). D3 anode ground is ~12 mm from C12's ground pad, on the far side of L1; 48 V input. Mitigated by GND on In1 0.1 mm below, but turning D3 / moving C12 so the anode lands beside the cap ground is worth it. C12-VIN is 3.4 mm centre to centre (tool says 1.6, edge).",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "check": "hot_loop"
+ },
+ {
+  "slug": "nrf9151-feather",
+  "item": "via-afcbc4ec4194-0",
+  "kind": "connector_via",
+  "verdict": "POINTLESS",
+  "confidence": 0.75,
+  "note": "Via at (136.54,97.22) sits 0.21 mm from J4.S1, a mounting/shield tab of the JST-PH battery connector (137.72,95.68). The real ground pin J4.2 is at (133.38,101.43). A tab of a battery connector needs no return via; F.Cu GND pour already ties it, GND via 2.85 mm away. Cuts the In2 +3V3 pour for nothing."
+ },
+ {
+  "slug": "nrf9151-feather",
+  "item": "via-83a893741af3-1",
+  "kind": "connector_via",
+  "verdict": "POINTLESS",
+  "confidence": 0.75,
+  "note": "Via at (135.64,95.76) is 0.2 mm from J5.MP (136.65,94.97), a mounting pad of the bottom-side JST-SH Qwiic connector. The I2C ground pin J5.1 is at (132.35,98.85). 100-400 kHz I2C; mounting pad."
+ },
+ {
+  "slug": "nrf9151-feather",
+  "item": "via-83a893741af3-0",
+  "kind": "connector_via",
+  "verdict": "POINTLESS",
+  "confidence": 0.7,
+  "note": "Via at (132.21,95.04) squeezed between J4.S2 tab (F, 0.20 mm) and J5.MP (B, 0.33 mm): both mounting tabs. Crowds two pads for no electrical gain; GND via 2.44 mm away."
+ },
+ {
+  "slug": "nrf9151-feather",
+  "item": "6bd3faf4e928",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "confidence": 0.7,
+  "note": "Confirmed: /Debugger/D- touches only J3.5/J3.7, TP5 and L3.1; /Debugger/D+ only J3.6/8, TP6, L3.4; RP_D-/RP_D+ go L3 -> U5 (RP2040) pins 46/47 directly. No TVS on either side of the common-mode choke; the only diode on the board is D2 BAT54CW. A user-plugged USB-C port on a sold board: a low-cap TVS pair between J3 (129.0,104-106) and L3 (131.2,105.9) is what an engineer adds; there is 2 mm of trace to place it.",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "check": "connector"
+ },
+ {
+  "slug": "nrf9151-feather",
+  "item": "b7bb70c3377f",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "confidence": 0.6,
+  "note": "Literally true: Net-(U12-VDD) = U12.14 (163.24,111.08), FB1.2, R3.1, 2.5 mm of 0.3 mm track, no capacitor. But the explanation hides that C26 15p, C27 100n, C28 47u sit on VSYS on the other pad of FB1 (120 ohm bead, 162.55,112.8), 1.0-3.3 mm from the pin, and the nRF9151 SiP decouples internally. So 'no decoupling at all' and 'long supply copper' mislead; the tool did see through a link on another board and not here. A small cap after the bead would be textbook but is not a must on a shipping module board.",
+  "fix_verdict": "helps",
+  "explanation_ok": "wrong",
+  "check": "edge_decap"
+ },
+ {
+  "slug": "icepi-sbc",
+  "item": "via-d67f3c531621-0",
+  "kind": "connector_via",
+  "verdict": "POINTLESS",
+  "confidence": 0.55,
+  "note": "C135 (100 nF, B.Cu, 113.8,89.9) filters the RJ45 speed-LED line (J8.11), a DC line that stays in the jack. Its GND pad sits in the 3105 mm2 B.Cu ground pour; no GND via within 3 mm is true, but the via would be 0.2 mm from the signal pad C135.1 and cut the +5V pour for a static LED net."
+ },
+ {
+  "slug": "icepi-sbc",
+  "item": "8e3dcd7d060c",
+  "kind": "finding",
+  "verdict": "FALSE",
+  "confidence": 0.85,
+  "note": "Premise wrong: U24.21 VIN_LDO_OUT of the AP6212 is the output of its internal buck switch, not a supply input. The net is U24.21 (127.2,117.9) -> L7.1 (130.0,118.1), 3.8 mm; L7 2.2 uH then feeds VIN_LDO (U24.23) where C130 sits at 1.7 mm. It is a switch node: a 100 nF to ground there would be hard-switched every cycle. Rule failed: pin name containing VIN treated as supply, inductor not recognised.",
+  "fix_verdict": "harmful",
+  "explanation_ok": "wrong",
+  "check": "edge_decap"
+ },
+ {
+  "slug": "icx453-ccd-board",
+  "item": "4194b1ddfbe1",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "confidence": 0.7,
+  "note": "LT3471 (1.2 MHz dual boost/inverter) U1.8 VIN (241.71,91.89), L1.1 and L2.2 on a small F.Cu VCC island fed by 4 vias from the In2 VCC pour; the only VCC-GND caps on the board are C37 10u (248.3,97.9; 8.9 mm centre to centre, at LDO U4) and C11 (28 mm, at U7). Two inductors' ripple current and the VIN pin have no local reservoir. Datasheet asks for an input ceramic at VIN; room exists left of L1/L2 (x 236-238).",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "check": "edge_decap"
+ },
+ {
+  "slug": "icx453-ccd-board",
+  "item": "121876987bbb",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "confidence": 0.55,
+  "note": "+15V_SW = L4.2 -> 31 mm of 0.254 mm track (13 F + 18 B, 3 vias) -> ICX1.22 VDD (195.88,80.88), D5.K, R11.1. No capacitor on the net: C34 is before L4, C26 is behind R11 at Q3.D, 14 mm away, as the tool says. The CCD output-amplifier supply pin sits 1.78 mm from LH (pin 23) and 3.6 mm from RG (pin 20) clock pins with no bypass; Sony's circuits bypass VDD at the pin. The stated mechanism (chip supply current steps) is loose - it is clock feedthrough into the video output - but the claim and the fix are right. Image-noise rather than emissions issue.",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "check": "edge_decap"
+ }
+]

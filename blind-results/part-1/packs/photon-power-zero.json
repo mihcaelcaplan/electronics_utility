@@ -1,0 +1,9 @@
+{
+ "slug": "photon-power-zero",
+ "board_file": "Photon_Power_Zero_PCB_r1_02.kicad_pcb",
+ "source_url": "https://github.com/DavidMurrayP2P/PhotonPowerZero",
+ "layers": "2",
+ "what_it_is": "charger / power converter: TPS613222A boost, BQ2407x solar charger, ATtiny84 supervisor",
+ "built": "yes (README: 50 boards sold on Kickstarter; OSHWA listed)",
+ "entries": []
+}

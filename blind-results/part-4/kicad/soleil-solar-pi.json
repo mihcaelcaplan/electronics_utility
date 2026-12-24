@@ -1,0 +1,25 @@
+{
+ "slug": "soleil-solar-pi",
+ "state": "nothing to write",
+ "why": "",
+ "steps_s": {
+  "kicad_before": 2.3,
+  "advisor": 4.2
+ },
+ "project_files": [
+  ".kicad_pro",
+  ".kicad_dru"
+ ],
+ "check": {
+  "state": "done",
+  "message": ""
+ },
+ "check_s": 4.0,
+ "errors": [],
+ "findings": 2,
+ "main": 0,
+ "fixes": {},
+ "not_passed": [],
+ "left_out": [],
+ "seconds": 4.2
+}

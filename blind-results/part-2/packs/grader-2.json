@@ -1,0 +1,493 @@
+{
+ "grader": "grader-2",
+ "boards": [
+  {
+   "slug": "ribbit-frog-solar",
+   "board_file": "/tmp/blind2/boards/ribbit-frog-solar/solar-ribbit.kicad_pcb",
+   "source_url": "https://github.com/Ribbit-Network/ribbit-network-frog-hardware",
+   "layers": "6",
+   "kicad_file_version": "20241229",
+   "what_it_is": "radio / charger: nRF9151 LTE-M with SKY65943 front end, nRF52833, BQ25798 buck-boost charger, TPS631010",
+   "built": "unknown (network's own sensor; OSHWA listed)",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "title": "Nearest decoupling cap for U3.VCC is 16.3 mm away",
+     "text": "The closest capacitor on VCC to U3.VCC is C15 (100n 16V), 16.3 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U3.VCC, with short vias to ground.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "pin to decoupling cap: 16.3 mm",
+     "nets": [
+      "VCC"
+     ],
+     "parts": [
+      "U3",
+      "C15"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      103.33,
+      139.0,
+      114.616,
+      152.2
+     ],
+     "item": 1
+    }
+   ]
+  },
+  {
+   "slug": "smartled-4ch",
+   "board_file": "/tmp/blind2/boards/smartled-4ch/smartled_controll.kicad_pcb",
+   "source_url": "https://github.com/XuHg-zjcn/smartled_controll",
+   "layers": "2",
+   "kicad_file_version": "20240108",
+   "what_it_is": "LED driver: 4x OC5028B buck LED drivers, OC5864 buck, RS-485",
+   "built": "unknown",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "io_ground",
+     "title": "D1 (TVS/ESD part) ground pad 8.3 mm from a ground via",
+     "text": "1 ground pad(s) of D1 reach the ground plane only through 8.3 mm or more of copper. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.",
+     "fix_shown_to_user": "A via alone does not help: no other layer has a GND pour it could lead to. That ground needs an area of its own first. No fix is offered automatically: no other layer has a GND pour that a via at D1.2 could lead to",
+     "fix_hidden_until_confirmed": null,
+     "measured": "ground pad to nearest ground via: 8.32 mm",
+     "nets": [
+      "GND"
+     ],
+     "parts": [
+      "D1"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      164.99,
+      84.668,
+      165.69,
+      85.267
+     ],
+     "item": 1
+    },
+    {
+     "kind": "finding",
+     "check": "io_ground",
+     "title": "D2 (TVS/ESD part) ground pad 13.0 mm from a ground via",
+     "text": "1 ground pad(s) of D2 reach the ground plane only through 13.0 mm or more of copper. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.",
+     "fix_shown_to_user": "A via alone does not help: no other layer has a GND pour it could lead to. That ground needs an area of its own first. No fix is offered automatically: no other layer has a GND pour that a via at D2.2 could lead to",
+     "fix_hidden_until_confirmed": null,
+     "measured": "ground pad to nearest ground via: 13.0 mm",
+     "nets": [
+      "GND"
+     ],
+     "parts": [
+      "D2"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      164.99,
+      92.032,
+      165.69,
+      92.632
+     ],
+     "item": 2
+    },
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "title": "Nearest decoupling cap for U7.V+ is 19.4 mm away",
+     "text": "The closest capacitor on +3.3V to U7.V+ is C13 (C), 19.4 mm away (warning above 5 mm, error above 8 mm). C13 sits closer to U5: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U7.V+, with short vias to ground.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "pin to decoupling cap: 19.4 mm",
+     "nets": [
+      "+3.3V"
+     ],
+     "parts": [
+      "U7",
+      "C13"
+     ],
+     "layers": [
+      "B.Cu"
+     ],
+     "area_mm": [
+      158.42,
+      80.376,
+      180.57,
+      81.774
+     ],
+     "item": 3
+    },
+    {
+     "kind": "finding",
+     "check": "hot_loop",
+     "title": "This is your longest switching loop: U9, C31, 25 mm. Is this the path?",
+     "text": "The current that U9 switches runs C31.2 to D11.K to D11.A to U9.SW to U9.GND to C31.1 and back: 24.7 mm round, 13.9 mm of it outside the parts. No plane was found under it. C31 (C) closes it, 5.2 mm from D11.K.",
+     "fix_shown_to_user": "Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "hot-loop length: 24.7 mm",
+     "nets": [
+      "GND",
+      "Net-(D11-A)",
+      "VINP"
+     ],
+     "parts": [
+      "U9",
+      "C31",
+      "D11"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      138.8,
+      61.5,
+      149.385,
+      69.36
+     ],
+     "item": 4
+    }
+   ]
+  },
+  {
+   "slug": "lm5116-buck-120w",
+   "board_file": "/tmp/blind2/boards/lm5116-buck-120w/120W_BUCK.kicad_pcb",
+   "source_url": "https://github.com/harsh-hw-dev/120W-Synchronous-Buck-Converter-LM5116",
+   "layers": "2",
+   "kicad_file_version": "20241229",
+   "what_it_is": "buck converter: LM5116 synchronous buck, 2 external 100 V FETs, 12 V 10 A",
+   "built": "unknown",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "title": "Nearest decoupling cap for U1.VIN is 26.1 mm away",
+     "text": "The closest capacitor on VIN to U1.VIN is C2 (2.2UF), 26.1 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U1.VIN, with short vias to ground.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "pin to decoupling cap: 26.1 mm",
+     "nets": [
+      "VIN"
+     ],
+     "parts": [
+      "U1",
+      "C2"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      111.25,
+      73.07,
+      124.755,
+      100.625
+     ],
+     "item": 1
+    },
+    {
+     "kind": "finding",
+     "check": "hot_loop",
+     "title": "This is your longest switching loop: Q1, C2, 40 mm. Is this the path?",
+     "text": "The current that Q1 switches runs C2.1 to Q1.D_4 to Q1.S_1 to Q3.DRAIN to Q3.SOURCE to R5.1 to R5.2 to C2.2 and back: 39.6 mm round, 20.6 mm of it outside the parts. The GND copper on B.Cu lies under 95% of it; how far away is not known until the stackup is confirmed. C2 (2.2UF) closes it, 4.8 mm from Q1.D_4.",
+     "fix_shown_to_user": "Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "hot-loop length: 39.6 mm",
+     "nets": [
+      "/SW",
+      "CS",
+      "GND",
+      "VIN"
+     ],
+     "parts": [
+      "Q1",
+      "C2",
+      "Q3",
+      "R5"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      111.045,
+      82.075,
+      120.525,
+      100.625
+     ],
+     "item": 2
+    }
+   ]
+  },
+  {
+   "slug": "my-bikes-got-led",
+   "board_file": "/tmp/blind2/boards/my-bikes-got-led/MyBikesGotLED.kicad_pcb",
+   "source_url": "https://github.com/mcqn/my-bikes-got-led",
+   "layers": "2",
+   "kicad_file_version": "20240108",
+   "what_it_is": "charger / LED driver: IP5310 power-bank charger/boost, RT8097 buck, ESP32-C3 module",
+   "built": "yes (sold on Tindie; OSHWA listed)",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "connector",
+     "title": "D+ ESP32 leaves the board on USBC2 with no filter or protection part",
+     "text": "USBC2 (105450-0101) carries a cable. D+ ESP32 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.",
+     "fix_shown_to_user": "Add a low-capacitance ESD part made for this interface on D+ ESP32, right at USBC2. No ferrite or capacitor to ground: they would slow the edges of a fast line.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "filter parts on net: 0 ",
+     "nets": [
+      "D+ ESP32"
+     ],
+     "parts": [
+      "USBC2"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      132.59,
+      52.305,
+      134.19,
+      57.12
+     ],
+     "item": 1
+    },
+    {
+     "kind": "finding",
+     "check": "return_gap",
+     "title": "D+ ESP32 crosses a gap in its reference plane and changes reference (-BATT \u2192 GND)",
+     "text": "15.12 mm of D+ ESP32 run over no ground or power copper on the reference layer (F.Cu (+5V); B.Cu (-BATT, GND)), in 9 places (the longest 4.41 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. D+ ESP32 changes reference: about 22.18 mm over -BATT and 3.50 mm over GND. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges -BATT and GND within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 15.12 mm: 17.12 mm in all.",
+     "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep it over one plane. Never cut a moat to fix it.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "length over a gap, plus 2 mm counted for the reference change: 17.123 mm",
+     "nets": [
+      "D+ ESP32"
+     ],
+     "parts": [],
+     "layers": [
+      "B.Cu",
+      "F.Cu"
+     ],
+     "area_mm": [
+      120.118,
+      50.031,
+      144.55,
+      78.08
+     ],
+     "item": 2
+    },
+    {
+     "kind": "connector_via",
+     "for": "USBC2 (cable connector) ground pads 2.2 mm from a ground via",
+     "via_at_mm": [
+      128.828,
+      50.4
+     ],
+     "net": "-BATT",
+     "size_mm": 0.8,
+     "drill_mm": 0.4,
+     "joins_layers": [
+      "B.Cu"
+     ],
+     "note": "",
+     "track_to_it": [
+      {
+       "start": [
+        129.24,
+        51.355
+       ],
+       "end": [
+        128.828,
+        50.4
+       ],
+       "width": 0.4,
+       "layer": "F.Cu",
+       "net": "-BATT",
+       "key": "-BATT:F.Cu:129.240,51.355-128.828,50.400/0.400",
+       "uuid": "5c5779d7-a944-401b-be8c-8e593fb49400"
+      }
+     ],
+     "what_the_tool_says": "Add 2 ground via(s) next to the ground pad(s), 2 with a short track",
+     "item": 3
+    },
+    {
+     "kind": "finding",
+     "check": "connector",
+     "title": "D+ ESP32 leaves the board on USBC1 with no filter or protection part",
+     "text": "USBC1 (105450-0101) carries a cable. D+ ESP32 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.",
+     "fix_shown_to_user": "Add a low-capacitance ESD part made for this interface on D+ ESP32, right at USBC1. No ferrite or capacitor to ground: they would slow the edges of a fast line.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "filter parts on net: 0 ",
+     "nets": [
+      "D+ ESP32"
+     ],
+     "parts": [
+      "USBC1"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      141.16,
+      59.2,
+      141.96,
+      59.5
+     ],
+     "item": 4
+    },
+    {
+     "kind": "finding",
+     "check": "hot_loop",
+     "title": "U2 switches with no input capacitor nearby",
+     "text": "U2 draws its switched current at U2.VIN (VBUS) and has no capacitor of 100 nF or more within 10 mm that leads from there to -BATT and serves no other chip: the nearest one, C2 (10uF), is 8 mm away and serves USBC2. The switched current then flows through the supply copper across the board, and that large loop radiates. Through C2 the loop is 24 mm round, measured straight from pad centre to pad centre; the traces usually make it longer. Its ground ends are not joined on one layer, so the real way is longer still. This loop is the tool's reading. Please confirm or correct it.",
+     "fix_shown_to_user": "Add an input capacitor right at U2.VIN, on the same side as U2, with its other pad next to U2's ground. Leave the capacitors that serve other chips where they are. It takes 100 nF or more. The voltage between VBUS and -BATT is not known here. Check it, and pick a part that is rated clearly above it.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "pin to input capacitor: 8.2 mm",
+     "nets": [
+      "/Battery Management/VBUS"
+     ],
+     "parts": [
+      "U2"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      123.65,
+      57.976,
+      130.076,
+      65.13
+     ],
+     "item": 5
+    },
+    {
+     "kind": "connector_via",
+     "for": "USBC2 (cable connector) ground pads 2.2 mm from a ground via",
+     "via_at_mm": [
+      135.028,
+      50.4
+     ],
+     "net": "-BATT",
+     "size_mm": 0.8,
+     "drill_mm": 0.4,
+     "joins_layers": [
+      "B.Cu"
+     ],
+     "note": "",
+     "track_to_it": [
+      {
+       "start": [
+        135.44,
+        51.355
+       ],
+       "end": [
+        135.028,
+        50.4
+       ],
+       "width": 0.4,
+       "layer": "F.Cu",
+       "net": "-BATT",
+       "key": "-BATT:F.Cu:135.440,51.355-135.028,50.400/0.400",
+       "uuid": "189c5f02-9315-4f59-b3cd-2a1e3858a742"
+      }
+     ],
+     "what_the_tool_says": "Add 2 ground via(s) next to the ground pad(s), 2 with a short track",
+     "item": 6
+    },
+    {
+     "kind": "esd_place",
+     "connector": "USBC2",
+     "lines": [
+      "D+ ESP32",
+      "D- ESP32"
+     ],
+     "part": "low-capacitance ESD protection for USB data lines",
+     "text": "Room for a low-capacitance ESD protection part for USB data lines at USBC2: a 1.6 mm square on F.Cu, 1.3 mm from its data pads. A ground via fits beside it.",
+     "notes": [
+      "One part for both lines: D+ ESP32, D- ESP32.",
+      "D- ESP32 does not cross this place on F.Cu: its track must be rerouted through it.",
+      "Lead the lines over the part's pads, not to it on a branch.",
+      "Size of the square: for a part up to about DFN1006-3 or SOT-883.",
+      "No ferrite and no capacitor on these lines.",
+      "The distances used here are this tool's own defaults, not limits from a standard."
+     ],
+     "square_mm": {
+      "at": [
+       133.39,
+       55.205
+      ],
+      "size_mm": 1.6,
+      "side": "F",
+      "layer": "F.Cu",
+      "corners": [
+       [
+        132.59,
+        54.405
+       ],
+       [
+        134.19,
+        54.405
+       ],
+       [
+        134.19,
+        56.005
+       ],
+       [
+        132.59,
+        56.005
+       ]
+      ]
+     },
+     "ground_via": {
+      "at": [
+       132.73,
+       57.12
+      ],
+      "size": 0.8,
+      "drill": 0.4,
+      "net": "-BATT",
+      "new": true
+     },
+     "item": 7
+    },
+    {
+     "kind": "finding",
+     "check": "return_gap",
+     "title": "ESP_IO1 crosses a gap in its reference plane",
+     "text": "3.94 mm of ESP_IO1 run over no ground or power copper on the reference layer (B.Cu (GND)), in 2 places (the longest 3.29 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.",
+     "fix_shown_to_user": "Confirm first that ESP_IO1 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.",
+     "fix_hidden_until_confirmed": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.",
+     "measured": "length over a gap: 3.937 mm",
+     "nets": [
+      "ESP_IO1"
+     ],
+     "parts": [],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      115.362,
+      90.08,
+      124.37,
+      107.671
+     ],
+     "item": 8
+    }
+   ]
+  },
+  {
+   "slug": "shio88w",
+   "board_file": "/tmp/blind2/boards/shio88w/SHIO88W.kicad_pcb",
+   "source_url": "https://github.com/csabaala/SHIO88W",
+   "layers": "2",
+   "kicad_file_version": "20240108",
+   "what_it_is": "power converter / industrial I/O: LMR51420 buck, 8 transistors, ESP32 module",
+   "built": "yes (README: pictures of assembled boards)",
+   "entries": []
+  }
+ ]
+}

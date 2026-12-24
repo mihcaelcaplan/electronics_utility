@@ -1,0 +1,54 @@
+dcdc3  2 layers  {'tracks': 515, 'vias': 26, 'footprints': 84, 'pads': 294, 'zones': 257, 'nets': 56}
+stackup: two_layer_default - 2-layer board on KiCad defaults. That is roughly right for a standard 1.6 mm board, so the analysis concentrates on copper continuity and loop size.
+cable connectors (assumed): none
+timings: {'load_s': 0.085, 'context_s': 0.014, 'check_isolation': 0.0, 'check_return_gap': 0.141, 'check_hot_loop': 0.016, 'check_return_via': 0.0, 'check_connector': 0.0, 'check_switch_node': 0.015, 'check_edge_decap': 0.004, 'check_io_ground': 0.0, 'check_stitching': 0.01, 'check_via_current': 0.021, 'check_slots': 0.002, 'plan_fixes': 1.163, 'usb_esd': 0.017, 'total_s': 1.643}
+
+ 1. [return_gap] score 0.432  LO crosses a gap in its reference plane
+    length over a gap: 5.914 mm  sev 0.77 conf 0.75
+    5.91 mm of LO run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 2. [return_gap] score 0.432  LO crosses a gap in its reference plane
+    length over a gap: 5.914 mm  sev 0.77 conf 0.75
+    5.91 mm of LO run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 3. [return_gap] score 0.432  LO crosses a gap in its reference plane
+    length over a gap: 5.914 mm  sev 0.77 conf 0.75
+    5.91 mm of LO run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 4. [return_gap] score 0.950 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  SW crosses a gap in its reference plane
+    length over a gap: 35.835 mm  sev 1.00 conf 0.90
+    35.84 mm of SW run over no ground or power copper on the reference layer (B.Cu (GND)), in 5 places (the longest 23.72 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 5. [return_gap] score 0.950 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  SW crosses a gap in its reference plane
+    length over a gap: 35.222 mm  sev 1.00 conf 0.90
+    35.22 mm of SW run over no ground or power copper on the reference layer (B.Cu (GND)), in 5 places (the longest 23.11 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 6. [return_gap] score 0.949 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  SW crosses a gap in its reference plane
+    length over a gap: 29.47 mm  sev 1.00 conf 0.90
+    29.47 mm of SW run over no ground or power copper on the reference layer (B.Cu (GND)), in 6 places (the longest 15.26 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 7. [switch_node] score 0.601 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node SW: 270 mm²
+    switch-node copper area: 270.2 mm²  sev 0.97 conf 0.90
+    SW has 270 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep BST and HO close to it, without ground between: they return through this switch node. No automatic fix is offered: cut down to the ways it needs, the pour would have more than 10% more resistance between the parts that carry the current.
+
+ 8. [switch_node] score 0.601 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node SW: 269 mm²
+    switch-node copper area: 269.3 mm²  sev 0.97 conf 0.90
+    SW has 269 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep BST and HO close to it, without ground between: they return through this switch node.
+
+ 9. [switch_node] score 0.600 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node SW: 266 mm²
+    switch-node copper area: 266.1 mm²  sev 0.97 conf 0.90
+    SW has 266 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep BST and HO close to it, without ground between: they return through this switch node. No automatic fix is offered: cut down to the ways it needs, the pour would have more than 10% more resistance between the parts that carry the current.
+
+10. [stitching] score 0.068 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 2 layers, with 16 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 6.01 mm  sev 0.27 conf 0.95
+    GND is poured on F.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 16 mm² of the overlap is more than 5 mm from any GND via (up to 6.0 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.

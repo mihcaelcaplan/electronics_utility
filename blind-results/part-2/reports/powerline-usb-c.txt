@@ -1,0 +1,44 @@
+Powerline-USB-C  2 layers  {'tracks': 59, 'vias': 9, 'footprints': 22, 'pads': 83, 'zones': 6, 'nets': 24}
+stackup: missing - The board has no stackup; heights to reference planes are KiCad-default guesses and every height-scaled number is unreliable.
+cable connectors (assumed): REF**, J1, J2
+timings: {'load_s': 0.064, 'context_s': 0.009, 'check_isolation': 0.0, 'check_return_gap': 0.054, 'check_hot_loop': 0.003, 'check_return_via': 0.003, 'check_connector': 0.001, 'check_switch_node': 0.0, 'check_edge_decap': 0.005, 'check_io_ground': 0.0, 'check_stitching': 0.027, 'check_via_current': 0.0, 'check_slots': 0.015, 'plan_fixes': 0.052, 'usb_esd': 1.43, 'total_s': 1.895}
+
+ 1. [return_gap] score 0.582  DP crosses a gap in its reference plane
+    length over a gap: 7.385 mm  sev 0.84 conf 0.75
+    7.39 mm of DP run over no ground or power copper on the reference layer (F.Cu (GND)), in 2 places (the longest 5.80 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 2. [connector] score 0.289  DM leaves the board on J1 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    J1 (MC-802YC-H105) carries a cable. DM reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on DM, right at J1. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+ 3. [return_gap] score 0.504 (note: the same fault as "DP crosses a gap in its reference plane")  DM crosses a gap in its reference plane
+    length over a gap: 5.236 mm  sev 0.73 conf 0.75
+    5.24 mm of DM run over no ground or power copper on the reference layer (F.Cu (GND); B.Cu (GND, +12V)), in 4 places (the longest 2.91 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 4. [return_via] score 0.333 (note: the same fault as "DP crosses a gap in its reference plane")  DP changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 4.12 mm  sev 0.57 conf 0.75
+    1 via on DP moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (B.Cu (GND, +12V) to F.Cu (GND, VBUS)). The nearest ground via that joins them is 4.12 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 5. [connector] score 0.289 (note: the same fault as "DM leaves the board on J1 with no filter or protection part")  DP leaves the board on J1 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    J1 (MC-802YC-H105) carries a cable. DP reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on DP, right at J1. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+ 6. [edge_decap] score 0.216 (note: runs near an edge are rarely worth a change by themselves)  DM runs 7.4 mm within 2 mm of the board edge
+    length near an edge: 7.4 mm  sev 0.57 conf 0.75
+    DM runs 7.4 mm within 2 mm of the board edge. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull DM at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+ 7. [stitching] score 0.170 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 2 layers, with 323 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 12.69 mm  sev 0.68 conf 0.95
+    GND is poured on F.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 323 mm² of the overlap is more than 5 mm from any GND via (up to 12.7 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.
+
+ 8. [edge_decap] score 0.188 (note: the same fault as "DM runs 7.4 mm within 2 mm of the board edge")  DP runs 5.8 mm within 2 mm of the board edge
+    length near an edge: 5.8 mm  sev 0.49 conf 0.75
+    DP runs 5.8 mm within 2 mm of the board edge. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull DP at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.

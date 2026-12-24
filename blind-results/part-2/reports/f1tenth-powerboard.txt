@@ -1,0 +1,14 @@
+power_board_f1tenth  2 layers  {'tracks': 127, 'vias': 365, 'footprints': 68, 'pads': 215, 'zones': 22, 'nets': 38}
+stackup: missing - The board has no stackup; heights to reference planes are KiCad-default guesses and every height-scaled number is unreliable.
+cable connectors (assumed): J9, J7, J1, J8
+timings: {'load_s': 0.088, 'context_s': 0.02, 'check_isolation': 0.0, 'check_return_gap': 0.013, 'check_hot_loop': 0.015, 'check_return_via': 0.0, 'check_connector': 0.001, 'check_switch_node': 0.002, 'check_edge_decap': 0.009, 'check_io_ground': 0.001, 'check_stitching': 0.005, 'check_via_current': 0.015, 'check_slots': 0.0, 'plan_fixes': 0.187, 'usb_esd': 0.028, 'total_s': 0.62}
+
+ 1. [connector] score 0.289  J1.D+ leaves the board on J1 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    J1 (USB_A) carries a cable. J1.D+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on J1.D+, right at J1. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+ 2. [switch_node] score 0.370 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node SW: 64 mm², near FB
+    switch-node copper area: 64.3 mm²  sev 0.60 conf 0.90
+    SW has 64 mm² of copper (warning above 25 mm²). Sensitive nets close to it: FB, SS. Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep BUCK_VBST close to it, without ground between: it returns through this switch node.

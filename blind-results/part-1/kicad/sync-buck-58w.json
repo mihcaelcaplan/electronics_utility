@@ -1,0 +1,57 @@
+{
+ "slug": "sync-buck-58w",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 14.0,
+  "kicad_before": 1.5,
+  "torn": 0.8,
+  "kicad_after": 2.3
+ },
+ "project_files": [
+  ".kicad_pro",
+  ".kicad_dru"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127500.3266537,
+  "message": "80 proposed changes checked against the project's rules"
+ },
+ "check_s": 8.3,
+ "errors": [],
+ "findings": 2,
+ "main": 1,
+ "fixes": {
+  "passed": 1
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 80,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "rounds": [
+  {
+   "board": "Synchronous_Buck.kicad_pcb",
+   "offered": 80,
+   "seconds": 3.7,
+   "rejected": []
+  },
+  {
+   "board": "Synchronous_Buck.kicad_pcb",
+   "offered": 80,
+   "seconds": 2.1,
+   "rejected": []
+  }
+ ],
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 18.6
+}

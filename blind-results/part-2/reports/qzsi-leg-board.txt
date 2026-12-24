@@ -1,0 +1,15 @@
+Modular_qZSI_leg_board  2 layers  {'tracks': 78, 'vias': 0, 'footprints': 24, 'pads': 70, 'zones': 30, 'nets': 21}
+stackup: missing - The board has no stackup; heights to reference planes are KiCad-default guesses and every height-scaled number is unreliable.
+error: No ground net was found. Switching loops, return vias, decoupling, I/O grounds and ground stitching could not be checked.
+    do: Set the ground net's role in setup.
+warning: This board has no ground or power pour at all. Every trace lacks a return plane: that is one fault, however many findings repeat it, and there is no plane edge, gap or stitching to check.
+    do: Add a ground pour, best on the layer next to the fast traces, and analyse again.
+info: Not counted as return planes: AC (3937 mm², its role is not known). A gap reported over such a pour may not be one.
+    do: If a net listed here is a supply or ground, set its role in setup.
+cable connectors (assumed): none
+timings: {'load_s': 0.045, 'context_s': 0.005, 'check_isolation': 0.0, 'check_return_gap': 0.01, 'check_hot_loop': 0.0, 'check_return_via': 0.0, 'check_connector': 0.0, 'check_switch_node': 0.0, 'check_edge_decap': 0.002, 'check_io_ground': 0.0, 'check_stitching': 0.0, 'check_via_current': 0.0, 'check_slots': 0.0, 'plan_fixes': 0.0, 'usb_esd': 0.026, 'total_s': 0.339}
+
+ 1. [return_gap] score 0.612  No ground or power pour on this board
+    fast track with no plane next to it: 167.643 mm  sev 1.00 conf 0.55
+    168 mm of 168 mm of fast traces on F.Cu and B.Cu have no ground or power copper on the next layer: DC+ (99 mm), DC- (68 mm). Without it the return current has no path close by, and the loop is as large as the board allows. This is one property of the board, so it is reported once instead of per net.
+    fix: Pour ground on the layer next to these traces, as unbroken as the routing allows, and tie it to the ground net with vias; or move the fastest nets to a layer that has a plane next to it.

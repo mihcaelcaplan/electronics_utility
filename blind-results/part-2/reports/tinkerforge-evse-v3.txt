@@ -1,0 +1,52 @@
+evse-v3  4 layers  {'tracks': 1563, 'vias': 291, 'footprints': 193, 'pads': 503, 'zones': 15, 'nets': 113}
+stackup: placeholder - The stackup looks untouched: 3 dielectrics of 0.48 mm each with Er 4.5. Real outer prepregs are usually 0.1 to 0.2 mm, so distances to the reference plane are probably more than twice too large. A trace between two planes is checked against both together, because it is unknown which is nearer: a slot in only one of them is not reported until the stackup is set.
+warning: L104, L105 look like part of a switching converter or filter, but no switch node was recognised there, so its loop and copper area were not checked.
+    do: Set the role of the net between the inductor and the switch in setup.
+info: Not counted as return planes: PE (923 mm², its role is not known). A gap reported over such a pour may not be one.
+    do: If a net listed here is a supply or ground, set its role in setup.
+cable connectors (assumed): P108, P110, P104
+timings: {'load_s': 0.142, 'context_s': 0.026, 'check_isolation': 0.0, 'check_return_gap': 0.119, 'check_hot_loop': 0.011, 'check_return_via': 0.009, 'check_connector': 0.001, 'check_switch_node': 0.0, 'check_edge_decap': 0.015, 'check_io_ground': 0.009, 'check_stitching': 0.005, 'check_via_current': 0.003, 'check_slots': 0.007, 'plan_fixes': 0.058, 'usb_esd': 0.021, 'total_s': 0.681}
+
+ 1. [return_gap] score 0.598  S-CLK crosses a gap in its reference plane
+    length over a gap: 5.511 mm  sev 0.75 conf 0.70
+    5.51 mm of S-CLK run over no ground or power copper on the reference layer (In2.Cu (3V3)), in 3 places (the longest 3.23 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 2. [return_via] score 0.595 (note: the same fault as "S-CLK crosses a gap in its reference plane")  S-CLK changes layer between the GND and 3V3 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 19.41 mm  sev 0.88 conf 0.70
+    2 vias on S-CLK move the signal from F.Cu to B.Cu, from over GND to over 3V3. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C135, the nearest capacitor between them, is 19.41 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and 3V3 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 3. [return_gap] score 0.589 (note: the same fault as "S-CLK crosses a gap in its reference plane")  S-MOSI crosses a gap in its reference plane
+    length over a gap: 10.732 mm  sev 0.93 conf 0.60
+    10.73 mm of S-MOSI run over no ground or power copper on the reference layer (In2.Cu (3V3)), in 2 places (the longest 7.55 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that S-MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 4. [return_gap] score 0.588 (note: the same fault as "S-CLK crosses a gap in its reference plane")  S-MISO crosses a gap in its reference plane
+    length over a gap: 10.692 mm  sev 0.93 conf 0.60
+    10.69 mm of S-MISO run over no ground or power copper on the reference layer (In2.Cu (3V3)), in 2 places (the longest 6.82 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that S-MISO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 5. [return_via] score 0.472 (note: the same fault as "S-CLK crosses a gap in its reference plane")  S-MOSI changes layer between the GND and 3V3 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 20.12 mm  sev 0.88 conf 0.60
+    2 vias on S-MOSI move the signal from F.Cu to B.Cu, from over GND to over 3V3. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C135, the nearest capacitor between them, is 20.12 mm away.
+    fix: Confirm first that S-MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and 3V3 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 6. [return_via] score 0.472 (note: the same fault as "S-CLK crosses a gap in its reference plane")  S-MISO changes layer between the GND and 3V3 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 20.81 mm  sev 0.88 conf 0.60
+    2 vias on S-MISO move the signal from F.Cu to B.Cu, from over GND to over 3V3. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C135, the nearest capacitor between them, is 20.81 mm away.
+    fix: Confirm first that S-MISO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and 3V3 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 7. [return_gap] score 0.252 (note: its longest opening is 1.0 mm; under 3 mm none was worth a change so far)  P0.11_IO/XTAL2 crosses a gap in its reference plane
+    length over a gap: 1.465 mm  sev 0.31 conf 0.75
+    1.46 mm of P0.11_IO/XTAL2 run over no ground or power copper on the reference layer (In1.Cu (GND)), in 2 places (the longest 0.97 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 8. [return_gap] score 0.199 (note: the same fault as "P0.11_IO/XTAL2 crosses a gap in its reference plane")  P0.10_IO/XTAL1 crosses a gap in its reference plane
+    length over a gap: 1.11 mm  sev 0.24 conf 0.75
+    1.11 mm of P0.10_IO/XTAL1 run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.

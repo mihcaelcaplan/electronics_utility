@@ -1,0 +1,80 @@
+USB_Oscilloscope  4 layers  {'tracks': 588, 'vias': 201, 'footprints': 113, 'pads': 408, 'zones': 12, 'nets': 128}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+cable connectors (assumed): J1, J3
+timings: {'load_s': 0.146, 'context_s': 0.027, 'check_isolation': 0.0, 'check_return_gap': 0.131, 'check_hot_loop': 0.018, 'check_return_via': 0.007, 'check_connector': 0.0, 'check_switch_node': 0.001, 'check_edge_decap': 0.064, 'check_io_ground': 0.005, 'check_stitching': 0.118, 'check_via_current': 0.025, 'check_slots': 0.027, 'plan_fixes': 0.037, 'usb_esd': 0.016, 'total_s': 0.832}
+
+ 1. [edge_decap] score 0.327  U2.INOUT2 has no decoupling cap at all
+    pin to decoupling cap: 99.0 mm  sev 1.00 conf 0.70
+    No capacitor on the board joins DCC_IN_40V, the supply of U2.INOUT2, to its ground. The nearest one on that net, C3 (47n 100V), 0.0 mm away, leads to DIV_IN_40V instead. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U2.INOUT2, with short vias to ground.
+
+ 2. [edge_decap] score 0.424 (note: runs near an edge are rarely worth a change by themselves)  USB_D- runs 14.8 mm within 2 mm of the board edge and 10.3 mm along the edge of its reference plane
+    length near an edge: 25.0 mm  sev 1.00 conf 0.95
+    USB_D- runs 14.8 mm within 2 mm of the board edge and 10.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more. 1.5 mm of it has ground vias between it and the board edge. That is not counted as a cure: a measured benefit is only known for traces between two ground planes.
+    fix: Pull USB_D- at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+ 3. [edge_decap] score 0.368 (note: runs near an edge are rarely worth a change by themselves)  XTAL2 runs 7.9 mm within 2 mm of the board edge and 5.3 mm along the edge of its reference plane
+    length near an edge: 13.2 mm  sev 0.79 conf 0.80
+    XTAL2 runs 7.9 mm within 2 mm of the board edge and 5.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more. 3.3 mm of it has ground vias between it and the board edge. That is not counted as a cure: a measured benefit is only known for traces between two ground planes.
+    fix: Pull XTAL2 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+ 4. [edge_decap] score 0.307 (note: runs near an edge are rarely worth a change by themselves)  H_OP_OUT runs 7.9 mm within 2 mm of the board edge
+    length near an edge: 9.5 mm  sev 0.66 conf 0.80
+    H_OP_OUT runs 7.9 mm within 2 mm of the board edge. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull H_OP_OUT at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+ 5. [edge_decap] score 0.285 (note: runs near an edge are rarely worth a change by themselves)  Y1 runs 5.9 mm within 2 mm of the board edge and 2.5 mm along the edge of its reference plane
+    length near an edge: 8.4 mm  sev 0.61 conf 0.80
+    Y1 runs 5.9 mm within 2 mm of the board edge and 2.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull Y1 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+ 6. [return_via] score 0.251 (note: layer changes are rarely worth a board change by themselves)  Y1 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.15 mm  sev 0.35 conf 0.80
+    1 via on Y1 moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 2.15 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 7. [edge_decap] score 0.178 (note: runs near an edge are rarely worth a change by themselves)  XTAL1 runs 3.9 mm within 2 mm of the board edge
+    length near an edge: 3.9 mm  sev 0.38 conf 0.80
+    XTAL1 runs 3.9 mm within 2 mm of the board edge. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more. 1.6 mm of it has ground vias between it and the board edge. That is not counted as a cure: a measured benefit is only known for traces between two ground planes.
+    fix: Pull XTAL1 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+ 8. [return_gap] score 0.124 (note: ground on In2.Cu lies close under all of the gap)  USB_D- crosses a gap in its reference plane
+    length over a gap: 2.332 mm  sev 0.16 conf 0.95
+    2.33 mm of USB_D- run over no ground or power copper on the reference layer (In1.Cu (GND)), in 3 places (the longest 1.05 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. Ground on In2.Cu lies under the whole gap, within 0.6 mm of board from the trace: there the return current has a plane, and only the height of the loop grows.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 9. [edge_decap] score 0.091 (note: runs near an edge are rarely worth a change by themselves)  SPIFI_MISO runs 1.6 mm within 2 mm of the board edge
+    length near an edge: 3.2 mm  sev 0.26 conf 0.60
+    SPIFI_MISO runs 1.6 mm within 2 mm of the board edge. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more. 1.6 mm of it has ground vias between it and the board edge. That is not counted as a cure: a measured benefit is only known for traces between two ground planes.
+    fix: Pull SPIFI_MISO at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+10. [return_gap] score 0.076 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  SW crosses a gap in its reference plane
+    length over a gap: 1.109 mm  sev 0.08 conf 0.90
+    1.11 mm of SW run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. Ground on In2.Cu lies under the whole gap, within 0.6 mm of board from the trace: there the return current has a plane, and only the height of the loop grows.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+11. [edge_decap] score 0.060 (note: runs near an edge are rarely worth a change by themselves)  SPIFI_SIO3 runs 1.5 mm within 2 mm of the board edge
+    length near an edge: 1.5 mm  sev 0.17 conf 0.60
+    SPIFI_SIO3 runs 1.5 mm within 2 mm of the board edge. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more. 1.5 mm of it has ground vias between it and the board edge. That is not counted as a cure: a measured benefit is only known for traces between two ground planes.
+    fix: Pull SPIFI_SIO3 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+12. [return_gap] score 0.027 (note: ground on In2.Cu lies close under all of the gap)  XTAL2 crosses a gap in its reference plane
+    length over a gap: 0.436 mm  sev 0.03 conf 0.80
+    0.44 mm of XTAL2 run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. Ground on In2.Cu lies under the whole gap, within 0.6 mm of board from the trace: there the return current has a plane, and only the height of the loop grows.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+13. [return_gap] score 0.027 (note: ground on In2.Cu lies close under all of the gap)  SPIFI_MISO crosses a gap in its reference plane
+    length over a gap: 0.587 mm  sev 0.04 conf 0.60
+    0.59 mm of SPIFI_MISO run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. Ground on In2.Cu lies under the whole gap, within 0.6 mm of board from the trace: there the return current has a plane, and only the height of the loop grows.
+    fix: Confirm first that SPIFI_MISO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+14. [edge_decap] score 0.276 (note: the same fault as "USB_D- runs 14.8 mm within 2 mm of the board edge and 10.3 mm along the edge of its reference plane")  USB_D+ runs 8.9 mm within 2 mm of the board edge
+    length near an edge: 9.6 mm  sev 0.65 conf 0.95
+    USB_D+ runs 8.9 mm within 2 mm of the board edge. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull USB_D+ at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+15. [return_gap] score 0.073 (note: the same fault as "USB_D- crosses a gap in its reference plane")  USB_D+ crosses a gap in its reference plane
+    length over a gap: 1.325 mm  sev 0.09 conf 0.95
+    1.33 mm of USB_D+ run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. Ground on In2.Cu lies under the whole gap, within 0.6 mm of board from the trace: there the return current has a plane, and only the height of the loop grows.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.

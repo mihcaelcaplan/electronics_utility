@@ -1,0 +1,50 @@
+[
+ {
+  "slug": "creapunk-cln17-v2-5",
+  "problem": "MAX22208 VM pins have no local ceramic; bulk 1210s 5.4-6.3 mm away through vias and inner pour",
+  "where": "U12 pins 22/23, 28/29, 16; C1, C5",
+  "measured": "5.4-6.3 mm pin to cap pad",
+  "covered_by": "23eeeaf16cbb",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "creapunk-cln17-v2-5",
+  "problem": "48 V buck U9: catch diode D3 anode ground ~12 mm from input cap C12 ground, hot loop ~26 mm round",
+  "where": "U9 (22.1,43.6), D3 (20.8,38.8), C12 (27.8,45.6)",
+  "measured": "D3.A (20.8,37.4) to C12.1 (29.5,45.6) = 12 mm; C12 to VIN 3.4 mm",
+  "covered_by": "9c49d88afaa2",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "nrf9151-feather",
+  "problem": "In1 ground plane is used as a routing layer (190 segments plus a VSYS strip), leaving long slots; SPI flash lines on F.Cu run almost entirely over the slots",
+  "where": "In1.Cu x 135-156, y 98-111; U4 flash at (144.3,101.5), RP2040 QSPI at U1",
+  "measured": "FLASH_MOSI 3.7 of 4.0 mm, FLASH_MISO 3.3 of 3.5 mm, FLASH_SCK 2.7 of 2.9 mm, U1 ~CS 6.4 of 17.6 mm on F.Cu over no In1 copper; VSYS strip on In1 from (134,102) to (152,103)",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "icepi-sbc",
+  "problem": "B.Cu signals referenced to the split In2 power layer cross plane boundaries with no stitching: WiFi SDIO clock crosses three islands, EPHY pairs cross +5V/+3V3_IO",
+  "where": "SDIO_CLK crossings at (133.7,116.5) +3V3_WIFI->+5V and (144.3,115.4) +5V->+3V3_IO; EPHY TX/RX 38-41 mm over +5V then 10-13 mm over +3V3_IO",
+  "measured": "SDIO_CLK on B.Cu: 17.8 mm over +3V3_IO, 11.0 mm over +5V, 3.6 mm over +3V3_WIFI; In1 GND is 1.36 mm away so In2 is the reference",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "icx453-ccd-board",
+  "problem": "LT3471 has no input capacitor at VIN / inductors",
+  "where": "U1 (243.2,91.9), L1, L2",
+  "measured": "nearest VCC cap C37 8.9 mm",
+  "covered_by": "4194b1ddfbe1",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "icx453-ccd-board",
+  "problem": "CCD VDD (+15V_SW) has no bypass on its net",
+  "where": "ICX1.22 (195.88,80.88)",
+  "measured": "31 mm of 0.254 mm track, 0 capacitors on net",
+  "covered_by": "121876987bbb",
+  "importance": "worth-fixing"
+ }
+]

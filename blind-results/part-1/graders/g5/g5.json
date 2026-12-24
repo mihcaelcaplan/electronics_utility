@@ -1,0 +1,156 @@
+[
+ {
+  "slug": "azonenberg-common-ibc",
+  "item": "571f9f081ba8",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "note": "U9 (STM32L431) pin 24 VDD at (64.25,75.85); nearest 3V3_SB cap C5 0.47uF pad at (63.4,81.9) on B.Cu = 6.1 mm (it sits under pin 36). Pins 36 and 48 have caps <1 mm; pin 24 has none, only a via at (64.25,75.25) into the In2 3V3_SB plane. True, but a low-power MCU on a plane pair; one extra 100nF is good practice, not a pre-order blocker."
+ },
+ {
+  "slug": "azonenberg-common-ibc",
+  "item": "c60edb735fb9",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.95,
+  "note": "U5 is an AD8218 current-sense amplifier; IN_N (49.65,67.0) is the sense input from shunt R18 pad 1 (50.0,64.3), net has only those 2 pads. It is not a supply pin (supply is VS+ pin 2 on 5V0_SB). Pin-classification failed; a 100nF here just sits on the 12 V rail through the 5 mOhm shunt."
+ },
+ {
+  "slug": "azonenberg-common-ibc",
+  "item": "ac9f216a44cf",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.95,
+  "note": "U4 AD8218 IN_N (79.75,45.4) is a Kelvin sense input from shunt R1 pad 1 (89.88,22.5), 31.5 mm B.Cu track. Not a supply pin. Same pin-classification error as U5."
+ },
+ {
+  "slug": "azonenberg-common-ibc",
+  "item": "2a8c0bddd607",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "wrong",
+  "confidence": 0.6,
+  "note": "U1 TPS16630 eFuse P_IN (73.75,38.75); only capacitor on 48V0_SHOUT is the polymer/aluminium C27, pad at (81.5,35.5), 8.2 mm centre to centre, joined by the F.Cu pour. Distance is true and a small ceramic at IN is in TI's layout advice (fast-trip transients), with TVS D4 on the net. But an eFuse has no fast supply-current edges in normal work, so the stated mechanism is not the reason. Any added part must be rated 100 V; the fix text does not say so."
+ },
+ {
+  "slug": "azonenberg-common-ibc",
+  "item": "4b199c89a36e",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.6,
+  "note": "U6 NCP45560 load switch VIN (59.8,63.7) on 12V0_SWIN, which is downstream of bead FB2 (54.0,62.55); caps on the net are only C9 (88.7,42.2) and C18 (92.2,47.55) at U3/U7, ~32 mm off through the In2 12V0_SWIN plane. Geometry true. A slew-controlled load switch draws no fast supply current, so the mechanism is wrong; a cap right after the bead would only help turn-off ringing a little. 100 nF changes nothing material."
+ },
+ {
+  "slug": "firehat",
+  "item": "ee68bc89d43b",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "note": "Net '+3.3V PIN' has only H1 pin 1 (108.4,48.72), OLED pin 2 (128.73,59.48) and pull-ups R18-R20; no capacitor, ~70 mm of 1 mm track. True. But OLED is a plug-in SSD13xx-type I2C module that carries its own decoupling and charge-pump caps; a cap at the socket is cheap, low value."
+ },
+ {
+  "slug": "firehat",
+  "item": "86137fb36709",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.55,
+  "note": "VT6315N pin 5 VCCA_RX (132.9,74.15) and pin 2 VCCA_TX share one 1 uF C24 (138.44,75.54) behind bead FB2; no 100 nF on the rail. The copper path from pin 5 is worse than the 5.2 mm quoted: B.Cu 0.2 mm 1.9 mm -> via (132.9,76.0) -> F.Cu 6.4 mm -> via (137.8,77.8) -> pour -> C24, about 11 mm and two vias. This is the PCIe PHY 1.2 V analog rail (1.25 GHz currents). Board works per README, so not severe, but a 0402 at pins 2/5 is the standard fix."
+ },
+ {
+  "slug": "sdr-trx",
+  "item": "bd799b13cec7",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "U5 MS5351M pin 7 VDDO (130.5,97.9) feeds three CMOS clock drivers (LO S0/S1 and PA OSC, ~1 ns edges). Only cap near U5 is C19 0.1u (pad 136.1,101.15), 6.5 mm centre to centre and placed for VDD pin 1 (134.9,99.4). VDDO reaches it only through via (129.15,97.8) into the In2 +3.3V plane and back up via (133.7,99.5): two 1.4 mm vias. Vendor asks one 0.1u per supply pin; on a direct-conversion receiver LO supply bounce is worth the 0402."
+ },
+ {
+  "slug": "sdr-trx",
+  "item": "93f94ff99d83",
+  "kind": "finding",
+  "check": "switch_node",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.55,
+  "note": "Net-(D3-K): 2.0 mm wide F.Cu track from D3.K (130.2,72.05) over the top of U10 at y=70 to THT toroid L4 pin (116.3,73.12), ~16.5 mm long, ~33 mm2 track + pads = about 50 mm2; figure confirmed. TPS5430 500 kHz, 12 V swing, about 20 pF to the In1 GND plane 0.1 mm below, ringed by F.Cu GND pour; nearest sensitive net RX_NS is >18 mm away. Real but well contained; borderline ACT only because this is an HF receiver. Fix is sensible."
+ },
+ {
+  "slug": "overlord-cm5",
+  "item": "56e8b1ad8f9c",
+  "kind": "finding",
+  "check": "return_gap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "wrong",
+  "confidence": 0.55,
+  "note": "Literal claim true: B.Cu's neighbour In4 is a routing layer with no zone. SLCK 38.9 mm, MISO 43.3 mm, MOSI 36.6 mm on B.Cu (x110-151, y72-80), 0.2 mm wide. But the solid In3 +5V plane lies 0.67 mm under 97% of each (only 1.2-1.4 mm uncovered) and B.Cu itself carries a GND pour beside the tracks, so 'no path close by, loop as large as the board allows' is not what the board shows. SPI to an MCP2515 (<=10 MHz). The stackup (sig/GND/3V3/5V/sig/pour) is weak and a GND pour on the nearly empty In4 is cheap, hence the fix helps; borderline ACT."
+ },
+ {
+  "slug": "overlord-cm5",
+  "item": "c1ee46475e9e",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.5,
+  "note": "U6 NC7WZ241 pin 8 VCC (146.83,100.02) goes to via (145.8,100.7) into the In3 +5V plane; nearest +5V cap C11 0.1uF (151.6,93.8) is 7.8 mm centre to centre, at U7 VCCB. True. U6 drives the off-board Dynamixel DATA line (26.8 mm F.Cu to J1/J3/J5) with fast edges, so a local cap is good practice; a cap does exist 7 mm away through a plane, so graded minor, borderline."
+ },
+ {
+  "slug": "overlord-cm5",
+  "item": "b2b33ea2f33e",
+  "kind": "finding",
+  "check": "return_gap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "ETH_3_N/P run 25.7/26.6 mm on In4 (0.16 mm), x90-103, y74-82, from J7 pins 8/9. By centre-line sampling 11-12 mm has no B.Cu GND copper 0.1 mm below (B.Cu track clearances at e.g. x91-93,y78-80; x94.7-97.7,y80-81; x102.6,y74.6-76.8) and ~4.5 mm has no In3 +5V either (In3 carries 111 mm of tracks). Geometry holds. But it is one transformer-coupled 1000BASE-T differential pair, 26 mm long, electrically short; the effect is a small impedance bump and mode conversion. Fix is harmless and slightly useful; not a pre-order blocker."
+ },
+ {
+  "slug": "overlord-cm5",
+  "item": "bd799b13cec7",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.65,
+  "note": "U5 MCP2515 pin 20 VDD (149.62,76.8) has only a via (148.0,76.9) to the In2 +3.3V plane. Board has three +3.3V caps in all: C9 (147.7,87.7) 11.1 mm away at the BNO055, C12 (152.3,90.0), C13 (82.5,78.5). No cap belongs to U5, which runs a crystal oscillator (Y1, C10/C18) and SPI. Vendor requires 0.1 uF at VDD; one 0402 fixes it."
+ },
+ {
+  "slug": "overlord-cm5",
+  "item": "7e9b6907262e",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.8,
+  "note": "U4 TJA1051 pin 3 VCC (152.95,67.83): 3.1 mm track to via (156.1,67.8) into In3 +5V. +5V caps on the whole board: C11 0.1uF (151.6,93.8), 26 mm away, and four 22uF at x=98 (>55 mm). The transceiver's bus drive current (tens of mA, fast edges, straight onto the CAN cable at CAN1 160.9,59) has no local reservoir; NXP asks for 100 nF at VCC. VIO pin 5 (150.05,67.18) likewise has no +3.3V cap within 20 mm; the finding does not mention it."
+ }
+]

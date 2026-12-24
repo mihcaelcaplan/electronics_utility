@@ -1,0 +1,67 @@
+CCD_Sensor_ZYNQ  4 layers  {'tracks': 828, 'vias': 140, 'footprints': 102, 'pads': 490, 'zones': 30, 'nets': 172}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+warning: L4 looks like part of a switching converter or filter, but no switch node was recognised there, so its loop and copper area were not checked.
+    do: Set the role of the net between the inductor and the switch in setup.
+info: Left out of the switching loops check: U1: loop not known, pick it: the inductor on U1.SW2 leads back to its own supply, and no output pin was found.
+    do: Look at these by eye.
+cable connectors (assumed): J4
+timings: {'load_s': 0.104, 'context_s': 0.02, 'check_isolation': 0.0, 'check_return_gap': 0.062, 'check_hot_loop': 0.012, 'check_return_via': 0.007, 'check_connector': 0.0, 'check_switch_node': 0.002, 'check_edge_decap': 0.064, 'check_io_ground': 0.002, 'check_stitching': 0.084, 'check_via_current': 0.016, 'check_slots': 0.002, 'plan_fixes': 0.144, 'usb_esd': 0.014, 'total_s': 0.693}
+
+ 1. [edge_decap] score 0.316  Nearest decoupling cap for ICX1.VDD is 14.1 mm away
+    pin to decoupling cap: 14.1 mm  sev 0.97 conf 0.70
+    The closest capacitor on +15V_SW to ICX1.VDD is C26 (C), behind a link or shunt on Q3.D, 14.1 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of ICX1.VDD, with short vias to ground.
+
+ 2. [edge_decap] score 0.243  Nearest input capacitor for U1.VIN is 8.0 mm away
+    pin to decoupling cap: 8.0 mm  sev 0.74 conf 0.70
+    The closest capacitor on VCC to U1.VIN is C37 (10uF), 8.0 mm away (warning above 5 mm, error above 8 mm). C37 sits closer to U4: leave it there. The changes in the converter's input current then run through long supply copper, over a larger area.
+    fix: Place an input capacitor, of the value its data sheet asks for, within a few mm of U1.VIN, with short vias to ground.
+
+ 3. [return_via] score 0.506 (note: layer changes are rarely worth a board change by themselves)  ADC_SPI_CLK changes layer between the GND and VCC planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 11.81 mm  sev 0.70 conf 0.80
+    1 via on ADC_SPI_CLK moves the signal from F.Cu to B.Cu, from over GND to over VCC. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C11, the nearest capacitor between them, is 11.81 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and VCC within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 4. [return_via] score 0.384 (note: layer changes are rarely worth a board change by themselves)  ADC_SPI_DATA changes layer between the GND and VCC planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 12.42 mm  sev 0.71 conf 0.60
+    1 via on ADC_SPI_DATA moves the signal from F.Cu to B.Cu, from over GND to over VCC. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C11, the nearest capacitor between them, is 12.42 mm away.
+    fix: Confirm first that ADC_SPI_DATA is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and VCC within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 5. [return_via] score 0.373 (note: layer changes are rarely worth a board change by themselves)  ADC_SPI_LOAD changes layer between the GND and VCC planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 11.36 mm  sev 0.69 conf 0.60
+    1 via on ADC_SPI_LOAD moves the signal from F.Cu to B.Cu, from over GND to over VCC. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C11, the nearest capacitor between them, is 11.36 mm away.
+    fix: Confirm first that ADC_SPI_LOAD is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and VCC within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 6. [edge_decap] score 0.228 (note: runs near an edge are rarely worth a change by themselves)  ADC_SPI_DATA runs 8.6 mm within 2 mm of the board edge
+    length near an edge: 9.6 mm  sev 0.66 conf 0.60
+    ADC_SPI_DATA runs 8.6 mm within 2 mm of the board edge. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull ADC_SPI_DATA at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+ 7. [stitching] score 0.200 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 3 layers, with 1348 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 16.05 mm  sev 0.80 conf 0.95
+    GND is poured on F.Cu, In1.Cu, In2.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 1348 mm² of the overlap is more than 5 mm from any GND via (up to 16.0 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.
+
+ 8. [return_gap] score 0.394 (note: the same fault as "ADC_SPI_CLK changes layer between the GND and VCC planes with no stitching cap within 3 mm")  ADC_SPI_CLK crosses a gap in its reference plane and changes reference (GND → VCC)
+    length over a gap, plus 2 mm counted for the reference change: 2.505 mm  sev 0.47 conf 0.80
+    0.51 mm of ADC_SPI_CLK run over no ground or power copper on the reference layer (In2.Cu (GND, VCC)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. ADC_SPI_CLK changes reference: about 24.27 mm over GND and 5.50 mm over VCC. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges GND and VCC within 3 mm of where it changes (the nearest, C11, is 17.1 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 0.51 mm: 2.51 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between GND and VCC within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+ 9. [return_via] score 0.227 (note: the same fault as "ADC_SPI_CLK changes layer between the GND and VCC planes with no stitching cap within 3 mm")  ADC_SPI_CLK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.93 mm  sev 0.32 conf 0.80
+    1 via on ADC_SPI_CLK moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, VCC)). The nearest ground via that joins them is 1.93 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+10. [return_gap] score 0.294 (note: the same fault as "ADC_SPI_DATA changes layer between the GND and VCC planes with no stitching cap within 3 mm")  ADC_SPI_DATA crosses a gap in its reference plane and changes reference (GND → VCC)
+    length over a gap, plus 2 mm counted for the reference change: 2.505 mm  sev 0.47 conf 0.60
+    0.51 mm of ADC_SPI_DATA run over no ground or power copper on the reference layer (In2.Cu (GND, VCC)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. ADC_SPI_DATA changes reference: about 26.27 mm over GND and 5.50 mm over VCC. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges GND and VCC within 3 mm of where it changes (the nearest, C11, is 17.4 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 0.51 mm: 2.51 mm in all.
+    fix: Confirm first that ADC_SPI_DATA is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace, add a part or via): Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between GND and VCC within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+11. [return_gap] score 0.294 (note: the same fault as "ADC_SPI_LOAD changes layer between the GND and VCC planes with no stitching cap within 3 mm")  ADC_SPI_LOAD crosses a gap in its reference plane and changes reference (GND → VCC)
+    length over a gap, plus 2 mm counted for the reference change: 2.505 mm  sev 0.47 conf 0.60
+    0.51 mm of ADC_SPI_LOAD run over no ground or power copper on the reference layer (In2.Cu (GND, VCC)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. ADC_SPI_LOAD changes reference: about 20.12 mm over GND and 5.50 mm over VCC. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges GND and VCC within 3 mm of where it changes (the nearest, C11, is 16.9 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 0.51 mm: 2.51 mm in all.
+    fix: Confirm first that ADC_SPI_LOAD is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace, add a part or via): Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between GND and VCC within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.

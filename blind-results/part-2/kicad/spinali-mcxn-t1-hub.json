@@ -1,0 +1,48 @@
+{
+ "slug": "spinali-mcxn-t1-hub",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 119.1,
+  "kicad_before": 3.4,
+  "torn": 2.3,
+  "kicad_after": 5.0
+ },
+ "project_files": [
+  ".kicad_pro",
+  ".kicad_dru"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127290.491577,
+  "message": "22 proposed changes checked against the project's rules"
+ },
+ "check_s": 52.2,
+ "errors": [],
+ "findings": 48,
+ "main": 0,
+ "fixes": {
+  "passed": 11
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 11,
+  "tracks": 0,
+  "zones": 1,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {
+  "warning:connection_width": [
+   1,
+   3
+  ]
+ },
+ "seconds": 129.8
+}

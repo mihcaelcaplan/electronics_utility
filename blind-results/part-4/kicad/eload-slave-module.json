@@ -1,0 +1,47 @@
+{
+ "slug": "eload-slave-module",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 36.2,
+  "kicad_before": 4.0,
+  "torn": 2.5,
+  "kicad_after": 2.8
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127498.776698,
+  "message": "2 proposed changes checked against the project's rules"
+ },
+ "check_s": 23.6,
+ "errors": [],
+ "findings": 13,
+ "main": 5,
+ "fixes": {
+  "passed": 1
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 1,
+  "tracks": 0,
+  "zones": 1,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {
+  "warning:lib_footprint_mismatch": [
+   199,
+   199
+  ]
+ },
+ "kicad": {},
+ "seconds": 45.0
+}

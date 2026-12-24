@@ -1,0 +1,56 @@
+{
+ "slug": "bedcooler",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 122.7,
+  "kicad_before": 8.0,
+  "torn": 3.2,
+  "kicad_after": 15.1
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127300.2460706,
+  "message": "6 proposed changes checked against the project's rules"
+ },
+ "check_s": 68.9,
+ "errors": [],
+ "findings": 64,
+ "main": 8,
+ "fixes": {
+  "passed": 2
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 2,
+  "tracks": 0,
+  "zones": 3,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "rounds": [
+  {
+   "board": "BedCooler.kicad_pcb",
+   "offered": 6,
+   "seconds": 50.6,
+   "rejected": []
+  },
+  {
+   "board": "BedCooler.kicad_pcb",
+   "offered": 6,
+   "seconds": 33.2,
+   "rejected": []
+  }
+ ],
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 149.0
+}

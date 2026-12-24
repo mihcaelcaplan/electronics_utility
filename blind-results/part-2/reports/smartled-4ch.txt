@@ -1,0 +1,46 @@
+smartled_controll  2 layers  {'tracks': 541, 'vias': 40, 'footprints': 101, 'pads': 299, 'zones': 8, 'nets': 66}
+stackup: two_layer_default - 2-layer board on KiCad defaults. That is roughly right for a standard 1.6 mm board, so the analysis concentrates on copper continuity and loop size.
+error: No copper zone on this board is filled (GND, VINP), so the reference planes are unknown. Not checked: traces over plane gaps, layer changes without a return via, ground stitching.
+    do: In KiCad's PCB editor press B to fill all zones, then save. If a zone stays empty, reshape or delete it.
+cable connectors (assumed): none
+timings: {'load_s': 0.085, 'context_s': 0.022, 'check_isolation': 0.0, 'check_hot_loop': 0.047, 'check_connector': 0.0, 'check_switch_node': 0.007, 'check_edge_decap': 0.005, 'check_io_ground': 0.001, 'check_via_current': 0.015, 'check_slots': 0.0, 'plan_fixes': 0.029, 'usb_esd': 0.003, 'total_s': 0.386}
+
+ 1. [hot_loop] score 0.262  This is your longest switching loop: U9, C31, 25 mm. Is this the path?
+    hot-loop length: 24.7 mm  sev 0.30 conf 0.90
+    The current that U9 switches runs C31.2 to D11.K to D11.A to U9.SW to U9.GND to C31.1 and back: 24.7 mm round, 13.9 mm of it outside the parts. No plane was found under it. C31 (C) closes it, 5.2 mm from D11.K.
+    fix: Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.
+
+ 2. [edge_decap] score 0.325  Nearest decoupling cap for U7.V+ is 19.4 mm away
+    pin to decoupling cap: 19.4 mm  sev 0.99 conf 0.70
+    The closest capacitor on +3.3V to U7.V+ is C13 (C), 19.4 mm away (warning above 5 mm, error above 8 mm). C13 sits closer to U5: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U7.V+, with short vias to ground.
+
+ 3. [io_ground] score 0.366  D2 (TVS/ESD part) ground pad 13.0 mm from a ground via
+    ground pad to nearest ground via: 13.0 mm  sev 0.99 conf 0.95
+    1 ground pad(s) of D2 reach the ground plane only through 13.0 mm or more of copper. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: A via alone does not help: no other layer has a GND pour it could lead to. That ground needs an area of its own first. No fix is offered automatically: no other layer has a GND pour that a via at D2.2 could lead to
+
+ 4. [io_ground] score 0.348  D1 (TVS/ESD part) ground pad 8.3 mm from a ground via
+    ground pad to nearest ground via: 8.32 mm  sev 0.94 conf 0.95
+    1 ground pad(s) of D1 reach the ground plane only through 8.3 mm or more of copper. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: A via alone does not help: no other layer has a GND pour it could lead to. That ground needs an area of its own first. No fix is offered automatically: no other layer has a GND pour that a via at D1.2 could lead to
+
+ 5. [switch_node] score 0.256 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node U8.SW: 38 mm²
+    switch-node copper area: 38.4 mm²  sev 0.41 conf 0.90
+    U8.SW has 38 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground.
+
+ 6. [switch_node] score 0.254 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node U6.SW: 38 mm²
+    switch-node copper area: 38.0 mm²  sev 0.41 conf 0.90
+    U6.SW has 38 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground.
+
+ 7. [switch_node] score 0.254 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node U9.SW: 38 mm²
+    switch-node copper area: 38.0 mm²  sev 0.41 conf 0.90
+    U9.SW has 38 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground.
+
+ 8. [switch_node] score 0.254 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node U1.SW: 38 mm²
+    switch-node copper area: 38.0 mm²  sev 0.41 conf 0.90
+    U1.SW has 38 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground.

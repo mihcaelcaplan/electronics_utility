@@ -1,0 +1,250 @@
+pico2-ice  4 layers  {'tracks': 2189, 'vias': 270, 'footprints': 124, 'pads': 527, 'zones': 15, 'nets': 125}
+stackup: ok - Stackup has explicit thicknesses and materials.
+cable connectors (assumed): J1, J5
+timings: {'load_s': 0.303, 'context_s': 0.038, 'check_isolation': 0.0, 'check_return_gap': 0.774, 'check_hot_loop': 0.052, 'check_return_via': 0.039, 'check_connector': 0.002, 'check_switch_node': 0.001, 'check_edge_decap': 0.889, 'check_io_ground': 0.009, 'check_stitching': 0.388, 'check_via_current': 0.055, 'check_slots': 0.029, 'plan_fixes': 0.333, 'usb_esd': 1.807, 'total_s': 4.919}
+
+ 1. [return_gap] score 0.796  ICE_SCK crosses a gap in its reference plane and changes reference (GND → +3V3_FPGA)
+    length over a gap, plus 2 mm counted for the reference change: 11.331 mm  sev 0.94 conf 0.80
+    9.33 mm of ICE_SCK run over no ground or power copper on the reference layer (In2.Cu (+3V3, +3V3_FPGA); In1.Cu (GND) and B.Cu (+3V3_FPGA, GND)), in 4 places (the longest 4.51 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. ICE_SCK changes reference: about 34.47 mm over GND and 3.90 mm over +3V3_FPGA. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges GND and +3V3_FPGA within 3 mm of where it changes (the nearest, C28, is 6.5 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 9.33 mm: 11.33 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between GND and +3V3_FPGA within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+ 2. [return_gap] score 0.706  QSPI_SCLK crosses a gap in its reference plane
+    length over a gap: 7.208 mm  sev 0.84 conf 0.80
+    7.21 mm of QSPI_SCLK run over no ground or power copper on the reference layer (In2.Cu (+3V3)), in 3 places (the longest 5.05 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 3. [connector] score 0.289  USB_D+ leaves the board on J1 with no protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    J1 (USB_C_Receptacle_USB2.0) carries a cable. USB_D+ reaches it only through R4. A series part does not stop a static discharge, and no protection part was found on either side of it.
+    fix: Add a low-capacitance ESD part made for this interface on USB_D+, right at J1. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+ 4. [via_current] score 0.275  V_{in}: one 0.25 mm via between C20 and U3
+    vias that share this current: 1   sev 0.41 conf 0.90
+    Between C20 and U3 the copper of V_{in} changes layer through one via with a 0.25 mm hole, at (76.44, 109.30). No other copper joins the two parts, so the switched current of U3's loop on its supply side passes there in full. The via at (76.44, 109.30) joins copper with a 0.51 mm track on B.Cu. Its barrel has about 0.017 mm² of copper, the widest track into it 0.018 mm²: 1.0 times as much, the copper of 2 such vias. Vias side by side share the current and the inductance they add to the loop; fewer of them carry all of it and run warmer than the copper around them. The tool does not know the current: this says where the copper is tight, not that a via is overloaded.
+    fix: Put another via of this size beside it, joined to the same copper on both layers: 2 of them have the copper of the 0.51 mm track. Or bring C20 and U3 onto one layer, so that this current need not change layer at all.
+
+ 5. [return_gap] score 0.586 (note: the same fault as "ICE_SCK crosses a gap in its reference plane and changes reference (GND → +3V3_FPGA)")  ICE_SO crosses a gap in its reference plane and changes reference (GND → +3V3_FPGA)
+    length over a gap, plus 2 mm counted for the reference change: 10.471 mm  sev 0.93 conf 0.60
+    8.47 mm of ICE_SO run over no ground or power copper on the reference layer (In2.Cu (+3V3); In1.Cu (GND) and B.Cu (+3V3_FPGA, GND)), in 6 places (the longest 4.69 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. ICE_SO changes reference: about 41.83 mm over GND and 0.92 mm over +3V3_FPGA. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges GND and +3V3_FPGA within 3 mm of where it changes (the nearest, C28, is 7.5 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 8.47 mm: 10.47 mm in all.
+    fix: Confirm first that ICE_SO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace, add a part or via): Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between GND and +3V3_FPGA within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+ 6. [return_via] score 0.294 (note: the same fault as "ICE_SCK crosses a gap in its reference plane and changes reference (GND → +3V3_FPGA)")  ICE_SCK changes layer between the GND and +3V3_FPGA planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.8 mm  sev 0.41 conf 0.80
+    1 via on ICE_SCK moves the signal from F.Cu to B.Cu, from over GND to over +3V3_FPGA. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C7, the nearest capacitor between them, is 4.80 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3_FPGA within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 7. [return_gap] score 0.648 (note: the same fault as "QSPI_SCLK crosses a gap in its reference plane")  QSPI_SD1 crosses a gap in its reference plane
+    length over a gap: 11.075 mm  sev 0.94 conf 0.75
+    11.07 mm of QSPI_SD1 run over no ground or power copper on the reference layer (In2.Cu (+3V3)), in 4 places (the longest 7.66 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 8. [return_gap] score 0.636 (note: the same fault as "QSPI_SCLK crosses a gap in its reference plane")  QSPI_SD2 crosses a gap in its reference plane
+    length over a gap: 10.129 mm  sev 0.92 conf 0.75
+    10.13 mm of QSPI_SD2 run over no ground or power copper on the reference layer (In2.Cu (+3V3)), in 4 places (the longest 7.00 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 9. [return_gap] score 0.621 (note: the same fault as "QSPI_SCLK crosses a gap in its reference plane")  QSPI_SD3 crosses a gap in its reference plane
+    length over a gap: 9.167 mm  sev 0.90 conf 0.75
+    9.17 mm of QSPI_SD3 run over no ground or power copper on the reference layer (In2.Cu (+3V3)), in 3 places (the longest 7.44 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+10. [return_gap] score 0.613 (note: the same fault as "QSPI_SCLK crosses a gap in its reference plane")  QSPI_SD0 crosses a gap in its reference plane
+    length over a gap: 8.715 mm  sev 0.89 conf 0.75
+    8.71 mm of QSPI_SD0 run over no ground or power copper on the reference layer (In2.Cu (+3V3)), in 3 places (the longest 7.38 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+11. [return_via] score 0.339 (note: the same fault as "QSPI_SCLK crosses a gap in its reference plane")  QSPI_SCLK changes layer between the GND and +3V3 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.4 mm  sev 0.47 conf 0.80
+    3 vias on QSPI_SCLK move the signal from F.Cu to B.Cu, from over GND to over +3V3. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C42, the nearest capacitor between them, is 4.40 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+12. [return_via] score 0.304 (note: the same fault as "QSPI_SCLK crosses a gap in its reference plane")  QSPI_SD3 changes layer between the GND and +3V3 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.85 mm  sev 0.52 conf 0.75
+    3 vias on QSPI_SD3 move the signal from F.Cu to B.Cu, from over GND to over +3V3. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C8, the nearest capacitor between them, is 4.85 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+13. [return_via] score 0.296 (note: the same fault as "QSPI_SCLK crosses a gap in its reference plane")  QSPI_SD0 changes layer between the GND and +3V3 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 6.19 mm  sev 0.50 conf 0.75
+    1 via on QSPI_SD0 moves the signal from F.Cu to B.Cu, from over GND to over +3V3. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C8, the nearest capacitor between them, is 6.19 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+14. [return_via] score 0.255 (note: the same fault as "QSPI_SCLK crosses a gap in its reference plane")  QSPI_SD2 changes layer between the GND and +3V3 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.07 mm  sev 0.43 conf 0.75
+    3 vias on QSPI_SD2 move the signal from F.Cu to B.Cu, from over GND to over +3V3. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C42, the nearest capacitor between them, is 4.07 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+15. [return_via] score 0.241 (note: the same fault as "QSPI_SCLK crosses a gap in its reference plane")  QSPI_SD1 changes layer between the GND and +3V3 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.8 mm  sev 0.41 conf 0.75
+    1 via on QSPI_SD1 moves the signal from F.Cu to B.Cu, from over GND to over +3V3. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C42, the nearest capacitor between them, is 4.80 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+16. [connector] score 0.289 (note: the same fault as "USB_D+ leaves the board on J1 with no protection part")  USB_D- leaves the board on J1 with no protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    J1 (USB_C_Receptacle_USB2.0) carries a cable. USB_D- reaches it only through R5. A series part does not stop a static discharge, and no protection part was found on either side of it.
+    fix: Add a low-capacitance ESD part made for this interface on USB_D-, right at J1. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+17. [return_gap] score 0.486 (note: every opening it makes is under 3 mm)  +1V2 cuts a 17 mm slot in the ground on In1.Cu, and ICE_SCK and ICE_SO cross it
+    slot length: 17.084 mm  sev 0.57 conf 0.80
+    +1V2 runs 17.1 mm on In1.Cu with ground on both sides, so it parts the ground there. ICE_SCK and ICE_SO cross it on the next layer. The return current on In1.Cu cannot follow across the slot. It has to go round its end, up to 7 mm away, or through another plane, and the loop grows by that much. The cause is this one track, so it is reported once instead of per crossing net.
+    fix: Route +1V2 on F.Cu, In2.Cu or B.Cu, so that the ground on In1.Cu stays whole under ICE_SCK and ICE_SO. If it has to stay on In1.Cu, keep that stretch short and away from where they cross.
+
+18. [return_gap] score 0.439 (note: 8% of this data line's 58 mm lie over gaps, and it is neither a clock nor a line to a cable)  ICE_SI crosses a gap in its reference plane
+    length over a gap: 4.742 mm  sev 0.69 conf 0.60
+    4.74 mm of ICE_SI run over no ground or power copper on the reference layer (In2.Cu (+3V3_FPGA); In1.Cu (GND)), in 6 places (the longest 1.51 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that ICE_SI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+19. [edge_decap] score 0.348 (note: runs near an edge are rarely worth a change by themselves)  ICE_SO runs 7.7 mm within 2 mm of the board edge and 35.1 mm along the edge of its reference plane
+    length near an edge: 42.8 mm  sev 1.00 conf 0.60
+    ICE_SO runs 7.7 mm within 2 mm of the board edge and 35.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull ICE_SO at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+20. [return_via] score 0.322 (note: layer changes are rarely worth a board change by themselves)  ICE_12|IO2 changes layer between the GND and +3V3_FPGA planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 6.7 mm  sev 0.60 conf 0.60
+    2 vias on ICE_12|IO2 move the signal from F.Cu to B.Cu, from over GND to over +3V3_FPGA. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C7, the nearest capacitor between them, is 6.70 mm away.
+    fix: Confirm first that ICE_12|IO2 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3_FPGA within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+21. [return_via] score 0.304 (note: layer changes are rarely worth a board change by themselves)  USB_D+ changes layer between the GND and +3V3 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 6.41 mm  sev 0.52 conf 0.75
+    1 via on USB_D+ moves the signal from F.Cu to B.Cu, from over GND to over +3V3. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C42, the nearest capacitor between them, is 6.41 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+22. [edge_decap] score 0.283 (note: runs near an edge are rarely worth a change by themselves)  ICE_SCK runs 1.0 mm within 2 mm of the board edge and 32.7 mm along the edge of its reference plane
+    length near an edge: 33.7 mm  sev 0.61 conf 0.80
+    ICE_SCK runs 1.0 mm within 2 mm of the board edge and 32.7 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull ICE_SCK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+23. [return_gap] score 0.278 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  VREG_LX crosses a gap in its reference plane
+    length over a gap: 1.383 mm  sev 0.29 conf 0.90
+    1.38 mm of VREG_LX run over no ground or power copper on the reference layer (In1.Cu (+1V1, GND)), in 2 places (the longest 1.18 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+24. [return_via] score 0.251 (note: layer changes are rarely worth a board change by themselves)  ICE_13|IO3 changes layer between the GND and +3V3_FPGA planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.87 mm  sev 0.47 conf 0.60
+    2 vias on ICE_13|IO3 move the signal from F.Cu to B.Cu, from over GND to over +3V3_FPGA. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C26, the nearest capacitor between them, is 4.87 mm away.
+    fix: Confirm first that ICE_13|IO3 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3_FPGA within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+25. [return_gap] score 0.216 (note: its longest opening is 1.5 mm; under 3 mm none was worth a change so far)  USB_P crosses a gap in its reference plane
+    length over a gap: 1.495 mm  sev 0.31 conf 0.75
+    1.50 mm of USB_P run over no ground or power copper on the reference layer (In2.Cu (+3V3_FPGA, +3V3)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+26. [io_ground] score 0.175 (note: the ground via is close enough that moving it is rarely worth it)  J5 (cable connector) ground pad 2.2 mm from a ground via
+    ground pad to nearest ground via: 2.15 mm  sev 0.52 conf 0.76
+    1 ground pad(s) of J5 reach the ground plane only through 2.2 mm or more of copper. Whatever this cable connector passes to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad.
+
+27. [edge_decap] score 0.149 (note: runs near an edge are rarely worth a change by themselves)  ICE_12|IO2 runs 2.1 mm within 2 mm of the board edge and 4.8 mm along the edge of its reference plane
+    length near an edge: 6.9 mm  sev 0.43 conf 0.60
+    ICE_12|IO2 runs 2.1 mm within 2 mm of the board edge and 4.8 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more. 1.0 mm of it has ground vias between it and the board edge. That is not counted as a cure: a measured benefit is only known for traces between two ground planes.
+    fix: Pull ICE_12|IO2 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+28. [return_gap] score 0.137 (note: its longest opening is 0.4 mm; under 3 mm none was worth a change so far)  XOUT crosses a gap in its reference plane and changes reference (GND → +1V1)
+    length over a gap: 0.707 mm  sev 0.16 conf 0.80
+    0.71 mm of XOUT run over no ground or power copper on the reference layer (In1.Cu (+1V1, GND)), in 2 places (the longest 0.41 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. XOUT changes reference: about 5.40 mm over GND and 0.96 mm over +1V1. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. C5 already bridges GND and +1V1 1.4 mm from where it changes.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+29. [edge_decap] score 0.130 (note: runs near an edge are rarely worth a change by themselves)  ICE_SI runs 13.7 mm along the edge of its reference plane
+    length near an edge: 13.7 mm  sev 0.37 conf 0.60
+    ICE_SI runs 13.7 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull ICE_SI at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+30. [edge_decap] score 0.119 (note: runs near an edge are rarely worth a change by themselves)  ICE_13|IO3 runs 1.0 mm within 2 mm of the board edge and 5.6 mm along the edge of its reference plane
+    length near an edge: 6.7 mm  sev 0.34 conf 0.60
+    ICE_13|IO3 runs 1.0 mm within 2 mm of the board edge and 5.6 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull ICE_13|IO3 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+31. [stitching] score 0.104 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 3 layers, with 38 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 8.63 mm  sev 0.42 conf 0.95
+    GND is poured on F.Cu, In1.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 38 mm² of the overlap is more than 5 mm from any GND via (up to 8.6 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one. No automatic fix is offered: the vias that fit would mend only 7 of the 38 mm² more than 5 mm from one, too little to be worth them. a via at (60.6, 96.3) would mend 17 mm², but in its way is the trace ICE_11 on B.Cu, 0.27 mm too close; a via at (60.6, 116.8) would mend 6 mm², but in its way are the trace ICE_3 on In2.Cu, 0.27 mm too close; the trace ICE_44_G6 on B.Cu, 0.18 mm too close
+
+32. [edge_decap] score 0.096 (note: runs near an edge are rarely worth a change by themselves)  QSPI_SCLK runs 5.3 mm along the edge of its reference plane
+    length near an edge: 5.3 mm  sev 0.21 conf 0.80
+    QSPI_SCLK runs 5.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull QSPI_SCLK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+33. [edge_decap] score 0.092 (note: runs near an edge are rarely worth a change by themselves)  XIN runs 5.0 mm along the edge of its reference plane
+    length near an edge: 5.0 mm  sev 0.20 conf 0.80
+    XIN runs 5.0 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull XIN at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+34. [return_gap] score 0.089 (note: a question about a pour, not a fault)  Fast traces run over V_{BUS}, a pour that may not be a return plane
+    length over an unidentified pour: 3.284 mm  sev 0.15 conf 0.50
+    The copper next to USB_D+ is a pour of V_{BUS} (3.3 mm; its role is not known). If that net is a ground, or a supply with capacitors to ground, the return current is fine there; if it is a signal, it is not.
+    fix: Set the role of V_{BUS} in setup.
+
+35. [edge_decap] score 0.075 (note: runs near an edge are rarely worth a change by themselves)  USB_D- runs 5.1 mm along the edge of its reference plane
+    length near an edge: 5.1 mm  sev 0.20 conf 0.75
+    USB_D- runs 5.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull USB_D- at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+36. [edge_decap] score 0.066 (note: runs near an edge are rarely worth a change by themselves)  QSPI_SD0 runs 4.2 mm along the edge of its reference plane
+    length near an edge: 4.2 mm  sev 0.17 conf 0.75
+    QSPI_SD0 runs 4.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull QSPI_SD0 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+37. [edge_decap] score 0.058 (note: runs near an edge are rarely worth a change by themselves)  QSPI_SD2 runs 3.7 mm along the edge of its reference plane
+    length near an edge: 3.7 mm  sev 0.15 conf 0.75
+    QSPI_SD2 runs 3.7 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull QSPI_SD2 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+38. [edge_decap] score 0.052 (note: runs near an edge are rarely worth a change by themselves)  QSPI_SD1 runs 3.2 mm along the edge of its reference plane
+    length near an edge: 3.2 mm  sev 0.14 conf 0.75
+    QSPI_SD1 runs 3.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull QSPI_SD1 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+39. [edge_decap] score 0.051 (note: runs near an edge are rarely worth a change by themselves)  XOUT runs 2.5 mm along the edge of its reference plane
+    length near an edge: 2.5 mm  sev 0.11 conf 0.80
+    XOUT runs 2.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull XOUT at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+40. [return_gap] score 0.044 (note: its longest opening is 0.2 mm; under 3 mm none was worth a change so far)  XIN crosses a gap in its reference plane
+    length over a gap: 0.216 mm  sev 0.05 conf 0.80
+    0.22 mm of XIN run over no ground or power copper on the reference layer (In1.Cu (+1V1, GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+41. [edge_decap] score 0.036 (note: runs near an edge are rarely worth a change by themselves)  QSPI_SD3 runs 2.1 mm along the edge of its reference plane
+    length near an edge: 2.1 mm  sev 0.09 conf 0.75
+    QSPI_SD3 runs 2.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull QSPI_SD3 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+42. [return_via] score 0.168 (note: the same fault as "ICE_SI crosses a gap in its reference plane")  ICE_SI changes layer between the GND and +3V3_FPGA planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.7 mm  sev 0.31 conf 0.60
+    1 via on ICE_SI moves the signal from F.Cu to B.Cu, from over GND to over +3V3_FPGA. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C7, the nearest capacitor between them, is 3.70 mm away.
+    fix: Confirm first that ICE_SI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3_FPGA within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+43. [return_via] score 0.281 (note: the same fault as "USB_D+ changes layer between the GND and +3V3 planes with no stitching cap within 3 mm")  USB_D- changes layer between the GND and +3V3 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 5.77 mm  sev 0.48 conf 0.75
+    1 via on USB_D- moves the signal from F.Cu to B.Cu, from over GND to over +3V3. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C42, the nearest capacitor between them, is 5.77 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+44. [return_gap] score 0.227 (note: the same fault as "USB_D+ changes layer between the GND and +3V3 planes with no stitching cap within 3 mm")  USB_D- crosses a gap in its reference plane
+    length over a gap: 1.589 mm  sev 0.33 conf 0.75
+    1.59 mm of USB_D- run over no ground or power copper on the reference layer (In2.Cu (+3V3)), in 2 places (the longest 1.17 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+45. [return_gap] score 0.167 (note: the same fault as "USB_D+ changes layer between the GND and +3V3 planes with no stitching cap within 3 mm")  USB_D+ crosses a gap in its reference plane
+    length over a gap: 1.109 mm  sev 0.24 conf 0.75
+    1.11 mm of USB_D+ run over no ground or power copper on the reference layer (In2.Cu (+3V3)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+46. [return_gap] score 0.224 (note: the same fault as "ICE_13|IO3 changes layer between the GND and +3V3_FPGA planes with no stitching cap within 3 mm")  ICE_13|IO3 crosses a gap in its reference plane
+    length over a gap: 1.749 mm  sev 0.35 conf 0.60
+    1.75 mm of ICE_13|IO3 run over no ground or power copper on the reference layer (In2.Cu (+3V3_FPGA)), in 2 places (the longest 1.26 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that ICE_13|IO3 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+47. [return_gap] score 0.120 (note: the same fault as "USB_P crosses a gap in its reference plane")  USB_N crosses a gap in its reference plane
+    length over a gap: 0.76 mm  sev 0.17 conf 0.75
+    0.76 mm of USB_N run over no ground or power copper on the reference layer (In2.Cu (+3V3_FPGA, +3V3)), in 2 places (the longest 0.48 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+48. [edge_decap] score 0.073 (note: the same fault as "USB_D- runs 5.1 mm along the edge of its reference plane")  USB_D+ runs 4.8 mm along the edge of its reference plane
+    length near an edge: 4.8 mm  sev 0.19 conf 0.75
+    USB_D+ runs 4.8 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull USB_D+ at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.

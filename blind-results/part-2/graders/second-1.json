@@ -1,0 +1,50 @@
+[
+ {
+  "slug": "kururugi-esc",
+  "item": 1,
+  "kind": "finding",
+  "check": "hot_loop",
+  "verdict": "FALSE",
+  "fix_verdict": "helps",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "wrong",
+  "confidence": 0.55,
+  "note": "Switch and return half of the path is real (Q5 D 63.25,42.40 F.Cu -> PH3 -> Q6 -> /PHASE 3/LS -> shunt R47 on B.Cu 56.5-58.6,43.9 -> GND). The closing capacitor is wrong: C10 (1u 0402, pad 71.35,31.18) is one of the two LM5160 input caps; it reaches VBAT only by a 0.25 mm F.Cu track to C11's pad and one 0.2 mm via (72.38,31.18) into the In2 VBAT plane. The bridge's own capacitors are C1-C5 (5 x 2.2u 1206, VBAT pads x=84.1, y=30.8-41.1) fed from the J1 pad via field (41 vias, 82.9,26.8), 20-25 mm from Q5. My estimate: C1-C5 take roughly 70% of the edge current, C10/C11 about 30%, so the named path is a minority branch and the 47.4 mm / 9.7 mm figures describe the wrong loop. The loop is also less alarming than a length suggests: VBAT In2 lies 0.1 mm above GND In3 (text only cites In1 at 0.535 mm from In2), so the plane section adds ~0.1-0.2 nH. As a question it lets the user correct the cap, hence fix 'helps'."
+ },
+ {
+  "slug": "kururugi-esc",
+  "item": 2,
+  "kind": "finding",
+  "check": "via_current",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "wrong",
+  "confidence": 0.75,
+  "note": "Geometry is as stated (single 0.2 mm drill / 0.35 mm via in C11 pad 1 at 72.38,31.18; 0.25 mm track 71.46-73.56,31.14 joins C10, C11, R5). The premise fails: C10/C11 are the LM5160 buck input caps (U2 VIN 76.34,30.14, own two vias 76.36,31.29 and 76.37,31.74), not the bridge's capacitor. Q1/Q3/Q5 drains reach VBAT through ~20 vias each into the In2 plane and the bulk caps C1-C5 through 41 vias at J1, so the 'switched current of Q1's loop' does not pass this via 'in full'. For the buck (<=2 A, real load far less) one via is thermally fine. A second via lowers C10/C11 branch inductance marginally; harmless. Second option is nonsense: C10 and Q1 are already both on F.Cu. Role inference rule (nearest cap on the rail = the stage's cap) failed."
+ },
+ {
+  "slug": "f1tenth-powerboard",
+  "item": 1,
+  "kind": "finding",
+  "check": "connector",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "wrong",
+  "confidence": 0.85,
+  "note": "Net-(J1-D+) has exactly two pads, J1.2 (D-, 148.05,66.00) and J1.3 (D+, 146.05,66.00), joined by one 0.2 mm F.Cu track 2.0 mm long (146.07->148.07, y=66.0). It is the charger short of a power-only USB-A port: no IC, no data, nothing 'on this net' to be carried onto the cable and nothing for ESD to damage. Not a fast differential pair. An ESD part there protects nothing. Rule failed: connector pin with no parts = unprotected signal, without checking that the net goes anywhere."
+ },
+ {
+  "slug": "pen-oscilloscope",
+  "item": 1,
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "FALSE",
+  "fix_verdict": "harmful",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "wrong",
+  "confidence": 0.95,
+  "note": "U2 is a CPC1017N opto-MOS relay; pin 3 INOUT2 (106.23,107.20, B.Cu) is a relay contact, pintype passive, not a supply pin. /DCC_IN_40V is the scope's signal input node: C3 47n 100V is the AC-coupling cap between /DCC_IN_40V and /DIV_IN_40V and U2 shorts it for DC coupling (other parts on the net: SW1, trimmer CT1, R28 4.7M, C22 1p). There is no supply current to decouple; the '99.0 mm' is a sentinel. 100 nF to ground on this node would load the probe tip and wreck the input bandwidth/attenuator compensation. Rule failed: pin classified as power pin from net name / missing pin type check."
+ }
+]

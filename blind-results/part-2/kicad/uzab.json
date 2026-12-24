@@ -1,0 +1,47 @@
+{
+ "slug": "uzab",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 110.5,
+  "torn": 4.4,
+  "kicad_before": 10.4,
+  "kicad_after": 10.0
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127164.8561618,
+  "message": "101 proposed changes checked against the project's rules"
+ },
+ "check_s": 58.9,
+ "errors": [],
+ "findings": 137,
+ "main": 8,
+ "fixes": {
+  "passed": 11
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 95,
+  "tracks": 0,
+  "zones": 3,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {
+  "warning:lib_footprint_mismatch": [
+   199,
+   199
+  ]
+ },
+ "kicad": {},
+ "seconds": 125.3
+}

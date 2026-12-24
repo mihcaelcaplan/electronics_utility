@@ -1,0 +1,48 @@
+RPI_4_Port_Switch  4 layers  {'tracks': 1334, 'vias': 208, 'footprints': 134, 'pads': 598, 'zones': 9, 'nets': 223}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+warning: TR1, TR2, TR3, TR4 and 1 more look like part of a switching converter or filter, but no switch node was recognised there, so its loop and copper area were not checked.
+    do: Set the role of the net between the inductor and the switch in setup.
+cable connectors (assumed): none
+timings: {'load_s': 0.265, 'context_s': 0.029, 'check_isolation': 0.0, 'check_return_gap': 0.104, 'check_hot_loop': 0.041, 'check_return_via': 0.003, 'check_connector': 0.0, 'check_switch_node': 0.005, 'check_edge_decap': 0.05, 'check_io_ground': 0.0, 'check_stitching': 0.254, 'check_via_current': 0.025, 'check_slots': 0.004, 'plan_fixes': 0.249, 'usb_esd': 0.016, 'total_s': 1.237}
+
+ 1. [edge_decap] score 0.311  Nearest decoupling cap for U4.AVDDH is 12.9 mm away
+    pin to decoupling cap: 12.9 mm  sev 0.95 conf 0.70
+    The closest capacitor on +3.3V to U4.AVDDH is C34 (100nF), 12.9 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U4.AVDDH, with short vias to ground.
+
+ 2. [return_gap] score 0.485 (note: its longest opening is 2.1 mm; under 3 mm none was worth a change so far)  ENC_SCK crosses a gap in its reference plane
+    length over a gap: 3.406 mm  sev 0.57 conf 0.80
+    3.41 mm of ENC_SCK run over no ground or power copper on the reference layer (In2.Cu (+3.3V); In1.Cu (GND)), in 3 places (the longest 2.14 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 3. [return_via] score 0.367 (note: layer changes are rarely worth a board change by themselves)  ENC_SO changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 10.81 mm  sev 0.68 conf 0.60
+    1 via on ENC_SO moves the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C7, the nearest capacitor between them, is 10.81 mm away.
+    fix: Confirm first that ENC_SO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 4. [stitching] score 0.207 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 3 layers, with 3127 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 17.7 mm  sev 0.83 conf 0.95
+    GND is poured on F.Cu, In1.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 3127 mm² of the overlap is more than 5 mm from any GND via (up to 17.7 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one. No automatic fix is offered: the vias that fit would mend only 24 of the 3127 mm² more than 5 mm from one, too little to be worth them. a via at (144.9, 100.5) would mend 81 mm², but in its way are the +3.3V pour on In2.Cu; the trace P4MDIA+ on F.Cu, 0.19 mm too close; a via at (99.8, 98.5) would mend 81 mm², but none fits here without cutting into the +3.3V pour on In2.Cu; a via at (118.8, 120.5) would mend 81 mm², but none fits here without cutting into the +3.3V pour on In2.Cu
+
+ 5. [return_gap] score 0.148 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  SW crosses a gap in its reference plane
+    length over a gap: 0.679 mm  sev 0.16 conf 0.90
+    0.68 mm of SW run over no ground or power copper on the reference layer (In2.Cu (+3.3V)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 6. [edge_decap] score 0.056 (note: runs near an edge are rarely worth a change by themselves)  ENC_SCK runs 2.7 mm along the edge of its reference plane
+    length near an edge: 2.7 mm  sev 0.12 conf 0.80
+    ENC_SCK runs 2.7 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull ENC_SCK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+ 7. [return_via] score 0.474 (note: the same fault as "ENC_SCK crosses a gap in its reference plane")  ENC_SCK changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 9.9 mm  sev 0.66 conf 0.80
+    1 via on ENC_SCK moves the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C7, the nearest capacitor between them, is 9.90 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 8. [return_gap] score 0.298 (note: the same fault as "ENC_SO changes layer between the GND and +3.3V planes with no stitching cap within 3 mm")  ENC_SO crosses a gap in its reference plane
+    length over a gap: 2.552 mm  sev 0.47 conf 0.60
+    2.55 mm of ENC_SO run over no ground or power copper on the reference layer (In2.Cu (+3.3V)), in 2 places (the longest 1.82 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that ENC_SO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.

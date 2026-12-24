@@ -1,0 +1,56 @@
+{
+ "slug": "adum3165-usb-isolator",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 15.0,
+  "kicad_before": 2.1,
+  "torn": 0.8,
+  "kicad_after": 2.0
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127281.4515922,
+  "message": "17 proposed changes checked against the project's rules"
+ },
+ "check_s": 11.1,
+ "errors": [],
+ "findings": 17,
+ "main": 0,
+ "fixes": {
+  "passed": 5
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 17,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "rounds": [
+  {
+   "board": "ADUMx165_USB_Isolator.kicad_pcb",
+   "offered": 17,
+   "seconds": 6.7,
+   "rejected": []
+  },
+  {
+   "board": "ADUMx165_USB_Isolator.kicad_pcb",
+   "offered": 17,
+   "seconds": 2.1,
+   "rejected": []
+  }
+ ],
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 19.9
+}

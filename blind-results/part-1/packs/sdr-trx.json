@@ -1,0 +1,75 @@
+{
+ "slug": "sdr-trx",
+ "board_file": "SDR-TRX.kicad_pcb",
+ "source_url": "https://github.com/frohro/SDR-TRX",
+ "layers": "4",
+ "what_it_is": "radio: HF transceiver: quadrature mixer, MS5351 clock, PCM1808 ADC, TPS5430 buck, output transformer",
+ "built": "unknown (README mostly embedded images)",
+ "entries": [
+  {
+   "kind": "finding",
+   "item": "bd799b13cec7",
+   "check": "edge_decap",
+   "title": "Nearest decoupling cap for U5.VDDO is 5.0 mm away",
+   "explanation": "The closest capacitor on +3.3V to U5.VDDO is C19 (0.1u), 5.0 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 5.0,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "+3.3V"
+   ],
+   "refs": [
+    "U5",
+    "C19"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    129.8,
+    97.75,
+    136.825,
+    101.65
+   ],
+   "subject": "U5.VDDO",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U5.VDDO, with short vias to ground.",
+   "fix_kind": "suggest"
+  },
+  {
+   "kind": "finding",
+   "item": "93f94ff99d83",
+   "check": "switch_node",
+   "title": "Switch node U10.PH: 52 mm\u00b2, inductor 11 mm away",
+   "explanation": "U10.PH has 52 mm\u00b2 of copper (warning above 25 mm\u00b2). Its inductor is 11 mm from U10, which switches it, so this copper has to span that distance. Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.",
+   "metric_name": "switch-node copper area",
+   "metric_value": 51.5,
+   "metric_unit": "mm\u00b2",
+   "threshold": 25.0,
+   "nets": [
+    "Net-(D3-K)"
+   ],
+   "refs": [],
+   "layers": [
+    "B.Cu",
+    "F.Cu",
+    "In1.Cu",
+    "In2.Cu"
+   ],
+   "bbox": [
+    115.3,
+    69.0,
+    131.2,
+    74.995
+   ],
+   "subject": "U10.PH",
+   "assumptions": [],
+   "fix_shown_to_user": "Move the inductor and U10 closer together. Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep BOOT close to it, without ground between: it returns through this switch node.",
+   "fix_kind": "flag"
+  }
+ ]
+}

@@ -1,0 +1,50 @@
+[
+ {
+  "slug": "firehat",
+  "problem": "FireWire cable shield reaches board ground only through 0603 ferrite bead FB3 and a long thin track, and all four layers are voided under the connector",
+  "where": "J2 shield pins (108.5-109.4, 51.6 and 63.3) -> 19.9 mm of 1.0 mm B.Cu track -> FB3 (108.7,67.3-68.8) -> GND; keepout x100-113.8, y49.6-68.3 on all layers",
+  "measured": "shield-to-GND path 20 mm + bead, no capacitor or direct bond; TPA/TPB pairs (0.10 mm wide) run 3.4 mm from pins at x=110.4 to plane edge x=113.8 with no reference plane, then over +3.3V (In2), not GND",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "sdr-trx",
+  "problem": "LO and clock tracks on B.Cu cross the 1 mm split in their reference plane (In2: +3.3V | VDDA) and then run over the analogue VDDA plane",
+  "where": "B.Cu, split at x=141.2-142.2: Net-(U2-S0) y=93.6, Net-(U2-S1) y=92.0, /Class E PA/OSC y=91.5 (also crosses VDDA|+5V at x=159.7,y=61-64.8); I2S /SCKI y=141.7, /BCK y=149.4",
+  "measured": "S0 31 mm, S1 30 mm, OSC 51 mm on B.Cu; SCKI 70 mm, BCK 88 mm of which ~35 mm lies over VDDA; In2 is 0.1 mm from B.Cu, In1 GND is 1.3 mm away; 4.8-8.6 mm of each net has no In2 copper under it",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "sdr-trx",
+  "problem": "TPS5430 buck input loop is wider than needed on an HF receiver board: catch diode D3 anode points away from the input capacitors",
+  "where": "C38 (131.0,75.9/77.8), U10 VIN pin 7 (128.9,75.96), PH pin 8 (128.9,74.69), D3 K (130.2,72.05), D3 A/GND (126.25,72.05)",
+  "measured": "C38 to VIN 2.1 mm; PH to D3.K 2.9 mm; D3 anode to C38 GND pad 7.5 mm, returning only via pour/In1; loop about 5 x 6 mm",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "overlord-cm5",
+  "problem": "Connector shields float and no cable-facing line has ESD protection",
+  "where": "USB-A J4 shell pads MH1-MH4 (72.6-78.0, 59.5-66.5) net 'unconnected'; RJ45 J7 shield tabs 23/24 (100.4,55.0),(84.3,55.0) and posts 21/22 have no net; CAN1 (160.9,59-61.5), Dynamixel J1/J3/J5 DATA pin 3 (162.0, 84/90/96) next to +BATT pin 2",
+  "measured": "no diode/TVS footprint on the board (21 C, 12 R, 6 U, 1 L, 1 Y only); CANH/CANL go 22 mm straight from U4 to the connector; DATA goes 26.8 mm straight to U6 pins 2/3; USB D+/D- 68.8 mm F.Cu to the CM5 with nothing at J4",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "zuluscsi-ultra-wide",
+  "problem": "MCU-side SCSI handshake lines and I2S on B.Cu cross the In2 split between +2V8 and +3V3 (their nearest plane); no finding was issued for this board",
+  "where": "B.Cu, split line near y=88 at x=88.8-92.8 (REQ 89.1,88.2; ACK 91.1,88.2; IO, ATN, C/D, MSG, BSY_OUT, RST_OUT) and the diagonal at (100.4-103.0, 96.0-98.9) for I2S_SD/WS/CK; TERM_EN and INITIATOR at y=112",
+  "measured": "14 nets cross; /~{MCU_REQ} 98 mm on B.Cu (66 over +2V8, 30 over +3V3), /~{MCU_ACK} 52 mm; In2 is 0.48 mm from B.Cu and In1 GND 0.96 mm by the file's stackup; buck U8 AP62250 checked and good (C18 100 nF 1.9 mm from VIN/GND pins)",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "azonenberg-common-ibc",
+  "problem": "none found",
+  "where": "-",
+  "measured": "In1 solid GND 0.1 mm under F.Cu; Murata MYC0409 module with C21 3 mm from VIN and C22/C23 on VOUT; only slow B.Cu lines (I2C, enables) cross the In2 power-plane splits",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ }
+]

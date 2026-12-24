@@ -1,0 +1,47 @@
+{
+ "slug": "rioctrl-controller",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 89.9,
+  "kicad_before": 5.5,
+  "torn": 2.9,
+  "kicad_after": 7.1
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127174.51078,
+  "message": "7 proposed changes checked against the project's rules"
+ },
+ "check_s": 52.4,
+ "errors": [],
+ "findings": 137,
+ "main": 6,
+ "fixes": {
+  "passed": 3
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 3,
+  "tracks": 1,
+  "zones": 1,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {
+  "warning:lib_footprint_mismatch": [
+   199,
+   199
+  ]
+ },
+ "kicad": {},
+ "seconds": 102.6
+}

@@ -1,0 +1,37 @@
+HVGene  2 layers  {'tracks': 149, 'vias': 1, 'footprints': 33, 'pads': 119, 'zones': 1, 'nets': 32}
+stackup: two_layer_default - 2-layer board on KiCad defaults. That is roughly right for a standard 1.6 mm board, so the analysis concentrates on copper continuity and loop size.
+cable connectors (assumed): J8, J3, J5, J7, J2, J6, J9, J4, J1
+timings: {'load_s': 0.075, 'context_s': 0.013, 'check_isolation': 0.0, 'check_return_gap': 0.021, 'check_hot_loop': 0.028, 'check_return_via': 0.0, 'check_connector': 0.001, 'check_switch_node': 0.0, 'check_edge_decap': 0.132, 'check_io_ground': 0.001, 'check_stitching': 0.239, 'check_via_current': 0.001, 'check_slots': 0.0, 'plan_fixes': 0.209, 'usb_esd': 0.027, 'total_s': 0.99}
+
+ 1. [hot_loop] score 0.299  IC1 switches with no input capacitor nearby (to be confirmed)
+    pin to input capacitor: 11.7 mm  sev 0.50 conf 0.30
+    IC1 draws its switched current at IC1.VIN (24V) and has no capacitor of 100 nF or more within 10 mm that leads from there to GND: the nearest one, C8 (22 uF), is 12 mm away. The switched current then flows through the supply copper across the board, and that large loop radiates. Through C8 the loop is 69 mm round, measured straight from pad centre to pad centre; the traces usually make it longer. This loop is the tool's reading, and it is not sure: IC1 may have this capacitor inside. Please confirm or correct it.
+    fix: Confirm or correct this loop first: the tool is not sure of it. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Confirm this loop first; then add the capacitor.
+
+ 2. [connector] score 0.276 (note: not a line known to need protection or a filter on a cable)  MISO leaves the board on J6 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.55
+    J6 (Conn_01x06) carries a cable. MISO reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that MISO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a low-capacitance ESD part made for this interface on MISO, right at J6. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+ 3. [stitching] score 0.234 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 2 layers, with 3126 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 27.83 mm  sev 0.94 conf 0.95
+    GND is poured on F.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 3126 mm² of the overlap is more than 5 mm from any GND via (up to 27.8 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.
+
+ 4. [edge_decap] score 0.063 (note: runs near an edge are rarely worth a change by themselves)  MISO runs 4.5 mm along the edge of its reference plane
+    length near an edge: 4.5 mm  sev 0.18 conf 0.60
+    MISO runs 4.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull MISO at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+ 5. [edge_decap] score 0.062 (note: runs near an edge are rarely worth a change by themselves)  BUSY runs 4.7 mm along the edge of its reference plane
+    length near an edge: 4.7 mm  sev 0.19 conf 0.50
+    BUSY runs 4.7 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull BUSY at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+ 6. [connector] score 0.267 (note: the same fault as "MISO leaves the board on J6 with no filter or protection part")  BUSY leaves the board on J6 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.50
+    J6 (Conn_01x06) carries a cable. BUSY reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that BUSY is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a low-capacitance ESD part made for this interface on BUSY, right at J6. No ferrite or capacitor to ground: they would slow the edges of a fast line.

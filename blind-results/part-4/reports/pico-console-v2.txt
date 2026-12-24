@@ -1,0 +1,315 @@
+pico_concole_v2_daughter_board  2 layers  {'tracks': 1834, 'vias': 458, 'footprints': 232, 'pads': 776, 'zones': 47, 'nets': 200}
+stackup: two_layer_default - 2-layer board on KiCad defaults. That is roughly right for a standard 1.6 mm board, so the analysis concentrates on copper continuity and loop size.
+cable connectors (assumed): LRA2, SPK2, LRA1, J7, J1, NTC1, BAT1, AUDIO1, J2, J3, SPK1
+timings: {'load_s': 0.253, 'context_s': 0.035, 'check_isolation': 0.0, 'check_return_gap': 0.517, 'check_hot_loop': 0.028, 'check_return_via': 0.029, 'check_connector': 0.002, 'check_switch_node': 0.012, 'check_edge_decap': 6.11, 'check_io_ground': 0.017, 'check_stitching': 0.41, 'check_via_current': 0.064, 'check_slots': 0.301, 'plan_fixes': 0.479, 'usb_esd': 0.016, 'total_s': 8.481}
+
+ 1. [hot_loop] score 0.874  U10 switches with no input capacitor nearby
+    pin to input capacitor: 99.0 mm  sev 1.00 conf 0.90
+    U10 draws its switched current at U10.PMID (PMID) and has no capacitor of 100 nF or more within 10 mm that leads from there to GND: there is none farther away either. The switched current then flows through the supply copper across the board, and that large loop radiates. This loop is the tool's reading. Please confirm or correct it.
+    fix: Add an input capacitor right at U10.PMID, on the same side as U10, with its other pad next to U10's ground. Leave the capacitors that serve other chips where they are. It takes several µF. No larger ceramic one is near, so take the value from the data sheet of U10. The voltage between PMID and GND is not known here. Check it, and pick a part that is rated clearly above it.
+
+ 2. [return_gap] score 0.436  +3V3 cuts a 14 mm slot in the ground on F.Cu, and QSPI_SCLK, QSPI_SD0, QSPI_SD1 and QSPI_SD2 cross it
+    slot length: 14.483 mm  sev 0.52 conf 0.80
+    +3V3 runs 14.5 mm on F.Cu with ground on both sides, so it parts the ground there. QSPI_SCLK, QSPI_SD0, QSPI_SD1 and QSPI_SD2 cross it on the next layer. The return current on F.Cu cannot follow across the slot. It has to go round its end, up to 4 mm away, or through another plane, and the loop grows by that much. The cause is this one track, so it is reported once instead of per crossing net.
+    fix: Route +3V3 on B.Cu, so that the ground on F.Cu stays whole under QSPI_SCLK, QSPI_SD0, QSPI_SD1 and 1 more. If it has to stay on F.Cu, keep that stretch short and away from where they cross.
+
+ 3. [edge_decap] score 0.327  Nearest decoupling cap for U5.VBAT is 37.7 mm away
+    pin to decoupling cap: 37.7 mm  sev 1.00 conf 0.70
+    The closest capacitor on VBAT to U5.VBAT is C43 (10u), 37.7 mm away (warning above 5 mm, error above 8 mm). C43 sits closer to U10: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U5.VBAT, with short vias to ground.
+
+ 4. [edge_decap] score 0.327  Nearest decoupling cap for U4.Vs is 26.0 mm away
+    pin to decoupling cap: 26.0 mm  sev 1.00 conf 0.70
+    The closest capacitor on +3V3 to U4.Vs is C36 (1u), 26.0 mm away (warning above 5 mm, error above 8 mm). C36 sits closer to DP1: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U4.Vs, with short vias to ground.
+
+ 5. [connector] score 0.360  SPK_L+ leaves the board on SPK1 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.60
+    SPK1 (SPK_L) carries a cable. SPK_L+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: The output filter belongs to the amplifier's design: take its parts and values from the amplifier's datasheet, and place them between the amplifier and SPK1.
+
+ 6. [return_gap] score 0.509 (note: the same fault as "+3V3 cuts a 14 mm slot in the ground on F.Cu, and QSPI_SCLK, QSPI_SD0, QSPI_SD1 and QSPI_SD2 cross it")  QSPI_SD1 crosses a gap in its reference plane
+    length over a gap: 5.33 mm  sev 0.74 conf 0.75
+    5.33 mm of QSPI_SD1 run over no ground or power copper on the reference layer (F.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 7. [return_gap] score 0.128 (note: the same fault as "+3V3 cuts a 14 mm slot in the ground on F.Cu, and QSPI_SCLK, QSPI_SD0, QSPI_SD1 and QSPI_SD2 cross it")  QSPI_SCLK crosses a gap in its reference plane
+    length over a gap: 0.655 mm  sev 0.15 conf 0.80
+    0.66 mm of QSPI_SCLK run over no ground or power copper on the reference layer (F.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 8. [return_gap] score 0.124 (note: the same fault as "+3V3 cuts a 14 mm slot in the ground on F.Cu, and QSPI_SCLK, QSPI_SD0, QSPI_SD1 and QSPI_SD2 cross it")  QSPI_SD2 crosses a gap in its reference plane
+    length over a gap: 0.794 mm  sev 0.18 conf 0.75
+    0.79 mm of QSPI_SD2 run over no ground or power copper on the reference layer (F.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 9. [return_gap] score 0.104 (note: the same fault as "+3V3 cuts a 14 mm slot in the ground on F.Cu, and QSPI_SCLK, QSPI_SD0, QSPI_SD1 and QSPI_SD2 cross it")  QSPI_SD0 crosses a gap in its reference plane
+    length over a gap: 0.655 mm  sev 0.15 conf 0.75
+    0.66 mm of QSPI_SD0 run over no ground or power copper on the reference layer (F.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+10. [return_gap] score 0.104 (note: the same fault as "+3V3 cuts a 14 mm slot in the ground on F.Cu, and QSPI_SCLK, QSPI_SD0, QSPI_SD1 and QSPI_SD2 cross it")  QSPI_SD3 crosses a gap in its reference plane
+    length over a gap: 0.655 mm  sev 0.15 conf 0.75
+    0.66 mm of QSPI_SD3 run over no ground or power copper on the reference layer (F.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+11. [connector] score 0.360 (note: the same fault as "SPK_L+ leaves the board on SPK1 with no filter or protection part")  SPK_L- leaves the board on SPK1 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.60
+    SPK1 (SPK_L) carries a cable. SPK_L- reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: The output filter belongs to the amplifier's design: take its parts and values from the amplifier's datasheet, and place them between the amplifier and SPK1.
+
+12. [connector] score 0.360 (note: a switching output goes straight to a cable; 5 others rank higher)  SPK_R- leaves the board on SPK2 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.60
+    SPK2 (SPK_R) carries a cable. SPK_R- reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: The output filter belongs to the amplifier's design: take its parts and values from the amplifier's datasheet, and place them between the amplifier and SPK2.
+
+13. [connector] score 0.360 (note: a switching output goes straight to a cable; 5 others rank higher)  LRA_L- leaves the board on LRA1 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.60
+    LRA1 (LRA_L) carries a cable. LRA_L- reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: The output filter belongs to the amplifier's design: take its parts and values from the amplifier's datasheet, and place them between the amplifier and LRA1.
+
+14. [connector] score 0.360 (note: a switching output goes straight to a cable; 5 others rank higher)  LRA_R+ leaves the board on LRA2 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.60
+    LRA2 (LRA_R) carries a cable. LRA_R+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: The output filter belongs to the amplifier's design: take its parts and values from the amplifier's datasheet, and place them between the amplifier and LRA2.
+
+15. [return_via] score 0.500 (note: layer changes are rarely worth a board change by themselves)  MAIN_GPIO22 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 4.87 mm  sev 0.69 conf 0.80
+    2 vias on MAIN_GPIO22 move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (B.Cu (GND) to F.Cu (GND)). The nearest ground via that joins them is 4.87 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+16. [return_gap] score 0.446 (note: its longest opening is 1.4 mm; under 3 mm none was worth a change so far)  GPIO36 crosses a gap in its reference plane
+    length over a gap: 5.586 mm  sev 0.75 conf 0.50
+    5.59 mm of GPIO36 run over no ground or power copper on the reference layer (F.Cu (GND)), in 5 places (the longest 1.37 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that GPIO36 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+17. [return_gap] score 0.443 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  LRA_L- crosses a gap in its reference plane
+    length over a gap: 2.942 mm  sev 0.52 conf 0.70
+    2.94 mm of LRA_L- run over no ground or power copper on the reference layer (F.Cu (GND)), in 2 places (the longest 1.75 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+18. [return_gap] score 0.441 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  LRA_R- crosses a gap in its reference plane
+    length over a gap: 2.925 mm  sev 0.52 conf 0.70
+    2.92 mm of LRA_R- run over no ground or power copper on the reference layer (F.Cu (GND)), in 4 places (the longest 0.91 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+19. [return_gap] score 0.385 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  SPK_L- crosses a gap in its reference plane
+    length over a gap: 2.409 mm  sev 0.45 conf 0.70
+    2.41 mm of SPK_L- run over no ground or power copper on the reference layer (F.Cu (GND)), in 2 places (the longest 1.75 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+20. [return_gap] score 0.310 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  SPK_R- crosses a gap in its reference plane
+    length over a gap: 1.818 mm  sev 0.37 conf 0.70
+    1.82 mm of SPK_R- run over no ground or power copper on the reference layer (F.Cu (GND)), in 2 places (the longest 0.91 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+21. [stitching] score 0.244 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 2 layers, with 4482 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 38.47 mm  sev 0.98 conf 0.95
+    GND is poured on F.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 4482 mm² of the overlap is more than 5 mm from any GND via (up to 38.5 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.
+
+22. [return_gap] score 0.226 (note: its longest opening is 0.6 mm; under 3 mm none was worth a change so far)  USB_D+ crosses a gap in its reference plane
+    length over a gap: 1.582 mm  sev 0.33 conf 0.75
+    1.58 mm of USB_D+ run over no ground or power copper on the reference layer (F.Cu (GND)), in 3 places (the longest 0.55 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+23. [edge_decap] score 0.225 (note: runs near an edge are rarely worth a change by themselves)  GPIO37 runs 34.0 mm along the edge of its reference plane
+    length near an edge: 34.0 mm  sev 0.48 conf 0.80
+    GPIO37 runs 34.0 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull GPIO37 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+24. [edge_decap] score 0.225 (note: runs near an edge are rarely worth a change by themselves)  GPIO38 runs 33.8 mm along the edge of its reference plane
+    length near an edge: 33.8 mm  sev 0.48 conf 0.80
+    GPIO38 runs 33.8 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull GPIO38 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+25. [io_ground] score 0.185 (note: the ground via is close enough that moving it is rarely worth it)  J7 (cable connector) ground pad 2.3 mm from a ground via
+    ground pad to nearest ground via: 2.35 mm  sev 0.55 conf 0.76
+    1 ground pad(s) of J7 reach the ground plane only through 2.3 mm or more of copper. Whatever this cable connector passes to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad.
+
+26. [return_gap] score 0.175 (note: its longest opening is 1.2 mm; under 3 mm none was worth a change so far)  RP2350_D- crosses a gap in its reference plane
+    length over a gap: 1.171 mm  sev 0.25 conf 0.75
+    1.17 mm of RP2350_D- run over no ground or power copper on the reference layer (F.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+27. [edge_decap] score 0.175 (note: runs near an edge are rarely worth a change by themselves)  MAIN_GPIO22 runs 13.9 mm along the edge of its reference plane
+    length near an edge: 13.9 mm  sev 0.38 conf 0.80
+    MAIN_GPIO22 runs 13.9 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull MAIN_GPIO22 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+28. [edge_decap] score 0.158 (note: runs near an edge are rarely worth a change by themselves)  GPIO36 runs 35.8 mm along the edge of its reference plane
+    length near an edge: 35.8 mm  sev 0.49 conf 0.50
+    GPIO36 runs 35.8 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull GPIO36 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+29. [edge_decap] score 0.147 (note: runs near an edge are rarely worth a change by themselves)  QSPI_SD1 runs 14.9 mm along the edge of its reference plane
+    length near an edge: 14.9 mm  sev 0.39 conf 0.75
+    QSPI_SD1 runs 14.9 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull QSPI_SD1 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+30. [edge_decap] score 0.145 (note: runs near an edge are rarely worth a change by themselves)  QSPI_SD2 runs 14.5 mm along the edge of its reference plane
+    length near an edge: 14.5 mm  sev 0.38 conf 0.75
+    QSPI_SD2 runs 14.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull QSPI_SD2 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+31. [edge_decap] score 0.141 (note: runs near an edge are rarely worth a change by themselves)  XIN runs 9.3 mm along the edge of its reference plane
+    length near an edge: 9.3 mm  sev 0.30 conf 0.80
+    XIN runs 9.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull XIN at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+32. [edge_decap] score 0.136 (note: runs near an edge are rarely worth a change by themselves)  QSPI_SCLK runs 8.7 mm along the edge of its reference plane
+    length near an edge: 8.7 mm  sev 0.29 conf 0.80
+    QSPI_SCLK runs 8.7 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull QSPI_SCLK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+33. [edge_decap] score 0.132 (note: runs near an edge are rarely worth a change by themselves)  USB_D- runs 11.8 mm along the edge of its reference plane
+    length near an edge: 11.8 mm  sev 0.35 conf 0.75
+    USB_D- runs 11.8 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull USB_D- at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+34. [edge_decap] score 0.123 (note: runs near an edge are rarely worth a change by themselves)  QSPI_SD3 runs 10.4 mm along the edge of its reference plane
+    length near an edge: 10.4 mm  sev 0.32 conf 0.75
+    QSPI_SD3 runs 10.4 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull QSPI_SD3 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+35. [edge_decap] score 0.114 (note: runs near an edge are rarely worth a change by themselves)  XOUT runs 6.8 mm along the edge of its reference plane
+    length near an edge: 6.8 mm  sev 0.25 conf 0.80
+    XOUT runs 6.8 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull XOUT at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+36. [edge_decap] score 0.103 (note: runs near an edge are rarely worth a change by themselves)  MAIN_GPIO23 runs 10.1 mm along the edge of its reference plane
+    length near an edge: 10.1 mm  sev 0.32 conf 0.50
+    MAIN_GPIO23 runs 10.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull MAIN_GPIO23 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+37. [edge_decap] score 0.097 (note: runs near an edge are rarely worth a change by themselves)  QSPI_SD0 runs 7.1 mm along the edge of its reference plane
+    length near an edge: 7.1 mm  sev 0.25 conf 0.75
+    QSPI_SD0 runs 7.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull QSPI_SD0 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+38. [edge_decap] score 0.095 (note: runs near an edge are rarely worth a change by themselves)  MAIN_GPIO20 runs 8.7 mm along the edge of its reference plane
+    length near an edge: 8.7 mm  sev 0.29 conf 0.50
+    MAIN_GPIO20 runs 8.7 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull MAIN_GPIO20 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+39. [edge_decap] score 0.062 (note: runs near an edge are rarely worth a change by themselves)  C18 pad 1 runs 3.2 mm along the edge of its reference plane
+    length near an edge: 3.2 mm  sev 0.14 conf 0.75
+    C18 pad 1 runs 3.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull C18 pad 1 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+40. [edge_decap] score 0.053 (note: runs near an edge are rarely worth a change by themselves)  DP_MISO runs 3.6 mm along the edge of its reference plane
+    length near an edge: 3.6 mm  sev 0.15 conf 0.60
+    DP_MISO runs 3.6 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull DP_MISO at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+41. [edge_decap] score 0.042 (note: runs near an edge are rarely worth a change by themselves)  RP2350_D- runs 2.5 mm along the edge of its reference plane
+    length near an edge: 2.5 mm  sev 0.11 conf 0.75
+    RP2350_D- runs 2.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull RP2350_D- at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+42. [connector] score 0.360 (note: the same fault as "SPK_R- leaves the board on SPK2 with no filter or protection part")  SPK_R+ leaves the board on SPK2 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.60
+    SPK2 (SPK_R) carries a cable. SPK_R+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: The output filter belongs to the amplifier's design: take its parts and values from the amplifier's datasheet, and place them between the amplifier and SPK2.
+
+43. [connector] score 0.360 (note: the same fault as "LRA_L- leaves the board on LRA1 with no filter or protection part")  LRA_L+ leaves the board on LRA1 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.60
+    LRA1 (LRA_L) carries a cable. LRA_L+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: The output filter belongs to the amplifier's design: take its parts and values from the amplifier's datasheet, and place them between the amplifier and LRA1.
+
+44. [connector] score 0.360 (note: the same fault as "LRA_R+ leaves the board on LRA2 with no filter or protection part")  LRA_R- leaves the board on LRA2 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.60
+    LRA2 (LRA_R) carries a cable. LRA_R- reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: The output filter belongs to the amplifier's design: take its parts and values from the amplifier's datasheet, and place them between the amplifier and LRA2.
+
+45. [return_gap] score 0.493 (note: the same fault as "MAIN_GPIO22 changes layer with no ground via within 1.5 mm")  MAIN_GPIO22 crosses a gap in its reference plane
+    length over a gap: 3.494 mm  sev 0.58 conf 0.80
+    3.49 mm of MAIN_GPIO22 run over no ground or power copper on the reference layer (F.Cu (GND); B.Cu (GND)), in 5 places (the longest 0.91 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+46. [return_via] score 0.350 (note: the same fault as "MAIN_GPIO22 changes layer with no ground via within 1.5 mm")  MAIN_GPIO20 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 4.87 mm  sev 0.69 conf 0.50
+    2 vias on MAIN_GPIO20 move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (B.Cu (GND) to F.Cu (GND)). The nearest ground via that joins them is 4.87 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that MAIN_GPIO20 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+47. [return_gap] score 0.345 (note: the same fault as "MAIN_GPIO22 changes layer with no ground via within 1.5 mm")  MAIN_GPIO20 crosses a gap in its reference plane
+    length over a gap: 3.486 mm  sev 0.58 conf 0.50
+    3.49 mm of MAIN_GPIO20 run over no ground or power copper on the reference layer (B.Cu (GND)), in 3 places (the longest 2.02 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that MAIN_GPIO20 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+48. [return_gap] score 0.305 (note: the same fault as "MAIN_GPIO22 changes layer with no ground via within 1.5 mm")  MAIN_GPIO23 crosses a gap in its reference plane
+    length over a gap: 2.897 mm  sev 0.52 conf 0.50
+    2.90 mm of MAIN_GPIO23 run over no ground or power copper on the reference layer (F.Cu (GND); B.Cu (GND)), in 4 places (the longest 1.19 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that MAIN_GPIO23 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+49. [return_via] score 0.229 (note: the same fault as "MAIN_GPIO22 changes layer with no ground via within 1.5 mm")  MAIN_GPIO23 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.54 mm  sev 0.45 conf 0.50
+    2 vias on MAIN_GPIO23 move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (B.Cu (GND) to F.Cu (GND)). The nearest ground via that joins them is 2.54 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that MAIN_GPIO23 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+50. [return_gap] score 0.619 (note: the same fault as "GPIO36 crosses a gap in its reference plane")  GPIO38 crosses a gap in its reference plane
+    length over a gap: 5.253 mm  sev 0.73 conf 0.80
+    5.25 mm of GPIO38 run over no ground or power copper on the reference layer (F.Cu (GND); B.Cu (GND)), in 5 places (the longest 1.37 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+51. [return_gap] score 0.613 (note: the same fault as "GPIO36 crosses a gap in its reference plane")  GPIO37 crosses a gap in its reference plane
+    length over a gap: 5.156 mm  sev 0.72 conf 0.80
+    5.16 mm of GPIO37 run over no ground or power copper on the reference layer (F.Cu (GND)), in 5 places (the longest 1.37 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+52. [return_via] score 0.423 (note: the same fault as "GPIO36 crosses a gap in its reference plane")  GPIO37 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.61 mm  sev 0.59 conf 0.80
+    2 vias on GPIO37 move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (B.Cu (GND) to F.Cu (GND)). The nearest ground via that joins them is 3.61 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+53. [return_via] score 0.357 (note: the same fault as "GPIO36 crosses a gap in its reference plane")  GPIO38 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.84 mm  sev 0.50 conf 0.80
+    2 vias on GPIO38 move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (B.Cu (GND) to F.Cu (GND)). The nearest ground via that joins them is 2.84 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+54. [return_via] score 0.334 (note: the same fault as "GPIO36 crosses a gap in its reference plane")  GPIO36 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 4.44 mm  sev 0.66 conf 0.50
+    2 vias on GPIO36 move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (B.Cu (GND) to F.Cu (GND)). The nearest ground via that joins them is 4.44 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that GPIO36 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+55. [return_gap] score 0.218 (note: the same fault as "LRA_L- crosses a gap in its reference plane")  LRA_L+ crosses a gap in its reference plane
+    length over a gap: 1.188 mm  sev 0.26 conf 0.70
+    1.19 mm of LRA_L+ run over no ground or power copper on the reference layer (F.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+56. [return_gap] score 0.350 (note: the same fault as "LRA_R- crosses a gap in its reference plane")  LRA_R+ crosses a gap in its reference plane
+    length over a gap: 2.124 mm  sev 0.41 conf 0.70
+    2.12 mm of LRA_R+ run over no ground or power copper on the reference layer (F.Cu (GND); B.Cu (GND)), in 3 places (the longest 1.02 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Reroute the trace over solid copper: a drawn keepout leaves the void there on purpose, so check why before filling it. Never cut a moat to fix it.
+
+57. [return_gap] score 0.128 (note: the same fault as "SPK_L- crosses a gap in its reference plane")  SPK_L+ crosses a gap in its reference plane
+    length over a gap: 0.655 mm  sev 0.15 conf 0.70
+    0.65 mm of SPK_L+ run over no ground or power copper on the reference layer (F.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+58. [return_gap] score 0.191 (note: the same fault as "SPK_R- crosses a gap in its reference plane")  SPK_R+ crosses a gap in its reference plane
+    length over a gap: 1.017 mm  sev 0.22 conf 0.70
+    1.02 mm of SPK_R+ run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Reroute the trace over solid copper: a drawn keepout leaves the void there on purpose, so check why before filling it. Never cut a moat to fix it.
+
+59. [return_gap] score 0.155 (note: the same fault as "USB_D+ crosses a gap in its reference plane")  USB_D- crosses a gap in its reference plane
+    length over a gap: 1.016 mm  sev 0.22 conf 0.75
+    1.02 mm of USB_D- run over no ground or power copper on the reference layer (F.Cu (GND)), in 2 places (the longest 0.55 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+60. [edge_decap] score 0.117 (note: the same fault as "USB_D- runs 11.8 mm along the edge of its reference plane")  USB_D+ runs 9.6 mm along the edge of its reference plane
+    length near an edge: 9.6 mm  sev 0.31 conf 0.75
+    USB_D+ runs 9.6 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull USB_D+ at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+61. [edge_decap] score 0.041 (note: the same fault as "RP2350_D- runs 2.5 mm along the edge of its reference plane")  RP2350_D+ runs 2.5 mm along the edge of its reference plane
+    length near an edge: 2.5 mm  sev 0.11 conf 0.75
+    RP2350_D+ runs 2.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull RP2350_D+ at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.

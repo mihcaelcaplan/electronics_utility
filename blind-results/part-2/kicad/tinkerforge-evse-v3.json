@@ -1,0 +1,24 @@
+{
+ "slug": "tinkerforge-evse-v3",
+ "state": "nothing to write",
+ "why": "",
+ "steps_s": {
+  "kicad_before": 1.5,
+  "advisor": 4.3
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "message": ""
+ },
+ "check_s": 4.1,
+ "errors": [],
+ "findings": 8,
+ "main": 6,
+ "fixes": {},
+ "not_passed": [],
+ "left_out": [],
+ "seconds": 4.3
+}

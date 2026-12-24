@@ -1,0 +1,211 @@
+[
+ {
+  "slug": "sisyphus-soundboard",
+  "item": "sisyphus-soundboard#1",
+  "kind": "finding",
+  "check": "return_gap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "wrong",
+  "confidence": 0.8,
+  "note": "Measured: QSPI_SCLK is 8.18 mm long on F.Cu (U1 pad 6 at 96.75,89.78 to U2 at 99.0,96.56); 5.22 mm of its centreline has no B.Cu GND under it (97.10,89.78 -> 98.15,90.38 -> 98.15,94.30). The number is right. But the trace does not cross a gap: it runs lengthwise along the clearance channel of a 0.6 mm B.Cu +3V3 track (centre x=97.8, edge x=98.1; SCLK at x=98.15), i.e. 0.05 mm beside decoupled +3V3 copper and ~0.3 mm from GND fill, on a 0.91 mm dielectric. Return current is not forced to detour; it flows on the adjacent +3V3 track (C7/C9 at 99-100,92-93 tie it to GND) and the fill beside it. Loop growth is a fraction of a mm over 4 mm on a 2-layer board whose trace height is already 0.91 mm. Real aggressor (QSPI clock, fast edges) but harmless geometry: true statement, low value. 'Return current must detour around each gap' is the wrong mechanism for a lengthwise run. Fix (move the 3V3 track on B.Cu ~1 mm so the QSPI bundle sits over solid fill) is cheap and marginally helpful. The 11 'same fault' nets (USB FS, I2S, RGB) are the same class: short runs over B.Cu power tracks, minor."
+ },
+ {
+  "slug": "pocketpd",
+  "item": "pocketpd#1",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.75,
+  "note": "Geometry confirmed: U2 (AP33772) pad 24 VCC at (49.60,60.15), pads 22/1 also VBUS. Capacitors on VBUS: C15 10u at (44.56,46.12) 14.9 mm centre-to-centre (it is the input cap of LDO U4), C22 10u at (51.66,74.88) 13.9-14.9 mm, C17 100u, C28 100n further. So ~14 mm is right. But U2 is a USB-PD sink controller: VCC only feeds its internal regulators, whose outputs are decoupled locally (V3VD: C14 100nF at 1.4 mm; V5V: C3 1u at 3.2 mm; IFB: C2 1.5 mm). Its activity is I2C and 300 kbit/s CC signalling; there is no fast supply-current edge on VCC, so the stated mechanism ('fast changes in the chip's supply current run through long supply copper') does not apply. Nothing radiates more because of this. A 100 nF at VCC would be good practice only; it would also have to be rated 35 V+ since VBUS reaches 21 V, which the advice does not say."
+ },
+ {
+  "slug": "pocketpd",
+  "item": "pocketpd#2",
+  "kind": "connector_via",
+  "check": "connector_via",
+  "verdict": "POINTLESS",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "confidence": 0.75,
+  "note": "D6 (SMA TVS on V_OUTPUT) GND pad 1 spans x 61.41-63.21, y 80.40-82.90 and sits in the F.Cu GND pour, which already has a row of four GND vias at x=65.06, y=81.1/81.7/82.3/82.9, each 1.85 mm from the pad edge (1.6 mm quoted is plausible). B.Cu under it is solid GND. Proposed via at (63.482,83.12), d0.5: 0.20 mm from the pad edge (solder wicking unless tented), 0.53 mm from the board edge (edge y=83.9), not fully inside the F.Cu fill. It shortens a clamp path that already has 4 parallel vias under 2 mm away for a slow output-surge TVS; gain is well under 1 nH. Not harmful (no copper cut, no other net within 0.3 mm), just not worth a via squeezed between pad and board edge."
+ },
+ {
+  "slug": "internal-usb-hub",
+  "item": "internal-usb-hub#1",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "wrong",
+  "confidence": 0.6,
+  "note": "Fact confirmed: net Net-(D13-C) (raw 12 V from ATX connector J11) holds only J11 pins 1-3, TVS D13 SMCJ12A (121.0,116.8), R67 and U22 TPS25983 IN pads (pads 1-3 at 113.74,115.6-116.6; pad 16; pad 25); no capacitor anywhere on it. But U22 is an eFuse (hot-swap switch), not an edge source: it has no 'fast changes in supply current', so the stated mechanism is wrong and nothing radiates because of this. The input is clamped by D13 6 mm away; bulk/ceramics sit on the output side (+12V: C96-C100). TI's layout note for this family does recommend >=0.1 uF IN-GND, so a small cap (rated 25 V+, which the advice omits) is reasonable practice against input ringing/false fast-trip, hence 'helps', but it is not an EMC finding worth ranking."
+ },
+ {
+  "slug": "internal-usb-hub",
+  "item": "internal-usb-hub#2",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "U26 HD3SS3220 (USB 3 SuperSpeed mux, upstream USB-C J12) pad 8 VCC33 at (121.42,94.80). Nearest +3V3 capacitor: C17 0.1uF at (105.53,86.90), 17.7 mm centre-to-centre (tool 17.2), and it belongs to hub U1. I walked the copper: pad 8 is fed by ~22 mm of 0.15-0.5 mm track (F.Cu/In2/In3) with only pull-ups R93/R96/R97 on the way; no +3V3 plane here. VDD5 of the same chip is done properly (C122 0.1uF at 1.3 mm), so this looks like an omission. Mechanism: VCC33 biases the 5 Gbit/s switch channels; with ~20 nH of feed and no local bypass the rail is high-impedance at GHz, so SS energy couples onto it (crosstalk between TX/RX lanes, and a 22 mm unterminated stub carrying GHz noise). Datasheet calls for 0.1 uF at VCC33. Cheap, room exists next to pad 8. Mechanism wording ('fast changes in supply current') is loose for a passive mux but the advice is right."
+ },
+ {
+  "slug": "internal-usb-hub",
+  "item": "internal-usb-hub#3",
+  "kind": "finding",
+  "check": "hot_loop",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.9,
+  "note": "Wrong input: the tool says U24 MP8795 has no input capacitor within 10 mm 'and none farther away either'. The board has five ceramics from +12V to GND right there, all in the same F.Cu +12V pour as VIN pad 10 (88.98-90.98, 118.78-119.08; one 110 mm2 pour piece touches pad 10, pad 21 and all five caps, no vias needed): C98 10uF (93.87,118.81) pad edge 2.2 mm from VIN pad edge; C97 10uF (93.77,115.85) 3.3 mm; C96 10uF 4.3 mm; C99 1uF 5.0 mm; C100 1uF 6.5 mm. Their GND pads sit in the F.Cu GND pour that carries the PGND pads (y=117.2-117.5): C97 GND pad to PGND pad 3.6 mm, with 3 GND vias 1.1-1.4 mm from it; C98 3.8 mm. So a real VIN-C97-PGND loop of roughly 3x4 mm exists, a normal layout for this part. Rule/connection logic failed (probably the caps were assigned to U21, whose drain is on the same pour but 5.6 mm from C97). Metric 99.0 mm is a sentinel. An extra 0402 at the pin would shave a little loop area but the finding as stated is false and would send the user hunting for a missing part."
+ },
+ {
+  "slug": "internal-usb-hub",
+  "item": "internal-usb-hub#4",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.8,
+  "note": "U2 is a MIC803 reset supervisor (SOT-23, VCC pad 3 at 109.15,67.35). Nearest +3V3 cap C15 0.1uF at (104.43,75.34): 9.3 mm centre-to-centre (tool 8.4). Feed: 1.7 mm of 0.15 mm F.Cu to a via (109.37,65.63), then 0.8 mm In2 track. Distance is right, but the part draws microamps and has no switching supply current, so the stated mechanism does not apply; nothing to radiate. A local 100 nF is nice-to-have for glitch immunity only."
+ },
+ {
+  "slug": "internal-usb-hub",
+  "item": "internal-usb-hub#5",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "Same omission as #2 on the second HD3SS3220: U3 pad 8 VCC33 at (120.74,47.61). Nearest +3V3 caps C68 (131.87,49.33) 11.3 mm and C69 11.5 mm centre-to-centre (tool 10.9); both are U14 TUSB1142's. Copper walk from pad 8: >=22 mm of 0.15-0.2 mm F.Cu track before reaching C68/C69, passing only resistors R12/R13. VDD5 has C24 at 1.0 mm. 5 Gbit/s mux supply pin without its datasheet 0.1 uF; add one at the pin."
+ },
+ {
+  "slug": "pic0rick-adc",
+  "item": "pic0rick-adc#1",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.8,
+  "note": "Wrong premise (pin role). U2 is a Raspberry Pi Pico module; pad 36 '3V3' at (139.86,110.97) is the OUTPUT of the Pico's on-module buck regulator, which carries its own output and decoupling capacitors on the module. It is the source of +3.3V for this board, not a chip supply pin needing a cap. Measured: from pad 36 the rail leaves on 0.5 mm F.Cu (15.5 mm to J6 pins 1/2) and a 1.0 mm In2 track; C7 4.7uF at (167.75,102.97) is 29 mm away and is IC1's VDDIO cap (the text says it 'sits closer to IC3', but IC3 is 16 mm from C7 and has C25/C26 of its own; C7/C8 serve IC1 pad 22). A 100 nF at the Pico pin changes nothing. The real decoupling weakness on this rail is at the ADC (see missed list), which this finding does not name."
+ },
+ {
+  "slug": "pic0rick-adc",
+  "item": "pic0rick-adc#2",
+  "kind": "finding",
+  "check": "return_gap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "confidence": 0.75,
+  "note": "Geometry confirmed: In2.Cu is a GND fill used for power routing; +3.3V runs on it as a 1.0 mm track (104 mm in total; the chain (127.1,81.75)...(175.2,96.1) quoted as 75.5 mm), which splits the In2 fill. SCLK and MOSI (B.Cu, 0.3 mm, 0.1 mm above In2) cross it at (167.25,81.10) and (168.10,81.10) at 45 deg; uncovered length 2.8 / 3.5 mm, i.e. a ~2 mm gap with the 1 mm +3.3V track in its middle. Low value: these are the SPI lines of the gain DAC IC3 (MCP4812, max 20 MHz, written occasionally), 27-30 mm long; the decoupled +3.3V track itself bridges the gap capacitively at 0.1 mm, B.Cu has GND fill beside the traces, and In1 is an unbroken GND plane. 'Round its end, up to 4 mm away' is not what I measure (the slot runs >6 mm either side of the crossing) but the conclusion does not depend on it. Moving a 75 mm supply track to an outer layer for two slow lines is not worth it; on B.Cu it would cut the same traces' own layer."
+ },
+ {
+  "slug": "pic0rick-adc",
+  "item": "pic0rick-adc#3",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "FALSE",
+  "fix_verdict": "harmful",
+  "explanation_ok": "wrong",
+  "confidence": 0.95,
+  "note": "Wrong pin role. IC1 is the ADC10065 10-bit 65 Msps ADC; pad 13 VIN+ (175.69,108.64) and pad 12 VIN- are its differential ANALOG SIGNAL inputs, not a supply. The net holds R11 18R (from TO_ADC_H), C20 50 pF (across VIN+/VIN-) and the pin: a standard series-R plus differential-C anti-alias/kickback filter. Supplies are VDDA (pads 2/9/10, net Net-(IC1-IRS) via R1) and VDDIO (pad 22). The advised fix, 100 nF between VIN+ and VIN-, would form a low-pass with the two 18 ohm resistors at about 44 kHz (1/(2*pi*36R*100nF)) and wipe out the 1-10 MHz ultrasound signal the board exists to digitise."
+ },
+ {
+  "slug": "pic0rick-adc",
+  "item": "pic0rick-adc#4",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "FALSE",
+  "fix_verdict": "harmful",
+  "explanation_ok": "wrong",
+  "confidence": 0.95,
+  "note": "Wrong pin role. IC2 is the AD8331 VGA; pad 8 'VIN' (185.90,90.53) is the NEGATIVE SIGNAL INPUT of the VGA (pair VIP/VIN), not a supply. Its net holds only the pin and C10 100 nF, whose other pad goes to LON (LNA output, pad 4): C10 is the AC-coupling capacitor LON->VIN, as C11 is LOP->VIP. The tool even notes that C10 'leads to IC2.LON instead'. Supplies are VPSL (pad 3, 5VLNA, C24 at 4.8 mm) and VPOS (pad 14). The advised 100 nF from VIN to ground would short one half of the differential signal to ground (0.16 ohm at 10 MHz), halving gain and unbalancing the VGA."
+ },
+ {
+  "slug": "ha-voice-pe",
+  "item": "ha-voice-pe#1",
+  "kind": "connector_via",
+  "check": "connector_via",
+  "verdict": "POINTLESS",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "confidence": 0.55,
+  "note": "D14 (ESDPSA0402V05 polymer suppressor, B side) protects USB_SEL, a DC select line from slide switch SW3, with C155 100 nF on the same net 0.9 mm away. Its GND pad (178.82-179.32, 49.08-49.58) sits in the B.Cu GND pour; nearest GND vias are 2.05 mm (177.24,47.85) and 2.5 mm from the pad edge (tool: 1.8 mm, roughly right). Proposed via (178.858,48.492) d0.4064: 0.39 mm from the D14 GND pad, inside GND fill on all four layers, cuts nothing. But on F.Cu it lands inside SW3's footprint, 0.215 mm from SW3 pad 3 (+3V3) and 0.26 mm from SW3's 1.0 mm locating hole at (179.55,47.83) (drill-to-drill web 0.36 mm, below many fabs' 0.5 mm). For a polymer clamp on a static line already bypassed by 100 nF, 1.5 mm less ground path buys nothing measurable, and the spot is crowded. Borderline harmful on manufacturing grounds; I rate it pointless."
+ },
+ {
+  "slug": "ha-voice-pe",
+  "item": "ha-voice-pe#2",
+  "kind": "connector_via",
+  "check": "connector_via",
+  "verdict": "POINTLESS",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "confidence": 0.55,
+  "note": "D16 (ESDPSA0402V05, B side) is on J3 pin 1's net (Net-(C25-Pad1): J3.1, FB1 120R bead, C25 100 nF at 207.7,94.4), a bead-filtered supply pin of an internal 2x4 header. GND pad (207.68-208.18, 93.17-93.67); nearest GND via 2.08 mm from the pad edge at (209.25,95.4) (tool: 1.9 mm). Proposed via (208.256,92.184) is 0.80 mm from the D16 GND pad (so not 'next to the pad'; it relies on the pour), only 0.217 mm from J3 pin 1's through-hole pad, which is the protected net and a hand/wave-soldered pin, and 0.25 mm from the ESP_IO48 track on F.Cu. Inside GND fill on all layers, cuts nothing. With C25 right at the pin taking the ESD charge, the gain is negligible, and it crowds a connector pin."
+ },
+ {
+  "slug": "ha-voice-pe",
+  "item": "ha-voice-pe#3",
+  "kind": "connector_via",
+  "check": "connector_via",
+  "verdict": "WORTH-ADDING",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.5,
+  "note": "D5 (TPD1E10B06 silicon TVS, B side) is on J3 pin 8's net (Net-(C30-Pad1): J3.8, FB13, C30 100 nF). GND pad (208.69-209.19, 87.88-88.38); nearest GND vias 1.86 mm (208.28,90.17) and 2.35 mm from the pad edge (tool: 1.7 mm). Proposed via (208.266,88.223): 0.22 mm from the D5 GND pad, 0.48 mm from J3 pin 8's pad, 0.38 mm from the nearest B.Cu track, 0.54 mm from the board cut-out edge, inside GND fill on F/In1/In2/B, cuts nothing and joins no separate ground (GNDA starts at x>210.6, y>77.6 but this spot is GND on all layers). It fits cleanly and takes the clamp's ground path from ~1.9 mm of pour to a via at the pad into two planes. Benefit is modest (C30 shares the job), so this is a marginal yes."
+ },
+ {
+  "slug": "ha-voice-pe",
+  "item": "ha-voice-pe#4",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "wrong",
+  "confidence": 0.6,
+  "note": "U4 is a MSM261DHP006 PDM MEMS microphone (F side, 238.68,75.41). Pad 1 VDD (238.26,74.74) and pad 2 L/R are tied together (net Net-(U4-L/R)), fed from VDD_MIC through R110 100R (236.41,71.19, B side); the only other part on the net is ESD part D10. The 100 nF C4 (235.5,70.26) is on the VDD_MIC side of the resistor, so it is true that no capacitor sits on the mic's own supply node: the R and C are in the opposite order from a normal RC filter. But the text is wrong on the mechanism: the mic draws well under 1 mA and its current does not 'run through the plane'; it runs through a 100 ohm resistor. Nothing radiates. The effect is on audio (clock-rate ripple of tens of mV on the mic supply, worse PSRR), not EMC. A 100 nF at the pin would be the textbook arrangement, so the fix helps, but this is a shipped product and it is a schematic choice, not a layout fault. 'No capacitor joins L/R, the supply of U4.VDD' is garbled naming."
+ },
+ {
+  "slug": "ha-voice-pe",
+  "item": "ha-voice-pe#5",
+  "kind": "finding",
+  "check": "return_gap",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.65,
+  "note": "Numbers reproduced. I2S_MCLK (XMOS/ESP32 to AIC3204 codec pad 1 at 229.1,91.3; continuous 12-24 MHz clock) is 96.5 mm on F.Cu + 28.0 mm on B.Cu + 9.0 mm on In1. F.Cu's reference In1 (0.1 mm below) is not a plane but GND plus a ring-shaped +5V pour (385 + 203 mm2): of the F.Cu run, 62.0 mm is over GND, 26.9 mm over +5V and 7.6 mm (centreline; tool 11.65 mm with edge overhang) over neither, longest void 4.6 mm at x=184.2, y=66.8-71.4 where it crosses a bundle of In1 tracks (tool 5.48 mm). Only 10 capacitors on the whole board join +5V to GND, none within 3 mm of the crossings (nearest cluster C73/C67 near 220,69; tool says 10.5 mm). So a continuous clock with ns edges drives return current across a GND/+5V boundary with no local bridge, exciting the +5V pour; In2 GND is 1.24 mm away and takes little. Real aggressor, real mechanism, measured geometry; BCLK has the same pattern (62.7 mm GND / 24.9 mm +5V / 6.6 mm void). The 0R/12 pF footprints on MCLK (R72/C129, R95/C116) show the designers expected to tame it. Stitching caps at the crossings or keeping the I2S bundle over GND both help. It is a shipped product, so not fatal, but it is the finding in this pack most worth an engineer's time."
+ },
+ {
+  "slug": "ha-voice-pe",
+  "item": "ha-voice-pe#6",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "wrong",
+  "confidence": 0.6,
+  "note": "Same as #4 on the other microphone: U5 MSM261DHP006 pad 1 VDD (167.27,74.74), net Net-(U5-VDD) = U5.1, R30 100R (169.16,68.48), ESD part D12. C5 100 nF (170.08,67.56) is on the VDD_MIC side of R30. True that the mic's supply node has no capacitor; wrong that supply current 'runs through the plane' (it runs through 100 ohm; mic draws <1 mA). Audio-quality nicety, not an EMC item."
+ },
+ {
+  "slug": "ha-voice-pe",
+  "item": "ha-voice-pe#7",
+  "kind": "finding",
+  "check": "return_gap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.55,
+  "note": "Geometry confirmed, and it points at a real weakness, but the slot named is the smaller part of it. The ESP32-S3 flash bus (SPI_CLK/D/HD/WP/Q, U15 flash at 178.6,66.8 to U1) runs 11.8-11.9 mm on In1.Cu at y=69.85-70.76, x=178-190, so its near reference is the F.Cu GND pour 0.1 mm above. WS2812_5V (0.76 mm track on F.Cu, 48 mm inside the bbox) and LED11.DO cross that run at x=180.26 and x=179.20 (SPI_CLK), opening a 2.08 mm void over the bus (178.9-181.0). SPI_CLK has F.Cu ground above only 3.6 of its 11.8 mm on In1: the larger void, 5.8 mm at x=184.0-189.8, is caused by other F.Cu signal tracks (the I2S bundle), not by this slot. In2 GND lies under 11.1 of the 11.8 mm at 1.24 mm, and In1's own pour flanks the bundle, so the detour through the slot itself is small. Flash clock is a real aggressor (40-80 MHz), but the loop growth from this 2 mm slot is minor; moving a 0.76 mm LED supply to B.Cu (the dense component side) recovers 2 of 8 uncovered mm. The effective fix is to route the flash bus on B.Cu over In2 (both chips are on B, 20 mm apart, yet SPI_CLK is 39 mm long via F.Cu and In1), which the finding does not say."
+ }
+]

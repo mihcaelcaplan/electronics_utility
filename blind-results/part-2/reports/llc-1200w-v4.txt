@@ -1,0 +1,85 @@
+LLC_DCDC_V4  4 layers  {'tracks': 959, 'vias': 2461, 'footprints': 212, 'pads': 679, 'zones': 23, 'nets': 126}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+warning: 1 copper zone (GND_ISO) has no fill; ground or power copper is missing on F.Cu. No finding depends on that copper.
+    do: In KiCad's PCB editor press B to fill all zones, then save. If a zone stays empty, reshape or delete it.
+info: Left out of the switching loops check: Q7: loop not known, pick it: it switches a coil outside the board: D7 leads from D7.A to +12drvPrim. If it is switched fast (PWM), the loop runs through D7 and a capacitor on +12drvPrim.
+    do: Look at these by eye.
+info: Not counted as return planes: D_S_H (4333 mm², a supply with no capacitor to ground), Tr_In2 (4286 mm², an analog net), D_S_L (4196 mm², a supply with no capacitor to ground) and 6 more. A gap reported over such a pour may not be one.
+    do: If a net listed here is a supply or ground, set its role in setup.
+warning: Possible isolation between GND2 / GND_ISO / S_P_H and G_S_H and G_S_L and +12drvPrimH and GND_extern (C41, R32, Q4, C38 and 6 more sit across it). Automatic fixes near it are withheld; please confirm.
+    do: Treat every suggestion near this gap with care: add no copper, via or capacitor across it unless you know the circuits may be joined.
+cable connectors (assumed): none
+timings: {'load_s': 0.584, 'context_s': 0.049, 'check_isolation': 1.537, 'check_return_gap': 0.769, 'check_hot_loop': 1.638, 'check_return_via': 0.077, 'check_connector': 0.0, 'check_switch_node': 0.0, 'check_edge_decap': 0.065, 'check_io_ground': 0.001, 'check_stitching': 0.831, 'check_via_current': 0.043, 'check_slots': 0.003, 'plan_fixes': 1.211, 'usb_esd': 0.004, 'total_s': 7.199}
+
+ 1. [isolation] score 0.950  IC11 separates two circuits whose copper comes within 0.00 mm
+    copper between two separated circuits: 0.0 mm  sev 1.00 conf 0.90
+    The circuit of GND2 and GND_ISO and that of +12drvPrimH meet at IC11 (digital isolator), made to separate two circuits. No conducting path was found between them. Other parts with pads on both sides: capacitors C30, C38, C41 and 1 more across the gap. On In1.Cu, near (158.8, 81.5), S_P_H and D5.A are 0.00 mm apart. The pads of IC11 itself are 1.9 mm apart. Smallest distance per layer: F.Cu 0.90 mm, In1.Cu 0.00 mm, In2.Cu 3.00 mm, B.Cu 3.00 mm. Seen from above, the two also overlap on neighbouring layers, with only board material between them: 62 mm² on F.Cu and In1.Cu, 109 mm² on In1.Cu and In2.Cu. Whether that matters depends on what the isolation is for, which the board file does not say.
+    fix: Must these circuits stay isolated? If they must, check this distance and the rest of the gap against the spacing your standard asks for. Until you answer, the tool adds no copper, via or capacitor across or near the gap. Possible isolation here: no automatic fix is offered, and nothing should be added across the gap until you have confirmed it.
+
+ 2. [hot_loop] score 0.437  IC4 switches with no input capacitor nearby (to be confirmed)
+    pin to input capacitor: 10.9 mm  sev 0.50 conf 0.90
+    IC4 draws its switched current at IC4.VIN (OUT1) and has no capacitor of 100 nF or more within 10 mm that leads from there to GND2: the nearest one, C90 (B40910A8127M000), is 11 mm away. The switched current then flows through the supply copper across the board, and that large loop radiates. Through C90 the loop is 55 mm round, measured straight from pad centre to pad centre; the traces usually make it longer. This loop is the tool's reading, and it is not sure: IC4 may have this capacitor inside. Please confirm or correct it.
+    fix: Confirm or correct this loop first: the tool is not sure of it. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Confirm this loop first; then add the capacitor. Keep it on its own side of the gap.
+
+ 3. [hot_loop] score 0.391  The longest switching loop the tool could read: IC3, C46, 69 mm. Is this the path?
+    hot-loop length: 68.5 mm  sev 0.50 conf 0.70
+    The current that IC3 switches runs C46.+ to IC3.VIN to IC3.OUT to D3.K to D3.A to C46.- and back: 68.5 mm round, 50.2 mm of it outside the parts. It lies 1.3 mm from the GND_ISO plane on In2.Cu. Closer to it, GND_ISO on In1.Cu, 0.1 mm away, lies under 92% of the path. C46 (EEV-FK1V471Q) closes it, 9.6 mm from IC3.VIN. The tool is not sure: if IC3 has its own low-side switch, the loop closes in the chip and not through D3.
+    fix: Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.
+
+ 4. [edge_decap] score 0.327  Nearest decoupling cap for IC9.VIOUT is 62.4 mm away
+    pin to decoupling cap: 62.4 mm  sev 1.00 conf 0.70
+    The closest capacitor on CurrInMes1 to IC9.VIOUT is C80 (C0805C102J5GACTU), 62.4 mm away (warning above 5 mm, error above 8 mm). C80 sits closer to U9: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of IC9.VIOUT, between CurrInMes1 and GND_ISO, the return of that supply, not to the board's ground.
+
+ 5. [edge_decap] score 0.277  Nearest decoupling cap for IC3.VIN is 9.6 mm away
+    pin to decoupling cap: 9.6 mm  sev 0.85 conf 0.70
+    The closest capacitor on +12drvPrim to IC3.VIN is C46 (EEV-FK1V471Q), 9.6 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of IC3.VIN, between +12drvPrim and GND_ISO, the return of that supply, not to the board's ground.
+
+ 6. [edge_decap] score 0.198 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for IC11.VDDI_2 is 6.7 mm away
+    pin to decoupling cap: 6.7 mm  sev 0.60 conf 0.70
+    The closest capacitor on +3.3V to IC11.VDDI_2 is C14 (GRM31CR71E106KA12K), 6.7 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of IC11.VDDI_2, between +3.3V and GND_ISO, the return of that supply, not to the board's ground. Keep it on its own side of the gap.
+
+ 7. [edge_decap] score 0.111 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U9.V+ is 5.2 mm away
+    pin to decoupling cap: 5.2 mm  sev 0.34 conf 0.70
+    The closest capacitor on +3.3V to U9.V+ is C22 (SH21B104K101CT), 5.2 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U9.V+, between +3.3V and GND_ISO, the return of that supply, not to the board's ground. Keep it on its own side of the gap.
+
+ 8. [return_gap] score 0.589 (note: a gap in the return path; 5 others rank higher)  MISO crosses a gap in its reference plane
+    length over a gap: 10.778 mm  sev 0.93 conf 0.60
+    10.78 mm of MISO run over no ground or power copper on the reference layer (In1.Cu (GND_ISO)), in 2 places (the longest 5.57 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that MISO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace): Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between GND2 / GND_ISO / S_P_H and G_S_H and G_S_L. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+ 9. [return_gap] score 0.515 (note: a gap in the return path; 5 others rank higher)  MOSI crosses a gap in its reference plane
+    length over a gap: 6.761 mm  sev 0.82 conf 0.60
+    6.76 mm of MOSI run over no ground or power copper on the reference layer (In1.Cu (GND_ISO)), in 2 places (the longest 4.02 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace): Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between GND2 / GND_ISO / S_P_H and G_S_H and G_S_L. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+10. [return_via] score 0.610 (note: layer changes are rarely worth a board change by themselves)  SCK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 18.28 mm  sev 0.90 conf 0.70
+    2 vias on SCK move the signal from F.Cu to In1.Cu, so its return current has to move between reference planes (In1.Cu (GND_ISO, GND2) to F.Cu (GND_ISO, GND2) and In2.Cu (GND_ISO, GND2)). The nearest ground via that joins them is 18.28 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+11. [stitching] score 0.238 (note: more stitching is good practice, but was never worth a change by itself so far)  GND2 pours overlap on 4 layers, with 3439 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 30.74 mm  sev 0.95 conf 0.95
+    GND2 is poured on F.Cu, In1.Cu, In2.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 3439 mm² of the overlap is more than 5 mm from any GND2 via (up to 30.7 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND2 stitching vias so no point of the overlap is more than 5 mm from one.
+
+12. [stitching] score 0.237 (note: more stitching is good practice, but was never worth a change by itself so far)  GND_ISO pours overlap on 4 layers, with 5206 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 29.75 mm  sev 0.95 conf 0.95
+    GND_ISO is poured on F.Cu, In1.Cu, In2.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 5206 mm² of the overlap is more than 5 mm from any GND_ISO via (up to 29.8 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND_ISO stitching vias so no point of the overlap is more than 5 mm from one.
+
+13. [stitching] score 0.099 (note: more stitching is good practice, but was never worth a change by itself so far)  S_P_H pours overlap on 2 layers, with 32 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 8.55 mm  sev 0.41 conf 0.90
+    S_P_H is poured on F.Cu, In1.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 32 mm² of the overlap is more than 5 mm from any S_P_H via (up to 8.5 mm), so the pours there can resonate and radiate on their own.
+    fix: Add S_P_H stitching vias so no point of the overlap is more than 5 mm from one.
+
+14. [return_gap] score 0.330 (note: the same fault as "SCK changes layer with no ground via within 1.5 mm")  SCK crosses a gap in its reference plane
+    length over a gap: 2.133 mm  sev 0.41 conf 0.70
+    2.13 mm of SCK run over no ground or power copper on the reference layer (In1.Cu (GND_ISO)), in 2 places (the longest 1.50 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between GND2 / GND_ISO / S_P_H and G_S_H and G_S_L. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.

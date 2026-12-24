@@ -1,0 +1,42 @@
+{
+ "slug": "my-bikes-got-led",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 21.8,
+  "kicad_before": 2.2,
+  "torn": 0.6,
+  "kicad_after": 2.0
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127366.069186,
+  "message": "4 proposed changes checked against the project's rules"
+ },
+ "check_s": 15.1,
+ "errors": [],
+ "findings": 20,
+ "main": 16,
+ "fixes": {
+  "passed": 1
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 2,
+  "tracks": 2,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 26.7
+}

@@ -1,0 +1,14 @@
+project  4 layers  {'tracks': 854, 'vias': 138, 'footprints': 100, 'pads': 308, 'zones': 8, 'nets': 69}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+cable connectors (assumed): J1, J5, J2, J3, J4
+timings: {'load_s': 0.079, 'context_s': 0.015, 'check_isolation': 0.0, 'check_return_gap': 0.02, 'check_hot_loop': 0.006, 'check_return_via': 0.0, 'check_connector': 0.001, 'check_switch_node': 0.0, 'check_edge_decap': 0.015, 'check_io_ground': 0.007, 'check_stitching': 0.046, 'check_via_current': 0.0, 'check_slots': 0.0, 'plan_fixes': 0.093, 'usb_esd': 0.018, 'total_s': 0.466}
+
+ 1. [edge_decap] score 0.143  Nearest decoupling cap for U1.VD_PLL is 5.7 mm away
+    pin to decoupling cap: 5.7 mm  sev 0.44 conf 0.70
+    The closest capacitor on 1V8 to U1.VD_PLL is C28 (100nF), 5.7 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U1.VD_PLL, with short vias to ground.
+
+ 2. [stitching] score 0.182 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 2 layers, with 849 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 13.06 mm  sev 0.73 conf 0.95
+    GND is poured on In1.Cu, In2.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 849 mm² of the overlap is more than 5 mm from any GND via (up to 13.1 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.

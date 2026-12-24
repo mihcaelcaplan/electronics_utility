@@ -1,0 +1,22 @@
+{
+ "slug": "qzsi-leg-board",
+ "state": "nothing to write",
+ "why": "",
+ "steps_s": {
+  "advisor": 4.2,
+  "kicad_before": 0.0
+ },
+ "project_files": [],
+ "check": {
+  "state": "done",
+  "message": ""
+ },
+ "check_s": 4.0,
+ "errors": [],
+ "findings": 1,
+ "main": 1,
+ "fixes": {},
+ "not_passed": [],
+ "left_out": [],
+ "seconds": 4.2
+}

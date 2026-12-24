@@ -1,0 +1,109 @@
+arm_v3  4 layers  {'tracks': 1474, 'vias': 1034, 'footprints': 123, 'pads': 612, 'zones': 4, 'nets': 197}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+warning: L101 looks like part of a switching converter or filter, but no switch node was recognised there, so its loop and copper area were not checked.
+    do: Set the role of the net between the inductor and the switch in setup.
+cable connectors (assumed): J109, J106, J103, J112, J201, J110, J101, J107, J102, J301, J108, J113
+timings: {'load_s': 0.316, 'context_s': 0.025, 'check_isolation': 0.0, 'check_return_gap': 0.214, 'check_hot_loop': 0.075, 'check_return_via': 0.005, 'check_connector': 0.002, 'check_switch_node': 0.005, 'check_edge_decap': 0.033, 'check_io_ground': 0.039, 'check_stitching': 0.557, 'check_via_current': 0.075, 'check_slots': 0.008, 'plan_fixes': 0.401, 'usb_esd': 0.015, 'total_s': 1.925}
+
+ 1. [return_via] score 0.608 (note: layer changes are rarely worth a board change by themselves)  I2S_WS changes layer between the +3V3 and GND planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 15.29 mm  sev 0.85 conf 0.80
+    2 vias on I2S_WS move the signal from F.Cu to B.Cu, from over +3V3 to over GND. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C118, the nearest capacitor between them, is 15.29 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between +3V3 and GND within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 2. [return_via] score 0.461 (note: layer changes are rarely worth a board change by themselves)  GRBL_TXDO changes layer between the +3V3 and GND planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 16.46 mm  sev 0.86 conf 0.60
+    2 vias on GRBL_TXDO move the signal from F.Cu to B.Cu, from over +3V3 to over GND. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C117, the nearest capacitor between them, is 16.46 mm away.
+    fix: Confirm first that GRBL_TXDO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between +3V3 and GND within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 3. [connector] score 0.371 (note: not a line known to need protection or a filter on a cable)  U201.AOUT1 leaves the board on J201 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.65
+    J201 (Conn_01x04_MountingPin) carries a cable. U201.AOUT1 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable. That is normal for a motor phase.
+    fix: None: a motor phase takes no ferrite and no capacitor to ground. Keep the phase wires short and together.
+
+ 4. [connector] score 0.371 (note: not a line known to need protection or a filter on a cable)  U301.AOUT2 leaves the board on J301 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.65
+    J301 (Conn_01x04_MountingPin) carries a cable. U301.AOUT2 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable. That is normal for a motor phase.
+    fix: None: a motor phase takes no ferrite and no capacitor to ground. Keep the phase wires short and together.
+
+ 5. [return_via] score 0.357 (note: layer changes are rarely worth a board change by themselves)  I2S_DATA changes layer between the +3V3 and GND planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 7.92 mm  sev 0.66 conf 0.60
+    2 vias on I2S_DATA move the signal from F.Cu to B.Cu, from over +3V3 to over GND. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C117, the nearest capacitor between them, is 7.92 mm away.
+    fix: Confirm first that I2S_DATA is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between +3V3 and GND within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 6. [stitching] score 0.184 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 3 layers, with 1337 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 13.21 mm  sev 0.74 conf 0.95
+    GND is poured on F.Cu, In2.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 1337 mm² of the overlap is more than 5 mm from any GND via (up to 13.2 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one. No fix is offered automatically: a via at (192.1, 158.5) would mend 81 mm², but none fits here without cutting into the +3V3 pour on In1.Cu; a via at (196.1, 167.5) would mend 81 mm², but none fits here without cutting into the +3V3 pour on In1.Cu; a via at (206.6, 172.5) would mend 80 mm², but none fits here without cutting into the +3V3 pour on In1.Cu
+
+ 7. [hot_loop] score 0.179 (note: only 16 mm of its 23 mm lie outside the parts, so it is short for its parts; you can still check it on the loop screen)  This is your longest switching loop: U101, C110, 23 mm. Is this the path?
+    hot-loop length: 23.0 mm  sev 0.30 conf 0.30
+    The current that U101 switches runs C110.1 to U101.VIN to U101.OUTPUT to D109.K to D109.A to C110.2 and back: 23.0 mm round, 15.8 mm of it outside the parts. It lies 0.1 mm from the +3V3 plane on In1.Cu. C110 (4.7uF 50V) closes it, 1.4 mm from U101.VIN. The tool is not sure: if U101 has its own low-side switch, the loop closes in the chip and not through D109.
+    fix: Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.
+
+ 8. [io_ground] score 0.145 (note: the ground via is close enough that moving it is rarely worth it)  J108 (cable connector) ground pad 1.6 mm from a ground via
+    ground pad to nearest ground via: 1.64 mm  sev 0.43 conf 0.76
+    1 ground pad(s) of J108 reach the ground plane only through 1.6 mm or more of copper. Whatever this cable connector passes to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad.
+
+ 9. [edge_decap] score 0.092 (note: runs near an edge are rarely worth a change by themselves)  I2S_WS runs 5.1 mm along the edge of its reference plane
+    length near an edge: 5.1 mm  sev 0.20 conf 0.80
+    I2S_WS runs 5.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull I2S_WS at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+10. [edge_decap] score 0.050 (note: runs near an edge are rarely worth a change by themselves)  I2S_CLK runs 2.4 mm along the edge of its reference plane
+    length near an edge: 2.4 mm  sev 0.11 conf 0.80
+    I2S_CLK runs 2.4 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull I2S_CLK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+11. [edge_decap] score 0.046 (note: runs near an edge are rarely worth a change by themselves)  I2S_DATA runs 3.1 mm along the edge of its reference plane
+    length near an edge: 3.1 mm  sev 0.13 conf 0.60
+    I2S_DATA runs 3.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull I2S_DATA at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+12. [return_gap] score 0.078 (note: the same fault as "I2S_WS changes layer between the +3V3 and GND planes with no stitching cap within 3 mm")  I2S_WS crosses a gap in its reference plane
+    length over a gap: 0.386 mm  sev 0.09 conf 0.80
+    0.39 mm of I2S_WS run over no ground or power copper on the reference layer (In1.Cu (+3V3)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+13. [return_gap] score 0.024 (note: the same fault as "GRBL_TXDO changes layer between the +3V3 and GND planes with no stitching cap within 3 mm")  GRBL_TXDO crosses a gap in its reference plane
+    length over a gap: 0.649 mm  sev 0.04 conf 0.60
+    0.65 mm of GRBL_TXDO run over no ground or power copper on the reference layer (In2.Cu (GND)), in 2 places (the longest 0.39 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. On GRBL_TXDO: only J115 on it and no part to exchange data with: this line is not fast, whatever its pin or name says.
+    fix: Confirm first that GRBL_TXDO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+14. [connector] score 0.371 (note: the same fault as "U201.AOUT1 leaves the board on J201 with no filter or protection part")  U201.BOUT1 leaves the board on J201 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.65
+    J201 (Conn_01x04_MountingPin) carries a cable. U201.BOUT1 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable. That is normal for a motor phase.
+    fix: None: a motor phase takes no ferrite and no capacitor to ground. Keep the phase wires short and together.
+
+15. [connector] score 0.371 (note: the same fault as "U201.AOUT1 leaves the board on J201 with no filter or protection part")  U201.AOUT2 leaves the board on J201 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.65
+    J201 (Conn_01x04_MountingPin) carries a cable. U201.AOUT2 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable. That is normal for a motor phase.
+    fix: None: a motor phase takes no ferrite and no capacitor to ground. Keep the phase wires short and together.
+
+16. [connector] score 0.371 (note: the same fault as "U201.AOUT1 leaves the board on J201 with no filter or protection part")  U201.BOUT2 leaves the board on J201 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.65
+    J201 (Conn_01x04_MountingPin) carries a cable. U201.BOUT2 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable. That is normal for a motor phase.
+    fix: None: a motor phase takes no ferrite and no capacitor to ground. Keep the phase wires short and together.
+
+17. [connector] score 0.371 (note: the same fault as "U301.AOUT2 leaves the board on J301 with no filter or protection part")  U301.AOUT1 leaves the board on J301 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.65
+    J301 (Conn_01x04_MountingPin) carries a cable. U301.AOUT1 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable. That is normal for a motor phase.
+    fix: None: a motor phase takes no ferrite and no capacitor to ground. Keep the phase wires short and together.
+
+18. [connector] score 0.371 (note: the same fault as "U301.AOUT2 leaves the board on J301 with no filter or protection part")  U301.BOUT1 leaves the board on J301 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.65
+    J301 (Conn_01x04_MountingPin) carries a cable. U301.BOUT1 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable. That is normal for a motor phase.
+    fix: None: a motor phase takes no ferrite and no capacitor to ground. Keep the phase wires short and together.
+
+19. [connector] score 0.371 (note: the same fault as "U301.AOUT2 leaves the board on J301 with no filter or protection part")  U301.BOUT2 leaves the board on J301 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.65
+    J301 (Conn_01x04_MountingPin) carries a cable. U301.BOUT2 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable. That is normal for a motor phase.
+    fix: None: a motor phase takes no ferrite and no capacitor to ground. Keep the phase wires short and together.
+
+Nothing worth changing found by these checks.
+    not fully checked: switching loops (partial): possible converters without a known switch node (L101)
+    not fully checked: switch nodes (partial): possible converters without a known switch node (L101)
+    This is not an approval. The checks see the layout only: not the schematic's choices, the cables, the enclosure or the firmware.

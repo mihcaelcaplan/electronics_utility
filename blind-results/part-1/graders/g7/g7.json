@@ -1,0 +1,143 @@
+[
+ {
+  "slug": "sync-buck-58w",
+  "item": "e6d373c1c0e5",
+  "kind": "finding",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.9,
+  "note": "Role inference failed: Q4 is a 2N5401 TO-92 PNP in the discrete gate driver (pins: Net-(D9--), Net-(D8--), /SW; at 179.5,123.5), not a power switch, and /SW is the switch node, not a supply rail. The real switches are M1 (200.5,118; drain VIN_FILTERED) and M2 (208.1,125; source LS_SHUNT). C1 1u BOOT-SW 9 mm away is the bootstrap cap, correctly not counted. Shown fix is only 'confirm the loop' (no effect). Hidden fix would put >=100 nF from the switch node to GND: hard-switched capacitor on SW at up to 58.8 V (0.5*C*V^2 per edge, ~0.17 mJ/edge for 100 nF, large current spikes through M1/M2) = harmful. The real fault it missed: VIN_FILTERED has no capacitor to GND at all; only C15 100u in series with R10 0.51R.",
+  "hidden_fix_verdict": "harmful"
+ },
+ {
+  "slug": "azonenberg-common-ibc",
+  "item": "571f9f081ba8",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "note": "U9 STM32L431 pin 24 VDD at (64.25,75.85): nearest 3V3_SB caps C5 0.47u (63.9,81.9, bottom) 6.1 mm centre-to-centre, C26 7.1 mm; pins 36/48/1 have caps at 0.2-1.3 mm. Low-speed MCU, pin via drops onto In2 3V3 plane over solid In1 GND; real but low value."
+ },
+ {
+  "slug": "azonenberg-common-ibc",
+  "item": "c60edb735fb9",
+  "kind": "finding",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.92,
+  "note": "U5 is an AD8218 current-sense amplifier; pin 8 IN_N (49.65,67.0) is the Kelvin sense input from shunt R18 (5 mOhm), not a supply pin. Its supply VS+ (pin 2, 5V0_SB) has C12 0.47u at 1.3 mm. Pin-role rule failed (sense input taken as supply). A single 100 nF on one sense leg does nothing useful and unbalances the pair slightly."
+ },
+ {
+  "slug": "azonenberg-common-ibc",
+  "item": "ac9f216a44cf",
+  "kind": "finding",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.92,
+  "note": "Same error: U4 AD8218 pin 8 IN_N (79.75,45.4, bottom) is the sense input from shunt R1 (25 mOhm, 48 V side), not a supply. VS+ has C11 0.47u at 1.1 mm and C10 2.2u at 3.1 mm."
+ },
+ {
+  "slug": "azonenberg-common-ibc",
+  "item": "2a8c0bddd607",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.75,
+  "note": "U1 TPS16630 eFuse IN pins (75.25-75.75,38.75), P_IN (73.75,38.75); C27 (aluminium, 81.5,33.0) 6.6-8.4 mm, TVS D4 on the same 48V0_SHOUT pour. An eFuse is a linear hot-swap element with no fast supply current of its own, so the 'fast changes in the chip's supply current' mechanism does not apply; input capacitance is deliberately small on a hot-plug input. Distance is true, nothing to act on."
+ },
+ {
+  "slug": "azonenberg-common-ibc",
+  "item": "4b199c89a36e",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "wrong",
+  "confidence": 0.6,
+  "note": "U6 NCP45560 load switch VIN (59.8,63.7 / pad 61.3,64.95); only caps on 12V0_SWIN are C9 2.2u and C18 22u at 35.5-36 mm (tool: 32.5), reached through the In2 12V0_SWIN polygon; upstream is ferrite FB2 (54,61). Distance true. Slew-controlled DC load switch, so not an EMC aggressor; a local 1 uF would help only for clamp/short-circuit trip transients behind the bead. 'C18 sits closer to U3' is wrong in detail: C18 is the input cap of buck module U7 (2.5 mm), C9 is U3's."
+ },
+ {
+  "slug": "bedcooler",
+  "item": "f7a8ddca5023",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "wrong",
+  "confidence": 0.7,
+  "note": "U1 STM32G474 pin 1 VBAT (118.5,101.75) is fed from coin cell B1 (169.35,127.65) over ~93 mm of track (F 43, B 32, In2 18 mm); no capacitor on net VBAT - true. But VBAT draws microamps: there is no fast supply current, so the stated mechanism is wrong. 100 nF is cheap hygiene against pickup on the long trace; not an EMC item."
+ },
+ {
+  "slug": "bedcooler",
+  "item": "dbb766624079",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "confidence": 0.55,
+  "note": "Path is right: C19.1 (163.2,136.5) -> Q7 drain (157-159.3,137) -> SH2 -> Q8 drain (146.9,129.7) -> Q8 source SP (147.5,126.4) -> R10.1 (140.5,125.0) -> R10.2 GND (140.5,119.0) -> C19.2 (164.8,136.5); R10.2 to C19.2 is 30 mm straight, 65 mm round is plausible. It is a real half-bridge of a DRV8701 Peltier H-bridge. But the forward path is wide F.Cu pour 0.1 mm above the In1 GND plane (est. ~1 nH for 45 mm x ~7 mm at 0.1 mm), R10.2 has GND vias at 0.7/1.1 mm, and DRV8701 IDRIVE edges into 1 mOhm BSC010N04LS are slow. Weak spots are only that C19 is 0.1 uF (C60 1 uF 4.4 mm further, C20 100 uF electrolytic 5 mm) and C19.2's nearest GND via is 5.2 mm away. Right but not worth much of an engineer's time."
+ },
+ {
+  "slug": "bedcooler",
+  "item": "esd-14813373f4f0",
+  "kind": "esd_place",
+  "verdict": "USABLE-WITH-REWORK",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.65,
+  "note": "Square 149.4-153.2 x 65.35-69.15 on F.Cu is empty (100% GND pour, no pads/tracks/vias on F), J9 is on F, GND pin 7 (151.3,63.25) 2 mm away. J9 D-/D+ are THT pins (152.3/150.3,61.75) and the pair runs on In2 (29.8 mm) so it must be brought out on F.Cu between the SS pin row (0.8 mm gaps at y=63.25) and dropped back to In2 with two new vias: real rework, as the notes say. In2 under the square carries StdA_SSrx+/- and usb3+/- diagonals (2.3 mm apart), so the new signal vias have room. Proposed ground via (153.71,67.26) is 0.22 mm from the usb3+ In2 track: legal but tight, move it 0.3 mm. Note about the 4 SuperSpeed lines needing their own part is correct."
+ },
+ {
+  "slug": "bedcooler",
+  "item": "e21d1ac88795",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "wrong",
+  "confidence": 0.5,
+  "note": "U9 AP22811 USB power switch IN pin 5 (162.8,63.4) has a via in the pad onto the +5V planes (In3, In4); nearest +5V capacitor is C103 100n at (195.0,58.7), 32 mm - confirmed, and bulk (C37/C38/C54) is ~50 mm away. The switch has no fast supply current of its own; the real reason for a local 1-10 uF is hot-plug/short-circuit transients on the port (and VBUS itself has no capacitor). Cheap and datasheet-recommended, borderline ACT, but not an EMC fault. 100 nF is too small for that purpose."
+ },
+ {
+  "slug": "bedcooler",
+  "item": "53bd67ff95f8",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "wrong",
+  "confidence": 0.5,
+  "note": "U11 AP22811 IN pin 5 (84.5,104.14), +5V via 1.15 mm away; next +5V vias/caps 42-44 mm (C94 .1uF at 119,77) - confirmed. Same judgement as U9: robustness of a USB-C port supply switch, not an EMC aggressor; a 1-10 uF would be the useful part rather than 100 nF."
+ },
+ {
+  "slug": "bedcooler",
+  "item": "67b662a4fca3",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "note": "Measured: StmUSb+ on In2 (85.3,109.77)->(93.84,101.23)->(103.3,101.23): 14.95 mm over +12V, 4.02 mm over +3.3V on In3, ~1.08 mm over the split near x=98; In3 is 0.1 mm away, In1 GND 0.535 mm. Geometry and current-share reasoning are right. But STM32G474 USB is full-speed only (12 Mbit/s), run is 22 mm: low value. Stitching caps would help; +12V here is the Peltier/class-D rail, so rerouting off it is the nicer fix."
+ },
+ {
+  "slug": "bedcooler",
+  "item": "via-9cfabfb41e4f-0",
+  "kind": "connector_via",
+  "verdict": "WORTH-ADDING",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.55,
+  "note": "C76 2200 pF class-D output filter cap (after bead L5) GND pad at (192.0,150.55); via at (192.52,149.649) sits 0.20 mm from that pad inside the F.Cu GND pour, 0.85 mm from R53 pad, hits no track on any layer; In3 +12V / In4 +5V only get an antipad. Existing GND via is 2.6 mm off, pad already in the F.Cu pour, so the gain is modest."
+ },
+ {
+  "slug": "bedcooler",
+  "item": "via-6d16cc7809a0-0",
+  "kind": "connector_via",
+  "verdict": "WORTH-ADDING",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.65,
+  "note": "D12 TPD2EUSB30 GND pad (163.9,61.44, 0.2x0.3 mm) at USB-C J17; via at (163.221,61.35) is 0.20 mm from the pad in F.Cu GND pour, 0.79 mm from the usb1+ track, clear on In2; only an antipad in the two +5V planes. Clamp ground inductance matters for ESD, existing via is 1.7 mm away. Cheap and harmless."
+ }
+]

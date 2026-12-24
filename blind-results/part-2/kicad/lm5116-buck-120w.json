@@ -1,0 +1,51 @@
+{
+ "slug": "lm5116-buck-120w",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "kicad_before": 0.9,
+  "advisor": 9.1,
+  "torn": 0.3,
+  "kicad_after": 1.0
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127136.0932348,
+  "message": "14 proposed changes checked against the project's rules"
+ },
+ "check_s": 7.1,
+ "errors": [],
+ "findings": 9,
+ "main": 2,
+ "fixes": {
+  "passed": 2
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 13,
+  "tracks": 0,
+  "zones": 1,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {
+  "error:unconnected": [
+   1,
+   0
+  ],
+  "warning:isolated_copper": [
+   7,
+   4
+  ]
+ },
+ "seconds": 14.3
+}

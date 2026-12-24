@@ -1,0 +1,18 @@
+Photon_Power_Zero_PCB_r1_02  2 layers  {'tracks': 300, 'vias': 50, 'footprints': 57, 'pads': 173, 'zones': 2, 'nets': 6}
+stackup: two_layer_default - 2-layer board on KiCad defaults. That is roughly right for a standard 1.6 mm board, so the analysis concentrates on copper continuity and loop size.
+warning: 35 of 35 IC pins have no pin name in this file. Converters, supply pins and clocks are then recognised from net names only, so switching loops, switch nodes and decoupling may be missed.
+    do: Update the PCB from the schematic in KiCad to bring the pin names in, or set the roles in setup.
+warning: No clock, RF, switching or fast digital net was recognised, so the checks on fast nets had nothing to look at.
+    do: Set the roles of the board's fastest nets in setup.
+cable connectors (assumed): J3, J1, J2
+timings: {'load_s': 0.051, 'context_s': 0.005, 'check_isolation': 0.0, 'check_return_gap': 0.008, 'check_hot_loop': 0.003, 'check_return_via': 0.0, 'check_connector': 0.0, 'check_switch_node': 0.0, 'check_edge_decap': 0.004, 'check_io_ground': 0.001, 'check_stitching': 0.0, 'check_via_current': 0.0, 'check_slots': 0.0, 'plan_fixes': 0.0, 'usb_esd': 0.018, 'total_s': 0.235}
+
+Nothing worth changing found by these checks.
+    not fully checked: plane gaps (partial): no fast net was recognised
+    not fully checked: switching loops (partial): most IC pins have no names in the file
+    not fully checked: return vias (partial): no fast net was recognised
+    not fully checked: connectors (partial): no fast net was recognised
+    not fully checked: switch nodes (partial): most IC pins have no names in the file
+    not fully checked: board edge (partial): no fast net was recognised
+    not fully checked: decoupling (partial): most IC pins have no names in the file
+    This is not an approval. The checks see the layout only: not the schematic's choices, the cables, the enclosure or the firmware.

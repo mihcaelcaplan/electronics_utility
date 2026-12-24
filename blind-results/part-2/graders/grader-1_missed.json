@@ -1,0 +1,66 @@
+[
+ {
+  "slug": "hvgene",
+  "problem": "Push-pull power stage has no capacitor at all on Vdc: the switched transformer primary current closes through the external supply leads",
+  "where": "J1 Vdc (127.63,107.90) -> 1.6 mm B.Cu track ~40 mm -> J3 centre tap (102.47,86.19); return from Q1/Q2 sources (95.35,92.36)/(110.58,92.36) through pour to J1 GND (127.63,102.82)",
+  "measured": "0 capacitors Vdc-GND on the board (C1/C2 10 nF are snubber caps Vdc to D1/D2 cathode); nearest capacitor to GND of any kind is on 5V. On-board part of the loop ~40 mm + 35 mm, the rest is cable.",
+  "covered_by": null,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "hvgene",
+  "problem": "Q1/Q2 source pins join the GND pour only through thermal-relief spokes and the 0.6 mm snubber/drain stubs sit next to 1.6 mm power tracks; primary current capacity is set by the spokes",
+  "where": "Q1.3 (95.35,92.36), Q2.3 (110.58,92.36)",
+  "measured": "thermal spokes visible in F.Cu/B.Cu renders; Vdc and Transf tracks 1.6 mm",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "rusty-probe",
+  "problem": "none found (In1.Cu is an unbroken GND plane under the whole 40 x 14 mm board, decoupling caps sit at the RP2040 and level shifters, USB pair is short)",
+  "where": "-",
+  "measured": "In1.Cu GND fill 463 mm2 of 560 mm2 board, only two short track detours",
+  "covered_by": null,
+  "importance": null
+ },
+ {
+  "slug": "pdb-48v-5rail",
+  "problem": "Hot loop of the four non-synchronous bucks: catch-diode anode on the far side from the input capacitor",
+  "where": "U1/U2/U4/U5 cells, e.g. D1.2 (46.6,6.6) vs C102.2 (35.5,20.32)",
+  "measured": "17.6 mm anode to cap ground, 39.7 mm loop, 2-layer 1.6 mm board so plane is 1.5 mm away",
+  "covered_by": "1, 2, 3, 4",
+  "importance": "must-fix"
+ },
+ {
+  "slug": "pdb-48v-5rail",
+  "problem": "Second input capacitor of three converters has its ground pad on a small F.Cu island tied to the rest of ground by one 0.8/0.4 mm via; power ground returns generally rest on single small vias (49 ground vias on a ~250 W board)",
+  "where": "C101.2 (32.0,20.32) island 23 mm2, C201.2 (32.0,47.32) island 22 mm2, C501.2 (32.0,128.31) island 31 mm2; D1 anode via (45.5,4.1)",
+  "measured": "1 via per island, drill 0.4 mm; ripple current of a 5 A buck input cap is amps RMS",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "rioctrl-controller",
+  "problem": "none found that must be fixed: In1.Cu is an unbroken ground plane 0.1 mm under F.Cu, both TPS54335 bucks have their 0.1 uF input cap 3.4 mm from VIN/GND pins (C4 at 63.1-64.7,95.9 vs pins at y 92.5), FPGA is decoupled under the BGA",
+  "where": "-",
+  "measured": "In1 GND fill 18274 mm2 of 19000 mm2",
+  "covered_by": null,
+  "importance": null
+ },
+ {
+  "slug": "rioctrl-controller",
+  "problem": "Slot half of the board (x > 104) has no +3V3 capacitor at all; 18 SRV05-4 clamp arrays and five slot connectors hang on the bare plane, and the +5V/+24V slot feeders are 1 mm tracks cut 40 mm long into the +3V3 plane on In2",
+  "where": "In2.Cu tracks at x = 126.6, 151.45, 177.0, 201.8, 227.4, y 83-123; arrays U11-U29",
+  "measured": "nearest +3V3 cap to U22 97.6 mm; In2 slots 39-40 mm long",
+  "covered_by": "1, 2, 3, 6 (partly: the missing capacitors, with the wrong reason)",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "spinali-mcxn-t1-hub",
+  "problem": "none found: In1.Cu and In4.Cu are unbroken ground planes (1521 mm2 each, only via holes and the IMU cut-out), LM5160 has C11 100 nF/100 V 1.2 mm from VIN/PGND (pins at 101.75,81.15/81.65; C11 at 102.95,82.2), T1 pair is short with clamp and choke at the connector",
+  "where": "-",
+  "measured": "-",
+  "covered_by": null,
+  "importance": null
+ }
+]

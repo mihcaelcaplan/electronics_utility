@@ -1,0 +1,110 @@
+overlord  6 layers  {'tracks': 787, 'vias': 168, 'footprints': 58, 'pads': 459, 'zones': 12, 'nets': 213}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+cable connectors (assumed): CAN1, BATT1, BATT2, J2
+timings: {'load_s': 0.116, 'context_s': 0.02, 'check_isolation': 0.0, 'check_return_gap': 0.169, 'check_hot_loop': 0.015, 'check_return_via': 0.013, 'check_connector': 0.0, 'check_switch_node': 0.001, 'check_edge_decap': 0.046, 'check_io_ground': 0.001, 'check_stitching': 0.115, 'check_via_current': 0.017, 'check_slots': 0.021, 'plan_fixes': 0.161, 'usb_esd': 0.015, 'total_s': 0.861}
+
+ 1. [return_gap] score 0.781  B.Cu has almost no ground or power plane next to it
+    fast track with no plane next to it: 118.206 mm  sev 1.00 conf 0.67
+    118 mm of 119 mm of fast traces on B.Cu have no ground or power copper on the next layer: SLCK (39 mm), MISO (43 mm), MOSI (36 mm). Without it the return current has no path close by, and the loop is as large as the board allows. This is one property of the board, so it is reported once instead of per net.
+    fix: Pour ground on the layer next to these traces, as unbroken as the routing allows, and tie it to the ground net with vias; or move the fastest nets to a layer that has a plane next to it.
+
+ 2. [edge_decap] score 0.327  Nearest decoupling cap for U4.VCC is 25.4 mm away
+    pin to decoupling cap: 25.4 mm  sev 1.00 conf 0.70
+    The closest capacitor on +5V to U4.VCC is C11 (0.1uF), 25.4 mm away (warning above 5 mm, error above 8 mm). C11 sits closer to U7: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U4.VCC, with short vias to ground.
+
+ 3. [edge_decap] score 0.290  Nearest decoupling cap for U5.VDD is 10.4 mm away
+    pin to decoupling cap: 10.4 mm  sev 0.88 conf 0.70
+    The closest capacitor on +3.3V to U5.VDD is C9 (0.1uF), 10.4 mm away (warning above 5 mm, error above 8 mm). C9 sits closer to U2: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U5.VDD, with short vias to ground.
+
+ 4. [edge_decap] score 0.206  Nearest decoupling cap for U6.VCC is 6.9 mm away
+    pin to decoupling cap: 6.9 mm  sev 0.63 conf 0.70
+    The closest capacitor on +5V to U6.VCC is C11 (0.1uF), 6.9 mm away (warning above 5 mm, error above 8 mm). C11 sits closer to U7: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U6.VCC, with short vias to ground.
+
+ 5. [return_gap] score 0.690  ETH_3_N crosses a gap in its reference plane and changes reference (GND → +5V)
+    length over a gap, plus 2 mm counted for the reference change: 10.387 mm  sev 0.90 conf 0.95
+    8.39 mm of ETH_3_N run over no ground or power copper on the reference layer (B.Cu (GND)), in 6 places (the longest 3.09 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In3.Cu has copper behind 8.39 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current. ETH_3_N changes reference: about 15.10 mm over GND and 9.17 mm over +5V. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges GND and +5V within 3 mm of where it changes (the nearest, C21, is 7.3 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 8.39 mm: 10.39 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between GND and +5V within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+ 6. [return_gap] score 0.714 (note: the same fault as "ETH_3_N crosses a gap in its reference plane and changes reference (GND → +5V)")  ETH_3_P crosses a gap in its reference plane and changes reference (GND → +5V)
+    length over a gap, plus 2 mm counted for the reference change: 12.003 mm  sev 0.93 conf 0.95
+    10.00 mm of ETH_3_P run over no ground or power copper on the reference layer (B.Cu (GND)), in 7 places (the longest 2.22 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In3.Cu has copper behind 9.56 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current. ETH_3_P changes reference: about 14.83 mm over GND and 9.93 mm over +5V. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges GND and +5V within 3 mm of where it changes (the nearest, C21, is 8.1 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 10.00 mm: 12.00 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between GND and +5V within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+ 7. [return_via] score 0.458 (note: the same fault as "ETH_3_N crosses a gap in its reference plane and changes reference (GND → +5V)")  ETH_3_P changes layer between the GND and +5V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 11.62 mm  sev 0.70 conf 0.95
+    1 via on ETH_3_P moves the signal from F.Cu to In4.Cu, from over GND to over +5V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C21, the nearest capacitor between them, is 11.62 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +5V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 8. [return_via] score 0.451 (note: the same fault as "ETH_3_N crosses a gap in its reference plane and changes reference (GND → +5V)")  ETH_3_N changes layer between the GND and +5V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 11.11 mm  sev 0.69 conf 0.95
+    1 via on ETH_3_N moves the signal from F.Cu to In4.Cu, from over GND to over +5V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C21, the nearest capacitor between them, is 11.11 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +5V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 9. [return_gap] score 0.639 (note: no clock, switching or cable net crosses this slot)  MOSI cuts a 35 mm slot in the ground on B.Cu, and ETH_0_N crosses it
+    slot length: 35.421 mm  sev 0.83 conf 0.95
+    MOSI runs 35.4 mm on B.Cu with ground on both sides, so it parts the ground there; MISO and SLCK run in the same slot. ETH_0_N crosses it on the next layer. The return current on B.Cu cannot follow across the slot. It has to go round its end, up to 3 mm away, or through another plane, and the loop grows by that much. The cause is this one track, so it is reported once instead of per crossing net.
+    fix: Route MOSI on F.Cu or In4.Cu, so that the ground on B.Cu stays whole under ETH_0_N, not on In1.Cu, In2.Cu and In3.Cu: that would only cut the plane there. If it has to stay on B.Cu, keep that stretch short and away from where they cross.
+
+10. [return_via] score 0.562 (note: layer changes are rarely worth a board change by themselves)  SLCK changes layer between the GND and +5V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 22.69 mm  sev 0.78 conf 0.80
+    1 via on SLCK moves the signal from F.Cu to B.Cu, from over GND to over +5V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C11, the nearest capacitor between them, is 22.69 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +5V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+11. [return_via] score 0.453 (note: layer changes are rarely worth a board change by themselves)  ETH_2_N changes layer between the GND and +5V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 11.19 mm  sev 0.69 conf 0.95
+    1 via on ETH_2_N moves the signal from F.Cu to In4.Cu, from over GND to over +5V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C21, the nearest capacitor between them, is 11.19 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +5V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+12. [return_via] score 0.420 (note: layer changes are rarely worth a board change by themselves)  MISO changes layer between the GND and +5V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 20.85 mm  sev 0.78 conf 0.60
+    1 via on MISO moves the signal from F.Cu to B.Cu, from over GND to over +5V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C11, the nearest capacitor between them, is 20.85 mm away.
+    fix: Confirm first that MISO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +5V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+13. [stitching] score 0.230 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 3 layers, with 2663 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 25.39 mm  sev 0.92 conf 0.95
+    GND is poured on F.Cu, In1.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 2663 mm² of the overlap is more than 5 mm from any GND via (up to 25.4 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one. No fix is offered automatically: a via at (113.9, 56.8) would mend 81 mm², but none fits here without cutting into the +3.3V pour on In2.Cu and the +5V pour on In3.Cu; a via at (124.9, 56.8) would mend 81 mm², but none fits here without cutting into the +3.3V pour on In2.Cu and the +5V pour on In3.Cu; a via at (90.9, 60.8) would mend 81 mm², but none fits here without cutting into the +3.3V pour on In2.Cu and the +5V pour on In3.Cu
+
+14. [edge_decap] score 0.080 (note: runs near an edge are rarely worth a change by themselves)  ETH_3_N runs 4.7 mm along the edge of its reference plane
+    length near an edge: 4.7 mm  sev 0.19 conf 0.95
+    ETH_3_N runs 4.7 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull ETH_3_N at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+15. [return_via] score 0.547 (note: the same fault as "MOSI cuts a 35 mm slot in the ground on B.Cu, and ETH_0_N crosses it")  ETH_0_N changes layer between the GND and +5V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 14.43 mm  sev 0.84 conf 0.95
+    2 vias on ETH_0_N move the signal from F.Cu to In4.Cu, from over GND to over +5V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C21, the nearest capacitor between them, is 14.43 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +5V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+16. [return_via] score 0.539 (note: the same fault as "MOSI cuts a 35 mm slot in the ground on B.Cu, and ETH_0_N crosses it")  ETH_0_P changes layer between the GND and +5V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 13.56 mm  sev 0.82 conf 0.95
+    2 vias on ETH_0_P move the signal from F.Cu to In4.Cu, from over GND to over +5V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C21, the nearest capacitor between them, is 13.56 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +5V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+17. [return_gap] score 0.090 (note: the same fault as "MOSI cuts a 35 mm slot in the ground on B.Cu, and ETH_0_N crosses it")  ETH_0_P crosses a gap in its reference plane
+    length over a gap: 0.587 mm  sev 0.12 conf 0.95
+    0.59 mm of ETH_0_P run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In3.Cu has copper behind 0.59 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+18. [return_gap] score 0.065 (note: the same fault as "MOSI cuts a 35 mm slot in the ground on B.Cu, and ETH_0_N crosses it")  ETH_0_N crosses a gap in its reference plane
+    length over a gap: 0.418 mm  sev 0.08 conf 0.95
+    0.42 mm of ETH_0_N run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In3.Cu has copper behind 0.42 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+19. [return_via] score 0.440 (note: the same fault as "ETH_2_N changes layer between the GND and +5V planes with no stitching cap within 3 mm")  ETH_2_P changes layer between the GND and +5V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 10.35 mm  sev 0.67 conf 0.95
+    1 via on ETH_2_P moves the signal from F.Cu to In4.Cu, from over GND to over +5V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C21, the nearest capacitor between them, is 10.35 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +5V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+20. [return_gap] score 0.413 (note: the same fault as "ETH_2_N changes layer between the GND and +5V planes with no stitching cap within 3 mm")  ETH_2_P crosses a gap in its reference plane and changes reference (GND → +5V)
+    length over a gap, plus 2 mm counted for the reference change: 3.277 mm  sev 0.54 conf 0.95
+    1.28 mm of ETH_2_P run over no ground or power copper on the reference layer (B.Cu (GND)), in 2 places (the longest 0.75 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In3.Cu has copper behind 1.28 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current. ETH_2_P changes reference: about 17.71 mm over GND and 1.88 mm over +5V. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges GND and +5V within 3 mm of where it changes (the nearest, C21, is 11.0 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 1.28 mm: 3.28 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between GND and +5V within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+21. [edge_decap] score 0.074 (note: the same fault as "ETH_3_N runs 4.7 mm along the edge of its reference plane")  ETH_3_P runs 4.3 mm along the edge of its reference plane
+    length near an edge: 4.3 mm  sev 0.18 conf 0.95
+    ETH_3_P runs 4.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull ETH_3_P at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.

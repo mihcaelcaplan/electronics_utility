@@ -1,0 +1,24 @@
+{
+ "slug": "rt-stack-ecu",
+ "state": "nothing to write",
+ "why": "",
+ "steps_s": {
+  "advisor": 13.5,
+  "kicad_before": 0.0
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "message": ""
+ },
+ "check_s": 13.2,
+ "errors": [],
+ "findings": 46,
+ "main": 5,
+ "fixes": {},
+ "not_passed": [],
+ "left_out": [],
+ "seconds": 13.5
+}

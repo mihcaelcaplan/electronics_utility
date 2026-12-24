@@ -1,0 +1,54 @@
+{
+ "slug": "llc-1200w-v4",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 103.5,
+  "kicad_before": 4.9,
+  "torn": 1.8,
+  "kicad_after": 4.4
+ },
+ "project_files": [
+  ".kicad_pro",
+  ".kicad_dru"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127179.2185843,
+  "message": "222 proposed changes checked against the project's rules; moved or dropped 58 that broke one"
+ },
+ "check_s": 71.2,
+ "errors": [],
+ "findings": 14,
+ "main": 5,
+ "fixes": {
+  "passed": 3
+ },
+ "not_passed": [],
+ "left_out": [
+  {
+   "title": "GND2 pours overlap on 4 layers, with 3439 mm\u00b2 more than 5 mm from a via",
+   "n": 7,
+   "says": "Add 63 GND2 stitching via(s); some overlap stays up to 18.9 mm from a via: no via fits near it; 7 spots left out"
+  },
+  {
+   "title": "GND_ISO pours overlap on 4 layers, with 5206 mm\u00b2 more than 5 mm from a via",
+   "n": 5,
+   "says": "Add 80 GND_ISO stitching via(s); some overlap stays up to 16.0 mm from a via: this fix stops at 80 vias; 5 spots left out"
+  }
+ ],
+ "written": {
+  "vias": 145,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 114.5
+}

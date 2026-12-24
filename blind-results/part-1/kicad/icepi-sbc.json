@@ -1,0 +1,61 @@
+{
+ "slug": "icepi-sbc",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 54.2,
+  "kicad_before": 6.0,
+  "torn": 2.4,
+  "kicad_after": 6.0
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127214.7269316,
+  "message": "2 proposed changes checked against the project's rules"
+ },
+ "check_s": 33.3,
+ "errors": [],
+ "findings": 91,
+ "main": 1,
+ "fixes": {
+  "passed": 1
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 1,
+  "tracks": 0,
+  "zones": 1,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "rounds": [
+  {
+   "board": "cm0.kicad_pcb",
+   "offered": 2,
+   "seconds": 22.8,
+   "rejected": []
+  },
+  {
+   "board": "cm0.kicad_pcb",
+   "offered": 2,
+   "seconds": 11.8,
+   "rejected": []
+  }
+ ],
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {
+  "warning:lib_footprint_mismatch": [
+   199,
+   199
+  ]
+ },
+ "kicad": {},
+ "seconds": 65.5
+}

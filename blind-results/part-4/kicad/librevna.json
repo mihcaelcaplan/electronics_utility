@@ -1,0 +1,80 @@
+{
+ "slug": "librevna",
+ "state": "partly checked",
+ "why": "",
+ "steps_s": {
+  "kicad_before": 7.4,
+  "advisor": 255.4,
+  "torn": 11.7,
+  "kicad_after": 9.8
+ },
+ "project_files": [
+  ".kicad_pro",
+  ".kicad_dru"
+ ],
+ "check": {
+  "state": "error",
+  "since": 1798127393.528998,
+  "message": "6 proposed fixes not passed: every version tried so far broke a rule"
+ },
+ "check_s": 225.6,
+ "errors": [],
+ "findings": 49,
+ "main": 5,
+ "fixes": {
+  "passed": 4,
+  "unavailable": 6
+ },
+ "not_passed": [
+  {
+   "title": "MCU_FPGA_CCLK changes layer with no ground via within 1.5 mm",
+   "drc": "unavailable",
+   "why": "every version tried so far broke a rule, and the check stops after 4 rounds"
+  },
+  {
+   "title": "PORT2_SCLK changes layer with no ground via within 1.5 mm",
+   "drc": "unavailable",
+   "why": "every version tried so far broke a rule, and the check stops after 4 rounds"
+  },
+  {
+   "title": "LO1_RF_EN changes layer with no ground via within 1.5 mm",
+   "drc": "unavailable",
+   "why": "every version tried so far broke a rule, and the check stops after 4 rounds"
+  },
+  {
+   "title": "SOURCE_CLK changes layer with no ground via within 1.5 mm",
+   "drc": "unavailable",
+   "why": "every version tried so far broke a rule, and the check stops after 4 rounds"
+  },
+  {
+   "title": "PORT1_SCLK changes layer with no ground via within 1.5 mm",
+   "drc": "unavailable",
+   "why": "every version tried so far broke a rule, and the check stops after 4 rounds"
+  },
+  {
+   "title": "CLK_CLKIN changes layer with no ground via within 1.5 mm",
+   "drc": "unavailable",
+   "why": "every version tried so far broke a rule, and the check stops after 4 rounds"
+  }
+ ],
+ "left_out": [],
+ "written": {
+  "vias": 23,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {
+  "warning:lib_footprint_mismatch": [
+   199,
+   199
+  ]
+ },
+ "kicad": {},
+ "seconds": 289.7
+}

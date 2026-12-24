@@ -1,0 +1,238 @@
+RT_STACK  6 layers  {'tracks': 3864, 'vias': 506, 'footprints': 484, 'pads': 1830, 'zones': 5, 'nets': 524}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+info: The switching loops of separate transistors are not measured: Q1; Q13; Q15; Q3 and 2 more.
+    do: Check by eye that each bridge has a capacitor close by, from its supply to its ground.
+info: Left out of the switching loops check: Q1: loop not known, pick it: it switches GDI BANK 2/P1, but the other half of the switch was not recognised; Q3: loop not known, pick it: it switches GDI BANK 2/P2, but the other half of the switch was not recognised; Q7: loop not known, pick it: it switches GDI BANK 3/P1, but the other half of the switch was not recognised.
+    do: Look at these by eye.
+cable connectors (assumed): none
+timings: {'load_s': 1.607, 'context_s': 0.189, 'check_isolation': 0.0, 'check_return_gap': 1.857, 'check_hot_loop': 0.082, 'check_return_via': 0.0, 'check_connector': 0.0, 'check_switch_node': 0.18, 'check_edge_decap': 0.38, 'check_io_ground': 0.002, 'check_stitching': 4.656, 'check_via_current': 0.005, 'check_slots': 0.014, 'plan_fixes': 1.325, 'usb_esd': 0.023, 'total_s': 10.555}
+
+ 1. [hot_loop] score 0.669  Q31 switches with no output capacitor nearby
+    pin to output capacitor: 11.7 mm  sev 0.83 conf 0.75
+    Q31 draws its switched current at D50.K (VBUS) and has no capacitor of 100 nF or more within 10 mm that leads from there to GND: the nearest one, C79 (0.22uF), is 12 mm away. The switched current then flows through the supply copper across the board, and that large loop radiates. Through C79 the loop is 57 mm round, measured straight from pad centre to pad centre; the traces usually make it longer. Its ground ends are not joined on one layer, so the real way is longer still. This loop is the tool's reading. Please confirm or correct it.
+    fix: Add an output capacitor right at D50.K, on the same side as D50, with its other pad next to Q31's ground. Leave the capacitors that serve other chips where they are. It takes several µF. No larger ceramic one is near, so take the value from the data sheet of the converter. The voltage between VBUS and GND is not known here. Check it, and pick a part that is rated clearly above it.
+
+ 2. [hot_loop] score 0.669  Q32 switches with no output capacitor nearby
+    pin to output capacitor: 11.7 mm  sev 0.83 conf 0.75
+    Q32 draws its switched current at D49.K (VBUS) and has no capacitor of 100 nF or more within 10 mm that leads from there to GND: the nearest one, C80 (0.22uF), is 12 mm away. The switched current then flows through the supply copper across the board, and that large loop radiates. Through C80 the loop is 54 mm round, measured straight from pad centre to pad centre; the traces usually make it longer. Its ground ends are not joined on one layer, so the real way is longer still. This loop is the tool's reading. Please confirm or correct it.
+    fix: Add an output capacitor right at D49.K, on the same side as D49, with its other pad next to Q32's ground. Leave the capacitors that serve other chips where they are. It takes several µF. No larger ceramic one is near, so take the value from the data sheet of the converter. The voltage between VBUS and GND is not known here. Check it, and pick a part that is rated clearly above it.
+
+ 3. [edge_decap] score 0.327  Nearest decoupling cap for IC7.VS is 32.8 mm away
+    pin to decoupling cap: 32.8 mm  sev 1.00 conf 0.70
+    The closest capacitor on +BATT to IC7.VS is C105 (1uF), 32.8 mm away (warning above 5 mm, error above 8 mm). C105 sits closer to U43: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of IC7.VS, with short vias to ground.
+
+ 4. [edge_decap] score 0.327  Nearest decoupling cap for IC8.VS is 32.5 mm away
+    pin to decoupling cap: 32.5 mm  sev 1.00 conf 0.70
+    The closest capacitor on +BATT to IC8.VS is C105 (1uF), 32.5 mm away (warning above 5 mm, error above 8 mm). C105 sits closer to U43: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of IC8.VS, with short vias to ground.
+
+ 5. [edge_decap] score 0.327  Nearest decoupling cap for U49.VCC is 28.8 mm away
+    pin to decoupling cap: 28.8 mm  sev 1.00 conf 0.70
+    The closest capacitor on +5V to U49.VCC is C119 (10uF), 28.8 mm away (warning above 5 mm, error above 8 mm). C119 sits closer to U50: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U49.VCC, with short vias to ground.
+
+ 6. [edge_decap] score 0.327 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for IC11.VS is 30.6 mm away
+    pin to decoupling cap: 30.6 mm  sev 1.00 conf 0.70
+    The closest capacitor on +BATT to IC11.VS is C118 (10uF), 30.6 mm away (warning above 5 mm, error above 8 mm). C118 sits closer to IC9: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of IC11.VS, with short vias to ground.
+
+ 7. [edge_decap] score 0.327 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U47.VCC is 30.1 mm away
+    pin to decoupling cap: 30.1 mm  sev 1.00 conf 0.70
+    The closest capacitor on +5V to U47.VCC is C70 (100nF), 30.1 mm away (warning above 5 mm, error above 8 mm). C70 sits closer to U39: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U47.VCC, with short vias to ground.
+
+ 8. [edge_decap] score 0.327 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for IC12.VS is 39.8 mm away
+    pin to decoupling cap: 39.8 mm  sev 1.00 conf 0.70
+    The closest capacitor on +BATT to IC12.VS is C118 (10uF), 39.8 mm away (warning above 5 mm, error above 8 mm). C118 sits closer to IC9: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of IC12.VS, with short vias to ground.
+
+ 9. [edge_decap] score 0.327 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for IC6.VS is 32.1 mm away
+    pin to decoupling cap: 32.1 mm  sev 1.00 conf 0.70
+    The closest capacitor on +BATT to IC6.VS is C113 (1uF), 32.1 mm away (warning above 5 mm, error above 8 mm). C113 sits closer to U43: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of IC6.VS, with short vias to ground.
+
+10. [edge_decap] score 0.327 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U48.VCC is 30.6 mm away
+    pin to decoupling cap: 30.6 mm  sev 1.00 conf 0.70
+    The closest capacitor on +5V to U48.VCC is C119 (10uF), 30.6 mm away (warning above 5 mm, error above 8 mm). C119 sits closer to U52: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U48.VCC, with short vias to ground.
+
+11. [edge_decap] score 0.327 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U51.VCC is 30.9 mm away
+    pin to decoupling cap: 30.9 mm  sev 1.00 conf 0.70
+    The closest capacitor on +5V to U51.VCC is C70 (100nF), 30.9 mm away (warning above 5 mm, error above 8 mm). C70 sits closer to U47: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U51.VCC, with short vias to ground.
+
+12. [edge_decap] score 0.327 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U52.VCC is 29.0 mm away
+    pin to decoupling cap: 29.0 mm  sev 1.00 conf 0.70
+    The closest capacitor on +5V to U52.VCC is C119 (10uF), 29.0 mm away (warning above 5 mm, error above 8 mm). C119 sits closer to U50: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U52.VCC, with short vias to ground.
+
+13. [edge_decap] score 0.327 (note: a supply pin without a capacitor close by; 5 others rank higher)  U42.VM has no decoupling cap at all
+    pin to decoupling cap: 99.0 mm  sev 1.00 conf 0.70
+    No capacitor on the board joins CJ1251_CONN_VM, the supply of U42.VM, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U42.VM, with short vias to ground.
+
+14. [edge_decap] score 0.327 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for IC5.VS is 35.9 mm away
+    pin to decoupling cap: 35.9 mm  sev 1.00 conf 0.70
+    The closest capacitor on +BATT to IC5.VS is C113 (1uF), 35.9 mm away (warning above 5 mm, error above 8 mm). C113 sits closer to U43: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of IC5.VS, with short vias to ground.
+
+15. [edge_decap] score 0.327 (note: a supply pin without a capacitor close by; 5 others rank higher)  U43.VM has no decoupling cap at all
+    pin to decoupling cap: 99.0 mm  sev 1.00 conf 0.70
+    No capacitor on the board joins CJ1252_CONN_VM, the supply of U43.VM, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U43.VM, with short vias to ground.
+
+16. [edge_decap] score 0.327 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for IC9.VS is 27.1 mm away
+    pin to decoupling cap: 27.1 mm  sev 1.00 conf 0.70
+    The closest capacitor on +BATT to IC9.VS is C118 (10uF), 27.1 mm away (warning above 5 mm, error above 8 mm). C118 sits closer to U45: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of IC9.VS, with short vias to ground.
+
+17. [edge_decap] score 0.327 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U53.VCC is 27.0 mm away
+    pin to decoupling cap: 27.0 mm  sev 1.00 conf 0.70
+    The closest capacitor on +5V to U53.VCC is C119 (10uF), 27.0 mm away (warning above 5 mm, error above 8 mm). C119 sits closer to U54: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U53.VCC, with short vias to ground.
+
+18. [edge_decap] score 0.327 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U46.VCC is 27.6 mm away
+    pin to decoupling cap: 27.6 mm  sev 1.00 conf 0.70
+    The closest capacitor on +5V to U46.VCC is C70 (100nF), 27.6 mm away (warning above 5 mm, error above 8 mm). C70 sits closer to U39: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U46.VCC, with short vias to ground.
+
+19. [edge_decap] score 0.327 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U50.VCC is 27.1 mm away
+    pin to decoupling cap: 27.1 mm  sev 1.00 conf 0.70
+    The closest capacitor on +5V to U50.VCC is C119 (10uF), 27.1 mm away (warning above 5 mm, error above 8 mm). C119 sits closer to U53: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U50.VCC, with short vias to ground.
+
+20. [edge_decap] score 0.327 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U54.VCC is 25.1 mm away
+    pin to decoupling cap: 25.1 mm  sev 1.00 conf 0.70
+    The closest capacitor on +5V to U54.VCC is C119 (10uF), 25.1 mm away (warning above 5 mm, error above 8 mm). C119 sits closer to U44: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U54.VCC, with short vias to ground.
+
+21. [edge_decap] score 0.327 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for IC10.VS is 25.9 mm away
+    pin to decoupling cap: 25.9 mm  sev 1.00 conf 0.70
+    The closest capacitor on +BATT to IC10.VS is C118 (10uF), 25.9 mm away (warning above 5 mm, error above 8 mm). C118 sits closer to U45: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of IC10.VS, with short vias to ground.
+
+22. [edge_decap] score 0.326 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for IC1.VS is 20.7 mm away
+    pin to decoupling cap: 20.7 mm  sev 1.00 conf 0.70
+    The closest capacitor on +BATT to IC1.VS is C113 (1uF), 20.7 mm away (warning above 5 mm, error above 8 mm). C113 sits closer to U43: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of IC1.VS, with short vias to ground.
+
+23. [edge_decap] score 0.324 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U55.VIO is 17.7 mm away
+    pin to decoupling cap: 17.7 mm  sev 0.99 conf 0.70
+    The closest capacitor on +3.3V to U55.VIO is C94 (100nf), 17.7 mm away (warning above 5 mm, error above 8 mm). C94 sits closer to U41: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U55.VIO, with short vias to ground.
+
+24. [edge_decap] score 0.318 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for IC3.VS is 14.8 mm away
+    pin to decoupling cap: 14.8 mm  sev 0.97 conf 0.70
+    The closest capacitor on +BATT to IC3.VS is C105 (1uF), 14.8 mm away (warning above 5 mm, error above 8 mm). C105 sits closer to U42: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of IC3.VS, with short vias to ground.
+
+25. [edge_decap] score 0.316 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for IC4.VS is 14.1 mm away
+    pin to decoupling cap: 14.1 mm  sev 0.97 conf 0.70
+    The closest capacitor on +BATT to IC4.VS is C105 (1uF), 14.1 mm away (warning above 5 mm, error above 8 mm). C105 sits closer to U42: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of IC4.VS, with short vias to ground.
+
+26. [edge_decap] score 0.312 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for IC2.VS is 13.1 mm away
+    pin to decoupling cap: 13.1 mm  sev 0.95 conf 0.70
+    The closest capacitor on +BATT to IC2.VS is C113 (1uF), 13.1 mm away (warning above 5 mm, error above 8 mm). C113 sits closer to U43: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of IC2.VS, with short vias to ground.
+
+27. [edge_decap] score 0.286 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U18.VCC is 10.1 mm away
+    pin to decoupling cap: 10.1 mm  sev 0.87 conf 0.70
+    The closest capacitor on +3.3V to U18.VCC is C3 (100nF), 10.1 mm away (warning above 5 mm, error above 8 mm). C3 sits closer to U8: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U18.VCC, with short vias to ground.
+
+28. [edge_decap] score 0.223 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U4.VCC is 7.4 mm away
+    pin to decoupling cap: 7.4 mm  sev 0.68 conf 0.70
+    The closest capacitor on +3.3V to U4.VCC is C1 (100nF), 7.4 mm away (warning above 5 mm, error above 8 mm). C1 sits closer to U9: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U4.VCC, with short vias to ground.
+
+29. [edge_decap] score 0.219 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U16.VCC is 7.2 mm away
+    pin to decoupling cap: 7.2 mm  sev 0.67 conf 0.70
+    The closest capacitor on +3.3V to U16.VCC is C2 (100nF), 7.2 mm away (warning above 5 mm, error above 8 mm). C2 sits closer to U15: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U16.VCC, with short vias to ground.
+
+30. [edge_decap] score 0.217 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U12.VCC is 7.2 mm away
+    pin to decoupling cap: 7.2 mm  sev 0.66 conf 0.70
+    The closest capacitor on +3.3V to U12.VCC is C3 (100nF), 7.2 mm away (warning above 5 mm, error above 8 mm). C3 sits closer to U8: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U12.VCC, with short vias to ground.
+
+31. [edge_decap] score 0.125 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U6.VCC is 5.4 mm away
+    pin to decoupling cap: 5.4 mm  sev 0.38 conf 0.70
+    The closest capacitor on +3.3V to U6.VCC is C3 (100nF), 5.4 mm away (warning above 5 mm, error above 8 mm). C3 sits closer to U8: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U6.VCC, with short vias to ground.
+
+32. [edge_decap] score 0.119 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U10.VCC is 5.3 mm away
+    pin to decoupling cap: 5.3 mm  sev 0.36 conf 0.70
+    The closest capacitor on +3.3V to U10.VCC is C2 (100nF), 5.3 mm away (warning above 5 mm, error above 8 mm). C2 sits closer to U15: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U10.VCC, with short vias to ground.
+
+33. [return_gap] score 0.842 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  GDI BANK 2/P1 crosses a gap in its reference plane and changes reference (+5V → +BATT)
+    length over a gap, plus 2 mm counted for the reference change: 11.098 mm  sev 0.91 conf 0.85
+    9.10 mm of GDI BANK 2/P1 run over no ground or power copper on the reference layer (In2.Cu (+5V)), in 2 places (the longest 8.40 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In4.Cu has copper behind 9.10 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current. GDI BANK 2/P1 changes reference: about 12.76 mm over +5V and 8.84 mm over +BATT. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. Nothing bridges +5V and +BATT within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 9.10 mm: 11.10 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +5V and one from +BATT to GND, both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between +5V and +BATT also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.
+
+34. [return_gap] score 0.810 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  GDI BANK1/P1 crosses a gap in its reference plane and changes reference (+5V → +BATT)
+    length over a gap, plus 2 mm counted for the reference change: 8.63 mm  sev 0.88 conf 0.85
+    6.63 mm of GDI BANK1/P1 run over no ground or power copper on the reference layer (In2.Cu (+5V)), in 4 places (the longest 2.17 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In4.Cu has copper behind 1.93 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current. GDI BANK1/P1 changes reference: about 18.52 mm over +5V and 1.80 mm over +BATT. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. Nothing bridges +5V and +BATT within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 6.63 mm: 8.63 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +5V and one from +BATT to GND, both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between +5V and +BATT also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.
+
+35. [switch_node] score 0.414 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node GDI BANK1/P1: 86 mm²
+    switch-node copper area: 85.8 mm²  sev 0.69 conf 0.85
+    GDI BANK1/P1 has 86 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep HO and Q13.G and VB close to it, without ground between: they return through this switch node.
+
+36. [switch_node] score 0.409 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node GDI BANK 2/P2: 84 mm²
+    switch-node copper area: 83.8 mm²  sev 0.68 conf 0.85
+    GDI BANK 2/P2 has 84 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep HO and Q3.G and VB close to it, without ground between: they return through this switch node.
+
+37. [stitching] score 0.246 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 3 layers, with 13611 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 42.4 mm  sev 0.99 conf 0.95
+    GND is poured on F.Cu, In1.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 13611 mm² of the overlap is more than 5 mm from any GND via (up to 42.4 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one. No fix is offered automatically: a via at (169.5, 46.5) would mend 81 mm², but none fits here without cutting into the +5V pour on In2.Cu and the +3.3V pour on In3.Cu and the +BATT pour on In4.Cu; a via at (128.5, 47.5) would mend 81 mm², but in its way are the +3.3V pour on In3.Cu; the +BATT pour on In4.Cu; the trace PG10 on In2.Cu, 0.10 mm too close; a via at (142.5, 48.0) would mend 81 mm², but in its way are the +5V pour on In2.Cu; the +3.3V pour on In3.Cu; the +BATT pour on In4.Cu; and 1 more
+
+38. [edge_decap] score 0.056 (note: runs near an edge are rarely worth a change by themselves)  CJ1252_SCK runs 2.8 mm along the edge of its reference plane
+    length near an edge: 2.8 mm  sev 0.12 conf 0.80
+    CJ1252_SCK runs 2.8 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull CJ1252_SCK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+39. [return_gap] score 0.833 (note: the same fault as "GDI BANK 2/P1 crosses a gap in its reference plane and changes reference (+5V → +BATT)")  GDI BANK 3/P1 crosses a gap in its reference plane and changes reference (+5V → +BATT)
+    length over a gap, plus 2 mm counted for the reference change: 10.605 mm  sev 0.90 conf 0.85
+    8.60 mm of GDI BANK 3/P1 run over no ground or power copper on the reference layer (In2.Cu (+5V)), in 4 places (the longest 2.88 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In4.Cu has copper behind 8.60 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current. GDI BANK 3/P1 changes reference: about 12.99 mm over +5V and 7.69 mm over +BATT. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. Nothing bridges +5V and +BATT within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 8.60 mm: 10.60 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +5V and one from +BATT to GND, both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between +5V and +BATT also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.
+
+40. [return_gap] score 0.832 (note: the same fault as "GDI BANK 2/P1 crosses a gap in its reference plane and changes reference (+5V → +BATT)")  GDI BANK 3/P2 crosses a gap in its reference plane and changes reference (+5V → +BATT)
+    length over a gap, plus 2 mm counted for the reference change: 10.551 mm  sev 0.90 conf 0.85
+    8.55 mm of GDI BANK 3/P2 run over no ground or power copper on the reference layer (In2.Cu (+5V)), in 2 places (the longest 6.38 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In4.Cu has copper behind 8.55 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current. GDI BANK 3/P2 changes reference: about 13.19 mm over +5V and 8.16 mm over +BATT. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. Nothing bridges +5V and +BATT within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 8.55 mm: 10.55 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +5V and one from +BATT to GND, both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between +5V and +BATT also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.
+
+41. [return_gap] score 0.818 (note: the same fault as "GDI BANK 2/P1 crosses a gap in its reference plane and changes reference (+5V → +BATT)")  GDI BANK 2/P2 crosses a gap in its reference plane and changes reference (+5V → +BATT)
+    length over a gap, plus 2 mm counted for the reference change: 9.865 mm  sev 0.88 conf 0.85
+    7.86 mm of GDI BANK 2/P2 run over no ground or power copper on the reference layer (In2.Cu (+5V)), in 5 places (the longest 2.17 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In4.Cu has copper behind 7.86 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current. GDI BANK 2/P2 changes reference: about 15.47 mm over +5V and 6.82 mm over +BATT. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. Nothing bridges +5V and +BATT within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 7.86 mm: 9.86 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +5V and one from +BATT to GND, both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between +5V and +BATT also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.
+
+42. [return_gap] score 0.743 (note: the same fault as "GDI BANK1/P1 crosses a gap in its reference plane and changes reference (+5V → +BATT)")  GDI BANK1/P2 crosses a gap in its reference plane and changes reference (+5V → +BATT)
+    length over a gap, plus 2 mm counted for the reference change: 7.334 mm  sev 0.80 conf 0.85
+    5.33 mm of GDI BANK1/P2 run over no ground or power copper on the reference layer (In2.Cu (+5V)), in 3 places (the longest 2.17 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In4.Cu has copper behind 5.33 mm of that, but at 0.54 mm against 0.10 mm it carries only about 16% of the return current. GDI BANK1/P2 changes reference: about 18.35 mm over +5V and 4.81 mm over +BATT. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. Nothing bridges +5V and +BATT within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 5.33 mm: 7.33 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +5V and one from +BATT to GND, both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between +5V and +BATT also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.
+
+43. [switch_node] score 0.410 (note: the same fault as "Switch node GDI BANK1/P1: 86 mm²")  Switch node GDI BANK1/P2: 84 mm²
+    switch-node copper area: 84.0 mm²  sev 0.68 conf 0.85
+    GDI BANK1/P2 has 84 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep HO and Q15.G and VB close to it, without ground between: they return through this switch node.
+
+44. [switch_node] score 0.408 (note: the same fault as "Switch node GDI BANK 2/P2: 84 mm²")  Switch node GDI BANK 2/P1: 84 mm²
+    switch-node copper area: 83.6 mm²  sev 0.68 conf 0.85
+    GDI BANK 2/P1 has 84 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep HO and Q1.G and VB close to it, without ground between: they return through this switch node.
+
+45. [switch_node] score 0.408 (note: the same fault as "Switch node GDI BANK 2/P2: 84 mm²")  Switch node GDI BANK 3/P1: 83 mm²
+    switch-node copper area: 83.3 mm²  sev 0.68 conf 0.85
+    GDI BANK 3/P1 has 83 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep HO and Q7.G and VB close to it, without ground between: they return through this switch node.
+
+46. [switch_node] score 0.407 (note: the same fault as "Switch node GDI BANK 2/P2: 84 mm²")  Switch node GDI BANK 3/P2: 83 mm²
+    switch-node copper area: 82.9 mm²  sev 0.68 conf 0.85
+    GDI BANK 3/P2 has 83 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep HO and Q9.G and VB close to it, without ground between: they return through this switch node.

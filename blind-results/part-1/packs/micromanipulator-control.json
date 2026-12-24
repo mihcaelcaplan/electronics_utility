@@ -1,0 +1,112 @@
+{
+ "slug": "micromanipulator-control",
+ "board_file": "ControlBoard_v1.kicad_pcb",
+ "source_url": "https://github.com/0x23/MicroManipulatorStepper",
+ "layers": "2",
+ "what_it_is": "motor driver: Pi Pico with 3 plug-in stepper driver breakouts and DC-DC module",
+ "built": "yes (README: build video, JLCPCB)",
+ "entries": [
+  {
+   "kind": "finding",
+   "item": "dd24b684a80c",
+   "check": "edge_decap",
+   "title": "Nearest decoupling cap for U3.VM is 7.9 mm away",
+   "explanation": "The closest capacitor on +12V to U3.VM is C3 (C_Polarized), 7.9 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 7.9,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "+12V"
+   ],
+   "refs": [
+    "U3",
+    "C3"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    204.75,
+    111.04,
+    216.067,
+    114.862
+   ],
+   "subject": "U3.VM",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U3.VM, with short vias to ground.",
+   "fix_kind": "suggest"
+  },
+  {
+   "kind": "finding",
+   "item": "d80c04617f46",
+   "check": "edge_decap",
+   "title": "Nearest decoupling cap for U2.VM is 7.9 mm away",
+   "explanation": "The closest capacitor on +12V to U2.VM is C2 (C_Polarized), 7.9 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 7.9,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "+12V"
+   ],
+   "refs": [
+    "U2",
+    "C2"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    204.75,
+    87.164,
+    216.067,
+    90.986
+   ],
+   "subject": "U2.VM",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U2.VM, with short vias to ground.",
+   "fix_kind": "suggest"
+  },
+  {
+   "kind": "finding",
+   "item": "eec06b6883de",
+   "check": "edge_decap",
+   "title": "Nearest decoupling cap for U1.VM is 7.9 mm away",
+   "explanation": "The closest capacitor on +12V to U1.VM is C1 (C_Polarized), 7.9 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 7.9,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "+12V"
+   ],
+   "refs": [
+    "U1",
+    "C1"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    204.75,
+    63.288,
+    216.067,
+    67.11
+   ],
+   "subject": "U1.VM",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U1.VM, with short vias to ground.",
+   "fix_kind": "suggest"
+  }
+ ]
+}

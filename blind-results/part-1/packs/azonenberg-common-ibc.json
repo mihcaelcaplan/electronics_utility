@@ -1,0 +1,178 @@
+{
+ "slug": "azonenberg-common-ibc",
+ "board_file": "common-ibc.kicad_pcb",
+ "source_url": "https://github.com/azonenberg/common-ibc",
+ "layers": "4",
+ "what_it_is": "power converter: 48 V to 12 V 72 W charge-pump bus converter, hot-swap, STM32L4",
+ "built": "unknown (README: planned for author's FPGA projects)",
+ "entries": [
+  {
+   "kind": "finding",
+   "item": "571f9f081ba8",
+   "check": "edge_decap",
+   "title": "Nearest decoupling cap for U9.VDD is 5.6 mm away",
+   "explanation": "The closest capacitor on 3V3_SB to U9.VDD is C5 (0.47 uF), 5.6 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 5.6,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "/3V3_SB"
+   ],
+   "refs": [
+    "U9",
+    "C5"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    63.15,
+    75.6,
+    64.375,
+    82.15
+   ],
+   "subject": "U9.VDD",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U9.VDD, with short vias to ground.",
+   "fix_kind": "suggest"
+  },
+  {
+   "kind": "finding",
+   "item": "c60edb735fb9",
+   "check": "edge_decap",
+   "title": "U5.IN_N has no decoupling cap at all",
+   "explanation": "No capacitor on the board joins 12V_SHUNT_N, the supply of U5.IN_N, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 99.0,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "/12V_SHUNT_N"
+   ],
+   "refs": [
+    "U5"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    49.35,
+    66.875,
+    49.95,
+    67.125
+   ],
+   "subject": "U5.IN_N",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U5.IN_N, with short vias to ground.",
+   "fix_kind": "suggest"
+  },
+  {
+   "kind": "finding",
+   "item": "ac9f216a44cf",
+   "check": "edge_decap",
+   "title": "U4.IN_N has no decoupling cap at all",
+   "explanation": "No capacitor on the board joins 48V_SHUNT_N, the supply of U4.IN_N, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 99.0,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "/48V_SHUNT_N"
+   ],
+   "refs": [
+    "U4"
+   ],
+   "layers": [
+    "B.Cu"
+   ],
+   "bbox": [
+    79.625,
+    45.1,
+    79.875,
+    45.7
+   ],
+   "subject": "U4.IN_N",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U4.IN_N, with short vias to ground.",
+   "fix_kind": "suggest"
+  },
+  {
+   "kind": "finding",
+   "item": "2a8c0bddd607",
+   "check": "edge_decap",
+   "title": "Nearest decoupling cap for U1.P_IN is 6.9 mm away",
+   "explanation": "The closest capacitor on 48V0_SHOUT to U1.P_IN is C27 (875105945001), 6.9 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 6.9,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "/48V0_SHOUT"
+   ],
+   "refs": [
+    "U1",
+    "C27"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    73.625,
+    33.9,
+    82.3,
+    39.15
+   ],
+   "subject": "U1.P_IN",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U1.P_IN, with short vias to ground.",
+   "fix_kind": "suggest"
+  },
+  {
+   "kind": "finding",
+   "item": "4b199c89a36e",
+   "check": "edge_decap",
+   "title": "Nearest decoupling cap for U6.VIN is 32.5 mm away",
+   "explanation": "The closest capacitor on 12V0_SWIN to U6.VIN is C18 (22 uF), 32.5 mm away (warning above 5 mm, error above 8 mm). C18 sits closer to U3: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 32.5,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "/12V0_SWIN"
+   ],
+   "refs": [
+    "U6",
+    "C18"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    60.45,
+    46.925,
+    93.7,
+    66.14
+   ],
+   "subject": "U6.VIN",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U6.VIN, with short vias to ground.",
+   "fix_kind": "suggest"
+  }
+ ]
+}

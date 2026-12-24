@@ -1,0 +1,471 @@
+cm0  4 layers  {'tracks': 5249, 'vias': 823, 'footprints': 280, 'pads': 1414, 'zones': 54, 'nets': 466}
+stackup: ok - Stackup has explicit thicknesses and materials.
+info: Not checked for plane gaps: 2.0 mm of U23.RF1, inside the clearance of AE1. No layer has a pour there, as an antenna needs, and its line has to cross that area to reach it.
+    do: Pour no copper in an antenna's clearance. If the part is not an antenna, the missing copper is a fault: look at these lines by eye.
+cable connectors (assumed): J1, J2, J8, J3, J11, J4, J7
+timings: {'load_s': 0.421, 'context_s': 0.141, 'check_isolation': 0.0, 'check_return_gap': 0.972, 'check_hot_loop': 0.107, 'check_return_via': 0.075, 'check_connector': 0.001, 'check_switch_node': 0.011, 'check_edge_decap': 0.807, 'check_io_ground': 0.056, 'check_stitching': 0.276, 'check_via_current': 0.158, 'check_slots': 0.011, 'plan_fixes': 0.262, 'usb_esd': 0.016, 'total_s': 3.474}
+
+ 1. [edge_decap] score 0.327  U24.VIN_LDO_OUT has no decoupling cap at all
+    pin to decoupling cap: 99.0 mm  sev 1.00 conf 0.70
+    No capacitor on the board joins VIN_LDO_OUT, the supply of U24.VIN_LDO_OUT, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U24.VIN_LDO_OUT, with short vias to ground.
+
+ 2. [return_via] score 0.428 (note: layer changes are rarely worth a board change by themselves)  A13 changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 8.94 mm  sev 0.71 conf 0.80
+    2 vias on A13 move the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C57, the nearest capacitor between them, is 8.94 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 3. [return_via] score 0.396 (note: layer changes are rarely worth a board change by themselves)  eMMC_D3 changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 8.11 mm  sev 0.67 conf 0.75
+    2 vias on eMMC_D3 move the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C73, the nearest capacitor between them, is 8.11 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 4. [return_via] score 0.392 (note: layer changes are rarely worth a board change by themselves)  CLK- changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 6.18 mm  sev 0.50 conf 0.95
+    1 via on CLK- moves the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C57, the nearest capacitor between them, is 6.18 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 5. [return_via] score 0.372 (note: layer changes are rarely worth a board change by themselves)  eMMC_D4 changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 7.29 mm  sev 0.63 conf 0.75
+    2 vias on eMMC_D4 move the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C73, the nearest capacitor between them, is 7.29 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 6. [return_via] score 0.368 (note: layer changes are rarely worth a board change by themselves)  eMMC_D0 changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 7.16 mm  sev 0.63 conf 0.75
+    2 vias on eMMC_D0 move the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C73, the nearest capacitor between them, is 7.16 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 7. [return_via] score 0.366 (note: layer changes are rarely worth a board change by themselves)  CLK changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 6.27 mm  sev 0.51 conf 0.80
+    1 via on CLK moves the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C73, the nearest capacitor between them, is 6.27 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 8. [return_via] score 0.360 (note: layer changes are rarely worth a board change by themselves)  PWR_D+ changes layer between the GND and +5V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 6.91 mm  sev 0.61 conf 0.75
+    2 vias on PWR_D+ move the signal from F.Cu to B.Cu, from over GND to over +5V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C113, the nearest capacitor between them, is 6.91 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +5V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 9. [return_via] score 0.358 (note: layer changes are rarely worth a board change by themselves)  eMMC_D6 changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 6.88 mm  sev 0.61 conf 0.75
+    2 vias on eMMC_D6 move the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C73, the nearest capacitor between them, is 6.88 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+10. [return_via] score 0.358 (note: layer changes are rarely worth a board change by themselves)  A9 changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 6.58 mm  sev 0.59 conf 0.80
+    2 vias on A9 move the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C57, the nearest capacitor between them, is 6.58 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+11. [return_via] score 0.354 (note: layer changes are rarely worth a board change by themselves)  eMMC_CLK changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 5.99 mm  sev 0.49 conf 0.80
+    1 via on eMMC_CLK moves the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C73, the nearest capacitor between them, is 5.99 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+12. [connector] score 0.349 (note: not a line known to need protection or a filter on a cable)  U23.RF2 leaves the board on J7 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.65
+    J7 (ANT) carries a cable. U23.RF2 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on U23.RF2, right at J7. No ferrite or capacitor to ground: they would detune a radio line.
+
+13. [return_via] score 0.334 (note: layer changes are rarely worth a board change by themselves)  eMMC_D7 changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 6.22 mm  sev 0.57 conf 0.75
+    2 vias on eMMC_D7 move the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C73, the nearest capacitor between them, is 6.22 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+14. [return_via] score 0.322 (note: layer changes are rarely worth a board change by themselves)  A7 changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 5.71 mm  sev 0.53 conf 0.80
+    2 vias on A7 move the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C57, the nearest capacitor between them, is 5.71 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+15. [return_via] score 0.307 (note: layer changes are rarely worth a board change by themselves)  eMMC_CMD changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 6.52 mm  sev 0.52 conf 0.75
+    1 via on eMMC_CMD moves the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C73, the nearest capacitor between them, is 6.52 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+16. [return_via] score 0.307 (note: layer changes are rarely worth a board change by themselves)  DQ10 changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 6.24 mm  sev 0.51 conf 0.80
+    1 via on DQ10 moves the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C36, the nearest capacitor between them, is 6.24 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+17. [return_gap] score 0.306 (note: its longest opening is 0.3 mm; under 3 mm none was worth a change so far)  eMMC_D2 crosses a gap in its reference plane and changes reference (+1V5 → +3V3_IO)
+    length over a gap, plus 2 mm counted for the reference change: 2.337 mm  sev 0.44 conf 0.75
+    0.34 mm of eMMC_D2 run over no ground or power copper on the reference layer (In2.Cu (+1V5, +3V3_IO)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. eMMC_D2 changes reference: about 6.31 mm over +1V5 and 1.99 mm over +3V3_IO. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. Nothing bridges +1V5 and +3V3_IO within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 0.34 mm: 2.34 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +1V5 and one from +3V3_IO to GND, both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between +1V5 and +3V3_IO also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.
+
+18. [return_gap] score 0.306 (note: its longest opening is 0.3 mm; under 3 mm none was worth a change so far)  SDIO_CMD crosses a gap in its reference plane and changes reference (+1V1_CPUX → +5V)
+    length over a gap, plus 2 mm counted for the reference change: 2.337 mm  sev 0.44 conf 0.75
+    0.34 mm of SDIO_CMD run over no ground or power copper on the reference layer (In2.Cu (+1V1_CPUX, +3V3_IO, +3V3_WIFI)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. SDIO_CMD changes reference: about 20.26 mm over +1V1_CPUX and 9.06 mm over +5V. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. Nothing bridges +1V1_CPUX and +5V within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 0.34 mm: 2.34 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +1V1_CPUX and one from +5V to GND, both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between +1V1_CPUX and +5V also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.
+
+19. [return_gap] score 0.306 (note: its longest opening is 0.3 mm; under 3 mm none was worth a change so far)  SDIO_D3 crosses a gap in its reference plane and changes reference (+5V → +3V3_IO)
+    length over a gap, plus 2 mm counted for the reference change: 2.337 mm  sev 0.44 conf 0.75
+    0.34 mm of SDIO_D3 run over no ground or power copper on the reference layer (In2.Cu (+3V3_IO, +3V3_WIFI, +5V)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. SDIO_D3 changes reference: about 17.12 mm over +5V and 11.36 mm over +3V3_IO. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. Nothing bridges +5V and +3V3_IO within 3 mm of where it changes (the nearest, C68, is 4.4 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 0.34 mm: 2.34 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +5V and one from +3V3_IO to GND, both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between +5V and +3V3_IO also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.
+
+20. [return_via] score 0.306 (note: layer changes are rarely worth a board change by themselves)  eMMC_D1 changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 5.53 mm  sev 0.52 conf 0.75
+    2 vias on eMMC_D1 move the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C73, the nearest capacitor between them, is 5.53 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+21. [return_via] score 0.301 (note: layer changes are rarely worth a board change by themselves)  SD_D2 changes layer between the GND and +3V3_IO planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 6.89 mm  sev 0.54 conf 0.65
+    1 via on SD_D2 moves the signal from F.Cu to B.Cu, from over GND to over +3V3_IO. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C115, the nearest capacitor between them, is 6.89 mm away.
+    fix: Confirm first that SD_D2 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3_IO within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+22. [return_via] score 0.284 (note: layer changes are rarely worth a board change by themselves)  CS changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 5.64 mm  sev 0.47 conf 0.80
+    1 via on CS moves the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C53, the nearest capacitor between them, is 5.64 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+23. [return_via] score 0.283 (note: layer changes are rarely worth a board change by themselves)  DQ8 changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 5.62 mm  sev 0.47 conf 0.80
+    1 via on DQ8 moves the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C54, the nearest capacitor between them, is 5.62 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+24. [return_via] score 0.283 (note: layer changes are rarely worth a board change by themselves)  A2 changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 5.62 mm  sev 0.47 conf 0.80
+    1 via on A2 moves the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C38, the nearest capacitor between them, is 5.62 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+25. [return_via] score 0.273 (note: layer changes are rarely worth a board change by themselves)  SDIO_CLK changes layer between the GND and +3V3_WIFI planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.43 mm  sev 0.38 conf 0.80
+    1 via on SDIO_CLK moves the signal from F.Cu to B.Cu, from over GND to over +3V3_WIFI. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C67, the nearest capacitor between them, is 4.43 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3_WIFI within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+26. [io_ground] score 0.268 (note: the ground via is close enough that moving it is rarely worth it)  C135 (filter capacitor) ground pad 3.8 mm from a ground via
+    ground pad to nearest ground via: 3.78 mm  sev 0.72 conf 0.95
+    1 ground pad(s) of C135 reach the ground plane only through 3.8 mm or more of copper. Whatever this filter capacitor shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad.
+
+27. [return_gap] score 0.256 (note: its longest opening is 0.0 mm; under 3 mm none was worth a change so far)  SD_CMD changes reference plane (+3V3_IO → +1V5)
+    length over a gap, plus 2 mm counted for the reference change: 2.0 mm  sev 0.39 conf 0.65
+    SD_CMD changes reference: about 38.30 mm over +3V3_IO and 4.17 mm over +1V5. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. Nothing bridges +3V3_IO and +1V5 within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap.
+    fix: Confirm first that SD_CMD is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +3V3_IO and one from +1V5 to GND, both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between +3V3_IO and +1V5 also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.
+
+28. [return_via] score 0.227 (note: layer changes are rarely worth a board change by themselves)  EPHY_RX- changes layer between the GND and +3V3_IO planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.52 mm  sev 0.39 conf 0.75
+    1 via on EPHY_RX- moves the signal from F.Cu to B.Cu, from over GND to over +3V3_IO. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C2, the nearest capacitor between them, is 4.52 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3_IO within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+29. [return_via] score 0.219 (note: layer changes are rarely worth a board change by themselves)  A8 changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.24 mm  sev 0.36 conf 0.80
+    1 via on A8 moves the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C38, the nearest capacitor between them, is 4.24 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+30. [return_via] score 0.218 (note: layer changes are rarely worth a board change by themselves)  DQ13 changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.21 mm  sev 0.36 conf 0.80
+    1 via on DQ13 moves the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C36, the nearest capacitor between them, is 4.21 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+31. [return_via] score 0.210 (note: layer changes are rarely worth a board change by themselves)  DQ9 changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.06 mm  sev 0.35 conf 0.80
+    1 via on DQ9 moves the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C39, the nearest capacitor between them, is 4.06 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+32. [return_via] score 0.207 (note: layer changes are rarely worth a board change by themselves)  A1 changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.02 mm  sev 0.34 conf 0.80
+    1 via on A1 moves the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C38, the nearest capacitor between them, is 4.02 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+33. [return_via] score 0.202 (note: layer changes are rarely worth a board change by themselves)  RAS changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.91 mm  sev 0.33 conf 0.80
+    1 via on RAS moves the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C53, the nearest capacitor between them, is 3.91 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+34. [return_via] score 0.188 (note: layer changes are rarely worth a board change by themselves)  EPHY_TX+ changes layer between the GND and +3V3_IO planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.77 mm  sev 0.32 conf 0.75
+    1 via on EPHY_TX+ moves the signal from F.Cu to B.Cu, from over GND to over +3V3_IO. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C2, the nearest capacitor between them, is 3.77 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3_IO within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+35. [return_via] score 0.187 (note: layer changes are rarely worth a board change by themselves)  CKE changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.66 mm  sev 0.31 conf 0.80
+    1 via on CKE moves the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C57, the nearest capacitor between them, is 3.66 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+36. [return_via] score 0.184 (note: layer changes are rarely worth a board change by themselves)  ODT changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.61 mm  sev 0.30 conf 0.80
+    1 via on ODT moves the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C57, the nearest capacitor between them, is 3.61 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+37. [return_via] score 0.176 (note: layer changes are rarely worth a board change by themselves)  BA1 changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.48 mm  sev 0.29 conf 0.80
+    1 via on BA1 moves the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C39, the nearest capacitor between them, is 3.48 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+38. [return_via] score 0.171 (note: layer changes are rarely worth a board change by themselves)  DQS1- changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.4 mm  sev 0.28 conf 0.80
+    1 via on DQS1- moves the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C36, the nearest capacitor between them, is 3.40 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+39. [return_via] score 0.171 (note: layer changes are rarely worth a board change by themselves)  A0 changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.39 mm  sev 0.28 conf 0.80
+    1 via on A0 moves the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C38, the nearest capacitor between them, is 3.39 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+40. [return_via] score 0.167 (note: layer changes are rarely worth a board change by themselves)  DQ11 changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.33 mm  sev 0.28 conf 0.80
+    1 via on DQ11 moves the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C39, the nearest capacitor between them, is 3.33 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+41. [return_via] score 0.161 (note: layer changes are rarely worth a board change by themselves)  A6 changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.23 mm  sev 0.27 conf 0.80
+    1 via on A6 moves the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C57, the nearest capacitor between them, is 3.23 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+42. [edge_decap] score 0.153 (note: runs near an edge are rarely worth a change by themselves)  SD_D0 runs 19.1 mm along the edge of its reference plane
+    length near an edge: 19.1 mm  sev 0.43 conf 0.65
+    SD_D0 runs 19.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SD_D0 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+43. [edge_decap] score 0.147 (note: runs near an edge are rarely worth a change by themselves)  SDIO_CMD runs 14.8 mm along the edge of its reference plane
+    length near an edge: 14.8 mm  sev 0.39 conf 0.75
+    SDIO_CMD runs 14.8 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SDIO_CMD at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+44. [edge_decap] score 0.136 (note: runs near an edge are rarely worth a change by themselves)  SD_D2 runs 14.2 mm along the edge of its reference plane
+    length near an edge: 14.2 mm  sev 0.38 conf 0.65
+    SD_D2 runs 14.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SD_D2 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+45. [edge_decap] score 0.131 (note: runs near an edge are rarely worth a change by themselves)  J6.CLK runs 9.1 mm along the edge of its reference plane
+    length near an edge: 9.1 mm  sev 0.30 conf 0.70
+    J6.CLK runs 9.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull J6.CLK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+46. [edge_decap] score 0.118 (note: runs near an edge are rarely worth a change by themselves)  EPHY_TX+ runs 9.7 mm along the edge of its reference plane
+    length near an edge: 9.7 mm  sev 0.31 conf 0.75
+    EPHY_TX+ runs 9.7 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull EPHY_TX+ at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+47. [edge_decap] score 0.105 (note: runs near an edge are rarely worth a change by themselves)  SD_CMD runs 8.9 mm along the edge of its reference plane
+    length near an edge: 8.9 mm  sev 0.29 conf 0.65
+    SD_CMD runs 8.9 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SD_CMD at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+48. [return_gap] score 0.075 (note: 1% of this data line's 61 mm lie over gaps, and it is neither a clock nor a line to a cable)  SD_D0 crosses a gap in its reference plane
+    length over a gap: 0.486 mm  sev 0.11 conf 0.65
+    0.49 mm of SD_D0 run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that SD_D0 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+49. [edge_decap] score 0.072 (note: runs near an edge are rarely worth a change by themselves)  USB_D2- runs 4.8 mm along the edge of its reference plane
+    length near an edge: 4.8 mm  sev 0.19 conf 0.75
+    USB_D2- runs 4.8 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull USB_D2- at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+50. [stitching] score 0.072 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 3 layers, with 19 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 6.24 mm  sev 0.29 conf 0.95
+    GND is poured on F.Cu, In1.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 19 mm² of the overlap is more than 5 mm from any GND via (up to 6.2 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one. No automatic fix is offered: the vias that fit would mend only 9 of the 19 mm² more than 5 mm from one, too little to be worth them. no spot was found for a via
+
+51. [edge_decap] score 0.065 (note: runs near an edge are rarely worth a change by themselves)  DQ10 runs 4.1 mm along the edge of its reference plane
+    length near an edge: 4.1 mm  sev 0.17 conf 0.80
+    DQ10 runs 4.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull DQ10 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+52. [edge_decap] score 0.065 (note: runs near an edge are rarely worth a change by themselves)  CLK+ runs 3.0 mm along the edge of its reference plane
+    length near an edge: 3.0 mm  sev 0.13 conf 0.95
+    CLK+ runs 3.0 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull CLK+ at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+53. [edge_decap] score 0.061 (note: runs near an edge are rarely worth a change by themselves)  USB_D0- runs 3.9 mm along the edge of its reference plane
+    length near an edge: 3.9 mm  sev 0.16 conf 0.75
+    USB_D0- runs 3.9 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull USB_D0- at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+54. [edge_decap] score 0.057 (note: runs near an edge are rarely worth a change by themselves)  EPHY_RX+ runs 3.6 mm along the edge of its reference plane
+    length near an edge: 3.6 mm  sev 0.15 conf 0.75
+    EPHY_RX+ runs 3.6 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull EPHY_RX+ at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+55. [edge_decap] score 0.051 (note: runs near an edge are rarely worth a change by themselves)  SDIO_CLK runs 2.5 mm along the edge of its reference plane
+    length near an edge: 2.5 mm  sev 0.11 conf 0.80
+    SDIO_CLK runs 2.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SDIO_CLK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+56. [edge_decap] score 0.043 (note: runs near an edge are rarely worth a change by themselves)  eMMC_CMD runs 2.6 mm along the edge of its reference plane
+    length near an edge: 2.6 mm  sev 0.11 conf 0.75
+    eMMC_CMD runs 2.6 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull eMMC_CMD at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+57. [edge_decap] score 0.041 (note: runs near an edge are rarely worth a change by themselves)  SDIO_D1 runs 2.4 mm along the edge of its reference plane
+    length near an edge: 2.4 mm  sev 0.11 conf 0.75
+    SDIO_D1 runs 2.4 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SDIO_D1 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+58. [edge_decap] score 0.041 (note: runs near an edge are rarely worth a change by themselves)  SDIO_D3 runs 2.4 mm along the edge of its reference plane
+    length near an edge: 2.4 mm  sev 0.11 conf 0.75
+    SDIO_D3 runs 2.4 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SDIO_D3 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+59. [edge_decap] score 0.041 (note: runs near an edge are rarely worth a change by themselves)  SDIO_D0 runs 2.4 mm along the edge of its reference plane
+    length near an edge: 2.4 mm  sev 0.11 conf 0.75
+    SDIO_D0 runs 2.4 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SDIO_D0 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+60. [edge_decap] score 0.041 (note: runs near an edge are rarely worth a change by themselves)  SDIO_D2 runs 2.4 mm along the edge of its reference plane
+    length near an edge: 2.4 mm  sev 0.11 conf 0.75
+    SDIO_D2 runs 2.4 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SDIO_D2 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+61. [edge_decap] score 0.037 (note: runs near an edge are rarely worth a change by themselves)  DQM0 runs 2.1 mm along the edge of its reference plane
+    length near an edge: 2.1 mm  sev 0.09 conf 0.80
+    DQM0 runs 2.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull DQM0 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+62. [return_via] score 0.387 (note: the same fault as "CLK- changes layer between the GND and +1V5 planes with no stitching cap within 3 mm")  CLK+ changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 6.08 mm  sev 0.50 conf 0.95
+    1 via on CLK+ moves the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C57, the nearest capacitor between them, is 6.08 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+63. [return_via] score 0.357 (note: the same fault as "PWR_D+ changes layer between the GND and +5V planes with no stitching cap within 3 mm")  PWR_D- changes layer between the GND and +5V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 6.83 mm  sev 0.61 conf 0.75
+    2 vias on PWR_D- move the signal from F.Cu to B.Cu, from over GND to over +5V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C113, the nearest capacitor between them, is 6.83 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +5V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+64. [return_gap] score 0.272 (note: the same fault as "eMMC_CMD changes layer between the GND and +1V5 planes with no stitching cap within 3 mm")  eMMC_CMD changes reference plane (+3V3_IO → +1V5)
+    length over a gap, plus 2 mm counted for the reference change: 2.0 mm  sev 0.39 conf 0.75
+    eMMC_CMD changes reference: about 8.48 mm over +3V3_IO and 7.16 mm over +1V5. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. Nothing bridges +3V3_IO and +1V5 within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap.
+    fix: Keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +3V3_IO and one from +1V5 to GND, both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between +3V3_IO and +1V5 also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.
+
+65. [return_via] score 0.226 (note: the same fault as "eMMC_D2 crosses a gap in its reference plane and changes reference (+1V5 → +3V3_IO)")  eMMC_D2 changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.5 mm  sev 0.39 conf 0.75
+    1 via on eMMC_D2 moves the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C36, the nearest capacitor between them, is 4.50 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+66. [return_via] score 0.146 (note: the same fault as "eMMC_D2 crosses a gap in its reference plane and changes reference (+1V5 → +3V3_IO)")  eMMC_D2 changes layer between the GND and +3V3_IO planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.08 mm  sev 0.25 conf 0.75
+    1 via on eMMC_D2 moves the signal from F.Cu to B.Cu, from over GND to over +3V3_IO. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C116, the nearest capacitor between them, is 3.08 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3_IO within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+67. [return_via] score 0.299 (note: the same fault as "SDIO_CMD crosses a gap in its reference plane and changes reference (+1V1_CPUX → +5V)")  SDIO_CMD changes layer between the GND and +3V3_WIFI planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 6.28 mm  sev 0.51 conf 0.75
+    1 via on SDIO_CMD moves the signal from F.Cu to B.Cu, from over GND to over +3V3_WIFI. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C125, the nearest capacitor between them, is 6.28 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3_WIFI within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+68. [return_via] score 0.207 (note: the same fault as "SDIO_CMD crosses a gap in its reference plane and changes reference (+1V1_CPUX → +5V)")  SDIO_CMD changes layer between the GND and +1V1_CPUX planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.12 mm  sev 0.35 conf 0.75
+    1 via on SDIO_CMD moves the signal from F.Cu to B.Cu, from over GND to over +1V1_CPUX. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C13, the nearest capacitor between them, is 4.12 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V1_CPUX within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+69. [return_gap] score 0.306 (note: the same fault as "SDIO_D3 crosses a gap in its reference plane and changes reference (+5V → +3V3_IO)")  SDIO_D2 crosses a gap in its reference plane and changes reference (+5V → +3V3_IO)
+    length over a gap, plus 2 mm counted for the reference change: 2.337 mm  sev 0.44 conf 0.75
+    0.34 mm of SDIO_D2 run over no ground or power copper on the reference layer (In2.Cu (+3V3_IO, +3V3_WIFI, +5V)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. SDIO_D2 changes reference: about 16.15 mm over +5V and 12.05 mm over +3V3_IO. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. Nothing bridges +5V and +3V3_IO within 3 mm of where it changes (the nearest, C68, is 3.9 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 0.34 mm: 2.34 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +5V and one from +3V3_IO to GND, both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between +5V and +3V3_IO also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.
+
+70. [return_via] score 0.254 (note: the same fault as "SDIO_D3 crosses a gap in its reference plane and changes reference (+5V → +3V3_IO)")  SDIO_D3 changes layer between the GND and +3V3_IO planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 5.1 mm  sev 0.43 conf 0.75
+    1 via on SDIO_D3 moves the signal from F.Cu to B.Cu, from over GND to over +3V3_IO. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C3, the nearest capacitor between them, is 5.10 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3_IO within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+71. [return_via] score 0.239 (note: the same fault as "SDIO_D3 crosses a gap in its reference plane and changes reference (+5V → +3V3_IO)")  SDIO_D2 changes layer between the GND and +3V3_IO planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.77 mm  sev 0.41 conf 0.75
+    1 via on SDIO_D2 moves the signal from F.Cu to B.Cu, from over GND to over +3V3_IO. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C3, the nearest capacitor between them, is 4.77 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3_IO within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+72. [return_via] score 0.190 (note: the same fault as "SDIO_D3 crosses a gap in its reference plane and changes reference (+5V → +3V3_IO)")  SDIO_D0 changes layer between the GND and +3V3_WIFI planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.8 mm  sev 0.32 conf 0.75
+    1 via on SDIO_D0 moves the signal from F.Cu to B.Cu, from over GND to over +3V3_WIFI. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C125, the nearest capacitor between them, is 3.80 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3_WIFI within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+73. [return_via] score 0.161 (note: the same fault as "SDIO_D3 crosses a gap in its reference plane and changes reference (+5V → +3V3_IO)")  SDIO_D2 changes layer between the GND and +3V3_WIFI planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.31 mm  sev 0.27 conf 0.75
+    1 via on SDIO_D2 moves the signal from F.Cu to B.Cu, from over GND to over +3V3_WIFI. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C125, the nearest capacitor between them, is 3.31 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3_WIFI within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+74. [return_via] score 0.156 (note: the same fault as "SDIO_D3 crosses a gap in its reference plane and changes reference (+5V → +3V3_IO)")  SDIO_D1 changes layer between the GND and +3V3_WIFI planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.23 mm  sev 0.27 conf 0.75
+    1 via on SDIO_D1 moves the signal from F.Cu to B.Cu, from over GND to over +3V3_WIFI. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C125, the nearest capacitor between them, is 3.23 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3_WIFI within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+75. [return_gap] score 0.056 (note: the same fault as "SDIO_D3 crosses a gap in its reference plane and changes reference (+5V → +3V3_IO)")  SDIO_D1 crosses a gap in its reference plane and changes reference (+3V3_IO → +5V)
+    length over a gap: 0.337 mm  sev 0.08 conf 0.75
+    0.34 mm of SDIO_D1 run over no ground or power copper on the reference layer (In2.Cu (+3V3_IO, +3V3_WIFI, +5V)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. SDIO_D1 changes reference: about 16.25 mm over +3V3_IO and 13.60 mm over +5V. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. C68 already bridges +3V3_IO and +5V 2.9 mm from where it changes.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+76. [return_gap] score 0.056 (note: the same fault as "SDIO_D3 crosses a gap in its reference plane and changes reference (+5V → +3V3_IO)")  SDIO_D0 crosses a gap in its reference plane and changes reference (+3V3_IO → +5V)
+    length over a gap: 0.337 mm  sev 0.08 conf 0.75
+    0.34 mm of SDIO_D0 run over no ground or power copper on the reference layer (In2.Cu (+3V3_IO, +3V3_WIFI, +5V)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. SDIO_D0 changes reference: about 17.28 mm over +3V3_IO and 12.27 mm over +5V. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. C68 already bridges +3V3_IO and +5V 2.5 mm from where it changes.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+77. [return_via] score 0.295 (note: the same fault as "SD_D2 changes layer between the GND and +3V3_IO planes with no stitching cap within 3 mm")  SD_D2 changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 6.68 mm  sev 0.53 conf 0.65
+    1 via on SD_D2 moves the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C36, the nearest capacitor between them, is 6.68 mm away.
+    fix: Confirm first that SD_D2 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+78. [return_gap] score 0.256 (note: the same fault as "SD_D2 changes layer between the GND and +3V3_IO planes with no stitching cap within 3 mm")  SD_D2 changes reference plane (+3V3_IO → +1V5)
+    length over a gap, plus 2 mm counted for the reference change: 2.0 mm  sev 0.39 conf 0.65
+    SD_D2 changes reference: about 36.72 mm over +3V3_IO and 2.42 mm over +1V5. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. Nothing bridges +3V3_IO and +1V5 within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap.
+    fix: Confirm first that SD_D2 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +3V3_IO and one from +1V5 to GND, both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between +3V3_IO and +1V5 also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.
+
+79. [return_gap] score 0.256 (note: the same fault as "SD_D2 changes layer between the GND and +3V3_IO planes with no stitching cap within 3 mm")  SD_D1 changes reference plane (+3V3_IO → +1V5)
+    length over a gap, plus 2 mm counted for the reference change: 2.0 mm  sev 0.39 conf 0.65
+    SD_D1 changes reference: about 45.64 mm over +3V3_IO and 3.17 mm over +1V5. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. Nothing bridges +3V3_IO and +1V5 within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap.
+    fix: Confirm first that SD_D1 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +3V3_IO and one from +1V5 to GND, both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between +3V3_IO and +1V5 also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.
+
+80. [return_via] score 0.255 (note: the same fault as "SD_D2 changes layer between the GND and +3V3_IO planes with no stitching cap within 3 mm")  SD_D1 changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 5.5 mm  sev 0.46 conf 0.65
+    1 via on SD_D1 moves the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C36, the nearest capacitor between them, is 5.50 mm away.
+    fix: Confirm first that SD_D1 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+81. [return_via] score 0.227 (note: the same fault as "SD_D2 changes layer between the GND and +3V3_IO planes with no stitching cap within 3 mm")  SD_D1 changes layer between the GND and +3V3_IO planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.81 mm  sev 0.41 conf 0.65
+    1 via on SD_D1 moves the signal from F.Cu to B.Cu, from over GND to over +3V3_IO. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C115, the nearest capacitor between them, is 4.81 mm away.
+    fix: Confirm first that SD_D1 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3_IO within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+82. [return_gap] score 0.068 (note: the same fault as "SDIO_CLK changes layer between the GND and +3V3_WIFI planes with no stitching cap within 3 mm")  SDIO_CLK crosses a gap in its reference plane and changes reference (+3V3_IO → +5V)
+    length over a gap: 0.337 mm  sev 0.08 conf 0.80
+    0.34 mm of SDIO_CLK run over no ground or power copper on the reference layer (In2.Cu (+3V3_IO, +3V3_WIFI, +5V)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. SDIO_CLK changes reference: about 17.78 mm over +3V3_IO and 10.90 mm over +5V. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. C68 already bridges +3V3_IO and +5V 1.9 mm from where it changes.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+83. [return_via] score 0.204 (note: the same fault as "SD_CMD changes reference plane (+3V3_IO → +1V5)")  SD_CMD changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.29 mm  sev 0.37 conf 0.65
+    1 via on SD_CMD moves the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C36, the nearest capacitor between them, is 4.29 mm away.
+    fix: Confirm first that SD_CMD is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+84. [return_via] score 0.147 (note: the same fault as "SD_CMD changes reference plane (+3V3_IO → +1V5)")  SD_CMD changes layer between the GND and +3V3_IO planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.23 mm  sev 0.26 conf 0.65
+    1 via on SD_CMD moves the signal from F.Cu to B.Cu, from over GND to over +3V3_IO. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C115, the nearest capacitor between them, is 3.23 mm away.
+    fix: Confirm first that SD_CMD is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3_IO within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+85. [return_via] score 0.198 (note: the same fault as "EPHY_RX- changes layer between the GND and +3V3_IO planes with no stitching cap within 3 mm")  EPHY_RX+ changes layer between the GND and +3V3_IO planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.94 mm  sev 0.34 conf 0.75
+    1 via on EPHY_RX+ moves the signal from F.Cu to B.Cu, from over GND to over +3V3_IO. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C2, the nearest capacitor between them, is 3.94 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3_IO within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+86. [return_gap] score 0.038 (note: the same fault as "EPHY_TX+ changes layer between the GND and +3V3_IO planes with no stitching cap within 3 mm")  EPHY_TX+ crosses a gap in its reference plane and changes reference (+5V → +3V3_IO)
+    length over a gap: 0.226 mm  sev 0.05 conf 0.75
+    0.23 mm of EPHY_TX+ run over no ground or power copper on the reference layer (In2.Cu (+3V3_IO, +5V)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. EPHY_TX+ changes reference: about 40.62 mm over +5V and 12.91 mm over +3V3_IO. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. C69 already bridges +5V and +3V3_IO 1.1 mm from where it changes.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+87. [return_gap] score 0.120 (note: the same fault as "CKE changes layer between the GND and +1V5 planes with no stitching cap within 3 mm")  CKE crosses a gap in its reference plane
+    length over a gap: 0.737 mm  sev 0.17 conf 0.80
+    0.74 mm of CKE run over no ground or power copper on the reference layer (In2.Cu (+1V5)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+88. [return_via] score 0.165 (note: the same fault as "DQS1- changes layer between the GND and +1V5 planes with no stitching cap within 3 mm")  DQS1+ changes layer between the GND and +1V5 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.31 mm  sev 0.27 conf 0.80
+    1 via on DQS1+ moves the signal from F.Cu to B.Cu, from over GND to over +1V5. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C36, the nearest capacitor between them, is 3.31 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +1V5 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+89. [edge_decap] score 0.057 (note: the same fault as "EPHY_TX+ runs 9.7 mm along the edge of its reference plane")  EPHY_TX- runs 3.5 mm along the edge of its reference plane
+    length near an edge: 3.5 mm  sev 0.15 conf 0.75
+    EPHY_TX- runs 3.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull EPHY_TX- at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+90. [edge_decap] score 0.044 (note: the same fault as "USB_D2- runs 4.8 mm along the edge of its reference plane")  USB_D2+ runs 2.6 mm along the edge of its reference plane
+    length near an edge: 2.6 mm  sev 0.12 conf 0.75
+    USB_D2+ runs 2.6 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull USB_D2+ at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+91. [edge_decap] score 0.046 (note: the same fault as "CLK+ runs 3.0 mm along the edge of its reference plane")  CLK- runs 2.0 mm along the edge of its reference plane
+    length near an edge: 2.0 mm  sev 0.09 conf 0.95
+    CLK- runs 2.0 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull CLK- at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.

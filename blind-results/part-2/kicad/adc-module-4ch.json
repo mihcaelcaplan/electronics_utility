@@ -1,0 +1,47 @@
+{
+ "slug": "adc-module-4ch",
+ "state": "look at this",
+ "why": "; list may be cut off: error:lib_footprint_mismatch",
+ "steps_s": {
+  "advisor": 93.3,
+  "torn": 6.3,
+  "kicad_before": 9.7,
+  "kicad_after": 8.3
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127319.3976188,
+  "message": "80 proposed changes checked against the project's rules"
+ },
+ "check_s": 48.7,
+ "errors": [],
+ "findings": 11,
+ "main": 4,
+ "fixes": {
+  "passed": 1
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 80,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {
+  "error:lib_footprint_mismatch": [
+   199,
+   199
+  ]
+ },
+ "kicad": {},
+ "seconds": 110.4
+}

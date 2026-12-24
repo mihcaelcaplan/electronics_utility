@@ -1,0 +1,153 @@
+{
+ "grader": "second-1",
+ "boards": [
+  {
+   "slug": "kururugi-esc",
+   "board_file": "/tmp/blind2/boards/kururugi-esc/Kururugi-ESC.kicad_pcb",
+   "source_url": "https://github.com/Bare-Metal-Foundry/Kururugi-ESC",
+   "layers": "6",
+   "kicad_file_version": "20241229",
+   "what_it_is": "ESC: 3-phase bridge 6x CSD18540 with 2EDL8024 drivers, LM5160 buck, STM32G474",
+   "built": "likely (JLCPCB mentioned, 49 images)",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "hot_loop",
+     "title": "This is your longest switching loop: Q5, C10, 47 mm. Is this the path?",
+     "text": "The current that Q5 switches runs C10.1 to Q5.D to Q5.S to Q6.D to Q6.S to R47.2 to R47.3 to C10.2 and back: 47.4 mm round, 38.7 mm of it outside the parts. The closest plane, GND on In1.Cu, 0.1 mm away, lies under 68% of the path. VBAT on In2.Cu, 0.64 mm away, lies under 61% of it. C10 (1u) closes it, 9.7 mm from Q5.D. Loops of the same kind on this supply: Q1 (38 mm), Q3 (39 mm).",
+     "fix_shown_to_user": "Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "hot-loop length: 47.4 mm",
+     "nets": [
+      "/PHASE 3/LS",
+      "GND",
+      "PH3",
+      "VBAT"
+     ],
+     "parts": [
+      "Q5",
+      "C10",
+      "Q6",
+      "R47"
+     ],
+     "layers": [
+      "B.Cu",
+      "F.Cu"
+     ],
+     "area_mm": [
+      53.022,
+      30.899,
+      71.659,
+      46.808
+     ],
+     "item": 1
+    },
+    {
+     "kind": "finding",
+     "check": "via_current",
+     "title": "VBAT: one 0.2 mm via between C10 and Q1",
+     "text": "Between C10 and Q1 the copper of VBAT changes layer through one via with a 0.2 mm hole, at (72.38, 31.18). No other copper joins the two parts, so the switched current of Q1's loop on its supply side passes there in full. The via at (72.38, 31.18) joins copper with a 0.25 mm track on F.Cu and the pour on In2.Cu. Its barrel has about 0.014 mm\u00b2 of copper, the widest track into it 0.009 mm\u00b2, which is no more. Q1 is a transistor of the stage's own: it was built for more current than a chip switches alone. C11, across the same two nets within 10 mm, is counted with the capacitor named, and gives the current no way round. The way from C10 to Q3 passes the same via. The way from C10 to Q5 passes the same via. Vias side by side share the current and the inductance they add to the loop; fewer of them carry all of it and run warmer than the copper around them. The tool does not know the current: this says where the copper is tight, not that a via is overloaded.",
+     "fix_shown_to_user": "Put another via of this size beside it, joined to the same copper on both layers. Or bring C10 and Q1 onto one layer, so that this current need not change layer at all.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "vias that share this current: 1 ",
+     "nets": [
+      "VBAT"
+     ],
+     "parts": [
+      "C10",
+      "Q1",
+      "Q3",
+      "Q5"
+     ],
+     "layers": [
+      "F.Cu",
+      "In1.Cu",
+      "In2.Cu",
+      "In3.Cu",
+      "In4.Cu",
+      "B.Cu"
+     ],
+     "area_mm": [
+      62.267,
+      25.155,
+      72.689,
+      31.459
+     ],
+     "item": 2
+    }
+   ]
+  },
+  {
+   "slug": "f1tenth-powerboard",
+   "board_file": "/tmp/blind2/boards/f1tenth-powerboard/power_board_f1tenth.kicad_pcb",
+   "source_url": "https://github.com/AntoninPvr/F1Tenth_powerboard",
+   "layers": "2",
+   "kicad_file_version": "20241229",
+   "what_it_is": "power converter: TPS51386 buck, 2x LM74700 ideal diodes with FETs, 2x TPS25980 eFuses",
+   "built": "yes (README: assembled PCB)",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "connector",
+     "title": "J1.D+ leaves the board on J1 with no filter or protection part",
+     "text": "J1 (USB_A) carries a cable. J1.D+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.",
+     "fix_shown_to_user": "Add a low-capacitance ESD part made for this interface on J1.D+, right at J1. No ferrite or capacitor to ground: they would spoil a fast differential pair.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "filter parts on net: 0 ",
+     "nets": [
+      "Net-(J1-D+)"
+     ],
+     "parts": [
+      "J1"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "area_mm": [
+      147.254,
+      65.2,
+      148.854,
+      66.8
+     ],
+     "item": 1
+    }
+   ]
+  },
+  {
+   "slug": "pen-oscilloscope",
+   "board_file": "/tmp/blind2/boards/pen-oscilloscope/USB_Oscilloscope.kicad_pcb",
+   "source_url": "https://github.com/aroerina/open-pen-type-oscilloscope",
+   "layers": "4",
+   "kicad_file_version": "20241229",
+   "what_it_is": "measurement front end: LPC4370 with 80 Msps ADC, OPA4354 front end, MT3406 buck, LM2664 inverter, USB HS",
+   "built": "unknown",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "title": "U2.INOUT2 has no decoupling cap at all",
+     "text": "No capacitor on the board joins DCC_IN_40V, the supply of U2.INOUT2, to its ground. The nearest one on that net, C3 (47n 100V), 0.0 mm away, leads to DIV_IN_40V instead. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U2.INOUT2, with short vias to ground.",
+     "fix_hidden_until_confirmed": null,
+     "measured": "pin to decoupling cap: 99.0 mm",
+     "nets": [
+      "/DCC_IN_40V"
+     ],
+     "parts": [
+      "U2"
+     ],
+     "layers": [
+      "B.Cu"
+     ],
+     "area_mm": [
+      105.955,
+      106.475,
+      106.505,
+      107.925
+     ],
+     "item": 1
+    }
+   ]
+  }
+ ]
+}

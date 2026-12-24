@@ -1,0 +1,62 @@
+{
+ "slug": "silkscreen-ereader",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 35.6,
+  "kicad_before": 15.4,
+  "torn": 1.6,
+  "kicad_after": 10.2
+ },
+ "project_files": [
+  ".kicad_pro",
+  ".kicad_dru"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127274.2908933,
+  "message": "32 proposed changes checked against the project's rules"
+ },
+ "check_s": 22.8,
+ "errors": [],
+ "findings": 20,
+ "main": 3,
+ "fixes": {
+  "passed": 2
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 32,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "rounds": [
+  {
+   "board": "silkscreen_pcb.kicad_pcb",
+   "offered": 32,
+   "seconds": 14.9,
+   "rejected": []
+  },
+  {
+   "board": "silkscreen_pcb.kicad_pcb",
+   "offered": 32,
+   "seconds": 6.5,
+   "rejected": []
+  }
+ ],
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {
+  "warning:starved_thermal": [
+   6,
+   7
+  ]
+ },
+ "seconds": 62.8
+}

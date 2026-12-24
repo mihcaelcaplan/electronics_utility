@@ -1,0 +1,38 @@
+common-ibc  4 layers  {'tracks': 896, 'vias': 468, 'footprints': 112, 'pads': 413, 'zones': 28, 'nets': 82}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+warning: No clock, RF, switching or fast digital net was recognised, so the checks on fast nets had nothing to look at.
+    do: Set the roles of the board's fastest nets in setup.
+info: Not counted as return planes: 48V_RAW (265 mm², a supply with no capacitor to ground). A gap reported over such a pour may not be one.
+    do: If a net listed here is a supply or ground, set its role in setup.
+cable connectors (assumed): J8, J7, J2, J1, J9, J5, J6, J10, J11
+timings: {'load_s': 0.107, 'context_s': 0.018, 'check_isolation': 0.0, 'check_return_gap': 0.061, 'check_hot_loop': 0.007, 'check_return_via': 0.0, 'check_connector': 0.0, 'check_switch_node': 0.0, 'check_edge_decap': 0.02, 'check_io_ground': 0.015, 'check_stitching': 0.026, 'check_via_current': 0.0, 'check_slots': 0.0, 'plan_fixes': 0.075, 'usb_esd': 0.018, 'total_s': 0.5}
+
+ 1. [edge_decap] score 0.327  Nearest decoupling cap for U6.VIN is 32.5 mm away
+    pin to decoupling cap: 32.5 mm  sev 1.00 conf 0.70
+    The closest capacitor on 12V0_SWIN to U6.VIN is C18 (22 uF), 32.5 mm away (warning above 5 mm, error above 8 mm). C18 sits closer to U3: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U6.VIN, with short vias to ground.
+
+ 2. [edge_decap] score 0.327  U4.IN_N has no decoupling cap at all
+    pin to decoupling cap: 99.0 mm  sev 1.00 conf 0.70
+    No capacitor on the board joins 48V_SHUNT_N, the supply of U4.IN_N, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U4.IN_N, with short vias to ground.
+
+ 3. [edge_decap] score 0.327  U5.IN_N has no decoupling cap at all
+    pin to decoupling cap: 99.0 mm  sev 1.00 conf 0.70
+    No capacitor on the board joins 12V_SHUNT_N, the supply of U5.IN_N, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U5.IN_N, with short vias to ground.
+
+ 4. [edge_decap] score 0.207  Nearest decoupling cap for U1.P_IN is 6.9 mm away
+    pin to decoupling cap: 6.9 mm  sev 0.63 conf 0.70
+    The closest capacitor on 48V0_SHOUT to U1.P_IN is C27 (875105945001), 6.9 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U1.P_IN, with short vias to ground.
+
+ 5. [edge_decap] score 0.138  Nearest decoupling cap for U9.VDD is 5.6 mm away
+    pin to decoupling cap: 5.6 mm  sev 0.42 conf 0.70
+    The closest capacitor on 3V3_SB to U9.VDD is C5 (0.47 uF), 5.6 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U9.VDD, with short vias to ground.
+
+ 6. [stitching] score 0.131 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 3 layers, with 193 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 9.05 mm  sev 0.52 conf 0.95
+    GND is poured on F.Cu, In1.Cu, In2.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 193 mm² of the overlap is more than 5 mm from any GND via (up to 9.1 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.

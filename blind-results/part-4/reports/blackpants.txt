@@ -1,0 +1,150 @@
+blackpants  4 layers  {'tracks': 1403, 'vias': 465, 'footprints': 139, 'pads': 771, 'zones': 43, 'nets': 153}
+stackup: ok - Stackup has explicit thicknesses and materials.
+info: Not counted as return planes: COL_5 (249 mm², its role is not known), COL_0 (236 mm², its role is not known), COL_6 (236 mm², its role is not known) and 7 more. A gap reported over such a pour may not be one.
+    do: If a net listed here is a supply or ground, set its role in setup.
+cable connectors (assumed): J8, J4, J5
+timings: {'load_s': 0.467, 'context_s': 0.05, 'check_isolation': 0.0, 'check_return_gap': 0.318, 'check_hot_loop': 0.075, 'check_return_via': 0.01, 'check_connector': 0.001, 'check_switch_node': 0.005, 'check_edge_decap': 0.14, 'check_io_ground': 0.062, 'check_stitching': 0.455, 'check_via_current': 0.039, 'check_slots': 0.021, 'plan_fixes': 1.183, 'usb_esd': 0.003, 'total_s': 3.015}
+
+ 1. [edge_decap] score 0.320  Nearest decoupling cap for U4.IN is 15.2 mm away
+    pin to decoupling cap: 15.2 mm  sev 0.98 conf 0.70
+    The closest capacitor on +5V to U4.IN is C30 (1uF), 15.2 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U4.IN, with short vias to ground.
+
+ 2. [hot_loop] score 0.022  U7 switching loop is 15 mm long, 1.2 mm above its plane (to be confirmed)
+    hot-loop length: 14.9 mm  sev 0.03 conf 0.90
+    The current that U7 switches on and off runs C4.2 to U7.VIN to U7.LX to D1.K to D1.A to C4.1 and back, around about 13 mm² and 15 mm long. It lies 1.2 mm from the +3V3 plane on In1.Cu; at that height a loop of this shape is reported from 14 mm. Closer to it, GND on In2.Cu, 0.2 mm away, lies under 68% of the path. The longer this loop and the higher above its plane, the more strongly it radiates. This loop is the tool's reading, and it is not sure: if U7 has its own low-side switch, the loop closes in the chip and not through D1. Please confirm or correct it.
+    fix: Confirm or correct this loop first. No change is proposed for a loop the tool is not sure about.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: changes nothing on the board): Confirm or correct this loop first. No change is proposed for a loop the tool is not sure about.
+
+ 3. [return_gap] score 0.691 (note: every opening it makes is under 3 mm)  +BATT cuts a 217 mm slot in the ground on In2.Cu, and USB.D- and USB.D+ cross it
+    slot length: 216.77 mm  sev 1.00 conf 0.75
+    +BATT runs 216.8 mm on In2.Cu with ground on both sides, so it parts the ground there. USB.D- and USB.D+ cross it on the next layer. The return current on In2.Cu cannot follow across the slot. It has to go round its end, up to 27 mm away, or through another plane, and the loop grows by that much. The cause is this one track, so it is reported once instead of per crossing net.
+    fix: Route +BATT on F.Cu or B.Cu, so that the ground on In2.Cu stays whole under USB.D- and USB.D+, not on In1.Cu: that would only cut the plane there. If it has to stay on In2.Cu, keep that stretch short and away from where they cross.
+
+ 4. [return_via] score 0.417 (note: layer changes are rarely worth a board change by themselves)  USB_DET changes layer between the +3V3 and GND planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 18.83 mm  sev 0.78 conf 0.60
+    1 via on USB_DET moves the signal from F.Cu to B.Cu, from over +3V3 to over GND. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C49, the nearest capacitor between them, is 18.83 mm away.
+    fix: Confirm first that USB_DET is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between +3V3 and GND within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 5. [return_via] score 0.329 (note: layer changes are rarely worth a board change by themselves)  Power & USB/D+ changes layer between the +3V3 and GND planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 6.08 mm  sev 0.56 conf 0.75
+    2 vias on Power & USB/D+ move the signal from F.Cu to B.Cu, from over +3V3 to over GND. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C47, the nearest capacitor between them, is 6.08 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between +3V3 and GND within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 6. [return_gap] score 0.277 (note: its longest opening is 2.0 mm; under 3 mm none was worth a change so far)  USB1.D+ crosses a gap in its reference plane
+    length over a gap: 2.047 mm  sev 0.40 conf 0.75
+    2.05 mm of USB1.D+ run over no ground or power copper on the reference layer (In2.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 7. [stitching] score 0.237 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 3 layers, with 7570 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 29.57 mm  sev 0.95 conf 0.95
+    GND is poured on F.Cu, In2.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 7570 mm² of the overlap is more than 5 mm from any GND via (up to 29.6 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.
+
+ 8. [return_gap] score 0.234 (note: 4% of this data line's 43 mm lie over gaps, and it is neither a clock nor a line to a cable)  USBUP.D+ crosses a gap in its reference plane
+    length over a gap: 1.651 mm  sev 0.34 conf 0.75
+    1.65 mm of USBUP.D+ run over no ground or power copper on the reference layer (In2.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 9. [return_gap] score 0.234 (note: its longest opening is 1.7 mm; under 3 mm none was worth a change so far)  USB2.D- crosses a gap in its reference plane
+    length over a gap: 1.651 mm  sev 0.34 conf 0.75
+    1.65 mm of USB2.D- run over no ground or power copper on the reference layer (In2.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+10. [io_ground] score 0.177 (note: the ground via is close enough that moving it is rarely worth it)  U12 (TVS/ESD part) ground pad 1.9 mm from a ground via
+    ground pad to nearest ground via: 1.88 mm  sev 0.48 conf 0.95
+    1 ground pad(s) of U12 reach the ground plane only through 1.9 mm or more of copper. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad.
+
+11. [io_ground] score 0.175 (note: the ground via is close enough that moving it is rarely worth it)  J4 (cable connector) ground pad 2.2 mm from a ground via
+    ground pad to nearest ground via: 2.15 mm  sev 0.52 conf 0.76
+    1 ground pad(s) of J4 reach the ground plane only through 2.2 mm or more of copper. Whatever this cable connector passes to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad.
+
+12. [io_ground] score 0.114 (note: the ground via is close enough that moving it is rarely worth it)  U6 (TVS/ESD part) ground pad 1.0 mm from a ground via
+    ground pad to nearest ground via: 1.03 mm  sev 0.31 conf 0.95
+    1 ground pad(s) of U6 reach the ground plane only through 1.0 mm or more of copper. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad.
+
+13. [return_gap] score 0.121 (note: 2% of this data line's 37 mm lie over gaps, and it is neither a clock nor a line to a cable)  USBSTM.D- crosses a gap in its reference plane
+    length over a gap: 0.773 mm  sev 0.18 conf 0.75
+    0.77 mm of USBSTM.D- run over no ground or power copper on the reference layer (In1.Cu (+3V3)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+14. [return_gap] score 0.053 (note: only U8 on it and no part to exchange data with: this line is not fast, whatever its pin or name says)  USB/D+ crosses a gap in its reference plane
+    length over a gap: 1.651 mm  sev 0.08 conf 0.60
+    1.65 mm of USB/D+ run over no ground or power copper on the reference layer (In2.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. On USB/D+: only U8 on it and no part to exchange data with: this line is not fast, whatever its pin or name says.
+    fix: Confirm first that USB/D+ is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+15. [edge_decap] score 0.049 (note: runs near an edge are rarely worth a change by themselves)  USBSTM.D- runs 2.9 mm along the edge of its reference plane
+    length near an edge: 2.9 mm  sev 0.13 conf 0.75
+    USBSTM.D- runs 2.9 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull USBSTM.D- at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+16. [edge_decap] score 0.046 (note: runs near an edge are rarely worth a change by themselves)  USB.D- runs 2.8 mm along the edge of its reference plane
+    length near an edge: 2.8 mm  sev 0.12 conf 0.75
+    USB.D- runs 2.8 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull USB.D- at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+17. [edge_decap] score 0.036 (note: runs near an edge are rarely worth a change by themselves)  USB_DET runs 2.4 mm along the edge of its reference plane
+    length near an edge: 2.4 mm  sev 0.10 conf 0.60
+    USB_DET runs 2.4 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull USB_DET at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+18. [return_gap] score 0.445 (note: the same fault as "+BATT cuts a 217 mm slot in the ground on In2.Cu, and USB.D- and USB.D+ cross it")  USB.D- crosses a gap in its reference plane
+    length over a gap: 4.121 mm  sev 0.64 conf 0.75
+    4.12 mm of USB.D- run over no ground or power copper on the reference layer (In2.Cu (GND)), in 2 places (the longest 2.47 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+19. [return_gap] score 0.445 (note: the same fault as "+BATT cuts a 217 mm slot in the ground on In2.Cu, and USB.D- and USB.D+ cross it")  USB.D+ crosses a gap in its reference plane
+    length over a gap: 4.121 mm  sev 0.64 conf 0.75
+    4.12 mm of USB.D+ run over no ground or power copper on the reference layer (In2.Cu (GND)), in 2 places (the longest 2.47 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+20. [return_via] score 0.309 (note: the same fault as "Power & USB/D+ changes layer between the +3V3 and GND planes with no stitching cap within 3 mm")  Power & USB/D- changes layer between the +3V3 and GND planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 5.6 mm  sev 0.53 conf 0.75
+    2 vias on Power & USB/D- move the signal from F.Cu to B.Cu, from over +3V3 to over GND. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C47, the nearest capacitor between them, is 5.60 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between +3V3 and GND within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+21. [return_gap] score 0.271 (note: the same fault as "USB1.D+ crosses a gap in its reference plane")  USB1.D- crosses a gap in its reference plane
+    length over a gap: 1.991 mm  sev 0.39 conf 0.75
+    1.99 mm of USB1.D- run over no ground or power copper on the reference layer (In2.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+22. [return_gap] score 0.234 (note: the same fault as "USB1.D+ crosses a gap in its reference plane")  USB3.D+ crosses a gap in its reference plane
+    length over a gap: 1.651 mm  sev 0.34 conf 0.75
+    1.65 mm of USB3.D+ run over no ground or power copper on the reference layer (In2.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+23. [return_gap] score 0.234 (note: the same fault as "USB1.D+ crosses a gap in its reference plane")  USB3.D- crosses a gap in its reference plane
+    length over a gap: 1.651 mm  sev 0.34 conf 0.75
+    1.65 mm of USB3.D- run over no ground or power copper on the reference layer (In2.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+24. [return_gap] score 0.234 (note: the same fault as "USBUP.D+ crosses a gap in its reference plane")  USBUP.D- crosses a gap in its reference plane
+    length over a gap: 1.651 mm  sev 0.34 conf 0.75
+    1.65 mm of USBUP.D- run over no ground or power copper on the reference layer (In2.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+25. [return_gap] score 0.234 (note: the same fault as "USB2.D- crosses a gap in its reference plane")  USB2.D+ crosses a gap in its reference plane
+    length over a gap: 1.651 mm  sev 0.34 conf 0.75
+    1.65 mm of USB2.D+ run over no ground or power copper on the reference layer (In2.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+26. [return_gap] score 0.121 (note: the same fault as "USBSTM.D- crosses a gap in its reference plane")  USBSTM.D+ crosses a gap in its reference plane
+    length over a gap: 0.773 mm  sev 0.18 conf 0.75
+    0.77 mm of USBSTM.D+ run over no ground or power copper on the reference layer (In1.Cu (+3V3)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+27. [return_gap] score 0.053 (note: the same fault as "USB/D+ crosses a gap in its reference plane")  USB/D- crosses a gap in its reference plane
+    length over a gap: 1.651 mm  sev 0.08 conf 0.60
+    1.65 mm of USB/D- run over no ground or power copper on the reference layer (In2.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. On USB/D-: only U8 on it and no part to exchange data with: this line is not fast, whatever its pin or name says.
+    fix: Confirm first that USB/D- is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+28. [edge_decap] score 0.043 (note: the same fault as "USB.D- runs 2.8 mm along the edge of its reference plane")  USB.D+ runs 2.6 mm along the edge of its reference plane
+    length near an edge: 2.6 mm  sev 0.11 conf 0.75
+    USB.D+ runs 2.6 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull USB.D+ at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.

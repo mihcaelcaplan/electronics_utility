@@ -1,0 +1,56 @@
+{
+ "slug": "tobor-arm-v3",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 53.5,
+  "kicad_before": 5.7,
+  "torn": 2.5,
+  "kicad_after": 11.3
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127303.1430752,
+  "message": "2 proposed changes checked against the project's rules"
+ },
+ "check_s": 36.2,
+ "errors": [],
+ "findings": 19,
+ "main": 0,
+ "fixes": {
+  "passed": 1
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 1,
+  "tracks": 0,
+  "zones": 1,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "rounds": [
+  {
+   "board": "arm_v3.kicad_pcb",
+   "offered": 2,
+   "seconds": 28.6,
+   "rejected": []
+  },
+  {
+   "board": "arm_v3.kicad_pcb",
+   "offered": 2,
+   "seconds": 10.5,
+   "rejected": []
+  }
+ ],
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 72.9
+}

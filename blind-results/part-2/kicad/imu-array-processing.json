@@ -1,0 +1,24 @@
+{
+ "slug": "imu-array-processing",
+ "state": "nothing to write",
+ "why": "",
+ "steps_s": {
+  "advisor": 4.3,
+  "kicad_before": 0.0
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "message": ""
+ },
+ "check_s": 4.1,
+ "errors": [],
+ "findings": 1,
+ "main": 1,
+ "fixes": {},
+ "not_passed": [],
+ "left_out": [],
+ "seconds": 4.3
+}

@@ -1,0 +1,115 @@
+{
+ "slug": "silkscreen-ereader",
+ "board_file": "silkscreen_pcb.kicad_pcb",
+ "source_url": "https://github.com/iandchasse/silkscreen-pcb",
+ "layers": "2",
+ "what_it_is": "radio / charger: ESP32-S3 module antenna, BQ21040 charger, TPS92361 LED boost, e-paper",
+ "built": "yes (README: ordered, assembled)",
+ "entries": [
+  {
+   "kind": "finding",
+   "item": "e00bd4f21065",
+   "check": "edge_decap",
+   "title": "Nearest decoupling cap for U11.6 is 6.7 mm away",
+   "explanation": "The closest capacitor on USB_VBUS to U11.6 is C25 (1u), 6.7 mm away (warning above 5 mm, error above 8 mm). C25 sits closer to U2: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 6.7,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "USB_VBUS"
+   ],
+   "refs": [
+    "U11",
+    "C25"
+   ],
+   "layers": [
+    "B.Cu"
+   ],
+   "bbox": [
+    82.825,
+    88.225,
+    86.768,
+    96.93
+   ],
+   "subject": "U11.6",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)",
+    "the board has no pin names, so any pin on a supply net counted as a supply pin"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U11.6, with short vias to ground.",
+   "fix_kind": "suggest"
+  },
+  {
+   "kind": "finding",
+   "item": "e6d373c1c0e5",
+   "check": "hot_loop",
+   "title": "This is your longest switching loop: Q4, C14, 30 mm. Is this the path?",
+   "explanation": "The current that Q4 switches runs C14.2 to D5.K to D5.A to Q4.D to Q4.S to R14.2 to R14.1 to C14.1 and back: 29.8 mm round, 20.5 mm of it outside the parts. The GND copper on F.Cu lies under 68% of it; how far away is not known until the stackup is confirmed. C14 (4.7u/50V) closes it, 6.8 mm from D5.K.",
+   "metric_name": "hot-loop length",
+   "metric_value": 29.8,
+   "metric_unit": "mm",
+   "threshold": null,
+   "nets": [
+    "/RESE",
+    "EINK_SW",
+    "GND",
+    "PREVGH"
+   ],
+   "refs": [
+    "Q4",
+    "C14",
+    "D5",
+    "R14"
+   ],
+   "layers": [
+    "B.Cu"
+   ],
+   "bbox": [
+    82.378,
+    113.9,
+    90.242,
+    126.278
+   ],
+   "subject": "",
+   "assumptions": [
+    "asked from 20 mm on, our own choice",
+    "drawn through pad centres (boost); trace routing is not followed"
+   ],
+   "fix_shown_to_user": "Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.",
+   "fix_kind": "flag"
+  },
+  {
+   "kind": "finding",
+   "item": "de243ab78f6f",
+   "check": "return_gap",
+   "title": "GDR crosses a gap in its reference plane",
+   "explanation": "15.57 mm of GDR run over no ground or power copper on the reference layer (F.Cu (GND); B.Cu (GND)), in 10 places (the longest 5.44 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.",
+   "metric_name": "length over a gap",
+   "metric_value": 15.571,
+   "metric_unit": "mm",
+   "threshold": 0.0,
+   "nets": [
+    "/GDR"
+   ],
+   "refs": [],
+   "layers": [
+    "B.Cu",
+    "F.Cu"
+   ],
+   "bbox": [
+    68.237,
+    116.056,
+    89.504,
+    131.5
+   ],
+   "subject": "GDR",
+   "assumptions": [
+    "role 'gate_drive' inferred: gate of Q4, which switches EINK_SW"
+   ],
+   "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.",
+   "fix_kind": "flag"
+  }
+ ]
+}

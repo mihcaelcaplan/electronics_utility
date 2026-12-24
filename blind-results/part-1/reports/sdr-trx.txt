@@ -1,0 +1,149 @@
+SDR-TRX  4 layers  {'tracks': 976, 'vias': 101, 'footprints': 141, 'pads': 456, 'zones': 7, 'nets': 93}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+info: The switching loops of separate transistors are not measured: Q3.
+    do: Check by eye that each bridge has a capacitor close by, from its supply to its ground.
+info: Left out of the switching loops check: Q3: loop not known, pick it: it switches RX_IN, but the other half of the switch was not recognised.
+    do: Look at these by eye.
+cable connectors (assumed): J3, J2, J4, J6
+timings: {'load_s': 0.163, 'context_s': 0.02, 'check_isolation': 0.0, 'check_return_gap': 0.199, 'check_hot_loop': 0.011, 'check_return_via': 0.007, 'check_connector': 0.001, 'check_switch_node': 0.007, 'check_edge_decap': 0.061, 'check_io_ground': 0.001, 'check_stitching': 0.354, 'check_via_current': 0.042, 'check_slots': 0.008, 'plan_fixes': 0.252, 'usb_esd': 0.014, 'total_s': 1.288}
+
+ 1. [edge_decap] score 0.100  Nearest decoupling cap for U5.VDDO is 5.0 mm away
+    pin to decoupling cap: 5.0 mm  sev 0.30 conf 0.70
+    The closest capacitor on +3.3V to U5.VDDO is C19 (0.1u), 5.0 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U5.VDDO, with short vias to ground.
+
+ 2. [switch_node] score 0.314  Switch node U10.PH: 52 mm², inductor 11 mm away
+    switch-node copper area: 51.5 mm²  sev 0.51 conf 0.90
+    U10.PH has 52 mm² of copper (warning above 25 mm²). Its inductor is 11 mm from U10, which switches it, so this copper has to span that distance. Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Move the inductor and U10 closer together. Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep BOOT close to it, without ground between: it returns through this switch node.
+
+ 3. [return_gap] score 0.673 (note: its longest opening is 1.1 mm; under 3 mm none was worth a change so far)  BCK crosses a gap in its reference plane and changes reference (VDDA → +3.3V)
+    length over a gap, plus 2 mm counted for the reference change: 6.344 mm  sev 0.80 conf 0.80
+    4.34 mm of BCK run over no ground or power copper on the reference layer (In2.Cu (+3.3V, VDDA)), in 5 places (the longest 1.15 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. BCK changes reference: about 52.46 mm over VDDA and 27.29 mm over +3.3V. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. Nothing bridges VDDA and +3.3V within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 4.34 mm: 6.34 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from VDDA and one from +3.3V to GND, both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between VDDA and +3.3V also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.
+
+ 4. [return_gap] score 0.625 (note: its longest opening is 1.4 mm; under 3 mm none was worth a change so far)  OSC crosses a gap in its reference plane and changes reference (VDDA → +3.3V)
+    length over a gap, plus 2 mm counted for the reference change: 5.377 mm  sev 0.74 conf 0.80
+    3.38 mm of OSC run over no ground or power copper on the reference layer (In2.Cu (+3.3V, +5V, VDDA)), in 3 places (the longest 1.38 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. OSC changes reference: about 33.03 mm over VDDA and 9.76 mm over +3.3V. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. Nothing bridges VDDA and +3.3V within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 3.38 mm: 5.38 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from VDDA and one from +3.3V to GND, both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between VDDA and +3.3V also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.
+
+ 5. [return_gap] score 0.617 (note: its longest opening is 1.8 mm; under 3 mm none was worth a change so far)  S1 crosses a gap in its reference plane and changes reference (VDDA → +3.3V)
+    length over a gap, plus 2 mm counted for the reference change: 5.227 mm  sev 0.73 conf 0.80
+    3.23 mm of S1 run over no ground or power copper on the reference layer (In2.Cu (+3.3V, VDDA)), in 3 places (the longest 1.75 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. S1 changes reference: about 21.97 mm over VDDA and 3.64 mm over +3.3V. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. Nothing bridges VDDA and +3.3V within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 3.23 mm: 5.23 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from VDDA and one from +3.3V to GND, both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between VDDA and +3.3V also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.
+
+ 6. [return_gap] score 0.588 (note: its longest opening is 1.9 mm; under 3 mm none was worth a change so far)  S0 crosses a gap in its reference plane
+    length over a gap: 4.745 mm  sev 0.69 conf 0.80
+    4.74 mm of S0 run over no ground or power copper on the reference layer (In2.Cu (VDDA); In1.Cu (GND)), in 4 places (the longest 1.85 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 7. [return_gap] score 0.542 (note: its longest opening is 1.1 mm; under 3 mm none was worth a change so far)  LRCK crosses a gap in its reference plane and changes reference (VDDA → +3.3V)
+    length over a gap, plus 2 mm counted for the reference change: 4.093 mm  sev 0.64 conf 0.80
+    2.09 mm of LRCK run over no ground or power copper on the reference layer (In2.Cu (+3.3V, VDDA)), in 2 places (the longest 1.09 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. LRCK changes reference: about 38.63 mm over VDDA and 27.18 mm over +3.3V. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. Nothing bridges VDDA and +3.3V within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 2.09 mm: 4.09 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from VDDA and one from +3.3V to GND, both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between VDDA and +3.3V also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.
+
+ 8. [return_gap] score 0.508 (note: its longest opening is 1.4 mm; under 3 mm none was worth a change so far)  DATA crosses a gap in its reference plane and changes reference (VDDA → +3.3V)
+    length over a gap, plus 2 mm counted for the reference change: 6.506 mm  sev 0.80 conf 0.60
+    4.51 mm of DATA run over no ground or power copper on the reference layer (In2.Cu (+3.3V, VDDA)), in 4 places (the longest 1.44 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. DATA changes reference: about 41.19 mm over VDDA and 28.31 mm over +3.3V. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. Nothing bridges VDDA and +3.3V within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 4.51 mm: 6.51 mm in all.
+    fix: Confirm first that DATA is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace, add a part or via): Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from VDDA and one from +3.3V to GND, both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between VDDA and +3.3V also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.
+
+ 9. [return_via] score 0.472 (note: layer changes are rarely worth a board change by themselves)  RX_NS changes layer between the GND and VDDA planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 30.03 mm  sev 0.88 conf 0.60
+    2 vias on RX_NS move the signal from F.Cu to B.Cu, from over GND to over VDDA. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C14, the nearest capacitor between them, is 30.03 mm away.
+    fix: Confirm first that RX_NS is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and VDDA within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+10. [edge_decap] score 0.465 (note: runs near an edge are rarely worth a change by themselves)  BCK runs 63.3 mm within 2 mm of the board edge and 11.1 mm along the edge of its reference plane
+    length near an edge: 74.4 mm  sev 1.00 conf 0.80
+    BCK runs 63.3 mm within 2 mm of the board edge and 11.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull BCK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+11. [connector] score 0.276 (note: not a line known to need protection or a filter on a cable)  RX_NS leaves the board on J2 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.55
+    J2 (BNC) carries a cable. RX_NS reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that RX_NS is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a low-capacitance ESD part made for this interface on RX_NS, right at J2. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+12. [switch_node] score 0.270 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node RX_IN: 45 mm²
+    switch-node copper area: 44.8 mm²  sev 0.46 conf 0.80
+    RX_IN has 45 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground.
+
+13. [stitching] score 0.223 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 3 layers, with 4570 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 22.36 mm  sev 0.89 conf 0.95
+    GND is poured on F.Cu, In1.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 4570 mm² of the overlap is more than 5 mm from any GND via (up to 22.4 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one. No automatic fix is offered: the vias that fit would mend only 33 of the 4570 mm² more than 5 mm from one, too little to be worth them. a via at (136.0, 61.0) would mend 81 mm², but none fits here without cutting into the +5V pour on In2.Cu; a via at (141.0, 77.0) would mend 81 mm², but none fits here without cutting into the +5V pour on In2.Cu; a via at (157.0, 105.0) would mend 81 mm², but none fits here without cutting into the VDDA pour on In2.Cu
+
+14. [edge_decap] score 0.164 (note: runs near an edge are rarely worth a change by themselves)  OSC runs 12.2 mm along the edge of its reference plane
+    length near an edge: 12.2 mm  sev 0.35 conf 0.80
+    OSC runs 12.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull OSC at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+15. [connector] score 0.110 (note: not a line known to need protection or a filter on a cable)  J3.In leaves the board on J3 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J3 (BNC) carries a cable. J3.In reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that J3.In is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on J3.In, placed right at J3.
+
+16. [edge_decap] score 0.102 (note: runs near an edge are rarely worth a change by themselves)  S0 runs 5.7 mm along the edge of its reference plane
+    length near an edge: 5.7 mm  sev 0.22 conf 0.80
+    S0 runs 5.7 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull S0 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+17. [edge_decap] score 0.099 (note: runs near an edge are rarely worth a change by themselves)  S1 runs 5.6 mm along the edge of its reference plane
+    length near an edge: 5.6 mm  sev 0.21 conf 0.80
+    S1 runs 5.6 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull S1 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+18. [edge_decap] score 0.062 (note: runs near an edge are rarely worth a change by themselves)  LRCK runs 3.1 mm along the edge of its reference plane
+    length near an edge: 3.1 mm  sev 0.13 conf 0.80
+    LRCK runs 3.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull LRCK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+19. [edge_decap] score 0.061 (note: runs near an edge are rarely worth a change by themselves)  DATA runs 4.3 mm along the edge of its reference plane
+    length near an edge: 4.3 mm  sev 0.18 conf 0.60
+    DATA runs 4.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull DATA at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+20. [edge_decap] score 0.047 (note: runs near an edge are rarely worth a change by themselves)  RX_NS runs 3.1 mm along the edge of its reference plane
+    length near an edge: 3.1 mm  sev 0.13 conf 0.60
+    RX_NS runs 3.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull RX_NS at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+21. [return_via] score 0.365 (note: the same fault as "BCK crosses a gap in its reference plane and changes reference (VDDA → +3.3V)")  BCK changes layer between the GND and VDDA planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 6.25 mm  sev 0.51 conf 0.80
+    1 via on BCK moves the signal from F.Cu to B.Cu, from over GND to over VDDA. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C33, the nearest capacitor between them, is 6.25 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and VDDA within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+22. [return_via] score 0.445 (note: the same fault as "OSC crosses a gap in its reference plane and changes reference (VDDA → +3.3V)")  OSC changes layer between the GND and +5V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 8.65 mm  sev 0.62 conf 0.80
+    1 via on OSC moves the signal from F.Cu to B.Cu, from over GND to over +5V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C46, the nearest capacitor between them, is 8.65 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +5V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+23. [return_via] score 0.479 (note: the same fault as "S1 crosses a gap in its reference plane and changes reference (VDDA → +3.3V)")  S1 changes layer between the GND and VDDA planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 10.16 mm  sev 0.67 conf 0.80
+    1 via on S1 moves the signal from F.Cu to B.Cu, from over GND to over VDDA. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C14, the nearest capacitor between them, is 10.16 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and VDDA within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+24. [return_via] score 0.289 (note: the same fault as "S0 crosses a gap in its reference plane")  S0 changes layer between the GND and VDDA planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.7 mm  sev 0.40 conf 0.80
+    1 via on S0 moves the signal from F.Cu to B.Cu, from over GND to over VDDA. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C14, the nearest capacitor between them, is 4.70 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and VDDA within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+25. [return_via] score 0.441 (note: the same fault as "LRCK crosses a gap in its reference plane and changes reference (VDDA → +3.3V)")  LRCK changes layer between the GND and VDDA planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 8.49 mm  sev 0.61 conf 0.80
+    1 via on LRCK moves the signal from F.Cu to B.Cu, from over GND to over VDDA. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C33, the nearest capacitor between them, is 8.49 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and VDDA within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+26. [return_via] score 0.238 (note: the same fault as "DATA crosses a gap in its reference plane and changes reference (VDDA → +3.3V)")  DATA changes layer between the GND and VDDA planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 5.25 mm  sev 0.44 conf 0.60
+    1 via on DATA moves the signal from F.Cu to B.Cu, from over GND to over VDDA. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C33, the nearest capacitor between them, is 5.25 mm away.
+    fix: Confirm first that DATA is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and VDDA within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+27. [return_gap] score 0.061 (note: the same fault as "RX_NS changes layer between the GND and VDDA planes with no stitching cap within 3 mm")  RX_NS crosses a gap in its reference plane
+    length over a gap: 1.97 mm  sev 0.10 conf 0.60
+    1.97 mm of RX_NS run over no ground or power copper on the reference layer (In1.Cu (GND)), in 2 places (the longest 1.75 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. On RX_NS: only J2 on it and no part to exchange data with: this line is not fast, whatever its pin or name says.
+    fix: Confirm first that RX_NS is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.

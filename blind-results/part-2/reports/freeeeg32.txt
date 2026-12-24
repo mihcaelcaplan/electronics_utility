@@ -1,0 +1,221 @@
+FreeEEG32-beta-shorting-minuses  4 layers  {'tracks': 4072, 'vias': 264, 'footprints': 230, 'pads': 1040, 'zones': 1, 'nets': 300}
+stackup: missing - The board has no stackup; heights to reference planes are KiCad-default guesses and every height-scaled number is unreliable. A trace between two planes is checked against both together, because it is unknown which is nearer: a slot in only one of them is not reported until the stackup is set.
+warning: Possible isolation between MCU_51_VSS and POWER_1_GND and ISO_SPI_15_GND2 and ISO_SPI_8_GND1 and ISO_SPI_9_GND2 and ISO_UART_15_GND2 and ISO_UART_8_GND1 and ISO_UART_9_GND2 and ISO_USB_8_GND1 (U18, U17, U19, T1 sit across it). Automatic fixes near it are withheld; please confirm.
+    do: Treat every suggestion near this gap with care: add no copper, via or capacitor across it unless you know the circuits may be joined.
+cable connectors (assumed): J37, J51
+timings: {'load_s': 0.342, 'context_s': 0.082, 'check_isolation': 0.972, 'check_return_gap': 1.17, 'check_hot_loop': 0.448, 'check_return_via': 0.013, 'check_connector': 0.003, 'check_switch_node': 0.009, 'check_edge_decap': 0.159, 'check_io_ground': 0.002, 'check_stitching': 0.0, 'check_via_current': 0.087, 'check_slots': 0.014, 'plan_fixes': 0.131, 'usb_esd': 0.024, 'total_s': 3.692}
+
+ 1. [hot_loop] score 0.368  U19 switches with no input capacitor nearby (to be confirmed)
+    pin to input capacitor: 99.0 mm  sev 0.50 conf 0.60
+    U19 draws its switched current at U19.VCC2 (ISO_SPI_16_VCC2) and has no capacitor of 100 nF or more within 10 mm that leads from there to ground: there is none farther away either. The switched current then flows through the supply copper across the board, and that large loop radiates. This loop is the tool's reading, and it is not sure: it was read as a motor or coil driver from its logic inputs and its paired outputs to a connector. Please confirm or correct it.
+    fix: Confirm or correct this loop first: the tool is not sure of it. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: changes nothing on the board): Possible isolation between MCU_51_VSS and POWER_1_GND and ISO_SPI_15_GND2. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+ 2. [hot_loop] score 0.299  U18 switches with no input capacitor nearby (to be confirmed)
+    pin to input capacitor: 99.0 mm  sev 0.50 conf 0.30
+    U18 draws its switched current at U18.VCC2 (ISO_UART_16_VCC2) and has no capacitor of 100 nF or more within 10 mm that leads from there to ground: there is none farther away either. The switched current then flows through the supply copper across the board, and that large loop radiates. OUTB and OUTA both draw on this pin. This loop is the tool's reading, and it is not sure: it was read as a motor or coil driver from its logic inputs and its paired outputs to a connector. Please confirm or correct it.
+    fix: Confirm or correct this loop first: the tool is not sure of it. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: changes nothing on the board): Possible isolation between MCU_51_VSS and POWER_1_GND and ISO_SPI_15_GND2. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+ 3. [return_gap] score 0.835  F.Cu and In2.Cu have almost no ground or power plane next to them
+    fast track with no plane next to it: 298.176 mm  sev 1.00 conf 0.78
+    298 mm of 300 mm of fast traces on F.Cu and In2.Cu have no ground or power copper on the next layer: ADC1_32_XTAL2_MCLK (68 mm), MCU_99_PC9_SDMMC1_D1 (35 mm), MCU_98_PC8_SDMMC1_D0 (35 mm), CRYSTAL_3_OUT (24 mm) and 23 more. Without it the return current has no path close by, and the loop is as large as the board allows. This is one property of the board, so it is reported once instead of per net.
+    fix: Pour ground on the layer next to these traces, as unbroken as the routing allows, and tie it to the ground net with vias; or move the fastest nets to a layer that has a plane next to it. Possible isolation between MCU_51_VSS and POWER_1_GND and ISO_SPI_15_GND2. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated, and keep each pour on its own side.
+
+ 4. [return_gap] score 0.684  ADC1_32_XTAL2_MCLK crosses a gap in its reference plane
+    length over a gap: 6.611 mm  sev 0.81 conf 0.80
+    6.61 mm of ADC1_32_XTAL2_MCLK run over no ground or power copper on the reference layer (In2.Cu (MCU_51_VSS)), in 3 places (the longest 3.16 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between MCU_51_VSS and POWER_1_GND and ISO_SPI_15_GND2. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+ 5. [return_gap] score 0.611  ADC3_19_DCLK2_SCLK crosses a gap in its reference plane
+    length over a gap: 5.116 mm  sev 0.72 conf 0.80
+    5.12 mm of ADC3_19_DCLK2_SCLK run over no ground or power copper on the reference layer (In2.Cu (MCU_51_VSS)), in 3 places (the longest 3.57 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 6. [return_gap] score 0.532 (note: the same fault as "ADC1_32_XTAL2_MCLK crosses a gap in its reference plane")  ISO_SPI_3_INA crosses a gap in its reference plane
+    length over a gap: 7.378 mm  sev 0.84 conf 0.60
+    7.38 mm of ISO_SPI_3_INA run over no ground or power copper on the reference layer (In2.Cu (MCU_51_VSS)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that ISO_SPI_3_INA is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace): Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between MCU_51_VSS and POWER_1_GND and ISO_SPI_15_GND2. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+ 7. [return_gap] score 0.425 (note: the same fault as "ADC1_32_XTAL2_MCLK crosses a gap in its reference plane")  ISO_SPI_4_INB crosses a gap in its reference plane
+    length over a gap: 4.46 mm  sev 0.67 conf 0.60
+    4.46 mm of ISO_SPI_4_INB run over no ground or power copper on the reference layer (In2.Cu (MCU_51_VSS)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that ISO_SPI_4_INB is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace): Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between MCU_51_VSS and POWER_1_GND and ISO_SPI_15_GND2. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+ 8. [return_gap] score 0.098 (note: the same fault as "ADC3_19_DCLK2_SCLK crosses a gap in its reference plane")  ADC4_19_DCLK2_SCLK crosses a gap in its reference plane
+    length over a gap: 0.49 mm  sev 0.12 conf 0.80
+    0.49 mm of ADC4_19_DCLK2_SCLK run over no ground or power copper on the reference layer (In2.Cu (MCU_51_VSS)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 9. [return_gap] score 0.599 (note: a gap under a line that leaves on a cable; 5 others rank higher)  ISO_USB_6_UD– crosses a gap in its reference plane
+    length over a gap: 8.054 mm  sev 0.87 conf 0.75
+    8.05 mm of ISO_USB_6_UD– run over no ground or power copper on the reference layer (In2.Cu (MCU_51_VSS); F.Cu (no plane) and In2.Cu (MCU_51_VSS)), in 2 places (the longest 6.74 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between MCU_51_VSS and POWER_1_GND and ISO_SPI_15_GND2. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+10. [edge_decap] score 0.273 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U8.Vin is 9.3 mm away
+    pin to decoupling cap: 9.3 mm  sev 0.83 conf 0.70
+    The closest capacitor on CRYSTAL_4_Vin to U8.Vin is C88 (2.2u), behind a link or shunt on ADC1_24_IOVDD, 9.3 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U8.Vin, with short vias to ground.
+
+11. [edge_decap] score 0.098 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U9.VBAT is 5.0 mm away
+    pin to decoupling cap: 5.0 mm  sev 0.30 conf 0.70
+    The closest capacitor on ACC_12_CS to U9.VBAT is C133 (100n), 5.0 mm away (warning above 5 mm, error above 8 mm). C133 sits closer to U17: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U9.VBAT, with short vias to ground.
+
+12. [return_gap] score 0.475 (note: a gap in the return path; 5 others rank higher)  ISO_SPI_11_IND crosses a gap in its reference plane
+    length over a gap: 5.573 mm  sev 0.75 conf 0.60
+    5.57 mm of ISO_SPI_11_IND run over no ground or power copper on the reference layer (In2.Cu (MCU_51_VSS)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that ISO_SPI_11_IND is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace): Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between MCU_51_VSS and POWER_1_GND and ISO_SPI_15_GND2. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+13. [connector] score 0.289 (note: a USB or Ethernet line without a protection part; 5 others rank higher)  3_D+ leaves the board on J37 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    J37 (USB_B_Micro) carries a cable. 3_D+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on 3_D+, right at J37. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+14. [io_ground] score 0.157 (note: the ground via is close enough that moving it is rarely worth it)  J37 (cable connector) ground pad 1.9 mm from a ground via
+    ground pad to nearest ground via: 1.89 mm  sev 0.48 conf 0.72
+    1 ground pad(s) of J37 reach the ground plane only through 1.9 mm or more of copper. Whatever this cable connector passes to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: A via alone does not help: no other layer has a POWER_1_GND pour it could lead to. That ground needs an area of its own first. No fix is offered automatically: no other layer has a POWER_1_GND pour that a via at J37.5 could lead to
+
+15. [connector] score 0.289 (note: a USB or Ethernet line without a protection part; 5 others rank higher)  ISO_USB_7_UD+ leaves the board on J51 with no protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    J51 (USB_B_Micro) carries a cable. ISO_USB_7_UD+ reaches it only through R100. A series part does not stop a static discharge, and no protection part was found on either side of it.
+    fix: Add a low-capacitance ESD part made for this interface on ISO_USB_7_UD+, right at J51. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+16. [return_gap] score 0.708 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  D2 crosses a gap in its reference plane
+    length over a gap: 5.794 mm  sev 0.77 conf 0.85
+    5.79 mm of D2 run over no ground or power copper on the reference layer (In2.Cu (MCU_51_VSS)), in 3 places (the longest 3.63 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between MCU_51_VSS and POWER_1_GND and ISO_SPI_15_GND2. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+17. [return_gap] score 0.564 (note: its longest opening is 1.9 mm; under 3 mm none was worth a change so far)  MCU_113_PC12_SDMMC1_CK crosses a gap in its reference plane
+    length over a gap: 4.387 mm  sev 0.67 conf 0.80
+    4.39 mm of MCU_113_PC12_SDMMC1_CK run over no ground or power copper on the reference layer (In2.Cu (MCU_51_VSS)), in 3 places (the longest 1.91 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+18. [return_gap] score 0.533 (note: its longest opening is 2.7 mm; under 3 mm none was worth a change so far)  ADC1_29_DCLK crosses a gap in its reference plane
+    length over a gap: 3.979 mm  sev 0.63 conf 0.80
+    3.98 mm of ADC1_29_DCLK run over no ground or power copper on the reference layer (In2.Cu (MCU_51_VSS)), in 2 places (the longest 2.73 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+19. [return_gap] score 0.425 (note: its longest opening is 1.3 mm; under 3 mm none was worth a change so far)  MCU_116_PD2_SDMMC1_CMD crosses a gap in its reference plane
+    length over a gap: 3.823 mm  sev 0.62 conf 0.75
+    3.82 mm of MCU_116_PD2_SDMMC1_CMD run over no ground or power copper on the reference layer (In2.Cu (MCU_51_VSS)), in 3 places (the longest 1.33 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+20. [return_gap] score 0.413 (note: its longest opening is 2.8 mm; under 3 mm none was worth a change so far)  23_PH0 crosses a gap in its reference plane
+    length over a gap: 2.788 mm  sev 0.50 conf 0.75
+    2.79 mm of 23_PH0 run over no ground or power copper on the reference layer (In2.Cu (MCU_51_VSS)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between MCU_51_VSS and POWER_1_GND and ISO_SPI_15_GND2. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+21. [return_gap] score 0.367 (note: its longest opening is 1.9 mm; under 3 mm none was worth a change so far)  ACC_1_SDO_SAO crosses a gap in its reference plane
+    length over a gap: 3.484 mm  sev 0.58 conf 0.60
+    3.48 mm of ACC_1_SDO_SAO run over no ground or power copper on the reference layer (In2.Cu (MCU_51_VSS)), in 2 places (the longest 1.93 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that ACC_1_SDO_SAO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+22. [return_gap] score 0.327 (note: its longest opening is 2.0 mm; under 3 mm none was worth a change so far)  ADC4_29_DCLK crosses a gap in its reference plane
+    length over a gap: 1.952 mm  sev 0.39 conf 0.80
+    1.95 mm of ADC4_29_DCLK run over no ground or power copper on the reference layer (In2.Cu (MCU_51_VSS)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+23. [return_gap] score 0.298 (note: its longest opening is 2.5 mm; under 3 mm none was worth a change so far)  ISO_SPI_14_OUTA crosses a gap in its reference plane
+    length over a gap: 2.546 mm  sev 0.47 conf 0.60
+    2.55 mm of ISO_SPI_14_OUTA run over no ground or power copper on the reference layer (In2.Cu (MCU_51_VSS)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that ISO_SPI_14_OUTA is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace): Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between MCU_51_VSS and POWER_1_GND and ISO_SPI_15_GND2. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+24. [return_gap] score 0.296 (note: its longest opening is 1.7 mm; under 3 mm none was worth a change so far)  ADC2_29_DCLK crosses a gap in its reference plane
+    length over a gap: 1.724 mm  sev 0.35 conf 0.80
+    1.72 mm of ADC2_29_DCLK run over no ground or power copper on the reference layer (In2.Cu (MCU_51_VSS)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+25. [return_gap] score 0.266 (note: its longest opening is 2.2 mm; under 3 mm none was worth a change so far)  ISO_SPI_12_OUTC crosses a gap in its reference plane
+    length over a gap: 2.182 mm  sev 0.42 conf 0.60
+    2.18 mm of ISO_SPI_12_OUTC run over no ground or power copper on the reference layer (In2.Cu (MCU_51_VSS)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that ISO_SPI_12_OUTC is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace): Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between MCU_51_VSS and POWER_1_GND and ISO_SPI_15_GND2. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+26. [return_gap] score 0.234 (note: its longest opening is 1.9 mm; under 3 mm none was worth a change so far)  ISO_SPI_5_INC crosses a gap in its reference plane
+    length over a gap: 1.852 mm  sev 0.37 conf 0.60
+    1.85 mm of ISO_SPI_5_INC run over no ground or power copper on the reference layer (In2.Cu (MCU_51_VSS)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that ISO_SPI_5_INC is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace): Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between MCU_51_VSS and POWER_1_GND and ISO_SPI_15_GND2. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+27. [return_gap] score 0.234 (note: its longest opening is 1.3 mm; under 3 mm none was worth a change so far)  ADC4_20_DCLK1_SDI crosses a gap in its reference plane
+    length over a gap: 1.296 mm  sev 0.28 conf 0.80
+    1.30 mm of ADC4_20_DCLK1_SDI run over no ground or power copper on the reference layer (In2.Cu (MCU_51_VSS)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+28. [return_gap] score 0.229 (note: its longest opening is 1.3 mm; under 3 mm none was worth a change so far)  ADC3_21_DCLK0_SDO crosses a gap in its reference plane
+    length over a gap: 1.261 mm  sev 0.27 conf 0.80
+    1.26 mm of ADC3_21_DCLK0_SDO run over no ground or power copper on the reference layer (In2.Cu (MCU_51_VSS)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+29. [return_gap] score 0.223 (note: its longest opening is 0.8 mm; under 3 mm none was worth a change so far)  ADC1_20_DCLK1_SDI crosses a gap in its reference plane
+    length over a gap: 1.223 mm  sev 0.26 conf 0.80
+    1.22 mm of ADC1_20_DCLK1_SDI run over no ground or power copper on the reference layer (In2.Cu (MCU_51_VSS)), in 2 places (the longest 0.78 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+30. [return_gap] score 0.213 (note: 3% of this data line's 47 mm lie over gaps, and it is neither a clock nor a line to a cable)  MCU_98_PC8_SDMMC1_D0 crosses a gap in its reference plane
+    length over a gap: 1.471 mm  sev 0.31 conf 0.75
+    1.47 mm of MCU_98_PC8_SDMMC1_D0 run over no ground or power copper on the reference layer (In2.Cu (MCU_51_VSS)), in 2 places (the longest 0.80 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+31. [return_gap] score 0.202 (note: its longest opening is 1.1 mm; under 3 mm none was worth a change so far)  ADC1_19_DCLK2_SCLK crosses a gap in its reference plane
+    length over a gap: 1.093 mm  sev 0.24 conf 0.80
+    1.09 mm of ADC1_19_DCLK2_SCLK run over no ground or power copper on the reference layer (In2.Cu (MCU_51_VSS)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+32. [isolation] score 0.190 (note: the copper keeps about the distance of the part that separates the circuits)  T1 separates two circuits whose copper comes within 4.68 mm
+    copper between two separated circuits: 4.68 mm  sev 0.20 conf 0.90
+    The circuit of MCU_51_VSS and that of POWER_1_GND meet at T1 (transformer), made to separate two circuits. No conducting path was found between them. On F.Cu, near (176.9, 85.5), AINREF- and POWER_2_VCC are 4.68 mm apart. The pads of T1 itself are 9.1 mm apart. Smallest distance per layer: F.Cu 4.68 mm, In1.Cu 4.68 mm, In2.Cu 4.68 mm, B.Cu 4.68 mm. Whether that matters depends on what the isolation is for, which the board file does not say.
+    fix: Must these circuits stay isolated? If they must, check this distance and the rest of the gap against the spacing your standard asks for. Until you answer, the tool adds no copper, via or capacitor across or near the gap. Possible isolation here: no automatic fix is offered, and nothing should be added across the gap until you have confirmed it.
+
+33. [return_gap] score 0.133 (note: its longest opening is 0.7 mm; under 3 mm none was worth a change so far)  ADC2_21_DCLK0_SDO crosses a gap in its reference plane
+    length over a gap: 0.683 mm  sev 0.16 conf 0.80
+    0.68 mm of ADC2_21_DCLK0_SDO run over no ground or power copper on the reference layer (In2.Cu (MCU_51_VSS)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+34. [return_gap] score 0.035 (note: its longest opening is 0.2 mm; under 3 mm none was worth a change so far)  ISO_USB_7_UD+ crosses a gap in its reference plane
+    length over a gap: 0.205 mm  sev 0.05 conf 0.75
+    0.20 mm of ISO_USB_7_UD+ run over no ground or power copper on the reference layer (In2.Cu (MCU_51_VSS)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between MCU_51_VSS and POWER_1_GND and ISO_SPI_15_GND2. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+35. [return_gap] score 0.475 (note: the same fault as "ISO_SPI_11_IND crosses a gap in its reference plane")  ISO_SPI_13_OUTB crosses a gap in its reference plane
+    length over a gap: 5.573 mm  sev 0.75 conf 0.60
+    5.57 mm of ISO_SPI_13_OUTB run over no ground or power copper on the reference layer (In2.Cu (MCU_51_VSS)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that ISO_SPI_13_OUTB is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace): Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between MCU_51_VSS and POWER_1_GND and ISO_SPI_15_GND2. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+36. [connector] score 0.289 (note: the same fault as "3_D+ leaves the board on J37 with no filter or protection part")  2_D- leaves the board on J37 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    J37 (USB_B_Micro) carries a cable. 2_D- reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on 2_D-, right at J37. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+37. [connector] score 0.289 (note: the same fault as "ISO_USB_7_UD+ leaves the board on J51 with no protection part")  ISO_USB_6_UD– leaves the board on J51 with no protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    J51 (USB_B_Micro) carries a cable. ISO_USB_6_UD– reaches it only through R99. A series part does not stop a static discharge, and no protection part was found on either side of it.
+    fix: Add a low-capacitance ESD part made for this interface on ISO_USB_6_UD–, right at J51. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+38. [return_gap] score 0.706 (note: the same fault as "D2 crosses a gap in its reference plane")  D1 crosses a gap in its reference plane
+    length over a gap: 5.769 mm  sev 0.76 conf 0.85
+    5.77 mm of D1 run over no ground or power copper on the reference layer (In2.Cu (MCU_51_VSS)), in 3 places (the longest 3.43 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Reroute the trace over copper of its own circuit. Never cut a moat to fix it. Possible isolation between MCU_51_VSS and POWER_1_GND and ISO_SPI_15_GND2. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated.
+
+39. [return_gap] score 0.393 (note: the same fault as "ADC1_29_DCLK crosses a gap in its reference plane")  ADC3_29_DCLK crosses a gap in its reference plane
+    length over a gap: 2.498 mm  sev 0.46 conf 0.80
+    2.50 mm of ADC3_29_DCLK run over no ground or power copper on the reference layer (In2.Cu (MCU_51_VSS)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+40. [return_gap] score 0.161 (note: the same fault as "MCU_98_PC8_SDMMC1_D0 crosses a gap in its reference plane")  MCU_112_PC11_SDMMC1_D3 crosses a gap in its reference plane
+    length over a gap: 1.06 mm  sev 0.23 conf 0.75
+    1.06 mm of MCU_112_PC11_SDMMC1_D3 run over no ground or power copper on the reference layer (In2.Cu (MCU_51_VSS)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+41. [return_gap] score 0.077 (note: the same fault as "MCU_98_PC8_SDMMC1_D0 crosses a gap in its reference plane")  MCU_99_PC9_SDMMC1_D1 crosses a gap in its reference plane
+    length over a gap: 0.471 mm  sev 0.11 conf 0.75
+    0.47 mm of MCU_99_PC9_SDMMC1_D1 run over no ground or power copper on the reference layer (In2.Cu (MCU_51_VSS)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.

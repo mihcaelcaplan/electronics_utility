@@ -1,0 +1,56 @@
+{
+ "slug": "sc8703-buck-boost",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 12.9,
+  "kicad_before": 2.0,
+  "torn": 0.5,
+  "kicad_after": 2.2
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127251.7733727,
+  "message": "18 proposed changes checked against the project's rules"
+ },
+ "check_s": 9.1,
+ "errors": [],
+ "findings": 13,
+ "main": 4,
+ "fixes": {
+  "passed": 1
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 18,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "rounds": [
+  {
+   "board": "SC8703_Buck-Boost.kicad_pcb",
+   "offered": 18,
+   "seconds": 4.4,
+   "rejected": []
+  },
+  {
+   "board": "SC8703_Buck-Boost.kicad_pcb",
+   "offered": 18,
+   "seconds": 2.2,
+   "rejected": []
+  }
+ ],
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 17.6
+}

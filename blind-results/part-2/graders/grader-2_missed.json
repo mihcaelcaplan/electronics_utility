@@ -1,0 +1,66 @@
+[
+ {
+  "slug": "ribbit-frog-solar",
+  "problem": "none found",
+  "where": "-",
+  "measured": "6 layers; In1 and In4 GND fill 91-92% of the board; BQ25798 PMID/SYS 100n (C24, C32) 1.7 mm from their pins with GND vias 1.05 mm away; SW1/SW2 on In3 under the caps as in the TI reference; TPS631010 C28/C35 about 2 mm from the IC, vias 0.97 mm; RF tracks over In1 GND; USB has choke + USBLC6",
+  "covered_by": null,
+  "importance": null
+ },
+ {
+  "slug": "smartled-4ch",
+  "problem": "Four OC5028B LED-buck hot loops are ~45 mm round on a 2-layer board: the sense resistor sits on the far side of the IC from the input cap and the ground return wraps around the IC; front GND pour is in >=9 islands tied to B.Cu by 13 vias in total",
+  "where": "U9/R22/C31/D11 (133-149, 57-69); same at U6/R20/C29, U8/R21/C30, U1/R9/C28",
+  "measured": "C31.2-D11-U9.SW-U9.CS-R22-C31.1 = 36.1 mm pad to pad, ~45 mm along copper; SW node also on a 2.5x3.2 mm B.Cu pad with 6 vias under each IC, cutting the B.Cu plane under the loop",
+  "covered_by": 4,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "smartled-4ch",
+  "problem": "All copper zones are saved unfilled (GND on F.Cu+B.Cu, VINP, VIN+, VIN-); ground connections that rely on the pour exist only after a refill, and any check run on the file as saved sees no planes",
+  "where": "whole board",
+  "measured": "0 filled_polygon in file; 8 zones; only 13 GND vias, none in x 158-193 / y 77-95 (RS-485 protection area)",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "lm5116-buck-120w",
+  "problem": "Current sense is not Kelvin: CSG (U1.13) is tied to ground at the controller, and CS is one 0.254 mm trace taken from the Q3-source pour, not from the R5 pads; the 7 mOhm signal (70 mV at 10 A) then includes the ground drop between R5 and the IC",
+  "where": "CS via (115.5,89.3) -> B.Cu (118.7,89.3)-(120.3,87.8)-(120.3,80.5)-(116.1,76.3)-(116.1,69.2) -> U1.12 (118.27,68.07); U1.13 CSG (118.27,68.72) on local GND",
+  "measured": "CS trace 25.8 mm on B.Cu, running under the SW pour for y 76-87; no second trace from R5.2 (119.20,96.15)",
+  "covered_by": null,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "lm5116-buck-120w",
+  "problem": "Switch-node pour far larger than the current needs and placed against the control section; compensation parts far from the IC; snubber at the wrong end",
+  "where": "SW zone F.Cu (108.4,75.3)-(144.3,87.1); C16/C17/R10 at x=141.5, y 63-72; R6/C8 at (106,70-74)",
+  "measured": "SW fill 417.8 mm2, extends 9 mm past the inductor pad (132.75,79.18); FB/COMP parts 17.5-18.6 mm from U1.8 FB (FB track 23.1 mm, COMP 32.5 mm); snubber 18.5 mm from Q3 drain",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "my-bikes-got-led",
+  "problem": "IP5310 boost/charger power stage is routed like a signal: LX leaves five pins through a 0.25 mm neck and ONE 0.8/0.4 mm via, runs 12.1 mm on B.Cu as a 0.5 mm track and returns through one more via to L2; the exposed pad (power ground) has no vias and reaches -BATT only by two 0.25 mm tracks to pins 7 and 31; VOUT (5 V, amps) leaves on a 0.25 mm track",
+  "where": "U2 (122.04,62.23); LX vias (119.49,64.80) and (129.98,62.73); B.Cu LX track (120.32,65.53)-(127.40,65.53)-(129.98,62.95); -BATT vias (125.54,62.96) and (124.38,68.33); C22-C25 (121.9-123.1,66.5-70.4)",
+  "measured": "Switching loop C25 - VOUT pins - EP - pin 31 - via (125.54,62.96) - B.Cu - via (124.38,68.33) - C25 is about 26 mm, through two single vias and 0.25 mm copper, and the B.Cu return between the two vias is cut by the LX track at y=65.53 (the vias are 5.5 mm apart, the way round is about 14 mm). Output caps are 22 uF in 0402.",
+  "covered_by": null,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "my-bikes-got-led",
+  "problem": "Two grounds (-BATT under the USB/charger half, GND under the ESP32 half) joined only at Q1/JP5; USB D+/D- cross the split, and a 46 mm2 piece of -BATT pour under USBC2 is cut off by B.Cu tracks",
+  "where": "split runs roughly (104,65)-(124,78)-(135,104) on B.Cu; Q1 (139.16,100.97), JP5 (137.32,104.38); island 132.4-144.3 x 49.4-59.0",
+  "measured": "D+ 22.2 mm over -BATT then 3.5 mm over GND, 13.2 mm of its F.Cu run over no copper; nearest join 25-30 mm from the crossing",
+  "covered_by": 2,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "shio88w",
+  "problem": "none found",
+  "where": "-",
+  "measured": "2 layers, GND pour both sides (F 3700 mm2, B 3564 mm2), one 3536 mm2 front piece; LMR51420: C12.1 (65.87,65.58) 2.4 mm from VIN pin, GND pin back to C12.2 about 5.8 mm through the pour between the cap pads, loop about 13 mm; ESP32-WROOM antenna overhangs the board edge (outline y=43.23, first pads y=47.27) with 7.8 of 57.9 mm2 copper in the strip under it; SM6T18A on +12V. Minor only: 31 GND vias on a 98x76 mm board, D11 GND pad 17.3 mm from the nearest.",
+  "covered_by": null,
+  "importance": null
+ }
+]

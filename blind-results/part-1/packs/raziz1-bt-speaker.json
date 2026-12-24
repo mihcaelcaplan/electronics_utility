@@ -1,0 +1,113 @@
+{
+ "slug": "raziz1-bt-speaker",
+ "board_file": "Bluetooth-Speaker-KiCad.kicad_pcb",
+ "source_url": "https://github.com/Raziz1/Bluetooth-Speaker",
+ "layers": "4",
+ "what_it_is": "class-D audio: MAX98357A class-D amp, ESP32-C3 module antenna, RT6150 buck-boost, MAX1811 charger",
+ "built": "unknown (README shows a render)",
+ "entries": [
+  {
+   "kind": "finding",
+   "item": "dd094410018e",
+   "check": "edge_decap",
+   "title": "Nearest decoupling cap for U3.VINA is 9.0 mm away",
+   "explanation": "The closest capacitor on U3.VIN to U3.VINA is C3 (47u), 9.0 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 9.0,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "Net-(D1-K)"
+   ],
+   "refs": [
+    "U3",
+    "C3"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    141.37,
+    110.485,
+    151.747,
+    112.115
+   ],
+   "subject": "U3.VINA",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U3.VINA, with short vias to ground.",
+   "fix_kind": "suggest"
+  },
+  {
+   "kind": "finding",
+   "item": "bd799b13cec7",
+   "check": "edge_decap",
+   "title": "Nearest decoupling cap for U5.3V3 is 6.0 mm away",
+   "explanation": "The closest capacitor on +3.3V to U5.3V3 is C8 (0.1u), 6.0 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+   "metric_name": "pin to decoupling cap",
+   "metric_value": 6.0,
+   "metric_unit": "mm",
+   "threshold": 5.0,
+   "nets": [
+    "+3.3V"
+   ],
+   "refs": [
+    "U5",
+    "C8"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    129.525,
+    96.163,
+    137.94,
+    97.237
+   ],
+   "subject": "U5.3V3",
+   "assumptions": [
+    "5 and 8 mm are project defaults, not cited limits",
+    "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+   ],
+   "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U5.3V3, with short vias to ground.",
+   "fix_kind": "suggest"
+  },
+  {
+   "kind": "finding",
+   "item": "b09af6077af1",
+   "check": "hot_loop",
+   "title": "This is your longest switching loop: U3, C3, 24 mm. Is this the path?",
+   "explanation": "The current that U3 switches runs C3.1 to U3.VIN to U3.GND to C3.2 and back: 23.8 mm round, 21.1 mm of it outside the parts. It lies 0.1 mm from the GND plane on In1.Cu. C3 (47u) closes it, 8.4 mm from U3.VIN.",
+   "metric_name": "hot-loop length",
+   "metric_value": 23.8,
+   "metric_unit": "mm",
+   "threshold": null,
+   "nets": [
+    "GND",
+    "Net-(D1-K)"
+   ],
+   "refs": [
+    "U3",
+    "C3"
+   ],
+   "layers": [
+    "F.Cu"
+   ],
+   "bbox": [
+    141.37,
+    110.485,
+    153.472,
+    114.565
+   ],
+   "subject": "",
+   "assumptions": [
+    "asked from 20 mm on, our own choice",
+    "drawn through pad centres (buck-boost, input side); trace routing is not followed"
+   ],
+   "fix_shown_to_user": "Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.",
+   "fix_kind": "flag"
+  }
+ ]
+}

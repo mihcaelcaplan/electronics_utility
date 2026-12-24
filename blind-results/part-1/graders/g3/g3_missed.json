@@ -1,0 +1,58 @@
+[
+ {
+  "slug": "ac-dc-24v-5a",
+  "problem": "Primary-to-secondary copper spacing of 1.0 mm on a mains LLC supply",
+  "where": "GNDREF vs Torpak pours, both layers; T2 pin 10 (113.3,145), boundary x=119.3-121 y=100-157; B.Cu Torpak strip under F.Cu GNDREF x118-165 y145-166",
+  "measured": "1.00 mm F.Cu and B.Cu; under 3 mm along 57 mm; 57 mm2 inter-layer overlap. Also L/N to protective earth pour 2.0 mm at J1 (64-69,67-80).",
+  "covered_by": "6317e9efcf8a",
+  "importance": "must-fix"
+ },
+ {
+  "slug": "ac-dc-24v-5a",
+  "problem": "PFC boost switching loop and switch node are very large",
+  "where": "Q5 drain (194.3,96.2) - FET+ B.Cu track 58 mm round the board edge x=200 - D23 (179.35,59)->(166.65,59) - +400V track 37 mm - C33/C34 (141,99)/(134,98) - GNDREF - sense R14/R15/R19 (169-178,83.5) - Q5 source (188,93.9)",
+  "measured": "loop about 186 mm round, about 1090 mm2; FET+ switch node 58 mm x 2 mm along the board edge; only 1.47 uF on +400V on the board. Also, as netlisted, FET+ has only two pads (Q5.D and D23.A) while boost inductor L3 pins 4/5 are on Vrect and pins 1/2 on +400V, so the inductor does not reach the switch node: check the L3 footprint pin mapping before ordering (no schematic read).",
+  "covered_by": null,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "ac-dc-24v-5a",
+  "problem": "LLC half-bridge decoupling capacitor 24 mm from the bridge",
+  "where": "C33 (141.25,99) to Q6.D (164.1,116.9), Q7.S (143.9,123.7)",
+  "measured": "about 230 mm2 loop",
+  "covered_by": "b4e9f2b21b9a",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "torxhat",
+  "problem": "Buck U3 (LMR60440) input capacitors sit 4-7 mm from VIN/PGND, on the far side of the SW pour",
+  "where": "U3 VIN pin (98.14,73.78), PGND (99.06,73.58); C41 100nF pads (101.0,77.61)/(101.0,75.89); C39/C37 4.7uF at x=102.75/104.75,y=75.9-78",
+  "measured": "VIN pin to C41 VBUS pad 4.8 mm, C41 GND pad to PGND 3.0 mm; 4.7 uF caps 6.2-7.8 mm from VIN. U4 is better: C42 1.6 mm from VIN, 2.9 mm to PGND. 2-layer board, return plane 1.5 mm below.",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "dpf-monitor-esp32p4",
+  "problem": "USB-C D+/D- go to the SoC with no ESD protection (the only external port without it)",
+  "where": "J1 A6/A7/B6/B7 (125.44,124.6-126.1) via R26/R27 0R, 38 mm on B.Cu to U1",
+  "measured": "0 protection parts on 4 nets; otherwise no geometry fault found: In1/In4 solid GND, both bucks have input caps within 2-4 mm, DSI/USB/SD run over unbroken planes",
+  "covered_by": "2dc006811c3b",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "silkscreen-ereader",
+  "problem": "No must-fix found. Weakest area: e-paper boost rectifier loop spread over two vias and a 0.25 mm track; ESP32-S3-WROOM antenna sits correctly in a board notch but with ground copper on both flanks",
+  "where": "Q4/D5/C14 at (82-90,114-126); notch x<50.8, y=93.2-112 with pours at y<93 and y>112",
+  "measured": "boost loop about 30 mm round; antenna 18 mm wide in a 19 mm notch, 0 mm side clearance to copper (module guideline 15 mm)",
+  "covered_by": "e6d373c1c0e5",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "scan2000-ssr",
+  "problem": "none found",
+  "where": "whole board: In1 GND solid under the FPGA and the 40 relay-drive traces, In2 split +3V3/+5V/GND not crossed by anything fast, relay drives are static",
+  "measured": "only void is the J4 pin field (x 28-34, y 43-78)",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ }
+]

@@ -1,0 +1,19 @@
+board	grader	claim	result	the file shows
+pen-oscilloscope	grader-4, second-1	U2 is a CPC1017N relay, C3 is 47 nF	held	U2=CPC1017NTR, C3=47n 100V
+f1tenth-powerboard	grader-6, second-1	the D+ net holds only two pads of J1	held	Net-(J1-D+): ['J1.2', 'J1.3']
+kururugi-esc	grader-4, second-1	C10 and Q1 are both on F.Cu already	held	C10 on F.Cu, Q1 on F.Cu
+kururugi-esc	grader-4, second-1	C1 to C5 (2.2 uF) are on the bridge's supply	held	on VBAT: ['C1', 'C2', 'C3', 'C4', 'C5'], values ['2.2u', '2.2u', '2.2u', '2.2u', '2.2u']
+rusty-probe	grader-1	U7 is a NUF2042 USB termination and ESD array	held	U7=NUF2042XV6T1G
+ribbit-frog-solar	grader-2	U3 is an EMIF03-SIM02M8 filter array	held	U3=EMIF03-SIM02M8
+smart-motor-driver	grader-4	IC1 is an MC33883 and IN_HS1 is driven by IC3 (74HC125), also feeding IC1.IN_LS2	held	IC1=MC33883HEG, IC3=74HC125, /M39_5V: ['IC1.16', 'IC1.6', 'IC3.3']
+smart-motor-driver	grader-4	every one of the 1907 tracks is 0.2 mm wide	held	1907 tracks, widths [0.2]
+llc-1200w-v4	grader-5	IC9 is an ACS70331 current sensor; C4 (100 nF) is about 4 mm from its VCC	held	IC9=ACS70331EOLCTR-005U3, C4=SH21B104K101CT, 2.6 mm
+imu-array-processing	grader-5, second-2	C33 is a three-terminal feedthrough capacitor about 1.2 mm from IC2.VCC	held	C33=C_Feedthrough, 4 pads on ['+3.3VA', 'GND', 'Net-(IC2-VCC)'], 0.85 mm edge to edge
+freeeeg32	grader-6	U18 is an ADuM1402; C136 (100 n) is 1.8 mm from U18.16 and returns to that side's own ground	held	U18=ADUM1402BRWZ, C136=100n on ['ISO_UART_15_GND2', 'ISO_UART_16_VCC2'], 1.0 mm edge to edge
+adc-module-4ch	grader-6	2V5D_EN has two pads: U15.4 and a pin of JB3	held	['JB3.10', 'U15.4']
+adc-module-4ch	grader-6	X12 joins U24 (Si5342) to pads of crystal Y1 and nothing else	held	['U24.4', 'U24.7', 'Y1.2', 'Y1.4'], U24=Si5342A-D
+qzsi-leg-board	grader-5	the board has filled pours on DC+, DC- and AC, and no ground net	held	filled pours on ['/AC', '/DC+', '/DC-', '/NTC1', '/NTC2']; nets with GND in the name: []
+spirit-cm5-carrier	grader-5	U11 and U10 are parked outside the board outline; C60 to C62 (22 uF) are on the 5V net	held	outline x max 136.0, U11 at x 173.2, U10 at x 190.2, C60..62 = ['22uF', '22uF', '22uF'] on ['5V', 'GND']
+uzab	grader-3	U2 is a Zynq-7000 with a pin RSVDVCC1	held	U2=xc7z020clg484
+rioctrl-controller	grader-1	the parts of its four capacitor findings are SRV05-4 TVS arrays	held	18 parts with SRV05 in the value: ['U27', 'U21', 'U26', 'U28', 'U15', 'U12', 'U17', 'U11']
+my-bikes-got-led	grader-2	U2 is an IP5310; C22 to C25 are 22 uF	held	U2=IP5310, C22..25=['22uF', '22uF', '22uF', '22uF']

@@ -1,0 +1,24 @@
+REV2_Dyno_Rectifier_PCB_2  2 layers  {'tracks': 452, 'vias': 48, 'footprints': 38, 'pads': 85, 'zones': 2, 'nets': 17}
+stackup: missing - The board has no stackup; heights to reference planes are KiCad-default guesses and every height-scaled number is unreliable.
+cable connectors (assumed): J2, J1
+timings: {'load_s': 0.037, 'context_s': 0.007, 'check_isolation': 0.0, 'check_return_gap': 0.031, 'check_hot_loop': 0.172, 'check_return_via': 0.0, 'check_connector': 0.0, 'check_switch_node': 0.002, 'check_edge_decap': 0.002, 'check_io_ground': 0.0, 'check_stitching': 0.001, 'check_via_current': 0.015, 'check_slots': 0.001, 'plan_fixes': 0.008, 'usb_esd': 0.001, 'total_s': 0.437}
+
+ 1. [hot_loop] score 0.437  This is your longest switching loop: U2, C9, 51 mm. Is this the path?
+    hot-loop length: 51.4 mm  sev 0.50 conf 0.90
+    The current that U2 switches runs C9.1 to D5.K to D5.A to U2.SW to U2.GND to C9.2 and back: 51.4 mm round, 47.7 mm of it outside the parts. The GND copper on B.Cu lies under 22% of it; how far away is not known until the stackup is confirmed. C9 (10uF) closes it, 4.6 mm from D5.K.
+    fix: Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.
+
+ 2. [hot_loop] score 0.308  U1's output capacitor C8 is 8.2 mm from U1.Vout
+    pin to output capacitor: 8.2 mm  sev 0.52 conf 0.30
+    The current that U1 switches on and off runs C8.1 to U1.Vout to U1.PGND to C8.2 and back, around about 13 mm² and 24 mm long. It is judged by the distance of its capacitor alone, because the height to the plane is not known (the stackup is a default). Its ground ends are not joined on one layer, and U1.PGND has no via within 1.5 mm. The longer this loop and the higher above its plane, the more strongly it radiates. This loop is the tool's reading. Please confirm or correct it.
+    fix: Add a ceramic capacitor of 100 nF or more at U1.Vout, from 2.7V to GND. Loop today 24 mm through C8, at best about 7 mm. 2.7 V here: rated 4 V or more. Confirm this loop first.
+
+ 3. [return_gap] score 0.949 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  U2.SW crosses a gap in its reference plane
+    length over a gap: 29.478 mm  sev 1.00 conf 0.90
+    29.48 mm of U2.SW run over no ground or power copper on the reference layer (B.Cu (GND)), in 6 places (the longest 12.20 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 4. [switch_node] score 0.370 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node U2.SW: 11 mm², near FB
+    switch-node copper area: 10.9 mm²  sev 0.60 conf 0.90
+    U2.SW has 11 mm² of copper (warning above 25 mm²). Sensitive nets close to it: FB. Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground.

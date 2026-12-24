@@ -1,0 +1,42 @@
+[
+ {
+  "slug": "imu-array-processing",
+  "problem": "No must-fix problem found. Minor: the 4-pin JST-SH J2 brings USB D+/D- and +5V onto the board with no ESD clamp anywhere (only diodes on the board are LEDs and the CDHD201 input bridge D2).",
+  "where": "J2 (170.6,117.4); USBpico_DP/DN run 19.5 mm on F.Cu to R11/R12 at (152.6,113.3)",
+  "measured": "0 TVS parts on board; GND solid on In1 (2070 of ~2190 mm2) and B.Cu; power modules U6/U8 have caps 1.3-1.9 mm from VIN",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "rt-stack-ecu",
+  "problem": "Two-phase boost to VBUS has no ceramic output capacitor at the diodes: diode cathode -> 30 mm of In4 track -> THT electrolytic -> GND -> FET source, loop >50 mm.",
+  "where": "Q31/D50/C83/C79 and Q32/D49/C85/C80, x34-72 y50-82",
+  "measured": "D49.K tab (62.0,75.83) to C85 pin (53.55,54.8): about 30 mm of 4 mm In4 track; only ceramic C80 0.22uF on a 0.3 mm track, 17.9 mm from tab centre",
+  "covered_by": "2, 4",
+  "importance": "must-fix"
+ },
+ {
+  "slug": "rt-stack-ecu",
+  "problem": "Twelve IFX007 half bridges have no VS-GND capacitor at all, and the only +BATT bulk (5 x 330 uF) returns to GND through 5.1 ohm resistors.",
+  "where": "IC1-IC12, x125-178 y95-148; C81/R173 (99.1,79.2)/(93.1,76.9), C86/R175",
+  "measured": "nearest +BATT cap to IC7.VS (148.21,115.04) is C105 1uF at 35.9 mm; +BATT plane In4 to GND plane In1 1.27 mm",
+  "covered_by": "1, 5 (IC7 and IC8 only; the other ten bridges and the 5.1 ohm in series with the bulk caps are not in any entry of this pack)",
+  "importance": "must-fix"
+ },
+ {
+  "slug": "pdb-48v-5rail",
+  "problem": "Hot loops of the four diode-rectified 48 V bucks are about 40 mm: catch diode GND pad is 17.6 mm from the input capacitor GND pad, with the +48V stub between them on F.Cu and a single 0.4 mm via at each end to the B.Cu plane.",
+  "where": "U1/D1/C102 (x35-47,y6-21) and the same at U2, U4, U5",
+  "measured": "pad-centre loop 39.7 mm, 32 mm2 in plan (45 mm2 through the vias); vias (45.5,4.1) and (35.5,21.94)",
+  "covered_by": "1, 2, 3, 4",
+  "importance": "must-fix"
+ },
+ {
+  "slug": "pdb-48v-5rail",
+  "problem": "First input capacitor of buck 1 (C101) has its GND pad on a 23 mm2 F.Cu island cut off by the +48V stub, the 0.6 mm +48V track to R101 and the EN track; it reaches ground only through one via.",
+  "where": "C101.2 (32.0,20.32), via (31.4,22.61)",
+  "measured": "island area 23.1 mm2, one 0.8/0.4 mm via; checked at buck 1 only",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ }
+]

@@ -1,0 +1,56 @@
+{
+ "slug": "scan2000-ssr",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 25.3,
+  "kicad_before": 2.5,
+  "torn": 1.0,
+  "kicad_after": 2.8
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127244.3465834,
+  "message": "80 proposed changes checked against the project's rules"
+ },
+ "check_s": 15.2,
+ "errors": [],
+ "findings": 54,
+ "main": 1,
+ "fixes": {
+  "passed": 1
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 80,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "rounds": [
+  {
+   "board": "SCAN2000.kicad_pcb",
+   "offered": 80,
+   "seconds": 8.6,
+   "rejected": []
+  },
+  {
+   "board": "SCAN2000.kicad_pcb",
+   "offered": 80,
+   "seconds": 3.7,
+   "rejected": []
+  }
+ ],
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 31.5
+}

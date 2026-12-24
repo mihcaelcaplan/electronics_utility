@@ -1,0 +1,9 @@
+{
+ "slug": "torxhat",
+ "board_file": "RSC_extension_board.kicad_pcb",
+ "source_url": "https://github.com/RobotStudyCompanion/torxHAT",
+ "layers": "2",
+ "what_it_is": "power converter: 2x LMR60440 buck, CYPD3177 USB-PD sink, load switches",
+ "built": "likely (OSHWA listed)",
+ "entries": []
+}

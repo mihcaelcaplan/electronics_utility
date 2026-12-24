@@ -1,0 +1,157 @@
+[
+ {
+  "slug": "battiny-guard-pmg001",
+  "item": "a376f4b33db6",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.85,
+  "note": "U$1 is a 1.27 mm 16-pin castellated/through-hole module header (lib 1.27_MALE_16P_HEADER), not a chip: P$15/P$16 at (156.76,96.75)/(158.03,96.75) are the module's 5V input pins. A connector pin draws no fast supply current of its own, so the 'chip supply pin to decap' rule does not apply (input: part class inferred from pads on a supply net; rule: IC decoupling applied to a header). Distance 8.1 mm is about right (C36 pad1 at 152.38,105.0) but irrelevant. The real consumer IC4 (IP2312) pin 8 at (151.02,103.31) has C39/C36 within 1.7-2.2 mm with 10 5V vias and 16 GND vias under the EP. A 100 nF at the header would do nothing useful."
+ },
+ {
+  "slug": "steam-powerplant-dcdc3",
+  "item": "73c7806f6539",
+  "kind": "finding",
+  "check": "return_gap",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.55,
+  "note": "U1: LO F.Cu (77.7,133.4)->(80.2,130.4)->(80.5,126.7), 1.0 mm wide. Measured on U1 channel: LO centreline 7.9 mm, 0 mm of it over B.Cu GND (pour edge 0.56 mm away at its nearest; pour only exists y>134 for x 66-82 and x>83 above that). 2-layer 1.51 mm board, so the plane is a weak reference anyway, but the gate-drive return is genuinely long: M2 source TH pin (91.4,126.7) -> B.Cu pour -> the single GND via (73.2,135.1) -> 0.25 mm F.Cu trace -> EP/PGND pin 12 (78.2,133.4); loop about 86 mm2 for a 2-3 A ns-edge driver into a TO-247-class FET. Aggressor real, mechanism is gate-loop inductance/ringing more than radiation. Filling B.Cu under LO (x 76-83, y 126-134; a VCC B.Cu track at 78.5,130.5->81.3,133.3 has to move) and adding PGND vias at pin 12 roughly halves the loop. The finding is a symptom of the larger power-stage problem (see missed), which it does not name."
+ },
+ {
+  "slug": "steam-powerplant-dcdc3",
+  "item": "161fa81b4c4d",
+  "kind": "finding",
+  "check": "return_gap",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.55,
+  "note": "U2: same geometry shifted +40 mm in x (117.7..120.5, 126.7..133.4). Measured on U1 channel: LO centreline 7.9 mm, 0 mm of it over B.Cu GND (pour edge 0.56 mm away at its nearest; pour only exists y>134 for x 66-82 and x>83 above that). 2-layer 1.51 mm board, so the plane is a weak reference anyway, but the gate-drive return is genuinely long: M2 source TH pin (91.4,126.7) -> B.Cu pour -> the single GND via (73.2,135.1) -> 0.25 mm F.Cu trace -> EP/PGND pin 12 (78.2,133.4); loop about 86 mm2 for a 2-3 A ns-edge driver into a TO-247-class FET. Aggressor real, mechanism is gate-loop inductance/ringing more than radiation. Filling B.Cu under LO (x 76-83, y 126-134; a VCC B.Cu track at 78.5,130.5->81.3,133.3 has to move) and adding PGND vias at pin 12 roughly halves the loop. The finding is a symptom of the larger power-stage problem (see missed), which it does not name."
+ },
+ {
+  "slug": "steam-powerplant-dcdc3",
+  "item": "faef155491d2",
+  "kind": "finding",
+  "check": "return_gap",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.55,
+  "note": "U3: same geometry rotated (136.7..143.4, 79.5..82.3). Measured on U1 channel: LO centreline 7.9 mm, 0 mm of it over B.Cu GND (pour edge 0.56 mm away at its nearest; pour only exists y>134 for x 66-82 and x>83 above that). 2-layer 1.51 mm board, so the plane is a weak reference anyway, but the gate-drive return is genuinely long: M2 source TH pin (91.4,126.7) -> B.Cu pour -> the single GND via (73.2,135.1) -> 0.25 mm F.Cu trace -> EP/PGND pin 12 (78.2,133.4); loop about 86 mm2 for a 2-3 A ns-edge driver into a TO-247-class FET. Aggressor real, mechanism is gate-loop inductance/ringing more than radiation. Filling B.Cu under LO (x 76-83, y 126-134; a VCC B.Cu track at 78.5,130.5->81.3,133.3 has to move) and adding PGND vias at pin 12 roughly halves the loop. The finding is a symptom of the larger power-stage problem (see missed), which it does not name."
+ },
+ {
+  "slug": "artix-dev-board",
+  "item": "d8b4ee70d660",
+  "kind": "finding",
+  "check": "return_gap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "note": "FLASH_SPI_CLK (U301.V22 85.75,77.25 -> U501.6 84.14,85.85) is only 9.7 mm long: F.Cu 1.0, In2.Cu 6.7 (84.15,83.85)->(84.15,78.1)->(84.85,77.4), B.Cu 2.0. Measured: of the In2 run only 2.0 mm has B.Cu GND 0.1 mm away; the B.Cu stub (84.14,83.86-85.85) has no In2 zone copper above it; In1 GND is behind 5.3+1.6 mm of it at 1.24 mm. So the ~4.3 mm claim holds. But it is a config clock on a sub-10 mm net with solid GND 1.24 mm behind; extra loop is a few mm2. Not worth a respin. Filling B.Cu under the flash body would help slightly."
+ },
+ {
+  "slug": "artix-dev-board",
+  "item": "0b35fab2b534",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.75,
+  "note": "U112 is an NC7SZ125 single gate buffering HDMI hot-plug-detect; VCC pad to nearest +3.3V capacitor measured 23.7 (C319) mm pad-centre to pad-centre (tool 22.7). No local bypass exists, and In2 +3.3V / In1 GND are 1.24 mm apart so the planes add little. True and a 100 nF costs nothing, but HPD is a quasi-static line that toggles on plug events: no repetitive aggressor, so no EMC consequence. The same omission exists on U103/U105/U106/U108 (14.9-20.8 mm)."
+ },
+ {
+  "slug": "artix-dev-board",
+  "item": "3554777f047a",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.75,
+  "note": "U111 is an NC7SZ125 single gate buffering HDMI hot-plug-detect; VCC pad to nearest +3.3V capacitor measured 25.0 (C318) mm pad-centre to pad-centre (tool 24.1). No local bypass exists, and In2 +3.3V / In1 GND are 1.24 mm apart so the planes add little. True and a 100 nF costs nothing, but HPD is a quasi-static line that toggles on plug events: no repetitive aggressor, so no EMC consequence. The same omission exists on U103/U105/U106/U108 (14.9-20.8 mm)."
+ },
+ {
+  "slug": "artix-dev-board",
+  "item": "255fc582ecd0",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.75,
+  "note": "U109 is an NC7SZ125 single gate buffering HDMI hot-plug-detect; VCC pad to nearest +3.3V capacitor measured 22.4 (C316/C318) mm pad-centre to pad-centre (tool 21.5). No local bypass exists, and In2 +3.3V / In1 GND are 1.24 mm apart so the planes add little. True and a 100 nF costs nothing, but HPD is a quasi-static line that toggles on plug events: no repetitive aggressor, so no EMC consequence. The same omission exists on U103/U105/U106/U108 (14.9-20.8 mm)."
+ },
+ {
+  "slug": "artix-dev-board",
+  "item": "5faa3699c704",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.75,
+  "note": "U114 is an NC7SZ125 single gate buffering HDMI hot-plug-detect; VCC pad to nearest +3.3V capacitor measured 25.9 (C319) mm pad-centre to pad-centre (tool 25.0). No local bypass exists, and In2 +3.3V / In1 GND are 1.24 mm apart so the planes add little. True and a 100 nF costs nothing, but HPD is a quasi-static line that toggles on plug events: no repetitive aggressor, so no EMC consequence. The same omission exists on U103/U105/U106/U108 (14.9-20.8 mm)."
+ },
+ {
+  "slug": "zynq-a9-mb",
+  "item": "2ee89655a357",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "note": "U9 is a 96-ball DDR3 BGA at (44.4,173.9). It has 18 +1V5 balls; nearest-cap distance per ball measured 0.9 mm (F1) to 7.3 mm (R1), only N1/R1 beyond 5 mm. 11 x 0.47 uF +1V5 caps lie within 8 mm of the package centre (C130 at 1.9 mm, C127/C139 at 4.3 mm, on B.Cu under the BGA) plus 10 uF bulk, fed through the In2 +1V5 plane against In1 GND. One corner ball being 6.6-7.3 mm from a cap is true but the per-pin distance rule means little for a plane-fed BGA; another 100 nF changes nothing measurable."
+ },
+ {
+  "slug": "zynq-a9-mb",
+  "item": "f5fefcf9d1e3",
+  "kind": "finding",
+  "check": "return_gap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "MIO_6 is QSPI SCK, U10.A5 (64.1,154.4) -> U12.6 (105.1,121.5): F.Cu 17.9 + In3 23.3 + In4 23.5 mm, 3 vias. Measured on the In4 run (64.1,154.4)->(64.1,152.3)->(74.3,142.1)->(80.6,142.1): 11.2 mm has no B.Cu copper 0.1 mm away (tool 10.15), 10.0 mm has neither B.Cu nor In3 copper. Real clock, real gap. But the trace is embedded in the In4 GND pour, so a coplanar return runs beside it, and the uncovered part is under the Zynq BGA escape where B.Cu is full of routing. Via at (92.9,124.9) has no GND via within 3 mm; the other two have one at 1.8 and 2.8 mm. Worth a look, not a respin; filling B.Cu where possible helps a little. The bigger point, that this and ~1 m of other routing slot the In4 GND plane, is not said."
+ },
+ {
+  "slug": "zynq-a9-mb",
+  "item": "cbe23b2b5e52",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.8,
+  "note": "Net /SOC_POWER_BATT has exactly two pads: U10.F11 (VCCBATT_0, 68.9,158.4) and R15.1; no capacitor, so the literal claim holds. The premise fails: VCCBATT is the battery-backed key-RAM supply of the Zynq, a static nA-level pin that is simply tied off through R15; it has no switching current and the vendor asks for no decoupling. Rule failed: every pin whose name looks like a supply is treated as a fast-switching rail. A 100 nF there is harmless and useless."
+ },
+ {
+  "slug": "zynq-a9-mb",
+  "item": "595f7870def9",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.8,
+  "note": "Net-(BT1-+) joins BT1.1 (85.3,120.7), D17.K and U18.3 (DS1307 VBAT, 101.0,120.2 on B.Cu); no capacitor, literal claim holds. The premise fails: VBAT is the coin-cell backup input of an RTC drawing well under a microamp with no fast current; a decoupling rule does not apply. Same rule failure as VCCBATT. Adding 100 nF is harmless and useless."
+ },
+ {
+  "slug": "zynq-a9-mb",
+  "item": "2d49735dd9ea",
+  "kind": "finding",
+  "check": "return_gap",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "hidden_fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.8,
+  "note": "ETHT_TRDx are the cable-side pairs between the discrete Ethernet transformer TR1 (line-side pins 13-24 at y=104.1) and RJ45 J7 (pins at y=94.0/95.8); ETHT_TRD3+ is 13.0 mm on F.Cu, J7.7 (74.3,94.0) -> TR1.14 (77.4,104.1). The board has a rule-area keepout on all six layers over (58.6-84.1, 89-114) and a separate /POWER_ETH_GND shield zone on all layers (62.2-80.8, 89-105.8): I measure 9.3 mm of the trace over that shield copper and 3.7 mm over nothing. The missing logic-GND plane is the deliberate isolation barrier of the line side, and a balanced, transformer-isolated pair does not return through the logic plane. Rule failed: no recognition of the line side of magnetics / of a designed keepout. Shown fix only asks for confirmation (no effect). Hidden fix opens with the right warning (transformer nets, clearance for voltage) and makes closing the gap conditional on low voltage, so a user who follows it leaves the layout alone: no effect. If someone skipped the condition and poured logic GND there it would be harmful (isolation lost), so the hidden text should say 'do nothing' outright for cable-side nets. Grouping the 8 nets into one entry is good."
+ }
+]

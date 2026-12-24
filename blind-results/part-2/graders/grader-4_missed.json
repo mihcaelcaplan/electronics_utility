@@ -1,0 +1,58 @@
+[
+ {
+  "slug": "smart-motor-driver",
+  "problem": "Whole power path is 0.2 mm track: battery input, +BATT to the H-bridge FETs, motor outputs, ground. No pour anywhere.",
+  "where": "Net-(J2-Pin_2) XT60 J2.2 (156.5,69.8) to Q11 (139.4,122.0); +BATT; /Vmot1_CW, /Vmot1_CCW; Net-(M1-+)",
+  "measured": "all 1907 tracks 0.2 mm wide; battery input net 60.9 mm of 0.2 mm on B.Cu; +BATT 145 mm; GND 579 mm of 0.2 mm; FETs are 40 V 7.6 mOhm parts, shunts 1 mOhm",
+  "covered_by": null,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "smart-motor-driver",
+  "problem": "Supply capacitors missing or ineffective: one +BATT-GND capacitor on the whole board; none at the H-bridges or at MC33883 VCC; C3, C4, C5 have both pads on +5V; buck bootstrap cap C2 30 mm from U1.",
+  "where": "C1 (148.9,121.6); C3 (149.0,116.1), C4 (146.1,86.7), C5 (149.0,118.8); C2 (149.1,113.4); U1 (151.0,83.8)",
+  "measured": "C1 to U1.IN 36.9 mm; SW net 38.4 mm; C3/C4/C5 pads 1 and 2 both net +5V; IC1/IC2 VCC pins have no local capacitor",
+  "covered_by": 3,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "pen-oscilloscope",
+  "problem": "none found",
+  "where": "",
+  "measured": "MT3406 input cap C1 directly under VIN (0.1 mm offset, opposite side), SW track 1.8 mm; USB pair 17 mm on F.Cu with USBLC6 4 mm from the wire pads; 400 V tip track on In1 keeps 0.50 mm to GND fill",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "tinkerforge-evse-v3",
+  "problem": "none found",
+  "where": "",
+  "measured": "mains nets (L, L', L'', Lsw0, Lsw1, N, N') to GND/3V3 copper: at least 4.66 mm on inner layers, 2.6 mm N' to PE on outer layers; only closer item is the R101 dropper chain (2.0 mm across one resistor)",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "pico2-ice",
+  "problem": "In2 is used as split power plane and as a routing layer at once, and it is the reference of B.Cu (0.1 mm); the ground plane In1 is 1.27 mm away.",
+  "where": "whole board; worst under U3 and U6",
+  "measured": "899 mm of signal track in In2 (42 nets); 694 of 1136 mm of B.Cu track has no In2 fill underneath",
+  "covered_by": 5,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "pico2-ice",
+  "problem": "USB-C data and CC lines go to the RP2350 with no ESD part.",
+  "where": "J1 (72.4,130.9), R4/R5 (74.6-75.5,110.2)",
+  "measured": "no TVS on the board",
+  "covered_by": 4,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "kururugi-esc",
+  "problem": "No VBAT decoupling at the three half bridges. The only bulk ceramics sit at the board edge on a narrow track; the nearest capacitors are the buck's two 0402 parts behind one via.",
+  "where": "C1-C5 (82.6-84.2,30.8-41.1); high-side drains Q1/Q3/Q5 (63.3,27.4/34.9/42.4); C10/C11 (71.3-72.4,31.7)",
+  "measured": "C1-C5 VBAT pads have no via within 1.5 mm; fed by two 1.0 mm tracks at x=84.06/84.42, up to 13.2 mm long, from the J1 via field (41 vias); 19-21 mm from drains; C10/C11 through one 0.2 mm via at (72.38,31.18)",
+  "covered_by": 1,
+  "importance": "must-fix"
+ }
+]

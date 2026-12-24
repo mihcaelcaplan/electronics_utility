@@ -1,0 +1,42 @@
+{
+ "slug": "powerline-usb-c",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 11.4,
+  "kicad_before": 1.3,
+  "torn": 0.3,
+  "kicad_after": 1.4
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127137.0449815,
+  "message": "19 proposed changes checked against the project's rules"
+ },
+ "check_s": 7.1,
+ "errors": [],
+ "findings": 8,
+ "main": 5,
+ "fixes": {
+  "passed": 2
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 19,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 14.4
+}

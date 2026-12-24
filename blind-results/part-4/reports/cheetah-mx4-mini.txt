@@ -1,0 +1,180 @@
+board  4 layers  {'tracks': 1883, 'vias': 314, 'footprints': 171, 'pads': 626, 'zones': 6, 'nets': 164}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+info: Left out of the switching loops check: Q3: loop not known, pick it: it switches a coil outside the board: D9 leads from D10.K to VIN. If it is switched fast (PWM), the loop runs through D9 and a capacitor on VIN; Q4: loop not known, pick it: it switches a coil outside the board: D11 leads from D11.A to VIN. If it is switched fast (PWM), the loop runs through D11 and a capacitor on VIN; Q5: loop not known, pick it: it switches a coil outside the board: D13 leads from D13.A to VIN. If it is switched fast (PWM), the loop runs through D13 and a capacitor on VIN.
+    do: Look at these by eye.
+info: Not counted as return planes: D15.A (231 mm², its role is not known), D13.A (206 mm², its role is not known). A gap reported over such a pour may not be one.
+    do: If a net listed here is a supply or ground, set its role in setup.
+cable connectors (assumed): J4, J13, J28, J36, J14, J26, J17, J7, J33, J3, J37, J6, J31, J35, J34, J18, J32, J23, J21
+timings: {'load_s': 0.204, 'context_s': 0.029, 'check_isolation': 0.0, 'check_return_gap': 0.729, 'check_hot_loop': 0.013, 'check_return_via': 0.025, 'check_connector': 0.002, 'check_switch_node': 0.002, 'check_edge_decap': 0.36, 'check_io_ground': 0.011, 'check_stitching': 0.0, 'check_via_current': 0.027, 'check_slots': 0.014, 'plan_fixes': 0.044, 'usb_esd': 2.094, 'total_s': 3.734}
+
+ 1. [return_gap] score 0.799  SPI_SCK crosses a gap in its reference plane and changes reference (+3.3V → GND)
+    length over a gap, plus 2 mm counted for the reference change: 35.108 mm  sev 1.00 conf 0.70
+    33.11 mm of SPI_SCK run over no ground or power copper on the reference layer (In2.Cu (+3.3V); In1.Cu (GND)), in 19 places (the longest 7.82 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. SPI_SCK changes reference: about 35.95 mm over +3.3V and 24.09 mm over GND. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges +3.3V and GND within 3 mm of where it changes (the nearest, C33, is 4.1 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 33.11 mm: 35.11 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between +3.3V and GND within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+ 2. [edge_decap] score 0.134  Nearest decoupling cap for U1.VDD is 5.5 mm away
+    pin to decoupling cap: 5.5 mm  sev 0.41 conf 0.70
+    The closest capacitor on +3.3V to U1.VDD is C5 (0.1µF), 5.5 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U1.VDD, with short vias to ground.
+
+ 3. [return_gap] score 0.605  SD_MOSI crosses a gap in its reference plane
+    length over a gap: 12.567 mm  sev 0.96 conf 0.60
+    12.57 mm of SD_MOSI run over no ground or power copper on the reference layer (In2.Cu (+3.3V)), in 6 places (the longest 4.15 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that SD_MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 4. [connector] score 0.289  USB_DP leaves the board on J3 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    J3 (USB_C_Receptacle_USB2.0_14P) carries a cable. USB_DP reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on USB_DP, right at J3. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+ 5. [return_gap] score 0.559 (note: the same fault as "SD_MOSI crosses a gap in its reference plane")  SPI_MISO crosses a gap in its reference plane
+    length over a gap: 8.648 mm  sev 0.88 conf 0.60
+    8.65 mm of SPI_MISO run over no ground or power copper on the reference layer (In2.Cu (+3.3V); In1.Cu (GND)), in 4 places (the longest 6.39 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that SPI_MISO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 6. [return_via] score 0.263 (note: the same fault as "SD_MOSI crosses a gap in its reference plane")  SD_MOSI changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 5.95 mm  sev 0.49 conf 0.60
+    1 via on SD_MOSI moves the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C3, the nearest capacitor between them, is 5.95 mm away.
+    fix: Confirm first that SD_MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 7. [return_via] score 0.186 (note: the same fault as "SD_MOSI crosses a gap in its reference plane")  SPI_MISO changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.05 mm  sev 0.35 conf 0.60
+    1 via on SPI_MISO moves the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C33, the nearest capacitor between them, is 4.05 mm away.
+    fix: Confirm first that SPI_MISO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 8. [connector] score 0.289 (note: the same fault as "USB_DP leaves the board on J3 with no filter or protection part")  USB_DM leaves the board on J3 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    J3 (USB_C_Receptacle_USB2.0_14P) carries a cable. USB_DM reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on USB_DM, right at J3. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+ 9. [return_gap] score 0.537 (note: 9% of this data line's 86 mm lie over gaps, and it is neither a clock nor a line to a cable)  SPI_MOSI crosses a gap in its reference plane
+    length over a gap: 7.566 mm  sev 0.85 conf 0.60
+    7.57 mm of SPI_MOSI run over no ground or power copper on the reference layer (In2.Cu (+3.3V); In1.Cu (GND)), in 8 places (the longest 3.50 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that SPI_MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+10. [return_via] score 0.474 (note: layer changes are rarely worth a board change by themselves)  USB_DP changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 12.53 mm  sev 0.81 conf 0.75
+    2 vias on USB_DP move the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C14, the nearest capacitor between them, is 12.53 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+11. [return_gap] score 0.428 (note: its longest opening is 1.7 mm; under 3 mm none was worth a change so far)  SD_SCK crosses a gap in its reference plane
+    length over a gap: 3.073 mm  sev 0.54 conf 0.70
+    3.07 mm of SD_SCK run over no ground or power copper on the reference layer (In2.Cu (+3.3V)), in 2 places (the longest 1.68 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+12. [return_gap] score 0.427 (note: its longest opening is 2.1 mm; under 3 mm none was worth a change so far)  SD_MISO crosses a gap in its reference plane
+    length over a gap: 4.501 mm  sev 0.68 conf 0.60
+    4.50 mm of SD_MISO run over no ground or power copper on the reference layer (In2.Cu (+3.3V); In1.Cu (GND)), in 4 places (the longest 2.05 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that SD_MISO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+13. [edge_decap] score 0.200 (note: runs near an edge are rarely worth a change by themselves)  SPI_SCK runs 24.2 mm along the edge of its reference plane
+    length near an edge: 24.2 mm  sev 0.46 conf 0.70
+    SPI_SCK runs 24.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SPI_SCK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+14. [return_gap] score 0.189 (note: 8% of this data line's 17 mm lie over gaps, and it is neither a clock nor a line to a cable)  DRIVEX_MOSI crosses a gap in its reference plane
+    length over a gap: 1.423 mm  sev 0.30 conf 0.60
+    1.42 mm of DRIVEX_MOSI run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that DRIVEX_MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+15. [return_gap] score 0.185 (note: 8% of this data line's 17 mm lie over gaps, and it is neither a clock nor a line to a cable)  DRIVEY_MOSI crosses a gap in its reference plane
+    length over a gap: 1.386 mm  sev 0.29 conf 0.60
+    1.39 mm of DRIVEY_MOSI run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that DRIVEY_MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+16. [return_gap] score 0.183 (note: 8% of this data line's 17 mm lie over gaps, and it is neither a clock nor a line to a cable)  DRIVEE_MOSI crosses a gap in its reference plane
+    length over a gap: 1.372 mm  sev 0.29 conf 0.60
+    1.37 mm of DRIVEE_MOSI run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that DRIVEE_MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+17. [return_gap] score 0.183 (note: 8% of this data line's 17 mm lie over gaps, and it is neither a clock nor a line to a cable)  DRIVEZ_MOSI crosses a gap in its reference plane
+    length over a gap: 1.372 mm  sev 0.29 conf 0.60
+    1.37 mm of DRIVEZ_MOSI run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that DRIVEZ_MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+18. [edge_decap] score 0.149 (note: runs near an edge are rarely worth a change by themselves)  SPI_MOSI runs 19.3 mm along the edge of its reference plane
+    length near an edge: 19.3 mm  sev 0.43 conf 0.60
+    SPI_MOSI runs 19.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SPI_MOSI at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+19. [edge_decap] score 0.112 (note: runs near an edge are rarely worth a change by themselves)  SPI_MISO runs 10.4 mm along the edge of its reference plane
+    length near an edge: 10.4 mm  sev 0.32 conf 0.60
+    SPI_MISO runs 10.4 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SPI_MISO at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+20. [edge_decap] score 0.100 (note: runs near an edge are rarely worth a change by themselves)  USB_DP runs 7.5 mm along the edge of its reference plane
+    length near an edge: 7.5 mm  sev 0.26 conf 0.75
+    USB_DP runs 7.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull USB_DP at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+21. [edge_decap] score 0.097 (note: runs near an edge are rarely worth a change by themselves)  SD_MOSI runs 8.2 mm along the edge of its reference plane
+    length near an edge: 8.2 mm  sev 0.28 conf 0.60
+    SD_MOSI runs 8.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SD_MOSI at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+22. [edge_decap] score 0.093 (note: runs near an edge are rarely worth a change by themselves)  SD_MISO runs 7.7 mm along the edge of its reference plane
+    length near an edge: 7.7 mm  sev 0.27 conf 0.60
+    SD_MISO runs 7.7 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SD_MISO at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+23. [edge_decap] score 0.050 (note: runs near an edge are rarely worth a change by themselves)  SD_SCK runs 2.6 mm along the edge of its reference plane
+    length near an edge: 2.6 mm  sev 0.11 conf 0.70
+    SD_SCK runs 2.6 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SD_SCK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+24. [edge_decap] score 0.043 (note: runs near an edge are rarely worth a change by themselves)  DRIVEY_SCK runs 2.2 mm along the edge of its reference plane
+    length near an edge: 2.2 mm  sev 0.10 conf 0.70
+    DRIVEY_SCK runs 2.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull DRIVEY_SCK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+25. [edge_decap] score 0.039 (note: runs near an edge are rarely worth a change by themselves)  SDMMC1_D0 runs 2.3 mm along the edge of its reference plane
+    length near an edge: 2.3 mm  sev 0.10 conf 0.75
+    SDMMC1_D0 runs 2.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SDMMC1_D0 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+26. [edge_decap] score 0.033 (note: runs near an edge are rarely worth a change by themselves)  DRIVEZ_MOSI runs 2.1 mm along the edge of its reference plane
+    length near an edge: 2.1 mm  sev 0.10 conf 0.60
+    DRIVEZ_MOSI runs 2.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull DRIVEZ_MOSI at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+27. [return_via] score 0.193 (note: the same fault as "SPI_MOSI crosses a gap in its reference plane")  SPI_MOSI changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.19 mm  sev 0.36 conf 0.60
+    1 via on SPI_MOSI moves the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C37, the nearest capacitor between them, is 4.19 mm away.
+    fix: Confirm first that SPI_MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+28. [return_via] score 0.458 (note: the same fault as "USB_DP changes layer between the GND and +3.3V planes with no stitching cap within 3 mm")  USB_DM changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 11.3 mm  sev 0.78 conf 0.75
+    2 vias on USB_DM move the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C14, the nearest capacitor between them, is 11.30 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+29. [return_gap] score 0.385 (note: the same fault as "USB_DP changes layer between the GND and +3.3V planes with no stitching cap within 3 mm")  USB_DM crosses a gap in its reference plane
+    length over a gap: 3.251 mm  sev 0.56 conf 0.75
+    3.25 mm of USB_DM run over no ground or power copper on the reference layer (In2.Cu (+3.3V)), in 3 places (the longest 1.28 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+30. [return_via] score 0.283 (note: the same fault as "SD_SCK crosses a gap in its reference plane")  SD_SCK changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.89 mm  sev 0.42 conf 0.70
+    1 via on SD_SCK moves the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C3, the nearest capacitor between them, is 4.89 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+31. [return_via] score 0.287 (note: the same fault as "SD_MISO crosses a gap in its reference plane")  SD_MISO changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 6.74 mm  sev 0.54 conf 0.60
+    1 via on SD_MISO moves the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C3, the nearest capacitor between them, is 6.74 mm away.
+    fix: Confirm first that SD_MISO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+32. [edge_decap] score 0.091 (note: the same fault as "USB_DP runs 7.5 mm along the edge of its reference plane")  USB_DM runs 6.5 mm along the edge of its reference plane
+    length near an edge: 6.5 mm  sev 0.24 conf 0.75
+    USB_DM runs 6.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull USB_DM at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.

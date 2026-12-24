@@ -1,0 +1,56 @@
+{
+ "slug": "zynq-a9-mb",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 189.5,
+  "kicad_before": 10.8,
+  "torn": 8.4,
+  "kicad_after": 14.6
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127355.1906817,
+  "message": "19 proposed changes checked against the project's rules"
+ },
+ "check_s": 114.5,
+ "errors": [],
+ "findings": 125,
+ "main": 14,
+ "fixes": {
+  "passed": 7
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 8,
+  "tracks": 0,
+  "zones": 8,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "rounds": [
+  {
+   "board": "zynq_test.kicad_pcb",
+   "offered": 19,
+   "seconds": 68.5,
+   "rejected": []
+  },
+  {
+   "board": "zynq_test.kicad_pcb",
+   "offered": 19,
+   "seconds": 28.9,
+   "rejected": []
+  }
+ ],
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 217.2
+}

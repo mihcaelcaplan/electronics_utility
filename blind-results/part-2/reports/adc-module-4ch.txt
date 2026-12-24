@@ -1,0 +1,61 @@
+adc_board_prot  6 layers  {'tracks': 4354, 'vias': 1162, 'footprints': 383, 'pads': 1653, 'zones': 1003, 'nets': 458}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+info: Left out of the switching loops check: U10: loop not known, pick it: the inductor on U10.SW1 leads back to its own supply, and no output pin was found.
+    do: Look at these by eye.
+cable connectors (assumed): J1
+timings: {'load_s': 0.835, 'context_s': 0.107, 'check_isolation': 0.0, 'check_return_gap': 0.585, 'check_hot_loop': 0.131, 'check_return_via': 0.03, 'check_connector': 0.001, 'check_switch_node': 0.019, 'check_edge_decap': 0.302, 'check_io_ground': 0.099, 'check_stitching': 3.499, 'check_via_current': 0.524, 'check_slots': 0.005, 'plan_fixes': 1.385, 'usb_esd': 0.025, 'total_s': 7.755}
+
+ 1. [return_gap] score 0.720  X12 crosses a gap in its reference plane
+    length over a gap: 8.333 mm  sev 0.88 conf 0.75
+    8.33 mm of X12 run over no ground or power copper on the reference layer (In4.Cu (GND)), in 7 places (the longest 5.00 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 2. [edge_decap] score 0.327  JB3.K18|B34|T1|L7N has no decoupling cap at all
+    pin to decoupling cap: 99.0 mm  sev 1.00 conf 0.70
+    No capacitor on the board joins 2V5D_EN, the supply of JB3.K18|B34|T1|L7N, to its ground. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of JB3.K18|B34|T1|L7N, with short vias to ground.
+
+ 3. [edge_decap] score 0.327  Nearest decoupling cap for JB1.VCCIO35 is 32.6 mm away
+    pin to decoupling cap: 32.6 mm  sev 1.00 conf 0.70
+    The closest capacitor on 2V5D to JB1.VCCIO35 is C165 (1uF), 32.6 mm away (warning above 5 mm, error above 8 mm). C165 sits closer to U29: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of JB1.VCCIO35, with short vias to ground.
+
+ 4. [return_gap] score 0.604 (note: the same fault as "X12 crosses a gap in its reference plane")  XB crosses a gap in its reference plane
+    length over a gap: 5.301 mm  sev 0.73 conf 0.75
+    5.30 mm of XB run over no ground or power copper on the reference layer (In4.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 5. [return_gap] score 0.308 (note: its longest opening is 1.9 mm; under 3 mm none was worth a change so far)  XA crosses a gap in its reference plane
+    length over a gap: 1.875 mm  sev 0.37 conf 0.75
+    1.87 mm of XA run over no ground or power copper on the reference layer (In4.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 6. [switch_node] score 0.292 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node 5V5A_SW: 46 mm²
+    switch-node copper area: 46.2 mm²  sev 0.47 conf 0.90
+    5V5A_SW has 46 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. No automatic fix is offered: nearly all of the pour is needed to keep the ways between its pads and vias as wide as they are today.
+
+ 7. [switch_node] score 0.269 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node +15V5A_SW1: 41 mm²
+    switch-node copper area: 41.2 mm²  sev 0.44 conf 0.90
+    +15V5A_SW1 has 41 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. No automatic fix is offered: nearly all of the pour is needed to keep the ways between its pads and vias as wide as they are today.
+
+ 8. [switch_node] score 0.236 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node 3V3D_SW: 34 mm²
+    switch-node copper area: 34.5 mm²  sev 0.38 conf 0.90
+    3V3D_SW has 34 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. No automatic fix is offered: nearly all of the pour is needed to keep the ways between its pads and vias as wide as they are today.
+
+ 9. [switch_node] score 0.229 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node -15V5A_SW: 33 mm²
+    switch-node copper area: 33.1 mm²  sev 0.37 conf 0.90
+    -15V5A_SW has 33 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. No automatic fix is offered: nearly all of the pour is needed to keep the ways between its pads and vias as wide as they are today.
+
+10. [stitching] score 0.194 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 6 layers, with 3737 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 14.85 mm  sev 0.78 conf 0.95
+    GND is poured on F.Cu, In1.Cu, In2.Cu, In3.Cu, In4.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 3737 mm² of the overlap is more than 5 mm from any GND via (up to 14.8 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.
+
+11. [switch_node] score 0.269 (note: the same fault as "Switch node +15V5A_SW1: 41 mm²")  Switch node +15V5A_SW2: 41 mm²
+    switch-node copper area: 41.2 mm²  sev 0.44 conf 0.90
+    +15V5A_SW2 has 41 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. No automatic fix is offered: nearly all of the pour is needed to keep the ways between its pads and vias as wide as they are today.
