@@ -1,0 +1,3986 @@
+{
+ "raziz1-bt-speaker": {
+  "dd094410018e": {
+   "id": "dd094410018e",
+   "nets": [
+    "Net-(D1-K)"
+   ],
+   "refs": [
+    "U3",
+    "C3"
+   ],
+   "asks": false
+  },
+  "bd799b13cec7": {
+   "id": "bd799b13cec7",
+   "nets": [
+    "+3.3V"
+   ],
+   "refs": [
+    "U5",
+    "C8"
+   ],
+   "asks": false
+  },
+  "b09af6077af1": {
+   "id": "b09af6077af1",
+   "nets": [
+    "GND",
+    "Net-(D1-K)"
+   ],
+   "refs": [
+    "U3",
+    "C3"
+   ],
+   "asks": false
+  }
+ },
+ "tobor-arm-v3": {
+  "via-d7601bbece87-0": {
+   "id": "d7601bbece87",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "J108"
+   ],
+   "asks": false
+  }
+ },
+ "micromanipulator-control": {
+  "dd24b684a80c": {
+   "id": "dd24b684a80c",
+   "nets": [
+    "+12V"
+   ],
+   "refs": [
+    "U3",
+    "C3"
+   ],
+   "asks": false
+  },
+  "d80c04617f46": {
+   "id": "d80c04617f46",
+   "nets": [
+    "+12V"
+   ],
+   "refs": [
+    "U2",
+    "C2"
+   ],
+   "asks": false
+  },
+  "eec06b6883de": {
+   "id": "eec06b6883de",
+   "nets": [
+    "+12V"
+   ],
+   "refs": [
+    "U1",
+    "C1"
+   ],
+   "asks": false
+  }
+ },
+ "bedcooler": {
+  "f7a8ddca5023": {
+   "id": "f7a8ddca5023",
+   "nets": [
+    "VBAT"
+   ],
+   "refs": [
+    "U1"
+   ],
+   "asks": false
+  },
+  "dbb766624079": {
+   "id": "dbb766624079",
+   "nets": [
+    "+12V",
+    "/H bridge (page 2)/SH2",
+    "/H bridge (page 2)/SP",
+    "GND"
+   ],
+   "refs": [
+    "Q7",
+    "C19",
+    "Q8",
+    "R10"
+   ],
+   "asks": false
+  },
+  "e21d1ac88795": {
+   "id": "e21d1ac88795",
+   "nets": [
+    "+5V"
+   ],
+   "refs": [
+    "U9",
+    "C103"
+   ],
+   "asks": false
+  },
+  "53bd67ff95f8": {
+   "id": "53bd67ff95f8",
+   "nets": [
+    "+5V"
+   ],
+   "refs": [
+    "U11",
+    "C94"
+   ],
+   "asks": false
+  },
+  "via-9cfabfb41e4f-0": {
+   "id": "9cfabfb41e4f",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "C76"
+   ],
+   "asks": false
+  },
+  "67b662a4fca3": {
+   "id": "67b662a4fca3",
+   "nets": [
+    "StmUSb+"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "via-6d16cc7809a0-0": {
+   "id": "6d16cc7809a0",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "D12"
+   ],
+   "asks": false
+  }
+ },
+ "pd-power-bank-30w": {
+  "via-26d2426f7d11-0": {
+   "id": "26d2426f7d11",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "J2"
+   ],
+   "asks": false
+  },
+  "09343e6e43fb": {
+   "id": "09343e6e43fb",
+   "nets": [
+    "Net-(U2-VCC)"
+   ],
+   "refs": [
+    "U2",
+    "Cvcc1"
+   ],
+   "asks": false
+  },
+  "ffb8f00f1631": {
+   "id": "ffb8f00f1631",
+   "nets": [
+    "GND",
+    "Net-(D3-K)",
+    "Net-(Q2-D)"
+   ],
+   "refs": [
+    "Q1",
+    "C8",
+    "Q2"
+   ],
+   "asks": false
+  },
+  "555f45f36fc7": {
+   "id": "555f45f36fc7",
+   "nets": [
+    "Net-(U3-DP)"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "46229b1bdecc": {
+   "id": "46229b1bdecc",
+   "nets": [
+    "/VBUSA"
+   ],
+   "refs": [
+    "U1",
+    "C16"
+   ],
+   "asks": false
+  },
+  "bfd5bfee82c0": {
+   "id": "bfd5bfee82c0",
+   "nets": [
+    "/DPC"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "via-f2b18519d525-0": {
+   "id": "f2b18519d525",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "D4"
+   ],
+   "asks": false
+  }
+ },
+ "easercat-2000": {
+  "fca5b03e6361": {
+   "id": "fca5b03e6361",
+   "nets": [
+    "+3.3V"
+   ],
+   "refs": [
+    "U1",
+    "C54"
+   ],
+   "asks": false
+  },
+  "a3e9794c1762": {
+   "id": "a3e9794c1762",
+   "nets": [
+    "+3.3V"
+   ],
+   "refs": [
+    "U4",
+    "C50"
+   ],
+   "asks": false
+  },
+  "4fc509c51dde": {
+   "id": "4fc509c51dde",
+   "nets": [
+    "IO9"
+   ],
+   "refs": [],
+   "asks": true
+  }
+ },
+ "sc8703-buck-boost": {
+  "bd45461e6027": {
+   "id": "bd45461e6027",
+   "nets": [
+    "/D+"
+   ],
+   "refs": [
+    "J3"
+   ],
+   "asks": false
+  },
+  "ffb8f00f1631": {
+   "id": "ffb8f00f1631",
+   "nets": [
+    "/SW1",
+    "GND",
+    "Net-(Q1-D)",
+    "VIN"
+   ],
+   "refs": [
+    "Q1",
+    "C9",
+    "R7",
+    "Q3"
+   ],
+   "asks": false
+  },
+  "e4a416d83071": {
+   "id": "e4a416d83071",
+   "nets": [
+    "/SW2",
+    "GND",
+    "Net-(Q2-D)",
+    "VOUT"
+   ],
+   "refs": [
+    "Q2",
+    "C11",
+    "R8",
+    "Q4"
+   ],
+   "asks": false
+  }
+ },
+ "sync-buck-58w": {
+  "e6d373c1c0e5": {
+   "id": "e6d373c1c0e5",
+   "nets": [
+    "/SW"
+   ],
+   "refs": [
+    "Q4"
+   ],
+   "asks": true
+  }
+ },
+ "ac-dc-24v-5a": {
+  "6317e9efcf8a": {
+   "id": "6317e9efcf8a",
+   "nets": [
+    "GNDREF",
+    "Torpak"
+   ],
+   "refs": [
+    "T2",
+    "U4"
+   ],
+   "asks": false
+  },
+  "b4e9f2b21b9a": {
+   "id": "b4e9f2b21b9a",
+   "nets": [
+    "+400V"
+   ],
+   "refs": [
+    "Q6"
+   ],
+   "asks": false
+  },
+  "5d4a17e4c71b": {
+   "id": "5d4a17e4c71b",
+   "nets": [
+    "Net-(D17-K)"
+   ],
+   "refs": [
+    "D28"
+   ],
+   "asks": true
+  },
+  "6fd3d0961ff7": {
+   "id": "6fd3d0961ff7",
+   "nets": [
+    "Net-(D17-K)"
+   ],
+   "refs": [
+    "D29"
+   ],
+   "asks": true
+  },
+  "02da0cc78067": {
+   "id": "02da0cc78067",
+   "nets": [
+    "Net-(D17-K)"
+   ],
+   "refs": [
+    "D18"
+   ],
+   "asks": true
+  }
+ },
+ "dpf-monitor-esp32p4": {
+  "67183262b86b": {
+   "id": "67183262b86b",
+   "nets": [
+    "+3V3"
+   ],
+   "refs": [
+    "U10",
+    "C1"
+   ],
+   "asks": false
+  },
+  "2dc006811c3b": {
+   "id": "2dc006811c3b",
+   "nets": [
+    "Net-(J1-D+-PadA6)"
+   ],
+   "refs": [
+    "J1"
+   ],
+   "asks": false
+  },
+  "5faece58aca1": {
+   "id": "5faece58aca1",
+   "nets": [
+    "/FLASH_CK"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "via-f2b18519d525-0": {
+   "id": "f2b18519d525",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "D4"
+   ],
+   "asks": false
+  }
+ },
+ "silkscreen-ereader": {
+  "e00bd4f21065": {
+   "id": "e00bd4f21065",
+   "nets": [
+    "USB_VBUS"
+   ],
+   "refs": [
+    "U11",
+    "C25"
+   ],
+   "asks": false
+  },
+  "e6d373c1c0e5": {
+   "id": "e6d373c1c0e5",
+   "nets": [
+    "/RESE",
+    "EINK_SW",
+    "GND",
+    "PREVGH"
+   ],
+   "refs": [
+    "Q4",
+    "C14",
+    "D5",
+    "R14"
+   ],
+   "asks": false
+  },
+  "de243ab78f6f": {
+   "id": "de243ab78f6f",
+   "nets": [
+    "/GDR"
+   ],
+   "refs": [],
+   "asks": false
+  }
+ },
+ "scan2000-ssr": {
+  "42949ffdaf69": {
+   "id": "42949ffdaf69",
+   "nets": [
+    "/DATA"
+   ],
+   "refs": [],
+   "asks": true
+  }
+ },
+ "battiny-guard-pmg001": {
+  "a376f4b33db6": {
+   "id": "a376f4b33db6",
+   "nets": [
+    "5V"
+   ],
+   "refs": [
+    "U$1",
+    "C36"
+   ],
+   "asks": false
+  }
+ },
+ "steam-powerplant-dcdc3": {
+  "73c7806f6539": {
+   "id": "73c7806f6539",
+   "nets": [
+    "Net-(U1-LO)"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "161fa81b4c4d": {
+   "id": "161fa81b4c4d",
+   "nets": [
+    "Net-(U2-LO)"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "faef155491d2": {
+   "id": "faef155491d2",
+   "nets": [
+    "Net-(U3-LO)"
+   ],
+   "refs": [],
+   "asks": false
+  }
+ },
+ "artix-dev-board": {
+  "d8b4ee70d660": {
+   "id": "d8b4ee70d660",
+   "nets": [
+    "FLASH_SPI_CLK"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "0b35fab2b534": {
+   "id": "0b35fab2b534",
+   "nets": [
+    "+3.3V"
+   ],
+   "refs": [
+    "U112",
+    "C319"
+   ],
+   "asks": false
+  },
+  "3554777f047a": {
+   "id": "3554777f047a",
+   "nets": [
+    "+3.3V"
+   ],
+   "refs": [
+    "U111",
+    "C318"
+   ],
+   "asks": false
+  },
+  "255fc582ecd0": {
+   "id": "255fc582ecd0",
+   "nets": [
+    "+3.3V"
+   ],
+   "refs": [
+    "U109",
+    "C318"
+   ],
+   "asks": false
+  },
+  "5faa3699c704": {
+   "id": "5faa3699c704",
+   "nets": [
+    "+3.3V"
+   ],
+   "refs": [
+    "U114",
+    "C319"
+   ],
+   "asks": false
+  }
+ },
+ "zynq-a9-mb": {
+  "2ee89655a357": {
+   "id": "2ee89655a357",
+   "nets": [
+    "+1V5"
+   ],
+   "refs": [
+    "U9",
+    "C130"
+   ],
+   "asks": false
+  },
+  "f5fefcf9d1e3": {
+   "id": "f5fefcf9d1e3",
+   "nets": [
+    "/MIO_6"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "cbe23b2b5e52": {
+   "id": "cbe23b2b5e52",
+   "nets": [
+    "/SOC_POWER_BATT"
+   ],
+   "refs": [
+    "U10"
+   ],
+   "asks": false
+  },
+  "595f7870def9": {
+   "id": "595f7870def9",
+   "nets": [
+    "Net-(BT1-+)"
+   ],
+   "refs": [
+    "U18"
+   ],
+   "asks": false
+  },
+  "2d49735dd9ea": {
+   "id": "2d49735dd9ea",
+   "nets": [
+    "/ETHT_TRD3+"
+   ],
+   "refs": [],
+   "asks": true
+  }
+ },
+ "azonenberg-common-ibc": {
+  "571f9f081ba8": {
+   "id": "571f9f081ba8",
+   "nets": [
+    "/3V3_SB"
+   ],
+   "refs": [
+    "U9",
+    "C5"
+   ],
+   "asks": false
+  },
+  "c60edb735fb9": {
+   "id": "c60edb735fb9",
+   "nets": [
+    "/12V_SHUNT_N"
+   ],
+   "refs": [
+    "U5"
+   ],
+   "asks": false
+  },
+  "ac9f216a44cf": {
+   "id": "ac9f216a44cf",
+   "nets": [
+    "/48V_SHUNT_N"
+   ],
+   "refs": [
+    "U4"
+   ],
+   "asks": false
+  },
+  "2a8c0bddd607": {
+   "id": "2a8c0bddd607",
+   "nets": [
+    "/48V0_SHOUT"
+   ],
+   "refs": [
+    "U1",
+    "C27"
+   ],
+   "asks": false
+  },
+  "4b199c89a36e": {
+   "id": "4b199c89a36e",
+   "nets": [
+    "/12V0_SWIN"
+   ],
+   "refs": [
+    "U6",
+    "C18"
+   ],
+   "asks": false
+  }
+ },
+ "firehat": {
+  "ee68bc89d43b": {
+   "id": "ee68bc89d43b",
+   "nets": [
+    "+3.3V PIN"
+   ],
+   "refs": [
+    "OLED"
+   ],
+   "asks": false
+  },
+  "86137fb36709": {
+   "id": "86137fb36709",
+   "nets": [
+    "+1.2VA"
+   ],
+   "refs": [
+    "VIA_VT6315N1",
+    "C24"
+   ],
+   "asks": false
+  }
+ },
+ "sdr-trx": {
+  "bd799b13cec7": {
+   "id": "bd799b13cec7",
+   "nets": [
+    "+3.3V"
+   ],
+   "refs": [
+    "U5",
+    "C19"
+   ],
+   "asks": false
+  },
+  "93f94ff99d83": {
+   "id": "93f94ff99d83",
+   "nets": [
+    "Net-(D3-K)"
+   ],
+   "refs": [],
+   "asks": false
+  }
+ },
+ "overlord-cm5": {
+  "56e8b1ad8f9c": {
+   "id": "56e8b1ad8f9c",
+   "nets": [
+    "SLCK",
+    "MISO",
+    "MOSI"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "c1ee46475e9e": {
+   "id": "c1ee46475e9e",
+   "nets": [
+    "+5V"
+   ],
+   "refs": [
+    "U6",
+    "C11"
+   ],
+   "asks": false
+  },
+  "b2b33ea2f33e": {
+   "id": "b2b33ea2f33e",
+   "nets": [
+    "ETH_3_N"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "bd799b13cec7": {
+   "id": "bd799b13cec7",
+   "nets": [
+    "+3.3V"
+   ],
+   "refs": [
+    "U5",
+    "C9"
+   ],
+   "asks": false
+  },
+  "7e9b6907262e": {
+   "id": "7e9b6907262e",
+   "nets": [
+    "+5V"
+   ],
+   "refs": [
+    "U4",
+    "C11"
+   ],
+   "asks": false
+  }
+ },
+ "creapunk-cln17-v2-5": {
+  "c737c65667fb": {
+   "id": "c737c65667fb",
+   "nets": [
+    "/USB_DP"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "23eeeaf16cbb": {
+   "id": "23eeeaf16cbb",
+   "nets": [
+    "GND",
+    "VBUS"
+   ],
+   "refs": [
+    "U12",
+    "C5"
+   ],
+   "asks": false
+  },
+  "82c925adebcd": {
+   "id": "82c925adebcd",
+   "nets": [
+    "/USB_DN"
+   ],
+   "refs": [
+    "J3"
+   ],
+   "asks": false
+  },
+  "ab98bdae9447": {
+   "id": "ab98bdae9447",
+   "nets": [
+    "+3V3"
+   ],
+   "refs": [
+    "IC1",
+    "C3"
+   ],
+   "asks": false
+  },
+  "9c49d88afaa2": {
+   "id": "9c49d88afaa2",
+   "nets": [
+    "/SW",
+    "GND",
+    "VBUS"
+   ],
+   "refs": [
+    "U9",
+    "C12",
+    "D3"
+   ],
+   "asks": false
+  }
+ },
+ "nrf9151-feather": {
+  "via-afcbc4ec4194-0": {
+   "id": "afcbc4ec4194",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "J4"
+   ],
+   "asks": false
+  },
+  "via-83a893741af3-1": {
+   "id": "83a893741af3",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "J5"
+   ],
+   "asks": false
+  },
+  "via-83a893741af3-0": {
+   "id": "83a893741af3",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "J5"
+   ],
+   "asks": false
+  },
+  "6bd3faf4e928": {
+   "id": "6bd3faf4e928",
+   "nets": [
+    "/Debugger/D-"
+   ],
+   "refs": [
+    "J3"
+   ],
+   "asks": false
+  },
+  "b7bb70c3377f": {
+   "id": "b7bb70c3377f",
+   "nets": [
+    "Net-(U12-VDD)"
+   ],
+   "refs": [
+    "U12"
+   ],
+   "asks": false
+  }
+ },
+ "icepi-sbc": {
+  "via-d67f3c531621-0": {
+   "id": "d67f3c531621",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "C135"
+   ],
+   "asks": false
+  },
+  "8e3dcd7d060c": {
+   "id": "8e3dcd7d060c",
+   "nets": [
+    "Net-(U24-VIN_LDO_OUT)"
+   ],
+   "refs": [
+    "U24"
+   ],
+   "asks": false
+  }
+ },
+ "icx453-ccd-board": {
+  "4194b1ddfbe1": {
+   "id": "4194b1ddfbe1",
+   "nets": [
+    "VCC"
+   ],
+   "refs": [
+    "U1",
+    "C37"
+   ],
+   "asks": false
+  },
+  "121876987bbb": {
+   "id": "121876987bbb",
+   "nets": [
+    "+15V_SW"
+   ],
+   "refs": [
+    "ICX1",
+    "C26"
+   ],
+   "asks": false
+  }
+ },
+ "spinali-mcxn-t1-hub": {
+  "1": {
+   "id": "950bdab67876",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "D14"
+   ],
+   "asks": false
+  }
+ },
+ "hvgene": {
+  "1": {
+   "id": "ae4402e66de4",
+   "nets": [
+    "24V"
+   ],
+   "refs": [
+    "IC1"
+   ],
+   "asks": true
+  }
+ },
+ "rusty-probe": {
+  "1": {
+   "id": "586c6d17e77d",
+   "nets": [
+    "+5V"
+   ],
+   "refs": [
+    "U7"
+   ],
+   "asks": false
+  },
+  "2": {
+   "id": "ffb8f00f1631",
+   "nets": [
+    "/PROTECTED_5V"
+   ],
+   "refs": [
+    "Q1"
+   ],
+   "asks": true
+  }
+ },
+ "rioctrl-controller": {
+  "1": {
+   "id": "41e0e827845d",
+   "nets": [
+    "+3V3"
+   ],
+   "refs": [
+    "U22",
+    "C65"
+   ],
+   "asks": false
+  },
+  "2": {
+   "id": "515dd510465c",
+   "nets": [
+    "+3V3"
+   ],
+   "refs": [
+    "U20",
+    "C64"
+   ],
+   "asks": false
+  },
+  "3": {
+   "id": "8115e02f5e98",
+   "nets": [
+    "+3V3"
+   ],
+   "refs": [
+    "U19",
+    "C65"
+   ],
+   "asks": false
+  },
+  "4": {
+   "id": "d21d158e5314",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "D24"
+   ],
+   "asks": false
+  },
+  "5": {
+   "id": "c6ff51b195f4",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "D26"
+   ],
+   "asks": false
+  },
+  "6": {
+   "id": "231634da8f65",
+   "nets": [
+    "+3V3"
+   ],
+   "refs": [
+    "U16",
+    "C65"
+   ],
+   "asks": false
+  },
+  "7": {
+   "id": "d0a86a34a4d1",
+   "nets": [
+    "+5V",
+    "/FPGA/FLASH_CLK"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "8": {
+   "id": "d0f07b4e95c2",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "D16"
+   ],
+   "asks": false
+  }
+ },
+ "pdb-48v-5rail": {
+  "1": {
+   "id": "88bec6160eb3",
+   "nets": [
+    "+48V",
+    "/SW5",
+    "GND"
+   ],
+   "refs": [
+    "U5",
+    "C502",
+    "D5"
+   ],
+   "asks": false
+  },
+  "2": {
+   "id": "580272a60f2d",
+   "nets": [
+    "+48V",
+    "/SW2",
+    "GND"
+   ],
+   "refs": [
+    "U2",
+    "C202",
+    "D2"
+   ],
+   "asks": true
+  },
+  "3": {
+   "id": "7c76fae3c149",
+   "nets": [
+    "+48V",
+    "/SW1",
+    "GND"
+   ],
+   "refs": [
+    "U1",
+    "C102",
+    "D1"
+   ],
+   "asks": true
+  },
+  "4": {
+   "id": "7f6a403f9c76",
+   "nets": [
+    "+48V",
+    "/SW4",
+    "GND"
+   ],
+   "refs": [
+    "U4",
+    "C402",
+    "D4"
+   ],
+   "asks": true
+  }
+ },
+ "ribbit-frog-solar": {
+  "1": {
+   "id": "068fbc250e99",
+   "nets": [
+    "VCC"
+   ],
+   "refs": [
+    "U3",
+    "C15"
+   ],
+   "asks": false
+  }
+ },
+ "smartled-4ch": {
+  "1": {
+   "id": "12c71bf8de4f",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "D1"
+   ],
+   "asks": false
+  },
+  "2": {
+   "id": "ca947c61ddc7",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "D2"
+   ],
+   "asks": false
+  },
+  "3": {
+   "id": "8cd308846d41",
+   "nets": [
+    "+3.3V"
+   ],
+   "refs": [
+    "U7",
+    "C13"
+   ],
+   "asks": false
+  },
+  "4": {
+   "id": "9c49d88afaa2",
+   "nets": [
+    "GND",
+    "Net-(D11-A)",
+    "VINP"
+   ],
+   "refs": [
+    "U9",
+    "C31",
+    "D11"
+   ],
+   "asks": false
+  }
+ },
+ "lm5116-buck-120w": {
+  "1": {
+   "id": "715708911fe0",
+   "nets": [
+    "VIN"
+   ],
+   "refs": [
+    "U1",
+    "C2"
+   ],
+   "asks": false
+  },
+  "2": {
+   "id": "ffb8f00f1631",
+   "nets": [
+    "/SW",
+    "CS",
+    "GND",
+    "VIN"
+   ],
+   "refs": [
+    "Q1",
+    "C2",
+    "Q3",
+    "R5"
+   ],
+   "asks": false
+  }
+ },
+ "my-bikes-got-led": {
+  "1": {
+   "id": "77bbf31bd6b2",
+   "nets": [
+    "D+ ESP32"
+   ],
+   "refs": [
+    "USBC2"
+   ],
+   "asks": false
+  },
+  "2": {
+   "id": "1be45b6a31db",
+   "nets": [
+    "D+ ESP32"
+   ],
+   "refs": [],
+   "asks": true
+  },
+  "3": {
+   "id": "4df4543efb76",
+   "nets": [
+    "-BATT"
+   ],
+   "refs": [
+    "USBC2"
+   ],
+   "asks": false
+  },
+  "4": {
+   "id": "62bcaf050f45",
+   "nets": [
+    "D+ ESP32"
+   ],
+   "refs": [
+    "USBC1"
+   ],
+   "asks": false
+  },
+  "5": {
+   "id": "580272a60f2d",
+   "nets": [
+    "/Battery Management/VBUS"
+   ],
+   "refs": [
+    "U2"
+   ],
+   "asks": false
+  },
+  "6": {
+   "id": "4df4543efb76",
+   "nets": [
+    "-BATT"
+   ],
+   "refs": [
+    "USBC2"
+   ],
+   "asks": false
+  },
+  "8": {
+   "id": "1cb3105f0ade",
+   "nets": [
+    "ESP_IO1"
+   ],
+   "refs": [],
+   "asks": true
+  }
+ },
+ "powercore-v3-boost-module": {
+  "1": {
+   "id": "fe3574ddb612",
+   "nets": [
+    "+48V"
+   ],
+   "refs": [
+    "U2",
+    "C1"
+   ],
+   "asks": false
+  },
+  "2": {
+   "id": "b09af6077af1",
+   "nets": [
+    "/BOOST_SWITCH_NET",
+    "/COUT_BOOST",
+    "/CURRENT_SENSE",
+    "GND"
+   ],
+   "refs": [
+    "U3",
+    "C15",
+    "D1",
+    "R9"
+   ],
+   "asks": false
+  }
+ },
+ "rtb-c02-railcom-logger": {
+  "1": {
+   "id": "85b3d1f09fe3",
+   "nets": [
+    "VUSB"
+   ],
+   "refs": [
+    "U2",
+    "C6"
+   ],
+   "asks": false
+  },
+  "2": {
+   "id": "92b7f18be1e7",
+   "nets": [
+    "GNDD",
+    "VCCio"
+   ],
+   "refs": [
+    "U8"
+   ],
+   "asks": false
+  }
+ },
+ "uzab": {
+  "1": {
+   "id": "d5ee66fcc0a6",
+   "nets": [
+    "3V3"
+   ],
+   "refs": [
+    "U2",
+    "C89"
+   ],
+   "asks": false
+  },
+  "2": {
+   "id": "7e70fe8add94",
+   "nets": [
+    "/MIO/USB_D_P"
+   ],
+   "refs": [
+    "J5"
+   ],
+   "asks": false
+  },
+  "4": {
+   "id": "01d36446c490",
+   "nets": [
+    "3V3"
+   ],
+   "refs": [
+    "U6",
+    "C49"
+   ],
+   "asks": false
+  },
+  "5": {
+   "id": "d8727e41e382",
+   "nets": [
+    "/MIO/MDI0_N"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "6": {
+   "id": "fc4caf2bb14e",
+   "nets": [
+    "Net-(U14-UD+)"
+   ],
+   "refs": [
+    "J12"
+   ],
+   "asks": false
+  }
+ },
+ "rt-stack-ecu": {
+  "1": {
+   "id": "1616171c3852",
+   "nets": [
+    "+BATT"
+   ],
+   "refs": [
+    "IC7",
+    "C105"
+   ],
+   "asks": false
+  },
+  "5": {
+   "id": "22580d4b0b8a",
+   "nets": [
+    "+BATT"
+   ],
+   "refs": [
+    "IC8",
+    "C105"
+   ],
+   "asks": false
+  },
+  "2": {
+   "id": "c91653ecde8b",
+   "nets": [
+    "VBUS"
+   ],
+   "refs": [
+    "Q32",
+    "D49"
+   ],
+   "asks": false
+  },
+  "4": {
+   "id": "3ff8787733bc",
+   "nets": [
+    "VBUS"
+   ],
+   "refs": [
+    "Q31",
+    "D50"
+   ],
+   "asks": false
+  },
+  "3": {
+   "id": "5037dadd0ca6",
+   "nets": [
+    "+5V"
+   ],
+   "refs": [
+    "U49",
+    "C119"
+   ],
+   "asks": false
+  }
+ },
+ "smart-motor-driver": {
+  "1": {
+   "id": "56e8b1ad8f9c",
+   "nets": [
+    "Net-(U1-SW)",
+    "Net-(U5-UD+)",
+    "Net-(U5-UD-)"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "2": {
+   "id": "f03447609709",
+   "nets": [
+    "/M39_5V"
+   ],
+   "refs": [
+    "IC1"
+   ],
+   "asks": false
+  },
+  "3": {
+   "id": "7c76fae3c149",
+   "nets": [
+    "+BATT"
+   ],
+   "refs": [
+    "U1"
+   ],
+   "asks": false
+  },
+  "4": {
+   "id": "248c59a29ec2",
+   "nets": [
+    "/M41_5V"
+   ],
+   "refs": [
+    "IC2"
+   ],
+   "asks": false
+  },
+  "5": {
+   "id": "d72531854443",
+   "nets": [
+    "+5V"
+   ],
+   "refs": [
+    "U8",
+    "C7"
+   ],
+   "asks": false
+  }
+ },
+ "pen-oscilloscope": {
+  "1": {
+   "id": "af71611d75ae",
+   "nets": [
+    "/DCC_IN_40V"
+   ],
+   "refs": [
+    "U2"
+   ],
+   "asks": false
+  }
+ },
+ "tinkerforge-evse-v3": {
+  "1": {
+   "id": "23337bed3804",
+   "nets": [
+    "S-CLK"
+   ],
+   "refs": [],
+   "asks": false
+  }
+ },
+ "pico2-ice": {
+  "1": {
+   "id": "83a893741af3",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "J5"
+   ],
+   "asks": false
+  },
+  "2": {
+   "id": "37467b9a3be8",
+   "nets": [
+    "V_{in}"
+   ],
+   "refs": [
+    "C20",
+    "U3"
+   ],
+   "asks": false
+  },
+  "4": {
+   "id": "9dd5626b9723",
+   "nets": [
+    "/USB_D+"
+   ],
+   "refs": [
+    "J1"
+   ],
+   "asks": false
+  },
+  "5": {
+   "id": "96c041087f2a",
+   "nets": [
+    "/QSPI_SCLK"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "6": {
+   "id": "856a338db86f",
+   "nets": [
+    "/ICE_SCK"
+   ],
+   "refs": [],
+   "asks": false
+  }
+ },
+ "kururugi-esc": {
+  "1": {
+   "id": "f68dbc0feaeb",
+   "nets": [
+    "/PHASE 3/LS",
+    "GND",
+    "PH3",
+    "VBAT"
+   ],
+   "refs": [
+    "Q5",
+    "C10",
+    "Q6",
+    "R47"
+   ],
+   "asks": false
+  },
+  "2": {
+   "id": "23b2e11b0b52",
+   "nets": [
+    "VBAT"
+   ],
+   "refs": [
+    "C10",
+    "Q1",
+    "Q3",
+    "Q5"
+   ],
+   "asks": false
+  }
+ },
+ "llc-1200w-v4": {
+  "1": {
+   "id": "2f09f07a76fe",
+   "nets": [
+    "CurrInMes1"
+   ],
+   "refs": [
+    "IC9",
+    "C80"
+   ],
+   "asks": false
+  },
+  "2": {
+   "id": "7c44f565783c",
+   "nets": [
+    "S_P_H",
+    "Net-(D5-A)"
+   ],
+   "refs": [
+    "IC11"
+   ],
+   "asks": false
+  },
+  "3": {
+   "id": "bbf5ef2209c8",
+   "nets": [
+    "+12drvPrim"
+   ],
+   "refs": [
+    "IC3",
+    "C46"
+   ],
+   "asks": false
+  },
+  "4": {
+   "id": "45cf83fdd048",
+   "nets": [
+    "OUT1"
+   ],
+   "refs": [
+    "IC4"
+   ],
+   "asks": true
+  },
+  "5": {
+   "id": "a8821ce600c3",
+   "nets": [
+    "+12drvPrim",
+    "GND_ISO",
+    "Net-(D3-K)"
+   ],
+   "refs": [
+    "IC3",
+    "C46",
+    "D3"
+   ],
+   "asks": false
+  }
+ },
+ "spirit-cm5-carrier": {
+  "1": {
+   "id": "6c75e5f9c78c",
+   "nets": [
+    "5V"
+   ],
+   "refs": [
+    "U16",
+    "C62"
+   ],
+   "asks": false
+  },
+  "2": {
+   "id": "fc7759f047aa",
+   "nets": [
+    "USBC POW"
+   ],
+   "refs": [
+    "U7"
+   ],
+   "asks": false
+  },
+  "3": {
+   "id": "d14a1e936f76",
+   "nets": [
+    "5V"
+   ],
+   "refs": [
+    "U11"
+   ],
+   "asks": false
+  },
+  "4": {
+   "id": "9b5a8389172e",
+   "nets": [
+    "22V"
+   ],
+   "refs": [
+    "U10",
+    "D1"
+   ],
+   "asks": false
+  },
+  "5": {
+   "id": "56e8b1ad8f9c",
+   "nets": [
+    "Net-(U7-SW1)",
+    "Net-(U7-SW2)",
+    "D+",
+    "CHARGER D+",
+    "CHARGER D-"
+   ],
+   "refs": [],
+   "asks": false
+  }
+ },
+ "powerline-usb-c": {
+  "1": {
+   "id": "d5ee07f52976",
+   "nets": [
+    "Net-(U1-DP)"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "2": {
+   "id": "cfce6966eeff",
+   "nets": [
+    "Net-(U1-DM)"
+   ],
+   "refs": [
+    "J1"
+   ],
+   "asks": false
+  }
+ },
+ "qzsi-leg-board": {
+  "1": {
+   "id": "56e8b1ad8f9c",
+   "nets": [
+    "/DC+",
+    "/DC-"
+   ],
+   "refs": [],
+   "asks": false
+  }
+ },
+ "imu-array-processing": {
+  "1": {
+   "id": "1309569e8407",
+   "nets": [
+    "Net-(IC2-VCC)"
+   ],
+   "refs": [
+    "IC2"
+   ],
+   "asks": false
+  }
+ },
+ "rpi-managed-switch": {
+  "1": {
+   "id": "a3e9794c1762",
+   "nets": [
+    "+3.3V"
+   ],
+   "refs": [
+    "U4",
+    "C34"
+   ],
+   "asks": false
+  }
+ },
+ "f1tenth-powerboard": {
+  "1": {
+   "id": "c08728f9a01b",
+   "nets": [
+    "Net-(J1-D+)"
+   ],
+   "refs": [
+    "J1"
+   ],
+   "asks": false
+  }
+ },
+ "adc-module-4ch": {
+  "1": {
+   "id": "7aeca13f6c38",
+   "nets": [
+    "2V5D_EN"
+   ],
+   "refs": [
+    "JB3"
+   ],
+   "asks": false
+  },
+  "2": {
+   "id": "59ae6cff42b5",
+   "nets": [
+    "/clock_gen/X12"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "3": {
+   "id": "823f0abae41a",
+   "nets": [
+    "2V5D"
+   ],
+   "refs": [
+    "JB1",
+    "C165"
+   ],
+   "asks": false
+  }
+ },
+ "freeeeg32": {
+  "1": {
+   "id": "6d46af6782d2",
+   "nets": [
+    "ISO_UART_16_VCC2"
+   ],
+   "refs": [
+    "U18"
+   ],
+   "asks": true
+  },
+  "2": {
+   "id": "56e8b1ad8f9c",
+   "nets": [
+    "ADC1_32_XTAL2_MCLK",
+    "MCU_99_PC9_SDMMC1_D1",
+    "MCU_98_PC8_SDMMC1_D0",
+    "CRYSTAL_3_OUT",
+    "ADC4_29_DCLK",
+    "ADC1_20_DCLK1_SDI",
+    "ADC1_19_DCLK2_SCLK",
+    "ADC3_29_DCLK",
+    "ADC1_21_DCLK0_SDO",
+    "ADC3_19_DCLK2_SCLK",
+    "ISO_USB_7_UD+",
+    "Net-(C126-Pad1)",
+    "ADC1_29_DCLK",
+    "/MCU/23_PH0",
+    "MCU_111_PC10_SDMMC1_D2",
+    "ADC4_19_DCLK2_SCLK",
+    "ADC2_29_DCLK",
+    "ADC2_19_DCLK2_SCLK",
+    "ADC3_21_DCLK0_SDO",
+    "ADC4_20_DCLK1_SDI",
+    "ADC2_21_DCLK0_SDO",
+    "MCU_112_PC11_SDMMC1_D3",
+    "ACC_1_SDO_SAO",
+    "ADC2_20_DCLK1_SDI",
+    "ADC4_21_DCLK0_SDO",
+    "ADC3_20_DCLK1_SDI",
+    "ISO_USB_6_UD–"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "3": {
+   "id": "0f0f155d2757",
+   "nets": [
+    "ADC1_32_XTAL2_MCLK"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "4": {
+   "id": "eed1b0915350",
+   "nets": [
+    "ADC3_19_DCLK2_SCLK"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "5": {
+   "id": "0643c0c8dd43",
+   "nets": [
+    "ISO_SPI_16_VCC2"
+   ],
+   "refs": [
+    "U19"
+   ],
+   "asks": true
+  }
+ },
+ "foc8313": {
+  "1": {
+   "id": "8517e8a1a813",
+   "nets": [
+    "+3.3V"
+   ],
+   "refs": [
+    "U10",
+    "C4"
+   ],
+   "asks": false
+  },
+  "3": {
+   "id": "4f49a9c8b8ec",
+   "nets": [
+    "/VSENSE",
+    "/CAN.GND"
+   ],
+   "refs": [
+    "U10",
+    "PS1"
+   ],
+   "asks": false
+  },
+  "4": {
+   "id": "eee39d020b53",
+   "nets": [
+    "+5V"
+   ],
+   "refs": [
+    "U2",
+    "C14"
+   ],
+   "asks": false
+  },
+  "5": {
+   "id": "ff38b58f2d52",
+   "nets": [
+    "/USB_DM_EXT"
+   ],
+   "refs": [
+    "USB2"
+   ],
+   "asks": false
+  }
+ },
+ "thinkbook-hub": {
+  "thinkbook-hub/2": {
+   "id": "c9348872d9bf",
+   "nets": [
+    "/USB A 3.0 Receptable 2/D+"
+   ],
+   "refs": [
+    "USB2"
+   ],
+   "asks": false
+  },
+  "thinkbook-hub/3": {
+   "id": "5cc9b62ff95a",
+   "nets": [
+    "+3V3A"
+   ],
+   "refs": [
+    "U7",
+    "C55"
+   ],
+   "asks": false
+  },
+  "thinkbook-hub/5": {
+   "id": "8527d49d9ec4",
+   "nets": [
+    "/USB 2.0 Hub/4_D+"
+   ],
+   "refs": [
+    "USB5"
+   ],
+   "asks": false
+  },
+  "thinkbook-hub/6": {
+   "id": "4d7cd8fd67be",
+   "nets": [
+    "+3V3"
+   ],
+   "refs": [
+    "U2",
+    "C15"
+   ],
+   "asks": false
+  },
+  "thinkbook-hub/7": {
+   "id": "bce22dbae391",
+   "nets": [
+    "+1V0"
+   ],
+   "refs": [
+    "U3",
+    "C40"
+   ],
+   "asks": false
+  }
+ },
+ "ikoka-pro": {
+  "ikoka-pro/1": {
+   "id": "7f7099e5c266",
+   "nets": [
+    "V_{DD}_NRF"
+   ],
+   "refs": [
+    "U5"
+   ],
+   "asks": false
+  },
+  "ikoka-pro/2": {
+   "id": "7649973c5d9f",
+   "nets": [
+    "USBD-"
+   ],
+   "refs": [
+    "J8"
+   ],
+   "asks": false
+  },
+  "ikoka-pro/3": {
+   "id": "d81491ab2906",
+   "nets": [
+    "Net-(U3-VCC)"
+   ],
+   "refs": [
+    "U3"
+   ],
+   "asks": false
+  },
+  "ikoka-pro/5": {
+   "id": "17c0f58e9e37",
+   "nets": [
+    "/Power/DC_In",
+    "LORA_SCK",
+    "LORA_MISO",
+    "LORA_MOSI",
+    "LORA_RXEN"
+   ],
+   "refs": [],
+   "asks": false
+  }
+ },
+ "piccante-obd-dongle": {
+  "piccante-obd-dongle/1": {
+   "id": "fca5b03e6361",
+   "nets": [
+    "+3.3V"
+   ],
+   "refs": [
+    "U1",
+    "C1"
+   ],
+   "asks": false
+  },
+  "piccante-obd-dongle/2": {
+   "id": "bd799b13cec7",
+   "nets": [
+    "+3.3V"
+   ],
+   "refs": [
+    "U5",
+    "C1"
+   ],
+   "asks": false
+  },
+  "piccante-obd-dongle/3": {
+   "id": "f427bbd38c72",
+   "nets": [
+    "+3.3V"
+   ],
+   "refs": [
+    "U2",
+    "C1"
+   ],
+   "asks": false
+  },
+  "piccante-obd-dongle/4": {
+   "id": "7f6a403f9c76",
+   "nets": [
+    "GND",
+    "Net-(D1-K)",
+    "VBATT"
+   ],
+   "refs": [
+    "U4",
+    "C3",
+    "D1"
+   ],
+   "asks": false
+  }
+ },
+ "rescue-robot-base": {
+  "rescue-robot-base/1": {
+   "id": "fd58cbd2cad6",
+   "nets": [
+    "+5V"
+   ],
+   "refs": [
+    "A1",
+    "C8"
+   ],
+   "asks": false
+  },
+  "rescue-robot-base/2": {
+   "id": "580272a60f2d",
+   "nets": [
+    "+BATT",
+    "GND",
+    "Net-(D2-K)"
+   ],
+   "refs": [
+    "U2",
+    "C1",
+    "D2"
+   ],
+   "asks": false
+  }
+ },
+ "nimrs-21pin-decoder": {
+  "nimrs-21pin-decoder/1": {
+   "id": "1aa688e852c3",
+   "nets": [
+    "/AMP_LRCLK"
+   ],
+   "refs": [],
+   "asks": false
+  }
+ },
+ "am32-ai8051u-esc": {
+  "am32-ai8051u-esc/1": {
+   "id": "f68dbc0feaeb",
+   "nets": [
+    "/Half_Bridge_A/GND",
+    "C_OUT",
+    "VBAT"
+   ],
+   "refs": [
+    "Q5",
+    "C18",
+    "Q6"
+   ],
+   "asks": false
+  },
+  "am32-ai8051u-esc/2": {
+   "id": "65e12e3f2fe1",
+   "nets": [
+    "Net-(D8-K)"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "am32-ai8051u-esc/3": {
+   "id": "9d8a5fce0ea5",
+   "nets": [
+    "Net-(D13-K)"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "am32-ai8051u-esc/4": {
+   "id": "bd11fd998f12",
+   "nets": [
+    "Net-(D3-K)"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "am32-ai8051u-esc/5": {
+   "id": "fc7759f047aa",
+   "nets": [
+    "+10V",
+    "GNDPWR",
+    "Net-(D17-A)"
+   ],
+   "refs": [
+    "U7",
+    "C27",
+    "D17"
+   ],
+   "asks": false
+  }
+ },
+ "pocketsdr-fe8ch-v4-1": {
+  "pocketsdr-fe8ch-v4-1/1": {
+   "id": "0c637bfb4835",
+   "nets": [
+    "+3.3V",
+    "/PLL_CLK_A",
+    "/ADC_CLK_A",
+    "/CLKOUT_A",
+    "/PLL_CLK_H",
+    "/ADC_CLK_H",
+    "Net-(U10-XTALOUT)",
+    "Net-(U10-XTALIN)"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "pocketsdr-fe8ch-v4-1/2": {
+   "id": "355620790b7f",
+   "nets": [
+    "/PLL_CLK_D"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "pocketsdr-fe8ch-v4-1/3": {
+   "id": "72ce48d7169a",
+   "nets": [
+    "/USB2_DM"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "pocketsdr-fe8ch-v4-1/4": {
+   "id": "704278baa81d",
+   "nets": [
+    "/SCLK"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "pocketsdr-fe8ch-v4-1/5": {
+   "id": "1c0401283f6c",
+   "nets": [
+    "/ADC_CLK_D"
+   ],
+   "refs": [],
+   "asks": false
+  }
+ },
+ "dc-poe-injector": {
+  "dc-poe-injector/1": {
+   "id": "fb127c50a69a",
+   "nets": [
+    "/Connectors/EthIN_12_N"
+   ],
+   "refs": [
+    "J3"
+   ],
+   "asks": false
+  },
+  "dc-poe-injector/2": {
+   "id": "eacf8de14e25",
+   "nets": [
+    "/Connectors/POE_Eth_45_N"
+   ],
+   "refs": [
+    "J2"
+   ],
+   "asks": false
+  },
+  "dc-poe-injector/3": {
+   "id": "e4a416d83071",
+   "nets": [
+    "GND",
+    "Net-(D3-A)",
+    "Net-(Q2-S)",
+    "POE_45"
+   ],
+   "refs": [
+    "Q2",
+    "C18",
+    "D3",
+    "R16"
+   ],
+   "asks": false
+  }
+ },
+ "rukus-rc-car": {
+  "rukus-rc-car/2": {
+   "id": "9356e03a656f",
+   "nets": [
+    "USB_D-"
+   ],
+   "refs": [
+    "J1"
+   ],
+   "asks": false
+  }
+ },
+ "bt-speaker-tpa3118": {
+  "bt-speaker-tpa3118/1": {
+   "id": "7c76fae3c149",
+   "nets": [
+    "+21V"
+   ],
+   "refs": [
+    "U1"
+   ],
+   "asks": true
+  },
+  "bt-speaker-tpa3118/2": {
+   "id": "7b80ced3acad",
+   "nets": [
+    "D+"
+   ],
+   "refs": [
+    "J2"
+   ],
+   "asks": false
+  },
+  "bt-speaker-tpa3118/3": {
+   "id": "39d6bd9d5e11",
+   "nets": [
+    "VBUS"
+   ],
+   "refs": [
+    "U3"
+   ],
+   "asks": false
+  },
+  "bt-speaker-tpa3118/4": {
+   "id": "56e8b1ad8f9c",
+   "nets": [
+    "D+",
+    "D-",
+    "SPI_PCM",
+    "Net-(J4-Pin_6)",
+    "Net-(J4-Pin_8)",
+    "Net-(J4-Pin_5)"
+   ],
+   "refs": [],
+   "asks": false
+  }
+ },
+ "arduino-mini-amp": {
+  "arduino-mini-amp/1": {
+   "id": "d80c04617f46",
+   "nets": [
+    "+12V"
+   ],
+   "refs": [
+    "U2",
+    "C30"
+   ],
+   "asks": false
+  },
+  "arduino-mini-amp/2": {
+   "id": "cd2dc8f5e66a",
+   "nets": [
+    "Net-(DS1-Pad15)"
+   ],
+   "refs": [
+    "DS1"
+   ],
+   "asks": true
+  },
+  "arduino-mini-amp/3": {
+   "id": "fc6096bf173e",
+   "nets": [
+    "+5VD"
+   ],
+   "refs": [
+    "U5",
+    "C34"
+   ],
+   "asks": false
+  },
+  "arduino-mini-amp/4": {
+   "id": "88bec6160eb3",
+   "nets": [
+    "+12VA"
+   ],
+   "refs": [
+    "U5",
+    "C37"
+   ],
+   "asks": false
+  }
+ },
+ "moco-rc1": {
+  "moco-rc1/1": {
+   "id": "ffb8f00f1631",
+   "nets": [
+    "VM"
+   ],
+   "refs": [
+    "Q1",
+    "Q3"
+   ],
+   "asks": false
+  },
+  "moco-rc1/2": {
+   "id": "0ad6df3c2c4b",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "D3"
+   ],
+   "asks": false
+  },
+  "moco-rc1/3": {
+   "id": "b18db835d8ce",
+   "nets": [
+    "/Power Stage/QO_V",
+    "/Power Stage/QS_V",
+    "GND",
+    "VM"
+   ],
+   "refs": [
+    "Q2",
+    "C22",
+    "RS2"
+   ],
+   "asks": false
+  }
+ },
+ "sbc-allwinner-v3s": {
+  "sbc-allwinner-v3s/1": {
+   "id": "e132a09b7f91",
+   "nets": [
+    "+3V3"
+   ],
+   "refs": [
+    "U901",
+    "C903"
+   ],
+   "asks": false
+  },
+  "sbc-allwinner-v3s/2": {
+   "id": "162b3f51b5a8",
+   "nets": [
+    "+3V3"
+   ],
+   "refs": [
+    "U103",
+    "C106"
+   ],
+   "asks": false
+  }
+ },
+ "data-east-ps": {
+  "data-east-ps/1": {
+   "id": "ffb8f00f1631",
+   "nets": [
+    "/+12VU"
+   ],
+   "refs": [
+    "Q1"
+   ],
+   "asks": false
+  },
+  "data-east-ps/2": {
+   "id": "6ea8889683ba",
+   "nets": [
+    "/+12VU"
+   ],
+   "refs": [
+    "U1",
+    "C2"
+   ],
+   "asks": false
+  },
+  "data-east-ps/3": {
+   "id": "646f188b58d3",
+   "nets": [
+    "Net-(Q1-S)",
+    "Net-(Q2-G)",
+    "Net-(U1-SS)"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "data-east-ps/4": {
+   "id": "da53fa3af50c",
+   "nets": [
+    "/+12VU"
+   ],
+   "refs": [
+    "U2",
+    "C26"
+   ],
+   "asks": false
+  },
+  "data-east-ps/5": {
+   "id": "56e8b1ad8f9c",
+   "nets": [
+    "Net-(Q1-S)",
+    "Net-(Q2-G)"
+   ],
+   "refs": [],
+   "asks": false
+  }
+ },
+ "atverter-flyback-r10": {
+  "atverter-flyback-r10/1": {
+   "id": "7b8891892a21",
+   "nets": [
+    "/MOSI"
+   ],
+   "refs": [],
+   "asks": true
+  },
+  "atverter-flyback-r10/2": {
+   "id": "704278baa81d",
+   "nets": [
+    "/SCLK"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "atverter-flyback-r10/3": {
+   "id": "ef24f217404f",
+   "nets": [
+    "/Vin(+)"
+   ],
+   "refs": [
+    "UC2836_10V1"
+   ],
+   "asks": false
+  },
+  "atverter-flyback-r10/4": {
+   "id": "5e1272ab7f9a",
+   "nets": [
+    "/+5Vcc"
+   ],
+   "refs": [
+    "ATmega",
+    "C2"
+   ],
+   "asks": false
+  }
+ },
+ "orbweaver": {
+  "orbweaver/1": {
+   "id": "9251a9da7424",
+   "nets": [
+    "Net-(J1-DN1)"
+   ],
+   "refs": [
+    "J1"
+   ],
+   "asks": false
+  },
+  "orbweaver/2": {
+   "id": "15dab28be9a5",
+   "nets": [
+    "Net-(U1-DCDC_SW)"
+   ],
+   "refs": [
+    "U1"
+   ],
+   "asks": true
+  }
+ },
+ "tesla-smps": {
+  "tesla-smps/1": {
+   "id": "b9f9696edddc",
+   "nets": [
+    "Net-(C13-Pad1)"
+   ],
+   "refs": [
+    "D12"
+   ],
+   "asks": true
+  },
+  "tesla-smps/2": {
+   "id": "df41f08e43a4",
+   "nets": [
+    "GNDREF",
+    "Net-(C6-Pad2)",
+    "Net-(C9-Pad1)",
+    "Net-(D3-Pad1)"
+   ],
+   "refs": [
+    "D3",
+    "C9",
+    "R9",
+    "Tr1"
+   ],
+   "asks": false
+  }
+ },
+ "defocuser-lite": {
+  "defocuser-lite/1": {
+   "id": "67726286cf1e",
+   "nets": [
+    "Net-(D1-A)",
+    "Net-(U2-FB)"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "defocuser-lite/2": {
+   "id": "b09af6077af1",
+   "nets": [
+    "+12V",
+    "GND",
+    "Net-(U3-BRA)"
+   ],
+   "refs": [
+    "U3",
+    "C7",
+    "R3"
+   ],
+   "asks": false
+  },
+  "defocuser-lite/3": {
+   "id": "dba67b4d64e9",
+   "nets": [
+    "Net-(U3-BRB)"
+   ],
+   "refs": [
+    "U3",
+    "R4"
+   ],
+   "asks": false
+  },
+  "defocuser-lite/4": {
+   "id": "580272a60f2d",
+   "nets": [
+    "+12V",
+    "GND",
+    "Net-(D1-A)"
+   ],
+   "refs": [
+    "U2",
+    "C8",
+    "D1"
+   ],
+   "asks": false
+  }
+ },
+ "echook-bms-comms": {
+  "echook-bms-comms/1": {
+   "id": "a50dbe7f8400",
+   "nets": [
+    "/OUT3_HSD_LOGIC"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "echook-bms-comms/2": {
+   "id": "9b70dbbc6faa",
+   "nets": [
+    "/HSD_SEn_A"
+   ],
+   "refs": [],
+   "asks": true
+  },
+  "echook-bms-comms/3": {
+   "id": "adc2543b7261",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "D46"
+   ],
+   "asks": false
+  },
+  "echook-bms-comms/4": {
+   "id": "35578b856ab4",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "D48"
+   ],
+   "asks": false
+  },
+  "echook-bms-comms/5": {
+   "id": "26b1ae43a588",
+   "nets": [
+    "/TX_2_logic"
+   ],
+   "refs": [],
+   "asks": true
+  }
+ },
+ "switchbot-pdm": {
+  "switchbot-pdm/1": {
+   "id": "09343e6e43fb",
+   "nets": [
+    "Net-(U2-VCC)"
+   ],
+   "refs": [
+    "U2",
+    "C7"
+   ],
+   "asks": false
+  },
+  "switchbot-pdm/2": {
+   "id": "97405bd8923a",
+   "nets": [
+    "+3V3"
+   ],
+   "refs": [
+    "U15",
+    "C35"
+   ],
+   "asks": false
+  },
+  "switchbot-pdm/3": {
+   "id": "b58ca284c35c",
+   "nets": [
+    "VBATT_SENSE"
+   ],
+   "refs": [
+    "U1",
+    "C22"
+   ],
+   "asks": false
+  }
+ },
+ "ethernet4pizero-poe": {
+  "ethernet4pizero-poe/1": {
+   "id": "5ca297d3243b",
+   "nets": [
+    "/SCK"
+   ],
+   "refs": [],
+   "asks": false
+  }
+ },
+ "hardware3driver": {
+  "hardware3driver/1": {
+   "id": "c7340c813d0c",
+   "nets": [
+    "3.3V"
+   ],
+   "refs": [
+    "U1",
+    "C16"
+   ],
+   "asks": false
+  },
+  "hardware3driver/2": {
+   "id": "e755e67c2bb9",
+   "nets": [
+    "IO19 DiagY"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "hardware3driver/3": {
+   "id": "84745fae139e",
+   "nets": [
+    "3.3V",
+    "Net-(Y1-BRA)",
+    "Net-(Y1-OA1)",
+    "Net-(Y1-OA2)",
+    "Net-(Y1-OB1)"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "hardware3driver/4": {
+   "id": "1a33fbc13d56",
+   "nets": [
+    "3.3V"
+   ],
+   "refs": [
+    "U3",
+    "C16"
+   ],
+   "asks": false
+  },
+  "hardware3driver/5": {
+   "id": "2fab8211b662",
+   "nets": [
+    "IO13 EnnY"
+   ],
+   "refs": [],
+   "asks": false
+  }
+ },
+ "hexberry-v": {
+  "hexberry-v/1": {
+   "id": "072d50e9e38a",
+   "nets": [
+    "GPIOB_CLKP0"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "hexberry-v/2": {
+   "id": "51f9ec7caff5",
+   "nets": [
+    "GPIOR_123"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "hexberry-v/3": {
+   "id": "f93dac3b0117",
+   "nets": [
+    "GPIOB_TXP07"
+   ],
+   "refs": [],
+   "asks": true
+  },
+  "hexberry-v/4": {
+   "id": "33b260c9c848",
+   "nets": [
+    "/T20/SPI_MISO"
+   ],
+   "refs": [],
+   "asks": true
+  }
+ },
+ "mystat": {
+  "mystat/1": {
+   "id": "0614da756ed8",
+   "nets": [
+    "+13.4V"
+   ],
+   "refs": [
+    "U12",
+    "C34"
+   ],
+   "asks": false
+  },
+  "mystat/2": {
+   "id": "dba1978b990f",
+   "nets": [
+    "+15V"
+   ],
+   "refs": [
+    "U2",
+    "C4"
+   ],
+   "asks": false
+  }
+ },
+ "murphysdr": {
+  "murphysdr/1": {
+   "id": "a8821ce600c3",
+   "nets": [
+    "+5V",
+    "GND"
+   ],
+   "refs": [
+    "IC3",
+    "C80"
+   ],
+   "asks": false
+  }
+ },
+ "sovelar-buck": {
+  "sovelar-buck#1": {
+   "id": "646f188b58d3",
+   "nets": [
+    "Net-(Q1-S)",
+    "Net-(D4-K)"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "sovelar-buck#2": {
+   "id": "ffb8f00f1631",
+   "nets": [
+    "Net-(D1-A)"
+   ],
+   "refs": [
+    "Q1",
+    "C8"
+   ],
+   "asks": false
+  },
+  "sovelar-buck#3": {
+   "id": "d2f7d16aed75",
+   "nets": [
+    "Net-(D4-K)"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "sovelar-buck#4": {
+   "id": "885b3494f953",
+   "nets": [
+    "CLK"
+   ],
+   "refs": [],
+   "asks": false
+  }
+ },
+ "fan32": {
+  "fan32#1": {
+   "id": "3549e76413be",
+   "nets": [
+    "/FAN1/D_FAN",
+    "/FAN1/SW_FAN",
+    "/FAN1/V_Fan",
+    "GND"
+   ],
+   "refs": [
+    "U301",
+    "C305",
+    "D301",
+    "C304"
+   ],
+   "asks": false
+  }
+ },
+ "brainsmoke-usb2-hub": {
+  "brainsmoke-usb2-hub#1": {
+   "id": "e8350c0f7cf7",
+   "nets": [
+    "1V8"
+   ],
+   "refs": [
+    "U1",
+    "C28"
+   ],
+   "asks": false
+  }
+ },
+ "mr-core": {
+  "mr-core#1": {
+   "id": "982059ca545b",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "J23"
+   ],
+   "asks": false
+  },
+  "mr-core#6": {
+   "id": "982059ca545b",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "J23"
+   ],
+   "asks": false
+  },
+  "mr-core#9": {
+   "id": "982059ca545b",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "J23"
+   ],
+   "asks": false
+  },
+  "mr-core#12": {
+   "id": "982059ca545b",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "J23"
+   ],
+   "asks": false
+  },
+  "mr-core#3": {
+   "id": "ca947c61ddc7",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "D2"
+   ],
+   "asks": false
+  },
+  "mr-core#8": {
+   "id": "0ad6df3c2c4b",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "D3"
+   ],
+   "asks": false
+  },
+  "mr-core#5": {
+   "id": "5c6fcad38396",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "J18"
+   ],
+   "asks": false
+  },
+  "mr-core#2": {
+   "id": "e56a858ee8bd",
+   "nets": [
+    "+13V8"
+   ],
+   "refs": [
+    "U22",
+    "C202"
+   ],
+   "asks": false
+  },
+  "mr-core#10": {
+   "id": "955132e6c418",
+   "nets": [
+    "+13V8"
+   ],
+   "refs": [
+    "U27",
+    "C196"
+   ],
+   "asks": false
+  },
+  "mr-core#13": {
+   "id": "976d3d2d07cd",
+   "nets": [
+    "+13V8"
+   ],
+   "refs": [
+    "U23",
+    "C138"
+   ],
+   "asks": false
+  },
+  "mr-core#4": {
+   "id": "87f784e2c0fc",
+   "nets": [
+    "/Controller/DACSPI.SCK"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "mr-core#11": {
+   "id": "64f9d811886e",
+   "nets": [
+    "/FPGA_CLK+"
+   ],
+   "refs": [],
+   "asks": false
+  }
+ },
+ "qsic": {
+  "qsic#1": {
+   "id": "af7c24032a91",
+   "nets": [
+    "/1V0"
+   ],
+   "refs": [
+    "U1",
+    "C304"
+   ],
+   "asks": false
+  },
+  "qsic#2": {
+   "id": "ab258d4a8e6a",
+   "nets": [
+    "/IO/D-"
+   ],
+   "refs": [
+    "J201"
+   ],
+   "asks": false
+  },
+  "qsic#4": {
+   "id": "adcc7aa759bf",
+   "nets": [
+    "Net-(J203-D+)"
+   ],
+   "refs": [
+    "J203"
+   ],
+   "asks": false
+  },
+  "qsic#6": {
+   "id": "cf755a113aba",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "J203"
+   ],
+   "asks": false
+  },
+  "qsic#7": {
+   "id": "37d207535f5e",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "J201"
+   ],
+   "asks": false
+  },
+  "qsic#8": {
+   "id": "37d207535f5e",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "J201"
+   ],
+   "asks": false
+  },
+  "qsic#9": {
+   "id": "37d207535f5e",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "J201"
+   ],
+   "asks": false
+  },
+  "qsic#10": {
+   "id": "cf755a113aba",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "J203"
+   ],
+   "asks": false
+  },
+  "qsic#11": {
+   "id": "5ab1fdc7ba5a",
+   "nets": [
+    "Net-(U201-VPHY)"
+   ],
+   "refs": [
+    "U201",
+    "C207"
+   ],
+   "asks": false
+  }
+ },
+ "eload-slave-module": {
+  "eload-slave-module#1": {
+   "id": "07e69f8eed65",
+   "nets": [
+    "iso_+3V3"
+   ],
+   "refs": [
+    "U19",
+    "C104"
+   ],
+   "asks": false
+  },
+  "eload-slave-module#2": {
+   "id": "269b63e62877",
+   "nets": [
+    "iso_+3V3"
+   ],
+   "refs": [
+    "U20",
+    "C67"
+   ],
+   "asks": false
+  },
+  "eload-slave-module#3": {
+   "id": "7d2d5f394afe",
+   "nets": [
+    "iso_+5V"
+   ],
+   "refs": [
+    "U34",
+    "C110"
+   ],
+   "asks": false
+  },
+  "eload-slave-module#4": {
+   "id": "4fdd06637889",
+   "nets": [
+    "iso_+5V"
+   ],
+   "refs": [
+    "U37",
+    "C134"
+   ],
+   "asks": false
+  },
+  "eload-slave-module#5": {
+   "id": "7120ee175a3d",
+   "nets": [
+    "iso_+3V3"
+   ],
+   "refs": [
+    "U18",
+    "C104"
+   ],
+   "asks": false
+  }
+ },
+ "catalina-mini": {
+  "catalina-mini#1": {
+   "id": "afa53e2a4a15",
+   "nets": [
+    "/VBAT"
+   ],
+   "refs": [
+    "U4"
+   ],
+   "asks": false
+  }
+ },
+ "classe-d-v2": {
+  "classe-d-v2#1": {
+   "id": "d14c39b02ed1",
+   "nets": [
+    "5V"
+   ],
+   "refs": [
+    "U4",
+    "10uf/50V"
+   ],
+   "asks": false
+  },
+  "classe-d-v2#2": {
+   "id": "56e8b1ad8f9c",
+   "nets": [
+    "L10",
+    "L11"
+   ],
+   "refs": [],
+   "asks": false
+  }
+ },
+ "sisyphus-soundboard": {
+  "sisyphus-soundboard#1": {
+   "id": "96c041087f2a",
+   "nets": [
+    "/QSPI_SCLK"
+   ],
+   "refs": [],
+   "asks": false
+  }
+ },
+ "pocketpd": {
+  "pocketpd#1": {
+   "id": "f3fe829709a0",
+   "nets": [
+    "VBUS"
+   ],
+   "refs": [
+    "U2",
+    "C15"
+   ],
+   "asks": false
+  },
+  "pocketpd#2": {
+   "id": "cc23a9ca6f3a",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "D6"
+   ],
+   "asks": false
+  }
+ },
+ "internal-usb-hub": {
+  "internal-usb-hub#1": {
+   "id": "91ad42af85eb",
+   "nets": [
+    "Net-(D13-C)"
+   ],
+   "refs": [
+    "U22"
+   ],
+   "asks": false
+  },
+  "internal-usb-hub#2": {
+   "id": "d7c87256d0e1",
+   "nets": [
+    "+3V3"
+   ],
+   "refs": [
+    "U26",
+    "C17"
+   ],
+   "asks": false
+  },
+  "internal-usb-hub#3": {
+   "id": "ca127927f739",
+   "nets": [
+    "+12V"
+   ],
+   "refs": [
+    "U24"
+   ],
+   "asks": false
+  },
+  "internal-usb-hub#4": {
+   "id": "4d7cd8fd67be",
+   "nets": [
+    "+3V3"
+   ],
+   "refs": [
+    "U2",
+    "C15"
+   ],
+   "asks": false
+  },
+  "internal-usb-hub#5": {
+   "id": "cc1b2e45712a",
+   "nets": [
+    "+3V3"
+   ],
+   "refs": [
+    "U3",
+    "C68"
+   ],
+   "asks": false
+  }
+ },
+ "pic0rick-adc": {
+  "pic0rick-adc#1": {
+   "id": "f427bbd38c72",
+   "nets": [
+    "+3.3V"
+   ],
+   "refs": [
+    "U2",
+    "C7"
+   ],
+   "asks": false
+  },
+  "pic0rick-adc#2": {
+   "id": "0c637bfb4835",
+   "nets": [
+    "+3.3V",
+    "SCLK",
+    "MOSI"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "pic0rick-adc#3": {
+   "id": "c8f63aabe210",
+   "nets": [
+    "Net-(IC1-VIN+)"
+   ],
+   "refs": [
+    "IC1"
+   ],
+   "asks": false
+  },
+  "pic0rick-adc#4": {
+   "id": "26d40747f19f",
+   "nets": [
+    "Net-(IC2-VIN)"
+   ],
+   "refs": [
+    "IC2"
+   ],
+   "asks": false
+  }
+ },
+ "ha-voice-pe": {
+  "ha-voice-pe#1": {
+   "id": "950bdab67876",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "D14"
+   ],
+   "asks": false
+  },
+  "ha-voice-pe#2": {
+   "id": "d0f07b4e95c2",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "D16"
+   ],
+   "asks": false
+  },
+  "ha-voice-pe#3": {
+   "id": "965bbd6fc99b",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "D5"
+   ],
+   "asks": false
+  },
+  "ha-voice-pe#4": {
+   "id": "3aefae542a82",
+   "nets": [
+    "Net-(U4-L{slash}R)"
+   ],
+   "refs": [
+    "U4"
+   ],
+   "asks": false
+  },
+  "ha-voice-pe#5": {
+   "id": "1aed1b952943",
+   "nets": [
+    "I2S_MCLK"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "ha-voice-pe#6": {
+   "id": "34fbeb8efdab",
+   "nets": [
+    "Net-(U5-VDD)"
+   ],
+   "refs": [
+    "U5"
+   ],
+   "asks": false
+  },
+  "ha-voice-pe#7": {
+   "id": "e4a5c2b48323",
+   "nets": [
+    "WS2812_5V",
+    "/ESP32/SPI_CLK",
+    "/ESP32/SPI_D",
+    "/ESP32/SPI_HD",
+    "/ESP32/SPI_WP"
+   ],
+   "refs": [],
+   "asks": false
+  }
+ },
+ "the-tick": {
+  "the-tick#1": {
+   "id": "7c76fae3c149",
+   "nets": [
+    "GND",
+    "Net-(U1-VIN)"
+   ],
+   "refs": [
+    "U1",
+    "C5"
+   ],
+   "asks": false
+  }
+ },
+ "lc-rfe-reva2": {
+  "lc-rfe-reva2#1": {
+   "id": "c2bed8107218",
+   "nets": [
+    "/MCU/STM32_PB3_SPI3_SCK"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "lc-rfe-reva2#2": {
+   "id": "1363e9bfbe4b",
+   "nets": [
+    "Net-(IC1201-VDD)"
+   ],
+   "refs": [
+    "IC1201"
+   ],
+   "asks": false
+  },
+  "lc-rfe-reva2#3": {
+   "id": "cc390b07548b",
+   "nets": [
+    "Net-(IC1101-VDD)"
+   ],
+   "refs": [
+    "IC1101"
+   ],
+   "asks": false
+  },
+  "lc-rfe-reva2#4": {
+   "id": "9985f3127e80",
+   "nets": [
+    "Net-(IC1401-VDD)"
+   ],
+   "refs": [
+    "IC1401"
+   ],
+   "asks": false
+  },
+  "lc-rfe-reva2#5": {
+   "id": "97496d5ae677",
+   "nets": [
+    "Net-(IC1301-VDD)"
+   ],
+   "refs": [
+    "IC1301"
+   ],
+   "asks": false
+  },
+  "lc-rfe-reva2#6": {
+   "id": "369a1f7aabe4",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "D501"
+   ],
+   "asks": false
+  }
+ },
+ "llc-battery-charger": {
+  "llc-battery-charger#1": {
+   "id": "ac6805a5287a",
+   "nets": [
+    "PGND1",
+    "SGND"
+   ],
+   "refs": [
+    "TR2",
+    "U1"
+   ],
+   "asks": false
+  },
+  "llc-battery-charger#2": {
+   "id": "02da0cc78067",
+   "nets": [
+    "/LLC_Power/VCCP",
+    "/LLC_Power/VCCP2",
+    "/LLC_Power/VCCP3",
+    "PGND1"
+   ],
+   "refs": [
+    "D18",
+    "C91",
+    "R86",
+    "TR2"
+   ],
+   "asks": false
+  },
+  "llc-battery-charger#3": {
+   "id": "56e8b1ad8f9c",
+   "nets": [
+    "/Output_Filtering/STM32Controller/+3.3V_Sec_SW",
+    "Net-(U2-LO)"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "llc-battery-charger#4": {
+   "id": "adb13d9e005e",
+   "nets": [
+    "/LLC_Power/LLC-LOA1"
+   ],
+   "refs": [
+    "Q11"
+   ],
+   "asks": true
+  },
+  "llc-battery-charger#5": {
+   "id": "72e03bb8f1be",
+   "nets": [
+    "/LLC_Power/V_BUS"
+   ],
+   "refs": [
+    "Q3"
+   ],
+   "asks": false
+  }
+ },
+ "bike-dynamo-rectifier": {
+  "bike-dynamo-rectifier#1": {
+   "id": "580272a60f2d",
+   "nets": [
+    "GND",
+    "Net-(D5-A)",
+    "V_out"
+   ],
+   "refs": [
+    "U2",
+    "C9",
+    "D5"
+   ],
+   "asks": false
+  },
+  "bike-dynamo-rectifier#2": {
+   "id": "7c76fae3c149",
+   "nets": [
+    "2.7V",
+    "GND"
+   ],
+   "refs": [
+    "U1",
+    "C8"
+   ],
+   "asks": false
+  }
+ },
+ "3-phase-energy-monitor": {
+  "3-phase-energy-monitor#1": {
+   "id": "22093ba86030",
+   "nets": [
+    "/Control Block/ESP32{slash}ATM9_SPI_MISO"
+   ],
+   "refs": [],
+   "asks": true
+  },
+  "3-phase-energy-monitor#2": {
+   "id": "b42a31b7a250",
+   "nets": [
+    "/Control Block/ESP32{slash}USB_D-"
+   ],
+   "refs": [
+    "J2"
+   ],
+   "asks": false
+  },
+  "3-phase-energy-monitor#3": {
+   "id": "d00aa634d003",
+   "nets": [
+    "Net-(U5-OSCO)"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "3-phase-energy-monitor#4": {
+   "id": "f7510f945d5f",
+   "nets": [
+    "GND",
+    "/Energy Measurement Block/ICN"
+   ],
+   "refs": [
+    "U6",
+    "U7",
+    "U1"
+   ],
+   "asks": false
+  },
+  "3-phase-energy-monitor#5": {
+   "id": "7c76fae3c149",
+   "nets": [
+    "+5V_SYS"
+   ],
+   "refs": [
+    "U1"
+   ],
+   "asks": false
+  }
+ },
+ "pico-console-v2": {
+  "pico-console-v2#1": {
+   "id": "4b84911d5b4a",
+   "nets": [
+    "/Daughterboard/SPK_L+"
+   ],
+   "refs": [
+    "SPK1"
+   ],
+   "asks": false
+  },
+  "pico-console-v2#2": {
+   "id": "229eb05f65e7",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "J7"
+   ],
+   "asks": false
+  },
+  "pico-console-v2#3": {
+   "id": "143a389885b5",
+   "nets": [
+    "+3V3"
+   ],
+   "refs": [
+    "U4",
+    "C36"
+   ],
+   "asks": false
+  },
+  "pico-console-v2#4": {
+   "id": "13d3d8193772",
+   "nets": [
+    "VBAT"
+   ],
+   "refs": [
+    "U5",
+    "C43"
+   ],
+   "asks": false
+  },
+  "pico-console-v2#5": {
+   "id": "a4a703488659",
+   "nets": [
+    "+3V3",
+    "/Southbridge/QSPI_SCLK",
+    "/Southbridge/QSPI_SD0",
+    "/Southbridge/QSPI_SD1",
+    "/Southbridge/QSPI_SD2"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "pico-console-v2#6": {
+   "id": "9b5a8389172e",
+   "nets": [
+    "Net-(U10-PMID)"
+   ],
+   "refs": [
+    "U10"
+   ],
+   "asks": false
+  }
+ },
+ "am32-esc-natsumi": {
+  "am32-esc-natsumi#1": {
+   "id": "5ce3e13a7945",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "Q2",
+    "C6",
+    "Q4",
+    "Q6",
+    "C5"
+   ],
+   "asks": false
+  },
+  "am32-esc-natsumi#2": {
+   "id": "f68dbc0feaeb",
+   "nets": [
+    "GND",
+    "MOTOR_C_1",
+    "VM"
+   ],
+   "refs": [
+    "Q5",
+    "C5",
+    "Q6"
+   ],
+   "asks": false
+  },
+  "am32-esc-natsumi#3": {
+   "id": "efbae50eff32",
+   "nets": [
+    "Net-(Q2-G)"
+   ],
+   "refs": [],
+   "asks": false
+  }
+ },
+ "cheetah-mx4-mini": {
+  "cheetah-mx4-mini#1": {
+   "id": "9a0bc5046341",
+   "nets": [
+    "SPI_SCK"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "cheetah-mx4-mini#2": {
+   "id": "167099d95828",
+   "nets": [
+    "USB_DP"
+   ],
+   "refs": [
+    "J3"
+   ],
+   "asks": false
+  },
+  "cheetah-mx4-mini#4": {
+   "id": "a6f407dfbc2c",
+   "nets": [
+    "SD_MOSI"
+   ],
+   "refs": [],
+   "asks": true
+  },
+  "cheetah-mx4-mini#5": {
+   "id": "fca5b03e6361",
+   "nets": [
+    "+3.3V"
+   ],
+   "refs": [
+    "U1",
+    "C5"
+   ],
+   "asks": false
+  }
+ },
+ "driverino": {
+  "driverino#1": {
+   "id": "7bc697bb8591",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "P3"
+   ],
+   "asks": false
+  },
+  "driverino#2": {
+   "id": "66879057b11f",
+   "nets": [
+    "VBUS"
+   ],
+   "refs": [
+    "U1",
+    "C16"
+   ],
+   "asks": false
+  },
+  "driverino#3": {
+   "id": "143b264a7f6d",
+   "nets": [
+    "+3.3V"
+   ],
+   "refs": [
+    "U3",
+    "C23"
+   ],
+   "asks": false
+  },
+  "driverino#4": {
+   "id": "b9fedb7cd114",
+   "nets": [
+    "/ARDUINO-MICRO/MOSI"
+   ],
+   "refs": [],
+   "asks": true
+  }
+ },
+ "tv070wxm-hat": {
+  "tv070wxm-hat#1": {
+   "id": "b09af6077af1",
+   "nets": [
+    "/PWR-BL-TOUCH/VLED",
+    "GND",
+    "Net-(D1-A)"
+   ],
+   "refs": [
+    "U3",
+    "C9",
+    "D1"
+   ],
+   "asks": false
+  },
+  "tv070wxm-hat#2": {
+   "id": "1c5f7373b48e",
+   "nets": [
+    "/PWR-BL-TOUCH/+5V"
+   ],
+   "refs": [
+    "U3",
+    "C8"
+   ],
+   "asks": false
+  },
+  "tv070wxm-hat#3": {
+   "id": "fcf7609e872c",
+   "nets": [
+    "/MIPI-lanes/+1V8"
+   ],
+   "refs": [
+    "U6",
+    "C16"
+   ],
+   "asks": false
+  }
+ },
+ "glider-mainboard": {
+  "glider-mainboard#1": {
+   "id": "0538304100e5",
+   "nets": [
+    "/fpga_ddr/DRAM_ADDR10"
+   ],
+   "refs": [],
+   "asks": true
+  },
+  "glider-mainboard#2": {
+   "id": "ada55a420af2",
+   "nets": [
+    "LVDS_ODD_CP"
+   ],
+   "refs": [],
+   "asks": false
+  },
+  "glider-mainboard#3": {
+   "id": "5eaadb515888",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "U23",
+    "C167"
+   ],
+   "asks": false
+  },
+  "glider-mainboard#4": {
+   "id": "add45781dd7b",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "U24",
+    "C44"
+   ],
+   "asks": false
+  },
+  "glider-mainboard#5": {
+   "id": "dfe22beeb157",
+   "nets": [
+    "+5V_DCDC"
+   ],
+   "refs": [
+    "U4",
+    "C96"
+   ],
+   "asks": false
+  }
+ },
+ "blackpants": {
+  "blackpants#1": {
+   "id": "32b9ac1f95a0",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "U12"
+   ],
+   "asks": false
+  },
+  "blackpants#2": {
+   "id": "fc7759f047aa",
+   "nets": [
+    "+5V",
+    "GND",
+    "Net-(D1-K)"
+   ],
+   "refs": [
+    "U7",
+    "C4",
+    "D1"
+   ],
+   "asks": true
+  },
+  "blackpants#3": {
+   "id": "afcbc4ec4194",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "J4"
+   ],
+   "asks": false
+  },
+  "blackpants#4": {
+   "id": "65152b61e580",
+   "nets": [
+    "GND"
+   ],
+   "refs": [
+    "U6"
+   ],
+   "asks": false
+  },
+  "blackpants#5": {
+   "id": "7e9b6907262e",
+   "nets": [
+    "+5V"
+   ],
+   "refs": [
+    "U4",
+    "C30"
+   ],
+   "asks": false
+  }
+ },
+ "librevna": {
+  "librevna#1": {
+   "id": "f29ea9678ea8",
+   "nets": [
+    "/HF Source/3V3_SRC_2"
+   ],
+   "refs": [
+    "IC11",
+    "C57"
+   ],
+   "asks": false
+  },
+  "librevna#2": {
+   "id": "07cec21b35f4",
+   "nets": [
+    "/1.LO/3V3_LO1_2"
+   ],
+   "refs": [
+    "IC21",
+    "C86"
+   ],
+   "asks": false
+  },
+  "librevna#3": {
+   "id": "c9b396c0f24c",
+   "nets": [
+    "/HF Source/3V3_SRC_2"
+   ],
+   "refs": [
+    "IC12",
+    "C57"
+   ],
+   "asks": false
+  },
+  "librevna#4": {
+   "id": "499eb9fc4d90",
+   "nets": [
+    "/HF Source/3V3_SRC_2"
+   ],
+   "refs": [
+    "IC10",
+    "C57"
+   ],
+   "asks": false
+  },
+  "librevna#5": {
+   "id": "4d7cd8fd67be",
+   "nets": [
+    "+3V3"
+   ],
+   "refs": [
+    "U2",
+    "C217"
+   ],
+   "asks": false
+  }
+ }
+}
