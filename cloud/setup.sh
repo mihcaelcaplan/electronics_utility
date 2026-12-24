@@ -2,7 +2,7 @@
 # Prepares a Linux cloud machine for heavy checks: Python, web build and KiCad 9 in Docker.
 # Run as root from a copy of this repository under /tmp; it is safe to repeat:
 #   bash cloud/setup.sh && . .venv/cloud-env.sh
-# The second part puts python and kicad-cli on the PATH; every new shell needs it again.
+# The second part puts python and kicad-cli on the PATH and names KiCad's settings folder; every new shell needs it again.
 # KiCad runs in a container that sees only /tmp, so boards and working folders must be there as well.
 # Ends with "SETUP OK", or with "SETUP FAILED", the reasons, and exit code 1.
 
@@ -42,6 +42,9 @@ _cloud_setup() (
       docker rm -f kc >/dev/null 2>&1
       docker run -d --init --name kc --network none --user 0 -e HOME=/tmp/kchome -v /tmp:/tmp "$IMAGE" sleep infinity >/dev/null || return 1
     fi
+    # kicad-cli makes no table of footprint libraries, and without one every footprint of a board gets a library warning, until some other
+    # KiCad program makes the table and they are fewer: so the same check gave other counts later in the day. It is there from the start
+    docker exec kc sh -c 'd=/tmp/kchome/.config/kicad/${1%.*}; mkdir -p "$d" && for t in fp-lib-table sym-lib-table; do [ -f "$d/$t" ] || cp "/usr/share/kicad/template/$t" "$d/" || exit 1; done' sh "$VERSION" || return 1
     mkdir -p "$BIN" && cat > "$BIN/wrapper.$$" <<'WRAPPER' && chmod 755 "$BIN" "$BIN/wrapper.$$" || return 1
 #!/bin/bash
 # Runs the program of this name (kicad-cli, or KiCad's python3) in the container "kc". Killing a "docker exec" leaves its process
@@ -82,7 +85,8 @@ WRAPPER
   done
   [ -z "$bad" ] || give_up "these steps:$bad (see above)"
   # .venv first: the python3 beside kicad-cli is KiCad's own, for boards only
-  printf 'export PATH="%s/.venv/bin:%s:$PATH" TMPDIR=/tmp\n' "$root" "$BIN" > .venv/cloud-env.sh || give_up ".venv/cloud-env.sh could not be written"
+  # KICAD_CONFIG_HOME: the one settings folder with the library tables, for every KiCad started here, by hand or by the advisor
+  printf 'export PATH="%s/.venv/bin:%s:$PATH" TMPDIR=/tmp KICAD_CONFIG_HOME=/tmp/kchome/.config/kicad\n' "$root" "$BIN" > .venv/cloud-env.sh || give_up ".venv/cloud-env.sh could not be written"
   rm -rf "$logs"
   echo "SETUP OK in $(($(date +%s) - t0)) s: KiCad $VERSION, $(.venv/bin/python --version), $(nproc) cores. In each new shell: . $root/.venv/cloud-env.sh"
 )

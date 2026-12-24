@@ -354,7 +354,7 @@ class LoopCap(Stitching):
 
 
 CODES = (("a via of", "via"), ("the trace of", "trace"), ("a pour on", "pour"), ("the screw", "hole"), ("a hole", "hole"), ("the board edge", "edge"),
-         ("a possible isolation gap", "gap"), ("a keep-out", "edge"), ("no free way", "cut_off"), ("no room for a via", "cut_off"))
+         ("a possible isolation gap", "gap"), ("a keep-out", "edge"), ("an opening in the solder mask", "edge"), ("no free way", "cut_off"), ("no room for a via", "cut_off"))
 
 
 def can_stand(ctx, loop, ref: str, at, turn: int = 0) -> dict | None:
@@ -363,7 +363,7 @@ def can_stand(ctx, loop, ref: str, at, turn: int = 0) -> dict | None:
     vias, to the pins next to it in the loop. Its old traces are taken to be gone.
 
     Codes: "part", "via", "trace", "pour" (it would cut one in two), "hole" (a screw's head too), "gap", "cut_off" (no free way to its net),
-    "edge" (or a keep-out)."""
+    "edge" (or a keep-out, or a mask opening that is no pad's)."""
     loop = loops.get_loop(ctx, loop)
     fp, ring = next(f for f in ctx.board.footprints if f.ref == ref), loop.ring
     no = lambda code, text: {"code": code, "text": text, "at": [round(v, 3) for v in at]}  # noqa: E731

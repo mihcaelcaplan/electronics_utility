@@ -499,7 +499,9 @@ class Placer:
                     for poly in polys:
                         add(l, poly, z.net, uid=z.uuid)
         self.drawn = {id(p.poly) for p in b.drawn}
-        clear: dict[str, list] = {l: [self.class_clearance(n) for n in nets[l]] for l in self.cu}
+        # a clearance set on a pad or its footprint is KiCad's for that pad whatever the net classes say. It is kept where it asks for more
+        own = {id(p.poly): p.clearance for p in b.pads if p.clearance > 0}
+        clear: dict[str, list] = {l: [max(self.class_clearance(n), own.get(id(g), 0.0)) for g, n in zip(geoms[l], nets[l])] for l in self.cu}
         n_items = {l: len(geoms[l]) for l in self.cu}  # everything after these is pour fill
         for z in b.zones:
             if z.keepout or z.graphic:
@@ -536,6 +538,7 @@ class Placer:
         self.firm, self.soft = _Items(list(firm.values())), _Items(soft)
 
         holes = [(v.at, v.drill / 2) for v in b.vias]
+        asks = [0.0] * len(holes)  # per hole: the clearance set on its pad or footprint
         self.hole_owner = [v.uuid for v in b.vias]  # the via each hole belongs to ("" for pads and footprint holes)
         for p in b.pads:
             if p.kind in ("thru_hole", "np_thru_hole"):
@@ -545,8 +548,11 @@ class Placer:
                     x0, y0, x1, y1 = p.poly.bounds
                     r = min(x1 - x0, y1 - y0) / 2
                 holes.append((p.at, r))
+                asks.append(p.clearance)
         for fp in b.footprints:
             holes.extend(fp.holes)
+            asks += [fp.clearance] * len(fp.holes)
+        self._hole_asks = np.array(asks, dtype=float)
         self.hole_owner += [""] * (len(holes) - len(self.hole_owner))
         self.holes = holes
         self.hole_tree = shapely.STRtree([Point(h[0]) for h in holes]) if holes else None
@@ -557,6 +563,8 @@ class Placer:
         # there. A ring under one would lie bare in an opening meant for something else, and bridge it to whatever else it bares
         reach = max(b.mask[1], 0.0) + MASK_OPEN_MM
         self.mask_open = unary_union([g.buffer(reach, quad_segs=4) for _, g, _ in b.mask_open])
+        # per copper layer, for copper that lies on one side only (a track, the pad of a new part): the openings of that side's mask
+        self.mask_on = {l: unary_union([g.buffer(reach, quad_segs=4) for m, g, _ in b.mask_open if m == l.replace(".Cu", ".Mask")]) for l in self.cu}
         self.no_tracks = {l: unary_union([g for g, on, no in areas if l in on and "tracks" in no]) for l in self.cu}
         self.bare_holes = [h for fp in b.footprints for h in fp.holes]  # non-plated: no copper around them to keep a track away
         self.outline = b.outline
@@ -572,6 +580,11 @@ class Placer:
 
     def class_clearance(self, net: str) -> float:
         return self.classes.get(net, self.classes[""])
+
+    def hole_gap(self, i: int, size: float, drill: float) -> float:
+        """Least centre distance from a new via to hole ``i``: the board's rules, and the clearance set on the hole's own pad or footprint."""
+        r = self.holes[i][1]
+        return max(self.rules.hole_gap(size, drill, r), r + size / 2 + float(self._hole_asks[i]))
 
     def gaps(self, layer: str, idx, net: str):
         """How far ``net`` copper must stay from each of these items: the strictest of the board, both net classes and the zone."""
@@ -629,7 +642,7 @@ class Placer:
                 if ignore and self.hole_owner[int(i)] in ignore:
                     continue
                 c, r = self.holes[int(i)]
-                forbidden.append(Point(c).buffer(self.rules.hole_gap(2 * R, 2 * hd, r) * ARC, quad_segs=8))
+                forbidden.append(Point(c).buffer(self.hole_gap(int(i), 2 * R, 2 * hd) * ARC, quad_segs=8))
         for v in extra:
             forbidden.append(Point(v.at).buffer((v.drill / 2 + hd + self.rules.hole_to_hole) * ARC, quad_segs=8))
             # never overlap another new via; another net's keeps the copper clearance too
@@ -695,13 +708,13 @@ class Placer:
                 ok &= _apart(xs, ys, v.at) >= keep
         ok = self._clear_of(self.firm, ok, xs, ys, net, R)  # before the holes: most of them lie in copper that is in the way as well
         if self.hole_tree is not None:
-            most = self.rules.hole_gap(size, drill, float(self._hole_r.max()))
+            most = self.rules.hole_gap(size, drill, float(self._hole_r.max())) + float(self._hole_asks.max(initial=0.0))
             for idx in _tiles(xs, ys, ok):
                 x, y = xs[idx], ys[idx]
                 h = self.hole_tree.query(shapely.box(x.min() - most, y.min() - most, x.max() + most, y.max() + most))
                 if not len(h):
                     continue
-                gap = np.array([self.rules.hole_gap(size, drill, r) for r in self._hole_r[h].tolist()])
+                gap = np.array([self.hole_gap(i, size, drill) for i in h.tolist()])
                 d = np.hypot(x[:, None] - self._hole_at[h, 0], y[:, None] - self._hole_at[h, 1])
                 bad = d < gap
                 for a, b in np.argwhere(np.abs(d - gap) < 1e-9):  # too close to call for hypot
@@ -780,6 +793,8 @@ class Placer:
             return False
         if not self.no_tracks[layer].is_empty and self.no_tracks[layer].distance(line) < width / 2:
             return False
+        if not self.mask_on[layer].is_empty and self.mask_on[layer].distance(line) < width / 2:
+            return False
         if barrier.keep_out(self.ctx, net).distance(line) < width / 2:
             return False
         g = line.buffer(width / 2 + self.rules.clearance - 1e-4, quad_segs=4)
@@ -805,6 +820,8 @@ class Placer:
             ok &= shapely.distance(lines, Point(c)) >= width / 2 + r + self.rules.hole_clearance
         if not self.no_tracks[layer].is_empty:
             ok &= shapely.distance(lines, self.no_tracks[layer]) >= width / 2
+        if not self.mask_on[layer].is_empty:
+            ok &= shapely.distance(lines, self.mask_on[layer]) >= width / 2
         ok &= ~(shapely.distance(lines, barrier.keep_out(self.ctx, net)) < width / 2)  # nan where there is none
         if self.outline is not None:
             wide = shapely.buffer(lines, width / 2 + self.rules.clearance - 1e-4, quad_segs=4)
@@ -863,7 +880,7 @@ class Placer:
         if self.hole_tree is not None:
             left = np.setdiff1d(every, np.concatenate([x[0] for x in rows]))  # else a through pad or via would be named twice
             q, i = self.hole_tree.query(shapely.buffer(heres[left], 2.0))
-            short = [self.rules.hole_gap(size, drill, self.holes[h][1]) - math.dist(self.holes[h][0], ats[k]) for k, h in zip(left[q].tolist(), i.tolist())]
+            short = [self.hole_gap(h, size, drill) - math.dist(self.holes[h][0], ats[k]) for k, h in zip(left[q].tolist(), i.tolist())]
             add(left[q], np.array(short, dtype=float), single("hole"), np.array([self.hole_owner[h] for h in i.tolist()] + [None], dtype=object)[:-1])
         if not self.keepouts.is_empty:
             add(every, R - shapely.distance(self.keepouts, heres), single("keepout"), "")
@@ -1881,6 +1898,10 @@ def plan_stitching(ctx: Context, f: Finding, placer: Placer, rejected: set[str],
         summary += f" so no overlapping ground is more than {STITCH_MAX_MM:g} mm from one"
     if n_barred:
         summary += f"; {n_barred} spot{'s' if n_barred > 1 else ''} left out"
+        if whys := Counter(re.sub(r"; actual:? -?[\d.]+ ?mm", "", why) for x in last for _, why in x["drop"]):
+            # the user asked for these vias and does not get them: how many, and what KiCad said, in its words
+            (why, n), k = whys.most_common(1)[0], sum(whys.values())
+            summary += f". At {k} of them KiCad rejected every via tried, {'the last one' if n == k else f'at {n} the last one'} with {why.split('the last one with ', 1)[-1]}"
     area = {"metric_name": f"ground more than {STITCH_MAX_MM:g} mm from a via", "before": f.extra["far_mm2"], "after": int((alone > STITCH_MAX_MM).sum()), "unit": "mm²"}
     worst = {"metric_name": f.metric_name, "before": f.metric_value, "after": round(own, 2), "unit": f.metric_unit}
     if by_area:

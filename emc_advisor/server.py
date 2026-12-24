@@ -562,7 +562,9 @@ class State:
                         items = self.to_check(result)
                         if not items:
                             n, left = len(seen), [p for f in result["findings"] if (p := f.get("preview")) and p["drc"] == "unavailable"]
-                            msg = f"{n} proposed change{'s' if n != 1 else ''} checked against {rules}" + (f"; moved or dropped {len(broke)} that broke one" if broke else "")
+                            out = sum(len(r["last"]["drop"]) for r in self.drc.values() if r.get("last"))
+                            msg = (f"{n} proposed change{'s' if n != 1 else ''} checked against {rules}" + (f"; moved or dropped {len(broke)} that broke one" if broke else "")
+                                   + (f". {out} via{'s' if out != 1 else ''} left out for good: KiCad rejected every place tried (the fix says where and why)" if out else ""))
                             self.check = {"state": "error" if gave_up else "done", "since": started,
                                           "message": f"{len(left)} proposed fix{'es' if len(left) != 1 else ''} not passed: every version tried so far broke a rule" if gave_up else msg}
                             self._thread = None

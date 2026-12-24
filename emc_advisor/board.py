@@ -87,6 +87,7 @@ class Pad:
     pintype: str
     poly: Polygon
     offset: tuple[float, float] = (0.0, 0.0)  # from ``at`` to the middle of the copper, in board axes
+    clearance: float = 0.0  # set on this pad or on its footprint in KiCad, for other nets' copper to keep; 0: none set
 
     @property
     def center(self) -> tuple[float, float]:
@@ -110,6 +111,7 @@ class Footprint:
     rings: list[Pad] = field(default_factory=list)  # copper around non-plated holes: no net and no pin, so not among ``pads``
     net_tie: bool = False  # the footprint joins nets on purpose (net_tie_pad_groups)
     dnp: bool = False  # marked "do not populate"
+    clearance: float = 0.0  # set on the footprint in KiCad: for its pads that set none themselves, and for its holes; 0: none set
 
     @property
     def prefix(self) -> str:
@@ -431,6 +433,7 @@ def _parse_footprint(node: list, copper: list[str], net_names: dict[str, str]) -
         side=side,
         net_tie=child(node, "net_tie_pad_groups") is not None,
         dnp="dnp" in [str(a) for a in child(node, "attr") or []],
+        clearance=fvalue(node, "clearance", 0.0) or 0.0,
     )
     for pn in children(node, "pad"):
         kind, shape = str(pn[2]), str(pn[3])
@@ -484,6 +487,7 @@ def _parse_footprint(node: list, copper: list[str], net_names: dict[str, str]) -
                 pintype=str(value(pn, "pintype", "") or ""),
                 poly=poly,
                 offset=shift,
+                clearance=fvalue(pn, "clearance", 0.0) or fp.clearance,
             )
         )
     # bounding box: courtyard if present, else pads

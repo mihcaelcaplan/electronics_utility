@@ -520,7 +520,26 @@ def verify(board_path: Path, vias: list[NewVia], tracks: list[NewTrack] | None =
     result = _verify_once(board_path, vias, tracks, zones, moves, build, again, orphans)
     if orphans and all(r["ok"] for r in result.values()):  # else what is to blame for sure is replaced first
         _find_cause(result, orphans, board_path, vias, tracks, zones, moves, build, again, time.time() - started)
+    _note_rejections(board_path, [*vias, *tracks, *zones, *moves], result, time.time() - started)
     return result
+
+
+REJECTIONS = "EMC_ADVISOR_REJECTIONS"  # a file: one line per check, with what KiCad rejected of it and why (cloud/check_boards.py --rejections)
+
+
+def _note_rejections(board_path: Path, offered: list, result: dict[str, dict], took: float) -> None:
+    """Each rejection is a rule that KiCad knows and the planner did not: written down, they tell which to teach it. Changes no verdict."""
+    if not (log := os.environ.get(REJECTIONS)):
+        return
+    bad = []
+    for x in offered:
+        r = result.get(getattr(x, "key", None) or getattr(x, "id", ""))
+        if r and not r["ok"]:
+            at = _shape(x).centroid
+            bad.append({"what": type(x).__name__, "net": getattr(x, "net", ""), "at": None if at.is_empty else [round(at.x, 3), round(at.y, 3)], "errors": r["errors"],
+                        "blame": "searched" if r.get("caused") else "guessed" if r.get("guessed") else "named"})
+    with open(log, "a") as f:
+        f.write(json.dumps({"board": board_path.name, "offered": len(offered), "seconds": round(took, 1), "rejected": bad}) + "\n")
 
 
 def _verify_once(board_path: Path, vias, tracks, zones, moves, build, again, orphans: list) -> dict[str, dict]:

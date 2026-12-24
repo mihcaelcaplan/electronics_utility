@@ -625,6 +625,8 @@ class Spots:
                 shapely.prepare(g)
         self.why: Counter = Counter()
 
+    MASK_WORDS = "an opening in the solder mask that is no pad's"
+
     def _hits(self, geoms, layer: str, net: str, same_net_pads: bool = True) -> tuple[np.ndarray, dict[int, str]]:
         """Which shapes of ``net`` copper come too close to something that does not give way, and to what."""
         p, bad, who = self.placer, np.zeros(len(geoms), bool), {}
@@ -640,17 +642,18 @@ class Spots:
                 n = str(p.nets[layer][i])
                 who[int(g)] = self.pad_names.get(id(p.geoms[layer][i])) or f"{'a via' if self.is_via[layer][i] else 'the trace'} of {self.ctx.name(n) if n else 'no net'}"
         if p.hole_tree is not None:
-            gi, hi = p.hole_tree.query(geoms, predicate="dwithin", distance=self.rules.hole_clearance + max(r for _, r in p.holes))
+            gi, hi = p.hole_tree.query(geoms, predicate="dwithin", distance=self.rules.hole_clearance + float(p._hole_asks.max(initial=0.0)) + max(r for _, r in p.holes))
             for g, h in zip(gi, hi):
                 c, r = p.holes[int(h)]
-                if not bad[g] and geoms[g].distance(Point(c)) < r + self.rules.hole_clearance:
+                if not bad[g] and geoms[g].distance(Point(c)) < r + max(self.rules.hole_clearance, float(p._hole_asks[int(h)])):
                     bad[g], who[int(g)] = True, "a hole"
         if p.outline is not None:
             out = ~shapely.covers(p.inner(0.0), geoms)
             who.update({int(g): "the board edge" for g in np.flatnonzero(out & ~bad)})
             bad |= out
         wall = barrier.keep_out(self.ctx, net)
-        for area, word in ((wall, "a possible isolation gap"), (self.no_pads[layer[0]] if same_net_pads and layer[0] in self.no_pads else p.no_tracks[layer], "a keep-out")):
+        for area, word in ((wall, "a possible isolation gap"), (self.no_pads[layer[0]] if same_net_pads and layer[0] in self.no_pads else p.no_tracks[layer], "a keep-out"),
+                           (p.mask_on[layer], self.MASK_WORDS)):  # a pad or a track there would lie bare in an opening made for something else
             if not area.is_empty:
                 hit = shapely.intersects(area, geoms)
                 who.update({int(g): word for g in np.flatnonzero(hit & ~bad)})

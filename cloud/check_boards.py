@@ -1,12 +1,14 @@
 """Real-KiCad check of the public boards in boards.tsv, as many steps side by side as the computer has room for (or -j N).
 
-    python cloud/check_boards.py OUT PART [-j N] [slug ...]      PART: 1, 2, 3 or all
+    python cloud/check_boards.py OUT PART [-j N] [--rejections] [slug ...]      PART: 1, 2, 3 or all
 
 For each board, in a copy of its own: fetch it with its project and rules files, open it in the running advisor, wait until
 KiCad has checked every fix offered, accept all that passed, write them to the board, let kicad-cli check the board as it
 was and as it is now, and roll back. One JSON file per board in OUT, and one line on the screen. A board that fails or runs
 out of time is reported as such, never as passed. What is done already is skipped, so it can be started again.
 The exit code is 1 if a board failed, also one from an earlier start.
+With --rejections each board's file also lists the rounds of the advisor's own check and what KiCad rejected in each, and the kinds are
+ranked over all boards at the end (and at any time by cloud/rank_rejections.py OUT). It changes no result.
 
 The steps of a board overlap with each other and with those of other boards: KiCad checks the board as it was while the advisor
 reads it, and the advisor goes on to the next board while KiCad checks what was written. Each step that keeps a core busy takes
@@ -16,6 +18,7 @@ import collections, concurrent.futures, concurrent.futures.process, contextlib, 
 from emc_advisor import kicad_run
 
 HERE = pathlib.Path(__file__).resolve().parent
+REJECTIONS = False  # --rejections
 LIMIT = 25 * 60  # seconds for the advisor's own check of one board
 GB_A_SEAT = 3  # own choice: an advisor or a KiCad with a large board; a creepage rule takes 7, so of those only one runs at a time
 
@@ -161,7 +164,8 @@ def advise(pcb, work, r, t0):
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
         log = open(work / "server.log", "w")
-        server = subprocess.Popen([sys.executable, "-m", "emc_advisor", "serve", str(pcb), "--port", str(port)], stdout=log, stderr=log, cwd=work, start_new_session=True)
+        env = {**os.environ, "EMC_ADVISOR_REJECTIONS": str(work / "rejections.jsonl")} if REJECTIONS else None
+        server = subprocess.Popen([sys.executable, "-m", "emc_advisor", "serve", str(pcb), "--port", str(port)], stdout=log, stderr=log, cwd=work, start_new_session=True, env=env)
 
         def call(path, body=None, timeout=1800):
             q = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=None if body is None else json.dumps(body).encode(), headers={"Content-Type": "application/json"})
@@ -193,6 +197,8 @@ def advise(pcb, work, r, t0):
         r["fixes"] = dict(collections.Counter(f["preview"]["drc"] for f in fixes))
         r["not_passed"] = [{"title": f["title"], "drc": f["preview"]["drc"], "why": str((f["preview"].get("rules") or {}).get("reason", ""))[:300]} for f in fixes if f["preview"]["drc"] != "passed"]
         good = [f for f in fixes if f["preview"]["drc"] == "passed"]
+        r["left_out"] = [{"title": f["title"], "n": n, "says": f["preview"]["summary"][-400:]} for f in fixes
+                         if (n := sum(str(u.get("reason", "")).startswith("left out: KiCad rejected") for u in f["preview"].get("unplaced", [])))]
         if st["check"]["state"] not in ("done", "error"):
             r["state"], r["why"] = "not checked", st["check"]["message"]
             return False
@@ -212,6 +218,8 @@ def advise(pcb, work, r, t0):
         r["undo_exact"] = pcb.read_bytes() == before
         return True
     finally:
+        if REJECTIONS and (work / "rejections.jsonl").exists():
+            r["rounds"] = [json.loads(x) for x in (work / "rejections.jsonl").read_text().splitlines()]
         if server and server.poll() is None:
             os.killpg(server.pid, signal.SIGTERM)
             try:
@@ -304,6 +312,9 @@ def check(row, out, seats, kicads):
 
 if __name__ == "__main__":
     args, jobs = sys.argv[1:], room()
+    if "--rejections" in args:
+        args.remove("--rejections")
+        REJECTIONS = True
     if "-j" in args:
         i = args.index("-j")
         jobs = int(args[i + 1])
@@ -318,4 +329,6 @@ if __name__ == "__main__":
         list(pool.map(lambda x: check(x, out, seats, kicads), todo))
     done = [json.loads((out / f"{x['slug']}.json").read_text()) for x in rows]
     print(len(done), "boards:", dict(collections.Counter(d["state"] for d in done)))
+    if REJECTIONS:
+        subprocess.run([sys.executable, str(HERE / "rank_rejections.py"), str(out)])
     sys.exit(any(d["state"] == "failed" for d in done))
