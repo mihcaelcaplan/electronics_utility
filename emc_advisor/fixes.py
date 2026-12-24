@@ -750,10 +750,12 @@ class Placer:
             ok[idx[hit]] = False
         idx = np.flatnonzero(ok)
         if len(idx):
-            pts = shapely.points(xs[idx], ys[idx])
-            pi, gi = items.tree.query(pts, predicate="dwithin", distance=far - 1e-4)
-            bad = ((items.nets[gi] != net) | items.ispad[gi]) & (shapely.distance(pts[pi], items.geoms[gi]) <= reach(gi))
-            ok[idx[pi[bad]]] = False
+            x, y = xs[idx], ys[idx]
+            pi, gi = items.tree.query(shapely.box(x - far, y - far, x + far, y + far))
+            other = items.nets[gi] != net
+            pi, gi = pi[k := other | items.ispad[gi]], gi[k]
+            shapely.prepare(items.geoms[np.unique(gi)])
+            ok[idx[pi[shapely.dwithin(items.geoms[gi], shapely.points(x[pi], y[pi]), reach(gi))]]] = False
         return ok
 
     def track_ok(self, a, b, width: float, layer: str, net: str) -> bool:
@@ -916,6 +918,13 @@ def _best_first(score) -> np.ndarray:
 def _apart(xs, ys, at) -> np.ndarray:
     """The distances to ``at``, to the nm: a limit that one meets exactly is met on every processor."""
     return np.round(np.hypot(xs - at[0], ys - at[1]), 6)
+
+
+def _within(xs, ys, at, r: float) -> np.ndarray:
+    """The indices of the points no farther than ``r`` from ``at``."""
+    k = np.flatnonzero(np.abs(xs - at[0]) <= r + 1e-5)
+    k = k[np.abs(ys[k] - at[1]) <= r + 1e-5]
+    return k[_apart(xs[k], ys[k], at) <= r]
 
 
 def _um(x) -> np.ndarray:
@@ -1781,10 +1790,8 @@ def plan_stitching(ctx: Context, f: Finding, placer: Placer, rejected: set[str],
     while len(placed) < STITCH_MAX_VIAS and len(pick_d) and pick_d.max() > STITCH_MAX_MM:
         i = int(np.argmax(pick_d))
         p = pts[i]
-        dc = _apart(cx, cy, p) if len(cx) else np.zeros(0)
-        best = None
-        near = np.flatnonzero(dc <= 1.5)
-        for j in near[_best_first(dc[near])[:50]]:
+        best, near = None, _within(cx, cy, p, 1.5)
+        for j in near[_best_first(_apart(cx[near], cy[near], p))[:50]]:
             conn = [l for l in layers if shapely.contains_xy(placer.ground_fill(l, net), cx[j], cy[j])]
             v = NewVia((float(cx[j]), float(cy[j])), size, drill, net, placer.span, connects=conn)
             if v.key not in rejected:
@@ -1793,7 +1800,7 @@ def plan_stitching(ctx: Context, f: Finding, placer: Placer, rejected: set[str],
         if best is None:
             if barred := _barred_near(rejected, p, 1.5, net):
                 left_out.setdefault(barred, [round(float(p[0]), 3), round(float(p[1]), 3)])
-            pick_d[_apart(pts[:, 0], pts[:, 1], p) <= 1.5] = -1
+            pick_d[_within(pts[:, 0], pts[:, 1], p, 1.5)] = -1
             continue
         placed.append(best)
         dd = _apart(pts[:, 0], pts[:, 1], best.at)
