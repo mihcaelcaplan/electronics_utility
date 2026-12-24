@@ -90,7 +90,8 @@ class FillCut:
     removed: list = field(default_factory=list)  # exterior rings of the fill that goes, for the preview
 
     def geom(self):
-        return unary_union([Polygon(r) for r in self.rings if len(r) >= 4]).buffer(0)
+        shapes = [Polygon(r) for r in self.rings if len(r) >= 4]  # rounded to the file's grid, a ring may touch or cross itself: then it cannot be joined as it is
+        return unary_union([s if s.is_valid else shapely.make_valid(s) for s in shapes]).buffer(0)
 
 
 @dataclass

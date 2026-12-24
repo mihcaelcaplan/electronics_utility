@@ -123,8 +123,9 @@ def _near(p, q, tol: float = 1e-4) -> bool:
     return len(p) == len(q) and all(math.dist(a, b) <= tol for a, b in zip(p, q))
 
 
-def _fill_areas(board) -> dict:
-    return {(z.uuid, l): round(sum(p.area for p in polys if p is not None), 4) for z in board.zones for l, polys in z.fills.items()}
+def _fills(board) -> dict:
+    """The copper of every pour, to tell whether a save changed it: where it lies, not only how much there is."""
+    return {(z.uuid, l): sorted(p.normalize().wkb for p in polys if p is not None) for z in board.zones for l, polys in z.fills.items()}
 
 
 def _rebase_track(m: Move, was: Mover, now: Mover, kept: list[Move], gone: set[str], pours_changed: bool) -> tuple[Move | None, str]:
@@ -229,7 +230,7 @@ def rebase_moves(moves: list[Move], was: Mover, now: Mover) -> tuple[list[Move],
     kept: list[Move] = []
     dropped: list[dict] = []
     gone: set[str] = set()  # copper of dropped moves
-    pours_changed = _fill_areas(was.board) != _fill_areas(now.board)
+    pours_changed = _fills(was.board) != _fills(now.board)
     for i, m in enumerate(moves):
         then, cur = was.overlay(moves[:i]), now.overlay(kept)
         redo = pours_changed or bool(dropped)

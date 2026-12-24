@@ -180,15 +180,33 @@ def test_a_connector_via_reaches_its_pad(tmp_path):
     assert piece.contains(Point(via.at)) and math.dist(via.at, (3, 12)) < 2.0
 
 
+def lane_and_via(*holes) -> Pcb:
+    """A +5V lane, 8 mm high, between two capacitors, and a via of another net below it."""
+    b = Pcb()
+    b.pour("+5V", "F.Cu", [(4, 10), (36, 10), (36, 18), (4, 18)], holes=holes)
+    for ref, x in (("C1", 5), ("C2", 35)):
+        b.part(ref, "10u", "Capacitor_SMD:C_0603_1608Metric", (x, 15.5), [("1", (0, 0), (.6, .6), "+5V"), ("2", (0, -8), (.6, .6), "GND")])
+    return b.via("SIG", (20, 21)).track("SIG", "B.Cu", (20, 21), (20, 26)).track("SIG", "F.Cu", (20, 21), (25, 21))
+
+
+def test_a_move_is_measured_again_when_a_save_moved_a_hole(app, tmp_path):
+    """A via is dragged into the lane; then KiCad saves the board with a hole of the lane somewhere else, right above the via. There is as much copper as
+    before, but not where it was. Wrong: the move keeps the width it had."""
+    hole = lambda x: [(x - 1, 11), (x + 1, 11), (x + 1, 12.5), (x - 1, 12.5)]  # noqa: E731
+    board = lane_and_via(hole(30)).save(tmp_path)
+    app.open(board)
+    app.ok("POST", "/api/moves/plan", {"kind": "via", "uuid": next(c.uid for c in copper(board.read_text()) if c.what == "via"), "grab": [20, 21], "drop": [20, 14.6]})
+    left = lambda: float(re.search(r"keeps a way ([\d.]+) mm", app.ok("GET", "/api/moves")["moves"][0]["note"])[1])  # noqa: E731
+    assert left() > 3
+    lane_and_via(hole(20)).save(tmp_path)
+    app.ok("POST", "/api/reanalyse")
+    assert left() <= 14.6 - .3 - CLEARANCE - 12.5 + .02
+
+
 def test_a_move_by_hand_says_what_all_planned_moves_leave(app, tmp_path):
     """A via dragged into a +5V lane, and the lane's edge pulled back. What each move says is left must hold for the two together, whichever came
     first, and again for the one that stays when the other is undone. Wrong: the first keeps saying 3.4 mm where the second left 2.5."""
-    b = Pcb()
-    b.pour("+5V", "F.Cu", [(4, 10), (36, 10), (36, 18), (4, 18)])
-    for ref, x in (("C1", 5), ("C2", 35)):
-        b.part(ref, "10u", "Capacitor_SMD:C_0603_1608Metric", (x, 15.5), [("1", (0, 0), (.6, .6), "+5V"), ("2", (0, -8), (.6, .6), "GND")])
-    b.via("SIG", (20, 21)).track("SIG", "B.Cu", (20, 21), (20, 26)).track("SIG", "F.Cu", (20, 21), (25, 21))
-    board = b.save(tmp_path)
+    board = lane_and_via().save(tmp_path)
     app.open(board)
     via = next(c.uid for c in copper(board.read_text()) if c.what == "via")
     zone = re.search(r'\(zone.*?\(uuid "([^"]+)"', board.read_text(), re.S)[1]

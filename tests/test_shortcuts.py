@@ -109,3 +109,16 @@ def test_a_limit_is_held_against_what_was_measured_and_not_against_the_text():
     ends = [shapely.box(0, 0, 1, 2.4), shapely.box(11, 0, 12, 2.4)]
     before, left = pour_room._worst(strip, strip.difference(shapely.box(5, 0, 7, 1.19)), ends)
     assert left >= pour_room.KEEP_SHARE * before
+
+
+def test_copper_in_rounded_rings_is_still_copper():
+    """What a move takes is kept as rings rounded to the file's grid, and there a ring may touch or cross itself. Wrong: an edge pulled back ends in an error."""
+    r, crossed = random.Random(1), 0
+    for _ in range(600):
+        whole = shapely.union_all([shapely.Point(0, 0).buffer(2), shapely.Point(3, 0).buffer(1.5)]).difference(
+            shapely.union_all([shapely.Point(r.uniform(-2, 5), r.uniform(-2, 2)).buffer(r.uniform(.2, .9), quad_segs=16) for _ in range(9)]))
+        parts = [shapely.Polygon(q.exterior) for q in shapely.get_parts(whole)]
+        rings = [[(round(x, 2), round(y, 2)) for x, y in q.exterior.coords] for q in parts]
+        crossed += any(len(q) >= 4 and not shapely.Polygon(q).is_valid for q in rings)
+        assert abs(FillCut("", "", "", rings, 0.0).geom().area - shapely.union_all(parts).area) < 0.01 * whole.length
+    assert crossed > 20
