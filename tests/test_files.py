@@ -329,3 +329,22 @@ def test_two_batches_that_cut_the_same_pour(kicad, tmp_path, first):
         refill(old)
         area = lambda f: {c.uid: c.shape.area for c in copper(f.read_text())}  # noqa: E731
         assert area(board) == pytest.approx(area(old), abs=0.2)  # a via's gap is 0.7 mm²
+
+
+def test_a_board_read_again_is_the_file_as_it_is_now_and_nobody_elses(tmp_path):
+    """A file is read once and remembered by its content. Wrong: a save, an undo or new net classes are not seen, or one part of the tool
+    changes the board another one works on."""
+    from emc_advisor.board import load_board
+
+    path = half_bridge().save(tmp_path)
+    text, project = path.read_text(), path.with_suffix(".kicad_pro")
+    first, again = load_board(path), load_board(path)
+    net = next(p.net for p in first.pads if p.net)
+    spot = again.pads[0].poly.bounds
+    first.tracks, first.pads[0].net, first.pads[0].poly = [], "other", Point(0, 0).buffer(1)
+    assert load_board(path).tracks == again.tracks and load_board(path).pads[0].poly.bounds == spot and again.pads[0].net != "other"
+    path.write_text(text.replace("1.6)", "0.8)", 1))
+    assert (again.thickness, load_board(path).thickness) == (1.6, 0.8)
+    path.write_text(text)
+    project.write_text(json.dumps({"net_settings": {"classes": [{"name": "Fast"}], "netclass_assignments": {net: ["Fast"]}}}))
+    assert load_board(path).thickness == 1.6 and load_board(path).netclasses == {net: "Fast"}

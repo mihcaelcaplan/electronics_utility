@@ -8,10 +8,24 @@ quoted ``"1"`` from a bare ``1`` when that matters.
 
 from __future__ import annotations
 
+import gc
 import re
+from contextlib import contextmanager
 from typing import Iterator
 
-_TOKEN = re.compile(r'\s*(?:(\()|(\))|"((?:[^"\\]|\\.)*)"|([^\s()"]+))', re.S)
+_ATOM, _QUOTED = r'[^\s()"]++', r'"([^"\\]*+(?:\\.[^"\\]*+)*+)"'
+_POINT = rf"\(xy\s++{_ATOM}\s++{_ATOM}\s*+\)"
+# what comes next, by the number of the group: most of a file is points and short lists of bare atoms, taken in one go
+_TOKEN = re.compile(rf"""\s*+(?:
+    ({_POINT}(?:\s*+{_POINT})++)               # 1: two points or more, (xy 1.0 2.0) (xy 3.0 4.0)
+  | \(\s*+({_ATOM}(?:\s++{_ATOM})*+)\s*+\)  # 2: a whole list of bare atoms, (start 1.0 2.0)
+  | \(\s*+({_ATOM})                          # 3: "(" and the head
+  | (\))                                     # 4
+  | {_QUOTED}                                # 5
+  | ({_ATOM})                                # 6
+  | (\()                                     # 7: "(" before anything but an atom
+  | (")                                      # 8: a quote that nothing closes
+)""", re.S | re.X)
 
 
 class QStr(str):
@@ -26,33 +40,60 @@ def _unescape(s: str) -> str:
     return s.replace('\\"', '"').replace("\\\\", "\\").replace("\\n", "\n")
 
 
-def parse(text: str) -> list:
-    """Parse one top-level S-expression from ``text``."""
+@contextmanager
+def no_collecting():
+    """Without Python's search for unused cycles: a parsed board is millions of lists and has none. Whoever switched it off switches it on
+    again, so two threads in here at once do no harm."""
+    if not gc.isenabled():
+        yield
+        return
+    gc.disable()
+    try:
+        yield
+    finally:
+        gc.enable()
+
+
+@no_collecting()
+def parse(text: str, alone: bool = False) -> list | None:
+    """Parse one top-level S-expression from ``text``. ``alone``: None unless ``text`` is one complete list and nothing else."""
     stack: list[list] = []
-    root: list | None = None
+    top: list | None = None  # the innermost open list
     for m in _TOKEN.finditer(text):
-        open_, close, quoted, atom = m.groups()
-        if open_:
-            node: list = []
-            if stack:
-                stack[-1].append(node)
+        kind = m.lastindex
+        if kind == 2:
+            node = m[2].split()
+            if top is None:
+                return node if not alone or not text[m.end():].strip() else None
+            top.append(node)
+        elif kind == 3 or kind == 7:
+            node = [m[3]] if kind == 3 else []
+            if top is not None:
+                top.append(node)
             stack.append(node)
-        elif close:
-            if not stack:
+            top = node
+        elif kind == 4:
+            if top is None:
+                if alone:
+                    return None
                 raise ValueError("unbalanced ')' in S-expression")
-            node = stack.pop()
+            stack.pop()
             if not stack:
-                root = node
-                break
-        elif quoted is not None:
-            if stack:
-                stack[-1].append(QStr(_unescape(quoted)))
-        elif atom is not None:
-            if stack:
-                stack[-1].append(atom)
-    if root is None:
-        raise ValueError("no complete S-expression found")
-    return root
+                return top if not alone or not text[m.end():].strip() else None
+            top = stack[-1]
+        elif kind == 1:
+            numbers = iter(m[1].replace("(xy", " ").replace(")", " ").split())
+            points = [["xy", x, y] for x, y in zip(numbers, numbers)]
+            if top is None:
+                return None if alone else points[0]
+            top += points
+        elif alone and (top is None or kind == 8):
+            return None
+        elif top is not None and kind != 8:
+            top.append(QStr(_unescape(m[5])) if kind == 5 else m[6])
+    if alone:
+        return None
+    raise ValueError("no complete S-expression found")
 
 
 # ---- navigation helpers -------------------------------------------------
@@ -61,13 +102,13 @@ def parse(text: str) -> list:
 def children(node: list, key: str) -> Iterator[list]:
     """All direct child lists whose head is ``key``."""
     for c in node:
-        if isinstance(c, list) and c and c[0] == key:
+        if type(c) is list and c and c[0] == key:
             yield c
 
 
 def child(node: list, key: str) -> list | None:
     for c in node:
-        if isinstance(c, list) and c and c[0] == key:
+        if type(c) is list and c and c[0] == key:
             return c
     return None
 

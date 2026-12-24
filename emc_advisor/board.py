@@ -11,12 +11,17 @@ coordinates (y grows downwards).
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
+import pickle
 import re
+import threading
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 
+import numpy as np
 import shapely
 import shapely.affinity
 import shapely.ops
@@ -44,7 +49,11 @@ class Track:
 
     @property
     def line(self) -> LineString:
-        return LineString(self.pts)
+        """Kept with the points it was made of: it is asked for hundreds of thousands of times."""
+        kept = self.__dict__.get("_line")
+        if kept is None or kept[0] != self.pts:
+            kept = self.__dict__["_line"] = list(self.pts), LineString(self.pts)
+        return kept[1]
 
     @property
     def length(self) -> float:
@@ -104,8 +113,13 @@ class Footprint:
 
     @property
     def prefix(self) -> str:
-        m = re.match(r"[A-Za-z_#]+", self.ref)
-        return m.group(0).upper() if m else ""
+        return _prefix(self.ref)
+
+
+@lru_cache(maxsize=65536)
+def _prefix(ref: str) -> str:
+    m = re.match(r"[A-Za-z_#]+", ref)
+    return m.group(0).upper() if m else ""
 
 
 @dataclass
@@ -236,10 +250,8 @@ def _circle_arc_from_center(center, start, angle_deg):
 def _pts(node: list | None) -> list[tuple[float, float]]:
     """Read a ``(pts (xy ..) (arc (start)(mid)(end)) ..)`` list."""
     out: list[tuple[float, float]] = []
-    if node is None:
-        return out
-    for c in node:
-        if not isinstance(c, list):
+    for c in node or ():
+        if type(c) is not list:
             continue
         if c[0] == "xy":
             out.append((float(c[1]), float(c[2])))
@@ -993,11 +1005,40 @@ def quiet_branches(board: Board, net: str, tracks: list[Track], vias: list[Via],
 # ---- entry point ----------------------------------------------------------------
 
 
+KEEP_READ = 3  # own choice: so many files stay read, a few MB each. One save is read by the analysis, the questions, the feed and the KiCad checks
+_read: dict[bytes, bytes] = {}  # what a file says -> its board, pickled, the last used at the end
+_read_lock = threading.Lock()
+
+
+@sx.no_collecting()
 def load_board(path: str | Path, data: bytes | None = None, root: list | None = None) -> Board:
-    """``data``: the file's bytes, if already read (the project file is still read from beside ``path``). ``root``: the same, parsed already; it is only read."""
+    """``data``: the file's bytes, if already read (the project file is still read from beside ``path``). ``root``: the same, parsed already; it is only read.
+
+    What was read is remembered by the content of the file alone, never by its name or time. Every caller gets a board of its own."""
     path = Path(path)
-    if root is None:
-        root = sx.parse((path.read_bytes() if data is None else data).decode("utf-8").replace("\r\n", "\n"))
+    if data is None and root is None:
+        data = path.read_bytes()
+    key = hashlib.sha256(data).digest() if data is not None else None
+    with _read_lock:
+        kept = _read.pop(key, None)
+        if kept:
+            _read[key] = kept
+    if kept:
+        board = pickle.loads(kept)
+    else:
+        board = _board(path, sx.parse(data.decode("utf-8").replace("\r\n", "\n")) if root is None else root)
+        if key:
+            kept = pickle.dumps(board, pickle.HIGHEST_PROTOCOL)
+            with _read_lock:
+                _read[key] = kept
+                for old in list(_read)[:-KEEP_READ]:
+                    del _read[old]
+    board.path, board.netclasses = path, _netclasses(path.with_suffix(".kicad_pro"), board.nets)
+    return board
+
+
+def _board(path: Path, root: list) -> Board:
+    """The board a parsed file describes, without what the project file says. ``path`` is for the messages."""
     if root[0] != "kicad_pcb":
         raise ValueError(f"{path} is not a KiCad board file")
     _refuse_old_format(root, path)
@@ -1074,7 +1115,7 @@ def load_board(path: str | Path, data: bytes | None = None, root: list | None = 
             layer = str(value(fpoly, "layer", layers[0] if layers else ""))
             pts = _pts(child(fpoly, "pts"))
             if len(pts) >= 3:
-                zone.fills.setdefault(layer, []).extend(_valid_polys(Polygon(pts)))
+                zone.fills.setdefault(layer, []).extend(_valid_polys(Polygon(np.array(pts))))
         zones.append(zone)
 
     drawn_tracks, drawn_shapes = _drawn_copper(root, copper, net_names)
@@ -1105,7 +1146,7 @@ def load_board(path: str | Path, data: bytes | None = None, root: list | None = 
         outline=_outline(root, [p for f in footprints for p in f.pads]),
         thickness=fvalue(child(root, "general") or [], "thickness", 1.6),
         stackup=_stackup(root),
-        netclasses=_netclasses(path.with_suffix(".kicad_pro"), nets),
+        netclasses={},
         part_keepouts=part_keepouts,
         drawn=_drawn_loose(root, copper, net_names),
         mask=tuple(fvalue(child(root, "setup") or [], k, 0.0) for k in ("solder_mask_min_width", "pad_to_mask_clearance")),

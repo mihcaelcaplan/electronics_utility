@@ -29,30 +29,6 @@ _INDENT = re.compile(r"\n([ \t]+)\(")
 # ---- reading ------------------------------------------------------------------------------------
 
 
-def _one(text: str) -> list | None:
-    """``text`` as one complete list, or None if it is anything else (cut short, two lists, a loose quote)."""
-    stack: list[list] = []
-    root, pos = None, 0
-    for m in sx._TOKEN.finditer(text):
-        if m.start() != pos or root is not None:
-            return None
-        pos = m.end()
-        open_, close, quoted, atom = m.groups()
-        if open_:
-            node: list = []
-            if stack:
-                stack[-1].append(node)
-            stack.append(node)
-        elif not stack:
-            return None
-        elif close:
-            node = stack.pop()
-            root = None if stack else node
-        else:
-            stack[-1].append(atom if quoted is None else sx.QStr(sx._unescape(quoted)))
-    return root if root is not None and not text[pos:].strip() else None
-
-
 class Item:
     """One top-level item. ``text`` is its part of the file, ``node`` the same as nested lists."""
 
@@ -108,14 +84,14 @@ class Reader:
         if not m or not text.endswith(")"):
             return None
         head, *pieces = text[:-1].split("\n" + m[1] + "(")
-        root = _one(head + ")")
+        root = sx.parse(head + ")", alone=True)
         if not root or isinstance(root[0], list):
             return None
         items = [Item(json.dumps(n), n) for n in root[1:] if isinstance(n, list) and n]
         for s in pieces:
             x = self.known.get(s)
             if x is None:
-                node = _one("(" + s)
+                node = sx.parse("(" + s, alone=True)
                 if not node or isinstance(node[0], list):
                     return None
                 x = Item(s, node)
