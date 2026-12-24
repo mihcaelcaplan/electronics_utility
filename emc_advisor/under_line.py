@@ -153,7 +153,8 @@ def _no_pour_zones(board, layer: str):
     def make():
         zs = [z.outline for z in board.zones if z.keepout and z.outline is not None and layer in z.layers and "copperpour" in z.bans]
         zs += [o for o, on, banned in board.part_keepouts if layer in on and "copperpour" in banned]
-        return unary_union(zs) if zs else Polygon()
+        # an outline may cross itself as drawn; KiCad accepts that, a union does not
+        return unary_union([z if z.is_valid else shapely.make_valid(z) for z in zs]) if zs else Polygon()
     return kept(board, ("no pour zones", layer), make)
 
 
