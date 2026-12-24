@@ -615,7 +615,7 @@ _AMP_SUPPLY_PIN = re.compile(r"^(?:PVDD|PVCC|SPKVDD|VDDP|VCCP)[_LR\d]*$", re.I)
 SHUNT_OHM = 10.0  # own choice: a resistor below this in a transistor's source is a current shunt
 
 
-_RETURN_PIN = re.compile(r"^(?:[-\u2212]_?V(?:IN|OUT|DC|S|CC|DD)?|V(?:IN|OUT|DC|S|CC|DD)?_?[-\u2212]|VSS[A-Z0-9]?|VEE\d?|VNEG\d?|VINN|VIN_N)(?:_?\d+)?$", re.I)
+_RETURN_PIN = re.compile(r"^(?:[-\u2212]_?V(?:IN|OUT|DC|S|CC|DD)?|V(?:IN|OUT|DC|S|CC|DD)?_?[-\u2212]|VSS[A-Z0-9]?|VEE\d?|VNEG\d?|VINN|VIN_N|RTN|RETURN)(?:_?\d+)?$", re.I)
 _STATUS_PIN = re.compile(r"^N?(?:P(?:WR|OWER)?_?(?:G|GD|GOOD|OK)|SYNC(?:_?(?:IN|OUT|I|O))?|CLK_?(?:IN|OUT)|FAULT|FLT|ALERT|STAT(?:US)?|UVLO|OVLO)[BN]?\d?$", re.I)
 _PLAIN_SUPPLY_PIN = re.compile(r"^(?:[A-Z]{0,4}V(?:DD|CC|IN|BAT|BUS|SYS|S|M|IO|I|P)|IN|PV|V\+|\+V)(?:$|[_+A-Z0-9])", re.I)
 
@@ -651,6 +651,44 @@ def is_sense_input(fp: Footprint, p: Pad) -> bool:
     if re.match(r"^P?VIN\d?$", pin_name(p), re.I) and any(_REGULATOR_PIN.match(a) for q in fp.pads for a in pin_name(q).split("/")):
         return False  # the input of a regulator
     return p.pintype.startswith("input") and any(_positive_supply(q) for q in fp.pads if q is not p and q.net != p.net)
+
+
+_SIGNAL_TYPES = {"input", "output", "bidirectional", "tri_state", "open_collector", "open_emitter"}  # what a symbol says of a pin that is no supply
+_THERMAL_PIN = re.compile(r"^(?:EP|E?PAD|(?:THERMAL|EXPOSED|POWER)_?PAD|TAB)\d*$", re.I)  # the pad under a chip, PowerPAD included: it cools, and sits on whatever the chip says
+
+
+def is_thermal_pin(p: Pad) -> bool:
+    return bool(_THERMAL_PIN.match(pin_name(p)))
+
+
+def says_supply(p: Pad) -> bool:
+    """Does the pin's name say supply? The first of its names counts, as for nets."""
+    first = pin_name(p).split("/")[0]
+    return bool(_POWER.match(first) or _PLAIN_SUPPLY_PIN.match(first))
+
+
+def _backed_supplies(board: Board, grounds: set[str]) -> set[str]:
+    """The nets on which something other than a chip's pin speaks for a supply: a capacitor to a ground, or a bead or inductor
+    that filters it. A net that holds its voltage has one of them (derived); a gate drive, a sense line or the middle of a
+    bridge has none."""
+    out = {n for _, a, b in _two_pin_links(board, {"C"}) for n, o in ((a, b), (b, a)) if o in grounds}
+    return out | {n for _, a, b in _two_pin_links(board, {"L", "FB"}) for n in (a, b)}
+
+
+def _one_sided(net: str, pins: list[Pad], backed: set[str]) -> bool:
+    """Is the only word for a supply the label of one part's pins, and only half of it: the type "power input" under a name
+    that says something else (ACDRV, IP+, MGTRREF), with nothing on the net to back it? Such a pin made its net a supply, and the
+    net then made the pin a supply pin: two guesses that held each other up (measured on the grades: six such findings, all wrong)."""
+    return net not in backed and len({p.footprint for p in pins}) == 1 and not any(says_supply(p) for p in pins)
+
+
+def _named_by_signal(net: str, name: str, pins: list[Pad], backed: set[str]) -> bool:
+    """Is this net named by KiCad after a pin that its symbol types as a signal (Net-(U11-VIN1) on an input), with nothing
+    on the net to back a supply? Then the name is the pin's and no word about the net: an amplifier's inputs are called VIN too."""
+    if net in backed or not _AUTO_NET.match(net):
+        return False
+    mine = [p for p in pins if _clean(p.pinfunction) == name]
+    return bool(mine) and all(p.pintype in _SIGNAL_TYPES for p in mine)
 
 
 def _strapped_switch(fp: Footprint, net: str) -> bool:
@@ -1107,6 +1145,7 @@ def infer_roles(board: Board) -> dict[str, NetRole]:
         links[a].add(b)
         links[b].add(a)
     grounds = _likely_grounds(board)
+    backed = _backed_supplies(board, grounds)
     links = {n: {o for o in ns if o not in grounds and not _is_rail_name(o)} for n, ns in links.items()}
     inverted = _inverting_outputs(board)
     floating = _floating_nodes(board)
@@ -1188,6 +1227,8 @@ def infer_roles(board: Board) -> dict[str, NetRole]:
         if role is None:
             pwr_pins = [p for p in ic_pins if (p.pintype == "power_in" or _POWER.match((p.pinfunction or "").split("/")[0]))
                         and not is_status_pin(p)]
+            if pwr_pins and (_one_sided(net, pwr_pins, backed) or all(is_thermal_pin(p) or is_return_pin(p) for p in pwr_pins)):
+                pwr_pins = []  # a label alone, or the pad under the chip: no word about the net
             measured = [p for p in ic_pins if _POWER.match(pin_name(p).split("/")[0]) and is_sense_input(fp_by_ref[p.footprint], p)]
             if measured and len(measured) == len(ic_pins) and _AUTO_NET.match(net):  # a named rail stays one when something measures it
                 role = NetRole(net, "analog", 0.7, "pin", f"measuring input {measured[0].footprint}.{pin_name(measured[0])} beside the chip's own supply pin")
@@ -1235,6 +1276,9 @@ def infer_roles(board: Board) -> dict[str, NetRole]:
         # 5. net name, then the names of the pins it reaches
         if role is None and (name or pin_named):
             pin_alts = [a for f in pinfuncs if f not in unsure for a in f.split("/")]
+            # a pin's name on a signal pin is no word about the net, neither as the net's name nor as the pin's
+            no_supply = _named_by_signal(net, name, ic_pins, backed)
+            supply_alts = pin_alts if net in backed else [a for p in ic_pins if p.pintype not in _SIGNAL_TYPES and (f := _clean(p.pinfunction)) and f not in unsure for a in f.split("/")]
             for alts, own in ((list(dict.fromkeys([name, _norm(name)])) if name else [], True), (pin_alts, False)):
                 if not own:
                     # a pin that has one function and names a fast interface (TMDS_D0+, RGMII_TXD1)
@@ -1263,7 +1307,10 @@ def infer_roles(board: Board) -> dict[str, NetRole]:
                         continue
                     if r == "clock" and not own:
                         alts = [a for a in alts if not _CLOCK_CAPABLE.search(a)]
-                    hit = next((a for a in alts if (pattern.match(a) if r == "power" else pattern.search(a))), None)
+                    if r == "power":
+                        hit = None if own and no_supply else next((a for a in alts if (own or a in supply_alts) and pattern.match(a)), None)
+                    else:
+                        hit = next((a for a in alts if pattern.search(a)), None)
                     if hit:
                         what = f"name '{name}'" if own else f"pin function '{hit}'"
                         role = NetRole(net, r, conf if own else round(conf - 0.1, 2), "name", f"{what} matches {r.replace('_', ' ')} pattern")

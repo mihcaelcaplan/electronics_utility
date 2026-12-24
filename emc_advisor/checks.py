@@ -19,9 +19,9 @@ from .board import net_bridges, not_fitted, parse_ohms
 from .coppers import kept
 from .fixes import fence_cover
 from .findings import PIN_TO_INDUCTOR_MM, Context, Finding, Shape, line_shapes, poly_shapes, r3, saturate
-from .loops import _CONTROL_PIN, _DCDC_WORDS, _POWER_IN, _SUPPLY_PIN, _local_returns, _own_ground, _supply_pads, _sure_bulk, asks_for_cap, find_loops, get_loop, parse_farads
+from .loops import LINK_OHM, _CONTROL_PIN, _OUTPUT_SIDE, _DCDC_WORDS, _POWER_IN, _SUPPLY_PIN, _local_returns, _own_ground, _supply_pads, _sure_bulk, asks_for_cap, find_loops, get_loop, parse_farads
 from .loops import check_hot_loop as _hot_loops
-from .roles import SHUNT_OHM, _USB_PIN, _AMP_SUPPLY_PIN, _BOOT_PIN, _GATE_HIGH_PIN, _GATE_LOW_PIN, _HIGH_SUPPLY_PIN, _MOTOR_PIN, _REGULATOR_PIN, _is_rail_name, _pin_names, _transistors, is_connector, is_return_pin, is_sense_input, is_status_pin, pin_name, FAST_ROLES, OVERLAP_VICTIM_ROLES, PLANE_GAP_ROLES, SENSITIVE_ROLES, is_ic, part_kind, part_words, short_name
+from .roles import SHUNT_OHM, _BST_PIN, _SIGNAL_TYPES, _SW_PIN, is_thermal_pin, says_supply, _USB_PIN, _AMP_SUPPLY_PIN, _BOOT_PIN, _GATE_HIGH_PIN, _GATE_LOW_PIN, _HIGH_SUPPLY_PIN, _MOTOR_PIN, _REGULATOR_PIN, _is_rail_name, _pin_names, _transistors, is_connector, is_return_pin, is_sense_input, is_status_pin, pin_name, FAST_ROLES, OVERLAP_VICTIM_ROLES, PLANE_GAP_ROLES, SENSITIVE_ROLES, is_ic, part_kind, part_words, short_name
 from .stackup import PRIMARY_SHARE, reference_layers, reference_shares
 
 # thresholds ---------------------------------------------------------------------
@@ -1600,7 +1600,7 @@ def _plug_in_board(fp) -> bool:
         return True
     names = {pin_name(p).upper().lstrip("+") for p in fp.pads}
     volts = {m.group(1) for n in names if (m := _VOLTAGE_PIN.match(n))}
-    return len(volts) > 1 or bool(volts) and len(names) >= 10 and bool(names & {"VBUS", "VSYS", "VBAT", "VIN"}) and 2 * sum(p.kind == "thru_hole" for p in fp.pads) > len(fp.pads)  # pin rows; a soldered module has at most thermal holes
+    return len(volts) > 1 or bool(volts) and len(names) >= 10 and bool(names & {"VBUS", "VSYS", "VBAT", "VIN"}) and 2 * len({p.number for p in fp.pads if p.kind == "thru_hole"}) > len({p.number for p in fp.pads})  # pin rows, also with a pad beside each hole; a soldered module has at most thermal holes
 
 
 def _served_pins(ctx: Context, fp) -> list:
@@ -1609,16 +1609,38 @@ def _served_pins(ctx: Context, fp) -> list:
     VBUS pin beside another supply pin: that one senses the cable's voltage (measured on the grades: five such findings, all
     wrong). In a converter VBUS and VIN are the input, so they stay."""
     converter = any(ctx.role(p.net) == "switch_node" for p in fp.pads)
+    loose = _loose_types(ctx, fp)
     com = _driver_return(fp)
     floats = {n for q in fp.pads if q.net for n in _bootstrap_of(ctx, q.net)}  # VS under VB: the high side's return, a switching output
     pads = [p for p in _supply_pads(ctx, fp) if not (p.net == com and re.match(r"^COM\d?$", pin_name(p), re.I)) and p.net not in floats and not _STRAP_PIN.match(p.pinfunction or "") and not is_return_pin(p) and not is_status_pin(p)
             and (converter and _CONVERTER_IN.match(pin_name(p)) or not is_sense_input(fp, p))
-            and (len(ctx.pads_by_net.get(p.net, [])) > 1 or ctx.tracks_by_net.get(p.net))]
+            and (len(ctx.pads_by_net.get(p.net, [])) > 1 or ctx.tracks_by_net.get(p.net))
+            and not (loose and p.pinfunction and not _SUPPLY_PIN.match(p.pinfunction) and not says_supply(p))]
     if converter:
         return pads
     others = [p for p in fp.pads if p.net in ctx.power_nets and not _VBUS_PIN.match(p.pinfunction or "") and not _CONTROL_PIN.match(p.pinfunction or "")
               and not is_return_pin(p) and not is_status_pin(p) and (_SUPPLY_PIN.match(p.pinfunction or "") or p.pintype == "power_in")]
     return [p for p in pads if not (others and _VBUS_PIN.match(p.pinfunction or ""))]
+
+
+def _loose_types(ctx: Context, fp) -> bool:
+    """Does the symbol type pins as power inputs that are plainly none: a switch pin, a bootstrap pin, a pin on a switching
+    node? Then its types say nothing, and only a pin's name makes it a supply pin."""
+    return any(p.pintype == "power_in" and (ctx.role(p.net) == "switch_node" or _SW_PIN.match(pin_name(p)) or _BST_PIN.match(pin_name(p))) for p in fp.pads)
+
+
+def _passive_network(ctx: Context, fp) -> bool:
+    """A filter or protection array, by what its symbol says: every pin that is neither a supply nor a ground is typed passive, and
+    none of them is on a gate or a switching node. Nothing in it drives or reads a line, so nothing draws a switching current. A
+    symbol whose author typed nothing at all names its pins and has passive supplies too: that one is judged by its names, as
+    before. Without pin names, all passive is all there is."""
+    types = {p.pintype for p in fp.pads if p.pintype}
+    if not types or types & _SIGNAL_TYPES:
+        return False
+    rest = [p for p in fp.pads if p.pintype not in ("power_in", "power_out") and "no_connect" not in p.pintype]
+    if not rest or any(p.pintype != "passive" or ctx.role(p.net) in ("gate_drive", "switch_node") for p in rest):
+        return False  # a controller drawn with plain pins still drives its gates
+    return not any(p.pinfunction for p in fp.pads) or bool(types & {"power_in", "power_out"})
 
 
 _CONVERTER_IN = re.compile(r"^(?:P?VIN|VBUS|PVDD|PVCC)[_A-D\d]*$", re.I)
@@ -1676,6 +1698,11 @@ def _no_supply(ctx: Context, fp, pin) -> str | None:
     rest = [o for o in ctx.board.footprints if o.ref != fp.ref and any(p.net == pin.net for p in o.pads) and part_kind(o) != "TP"]
     if any(part_kind(o) == "L" for o in rest) and _DCDC_OUT_PIN.match(pin_name(pin)):
         return "a converter output: it drives an inductor"
+    if not _SUPPLY_PIN.match(pin_name(pin)) and _through(ctx, pin.net, "L") & {q.net for q in fp.pads if q.net} - ctx.return_nets - {pin.net} and not _boost_input(ctx, fp, pin):
+        # an inductor leads here from another pin of this chip, on a net that holds no voltage: the chip switches that end. Without a
+        # supply's name this pin watches what the inductor delivers (FB, SRP). A step-up's input is wired the same way; it is told by
+        # the diode that leads on from the switched end, and stays
+        return "on the far side of the chip's own inductor: its output or feedback"
     if _SUPPLY_PIN.match(pin.pinfunction or "") or not rest:
         return None
     far = {o.ref: {p.net for p in o.pads if p.net} - {pin.net} for o in rest}
@@ -1783,7 +1810,7 @@ def _named_return(ctx: Context, fp, pin, cap) -> str | None:
     main = max(ctx.ground_nets, key=lambda n: (len(ctx.pads_by_net.get(n, [])), n), default=None)
     same = lambda n: not ctx.split({pin.net}, {n})  # noqa: E731
     own = _own_returns(fp, pin) or {n for n in _own_ground(ctx, fp) | _chip_grounds(fp) | {p.net for p in fp.pads if p.net in ctx.ground_nets} if same(n)}
-    ends = {p.net for p in cap.pads if p.net} - {pin.net} if cap else set()
+    ends = {p.net for p in cap.pads if p.net} - {pin.net} - _through(ctx, pin.net, "R", LINK_OHM) if cap else set()
     if not own & ends and main in own or not (own or ends):
         return None
     net = min(own & ends or own or ends)  # a capacitor to one of the chip's grounds settles which of them it is
@@ -1795,10 +1822,12 @@ def _supply_caps(ctx: Context, net: str, returns: set[str]) -> tuple[list, list]
     """([(capacitor, its pad on ``net``)] that lead to one of ``returns``, the same for those that lead elsewhere). Also
     capacitors with more than two pads, such as large film and electrolytic ones, as long as they join two nets."""
     good, other = [], []
+    # the same supply on the other side of a link or a current shunt: a capacitor there still serves the pin. A larger resistor makes a filter with one on the pin's side
+    nets = {net} | _through(ctx, net, "R", LINK_OHM) - returns
     for fp in ctx.board.footprints:
-        if part_kind(fp) != "C" or not_fitted(fp) or not (pad := _pad_on(fp, {net})):
+        if part_kind(fp) != "C" or not_fitted(fp) or not (pad := _pad_on(fp, nets)):
             continue
-        ends = {q.net for q in fp.pads if q.net} - {net}
+        ends = {q.net for q in fp.pads if q.net} - {pad.net}
         if (parse_farads(fp.value) or 1.0) >= DECAP_MIN_F and len(ends) == 1:
             (good if ends & returns else other).append((fp, pad))
     return good, other
@@ -1846,11 +1875,63 @@ def _light_load(ctx: Context, fp) -> str | None:
     return None
 
 
+ASK_SUPPLY_SEVERITY = 0.3  # own choice: a question, below every measured distance
+
+
+def _feeds(ctx: Context, fp, net: str) -> list[str]:
+    """What could feed a supply on ``net``, in words: a resistor, bead or inductor from a supply, a regulator's output, a
+    connector. Gates, diodes, windings and the chip's own pins feed nothing."""
+    out = []
+    for o in ctx.board.footprints:
+        if o.ref == fp.ref or not_fitted(o) or not any(q.net == net for q in o.pads):
+            continue
+        far = sorted({q.net for q in o.pads if q.net} - {net})
+        if part_kind(o) in ("R", "L", "FB") and len(far) == 1 and far[0] in ctx.power_nets:
+            out.append(f"{o.ref} ({o.value}) leads to {ctx.name(far[0])}")
+        elif is_connector(o):
+            out.append(f"{o.ref} is a connector")
+        elif any(q.net == net and q.pintype == "power_out" for q in o.pads):
+            out.append(f"{o.ref} has an output on it")
+    return out
+
+
+def _supply_questions(ctx: Context, fp) -> list[Finding]:
+    """Pins that the symbol types as power inputs under a name that says no supply, on a net that nothing else makes a supply:
+    no capacitor to ground, no rail's name. The pin's type alone does not make the net a supply and then the pin a supply pin
+    (that was a circle); where something could feed a supply there, the user is asked what the net is. A gate drive, a sense
+    line or the middle of a bridge has nothing that feeds it, and is left alone."""
+    out, seen = [], set()
+    if _loose_types(ctx, fp):
+        return out
+    for p in fp.pads:
+        r = ctx.roles.get(p.net)
+        if (p.pintype != "power_in" or r is None or r.role != "other" or r.confirmed or p.net in seen or not p.pinfunction or says_supply(p) or is_thermal_pin(p)
+                or is_return_pin(p) or is_status_pin(p) or _CHIP_GND_PIN.match(pin_name(p)) or _STRAP_PIN.match(pin_name(p)) or _CONTROL_PIN.match(pin_name(p))
+                or _supply_caps(ctx, p.net, ctx.ground_nets | _own_ground(ctx, fp))[0] or not (feeds := _feeds(ctx, fp, p.net))):
+            continue
+        seen.add(p.net)
+        pin, net = f"{fp.ref}.{pin_name(p)}", ctx.name(p.net)
+        f = Finding(
+            check="edge_decap", key=f"decap:{fp.ref}:{p.net}", title=f"Is {net} a supply? {pin} is drawn as a power input and has no capacitor",
+            explanation=(f"The symbol of {fp.ref} types {pin_name(p)} as a power input, and {feeds[0]}. Nothing else says that {net} is a supply: it has no supply's name and no "
+                         f"capacitor to ground. A reference, a calibration or a sense pin is drawn like this too, and needs no capacitor here; a supply pin does."),
+            metric_name="pin to decoupling cap", metric_value=99.0, metric_unit="mm", threshold=DECAP_WARN_MM, severity=ASK_SUPPLY_SEVERITY, confidence=0.5,
+            nets=[p.net], refs=[fp.ref], layers=p.layers[:1], item_uuids=_uuids([p]), shapes=poly_shapes(p.poly, p.layers[0], "problem"), fix="", fix_kind="flag",
+            aggressor=0.5, subject=pin, extra={"not_measured": "whether this pin is a supply is not known", "ask": "supply"},
+            assumptions=["a pin typed as a power input under a name that says no supply was not taken for a supply pin"])
+        out.append(_hold(f, {"kind": "net", "nets": [p.net], "roles": {p.net: "power"}}, f"Say first whether {net} is a supply."))
+    return out
+
+
 def _check_decoupling(ctx: Context) -> list[Finding]:
     """Supply pins whose nearest capacitor is far away, or that have none at all. Any value counts (at
     these distances the connection matters more), unless it is known to be an RF bypass."""
     out = []
     looped = asks_for_cap(ctx)
+    closed: dict[str, set[str]] = {}  # part -> the supplies from which its switching loop draws, through a capacitor that is there
+    for l in find_loops(ctx).loops:
+        if l.ring and not l.missing and l.kind not in _OUTPUT_SIDE:
+            closed.setdefault(l.owner, set()).add(l.ring[0].net)
     for fp in ctx.board.footprints:
         if not is_ic(fp) or fp.prefix in ("RN", "RM", "VP", "ESD") or TVS_HINT.search(f"{fp.value} {fp.lib_id}") or not_fitted(fp):
             continue  # arrays, terminals and clamps draw no switching current
@@ -1859,15 +1940,20 @@ def _check_decoupling(ctx: Context) -> list[Finding]:
         named = any(p.pinfunction for p in fp.pads)
         if not named and not any(p.net in ctx.ground_nets for p in fp.pads):
             continue  # nothing says that this part has a supply: an optocoupler, a switch
+        if _passive_network(ctx, fp):
+            continue  # its symbol says so: a filter, a clamp array, an optocoupler drawn with plain pins
+        out += _supply_questions(ctx, fp)
         by_net: dict[str, list] = {}
         for p in _served_pins(ctx, fp):
             if (fp.ref, p.net) in looped or _no_supply(ctx, fp, p) or _measures_only(ctx, fp, p):
                 continue  # the switching-loop check already asks for this capacitor, or the pin needs none
+            if (mine := closed.get(fp.ref)) and p.net not in mine and any(q.net in mine and q.pintype == "power_out" for q in fp.pads):
+                continue  # the chip's own output pin holds the supply its loop draws from: it hands this pin's supply on through a switch inside, and the capacitors behind that carry the pulses
             returns = _pin_returns(ctx, fp, p)
             good, other = _supply_caps(ctx, p.net, returns)
             if not good and (more := _chip_grounds(fp) - returns):  # a capacitor to another ground pin of the same chip, such as its PLL's
                 good, other = _supply_caps(ctx, p.net, more)
-            caps = [(min(p.poly.distance(q.poly) for q in c.pads if q.net == p.net), c, cs) for c, cs in good]
+            caps = [(min(p.poly.distance(q.poly) for q in c.pads if q.net == cs.net), c, cs) for c, cs in good]
             if not caps and not named:
                 continue  # without pin names, a power net alone does not make this a supply pin
             if not caps and not (_chip_grounds(fp) | _own_ground(ctx, fp) | _own_returns(fp, p) or any(q.net in ctx.ground_nets for q in fp.pads)):
@@ -1898,7 +1984,7 @@ def _check_decoupling(ctx: Context) -> list[Finding]:
         pin = f"{fp.ref}.{p.pinfunction or ('/'.join(alike) if unsure else p.number)}"
         module, boost = _module_input(ctx, fp, p), _boost_input(ctx, fp, p)
         what = "input capacitor" if module or boost else "decoupling cap"
-        to = {back} if back else {q.net for q in cap.pads if q.net} - {p.net} if cap else _pin_returns(ctx, fp, p)
+        to = {back} if back else {q.net for q in cap.pads if q.net} - {p.net, cpad.net} if cap else _pin_returns(ctx, fp, p)
         both = not cap and not back and ctx.isolation.status != "none" and len(_own_ground(ctx, fp)) > 1  # a chip with two grounds, and nothing tells which
         near_gap = both or ctx.barrier(p.net).intersects(p.poly)
         # on its side for sure: the pin's own return pin, and a ground pin of this chip that a capacitor already joins to it
@@ -1911,7 +1997,7 @@ def _check_decoupling(ctx: Context) -> list[Finding]:
         shapes = poly_shapes(p.poly, p.layers[0], "problem")
         if cap:
             title = f"Nearest {what} for {pin} is {d:.1f} mm away"
-            text = (f"The closest capacitor on {ctx.name(p.net)} to {pin} is {cap.ref} ({cap.value}), {d:.1f} mm away "
+            text = (f"The closest capacitor on {ctx.name(p.net)} to {pin} is {cap.ref} ({cap.value}), {'behind a link or shunt on ' + ctx.name(cpad.net) + ', ' if cpad.net != p.net else ''}{d:.1f} mm away "
                     f"(warning above {DECAP_WARN_MM:.0f} mm, error above {DECAP_ERR_MM:.0f} mm). ")
             owner = next((o.ref for o in ctx.board.footprints if o.ref != fp.ref and is_ic(o)
                           and any(q.net == p.net and q.poly.distance(cpad.poly) < d for q in o.pads)), None)
