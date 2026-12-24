@@ -28,7 +28,7 @@ import json
 import math
 import re
 from collections import Counter
-from functools import cached_property
+from functools import cached_property, lru_cache
 from dataclasses import asdict, dataclass, field
 
 import shapely
@@ -654,14 +654,21 @@ class Placer:
             near = near[(items.nets[near] != net) | items.ispad[near]]
             if not len(near):
                 continue
-            quick, hit = near[items.r[near] > 0], np.zeros(len(x), bool)
-            a, d, keep = items.a[quick], items.b[quick] - items.a[quick], (items.r[quick] + reach(quick) - 1e-6) ** 2
-            dd = np.maximum((d**2).sum(axis=1), 1e-12)
-            for k in range(0, len(quick), 32):
-                s, left = slice(k, k + 32), np.flatnonzero(~hit)
+            quick, left = near[items.r[near] > 0], np.arange(len(x))
+            a, d, keep = items.a[quick], items.b[quick] - items.a[quick], items.r[quick] + reach(quick) - 1e-6
+            dd, mid = np.maximum((d**2).sum(axis=1), 1e-12), np.array([(x.min() + x.max()) / 2, (y.min() + y.max()) / 2])
+            u = np.clip(((mid - a) * d).sum(axis=1) / dd, 0.0, 1.0)
+            order = np.argsort(np.hypot(*(mid - a - u[:, None] * d).T) - keep)  # those that cover most of this place first
+            a, d, dd, keep = a[order], d[order], dd[order], keep[order] ** 2
+            for k in range(0, len(quick), 12):
+                s = slice(k, k + 12)
                 px, py = x[left][:, None] - a[s, 0], y[left][:, None] - a[s, 1]
                 u = np.clip((px * d[s, 0] + py * d[s, 1]) / dd[s], 0.0, 1.0)
-                hit[left] = (((px - u * d[s, 0]) ** 2 + (py - u * d[s, 1]) ** 2) < keep[s]).any(axis=1)
+                left = left[~(((px - u * d[s, 0]) ** 2 + (py - u * d[s, 1]) ** 2) < keep[s]).any(axis=1)]
+                if not len(left):
+                    break
+            hit = np.ones(len(x), bool)
+            hit[left] = False
             ok[idx[hit]] = False
         idx = np.flatnonzero(ok)
         if len(idx):
@@ -812,16 +819,23 @@ def _um(x) -> np.ndarray:
 
 def _ring_points(center, r0: float, r1: float, step: float = 0.08):
     """Candidate centres on rings around ``center``, about ``step`` apart, nearest ring first."""
+    dx, dy, rs = _rings(r0, r1, step)
+    return _um(center[0] + dx), _um(center[1] + dy), rs
+
+
+@lru_cache(maxsize=256)
+def _rings(r0: float, r1: float, step: float) -> tuple:
+    """``_ring_points`` about 0, 0; read only."""
     xs, ys, rs = [], [], []
     r = r0
     while r <= r1 + 1e-9:
         k = max(12, int(2 * math.pi * r / step))
         a = np.linspace(0, 2 * math.pi, k, endpoint=False)
-        xs.append(center[0] + r * np.cos(a))
-        ys.append(center[1] + r * np.sin(a))
+        xs.append(r * np.cos(a))
+        ys.append(r * np.sin(a))
         rs.append(np.full(k, r))
         r += step
-    return _um(np.concatenate(xs)), _um(np.concatenate(ys)), np.concatenate(rs)
+    return np.concatenate(xs), np.concatenate(ys), np.concatenate(rs)
 
 
 def _joins(v: NewVia, s: dict) -> bool:
@@ -854,27 +868,30 @@ def _place_one(ctx, placer: Placer, s: dict, net: str, refs: list[str], size, dr
     if r0 > reach:
         return None
     known = seen.setdefault((size, drill), {}) if seen is not None else {}
+    here = [l for l in refs if shapely.dwithin(placer.ground_fill(l, net), Point(at), reach + 0.01)]
+    if not here or any(side and not set(side) & set(here) for side in s.get("join") or []):
+        return None
     xs, ys, rs = _ring_points(at, r0, reach)
-    every = np.ones(len(xs), bool)
+    # what is firmly in the way leaves few centres, and only those are looked up in the pours
+    firm = _more(known, "firm", np.ones(len(xs), bool), lambda k: placer.firm_points(xs[k], ys[k], net, size, drill, placed))
     conn = np.zeros((len(refs), len(xs)), dtype=bool)
-    for i, l in enumerate(refs):
-        conn[i] = _more(known, l, every, lambda k: shapely.contains_xy(placer.ground_fill(l, net), xs[k], ys[k]))
+    if firm.any():
+        for i, l in enumerate(refs):
+            if l in here:
+                conn[i] = _more(known, l, firm, lambda k: shapely.contains_xy(placer.ground_fill(l, net), xs[k], ys[k]))
     nconn = conn.sum(axis=0)
     good = nconn > 0
     for side in s.get("join") or []:  # it must reach a plane on each side of the layer change
         if side:
             good &= conn[[i for i, l in enumerate(refs) if l in side]].any(axis=0)
-    if good.any():
-        firm = _more(known, "firm", good, lambda k: placer.firm_points(xs[k], ys[k], net, size, drill, placed))
-        good = firm if cutter is not None else _more(known, "fill", firm, lambda k: placer.fill_points(xs[k], ys[k], net, size))
+    if cutter is None and good.any():
+        good = _more(known, "fill", good, lambda k: placer.fill_points(xs[k], ys[k], net, size))
     if not good.any():
         return None
-    yard = shapely.contains_xy(placer.courtyards, xs, ys) if placer.courtyards is not None else np.zeros(len(xs), bool)
-    score = rs + 0.4 * (len(refs) - nconn) + 0.3 * yard
-    score[~good] = np.inf
-    for i in _best_first(score)[: None if cutter is None else 60]:
-        if not np.isfinite(score[i]):
-            break
+    good = np.flatnonzero(good)
+    yard = shapely.contains_xy(placer.courtyards, xs[good], ys[good]) if placer.courtyards is not None else np.zeros(len(good), bool)
+    score = rs[good] + 0.4 * (len(refs) - nconn[good]) + 0.3 * yard
+    for i in good[_best_first(score)[: None if cutter is None else 60]]:
         v = NewVia((float(xs[i]), float(ys[i])), size, drill, net, placer.span, [s["uuid"]],
                    [l for j, l in enumerate(refs) if conn[j, i]], float(rs[i]))
         if cutter is not None and any(z == size and math.dist(p, v.at) < CUT_APART_MM for p, z in cutter.narrow):
