@@ -621,7 +621,8 @@ def _outline_from(lines: list) -> Polygon | None:
             depth = sum(1 for g in faces if g is not f and Polygon(g.exterior).contains(f.representative_point()))
             if depth % 2 == 1:
                 outer = outer.difference(Polygon(f.exterior))
-    return outer if isinstance(outer, Polygon) else max(_valid_polys(outer), key=lambda p: p.area)
+    outer = outer if isinstance(outer, Polygon) else max(_valid_polys(outer), key=lambda p: p.area)
+    return shapely.from_wkb(shapely.to_wkb(outer))  # without the grid of set_precision: a remembered board has lost it, and buffers would come out differently
 
 
 # ---- copper drawn as graphics -----------------------------------------------------

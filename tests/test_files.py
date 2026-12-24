@@ -348,3 +348,15 @@ def test_a_board_read_again_is_the_file_as_it_is_now_and_nobody_elses(tmp_path):
     path.write_text(text)
     project.write_text(json.dumps({"net_settings": {"classes": [{"name": "Fast"}], "netclass_assignments": {net: ["Fast"]}}}))
     assert load_board(path).thickness == 1.6 and load_board(path).netclasses == {net: "Fast"}
+
+
+def test_what_is_worked_out_from_a_remembered_board_is_the_same_to_the_last_digit(tmp_path):
+    """The first reading comes from the file, the next from memory. Wrong: the same distance from the edge is another one the second time."""
+    from emc_advisor.board import load_board
+
+    board = half_bridge()
+    board.outline = [(0, 0), (39.123, 1.234), (37.017, 29.871), (18.5, 27.333), (1.777, 28.9)]  # no side straight along an axis
+    path = board.save(tmp_path)
+    first, again = load_board(path), load_board(path)
+    near = [b.outline.boundary.buffer(2.0, quad_segs=4) for b in (first, again)]
+    assert first.outline.wkb == again.outline.wkb and near[0].wkb == near[1].wkb
