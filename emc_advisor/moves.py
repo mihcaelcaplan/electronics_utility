@@ -42,7 +42,7 @@ from .board import Track, via_layers
 from .findings import Context
 from .coppers import kept
 from .fixes import CUT_APART_MM, REACH_MAX_MM, RETURN_VIA_MM, NewVia, Placer, ZoneEdit, _ring_points, _zone_terminals, keyhole, tracks_key
-from .pour_room import Room, edge_narrowed, narrowed, parted
+from .pour_room import AROUND_MM, Room, edge_narrowed, narrowed, parted
 from .roles import PLANE_GAP_ROLES
 from .way_width import polygons
 
@@ -1053,17 +1053,20 @@ def taken_from_pours(moves: list["Move"]) -> list[FillCut]:
 
 def with_widths(mover: "Mover", m: "Move", taken: list["Move"] = ()) -> "Move":
     """The move, with a sentence in its note for every pour that it leaves a narrower way than the saved board has. ``taken``: the other moves made with it."""
+    own = taken_from_pours([m])
+    near = [c for c in taken_from_pours(taken) if any((c.net, c.layer) == (o.net, o.layer) and c.geom().dwithin(o.geom(), AROUND_MM + 0.1) for o in own)]
+    # only what is this near counts, and nothing else about it changes: planned again, undone or not, most moves need no new look
+    key = tuple((m.kind, *[(c.zone_uuid, c.net, c.layer, c.geom().wkb) for c in own])), tuple(sorted((c.net, c.layer, c.geom().wkb) for c in near))
+    known = mover.__dict__.setdefault("_told", {})
+    if key not in known:
+        said = []
+        if m.zone is not None and (z := mover.zones.get(m.zone.zone_uuid)) is not None and m.zone.fill:
+            said.append(edge_narrowed(mover, z, m.zone, near))
+        if m.fill_cuts:
+            said.append(narrowed(mover, m.fill_cuts, near))
+        known[key] = ", ".join(s for s in said if s)
     note = _NARROWER.sub("", m.note)
-    prior = taken_from_pours(taken)
-    said = []
-    if m.zone is not None and (z := mover.zones.get(m.zone.zone_uuid)) is not None and m.zone.fill:
-        said.append(edge_narrowed(mover, z, m.zone, prior))
-    if m.fill_cuts:
-        said.append(narrowed(mover, m.fill_cuts, prior))
-    if any(said):
-        note += "; narrower: " + ", ".join(s for s in said if s)
-    return dataclasses.replace(m, note=note)
-
+    return dataclasses.replace(m, note=f"{note}; narrower: {known[key]}" if known[key] else note)
 
 
 def with_all_widths(mover: "Mover", moves: list["Move"]) -> list["Move"]:
