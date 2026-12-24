@@ -72,7 +72,7 @@ def kicad_cli() -> str | None:
 @lru_cache(maxsize=4)
 def _version(cli: str, mtime: float) -> str:
     try:
-        return subprocess.run([cli, "version"], capture_output=True, text=True, timeout=20).stdout.strip()
+        return subprocess.run([cli, "version"], capture_output=True, text=True, timeout=20, env=kicad_run.kicad_env()).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return ""
 

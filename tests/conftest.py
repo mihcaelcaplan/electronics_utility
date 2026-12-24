@@ -22,6 +22,11 @@ from pathlib import Path
 
 import pytest
 
+from emc_advisor import kicad_run
+
+# The tests start KiCad themselves too, and servers that start it: all of them work on the copy of the settings, never on the user's own
+os.environ.setdefault("KICAD_CONFIG_HOME", kicad_run.kicad_env()["KICAD_CONFIG_HOME"])
+
 REAL = shutil.which("kicad-cli") or next((str(p) for p in Path("/Applications").glob("KiCad*/KiCad.app/Contents/MacOS/kicad-cli")), "")
 FRAMEWORKS = Path(REAL).resolve().parent.parent / "Frameworks"
 

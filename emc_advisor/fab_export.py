@@ -79,7 +79,7 @@ def _python_beside(cli: str, platform: str) -> str | None:
         if not p or not Path(p).exists():
             continue
         try:
-            r = subprocess.run([p, "-I", "-c", ask], capture_output=True, text=True, timeout=30)
+            r = subprocess.run([p, "-I", "-c", ask], capture_output=True, text=True, timeout=30, env=kicad_run.kicad_env())
         except (OSError, subprocess.SubprocessError):
             continue
         said, mine = re.search(r"\d+\.\d+\.\d+", r.stdout), re.search(r"\d+\.\d+\.\d+", drc.cli_version())

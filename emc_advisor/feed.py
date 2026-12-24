@@ -26,7 +26,7 @@ from shapely.ops import unary_union
 
 from .analysis import _CHECK_NAMES, _fill_check, build_context, file_fingerprint
 from .board import Board, load_board
-from .checks import _check_decoupling, check_connector, check_io_ground, check_return_via, check_switch_node
+from .checks import _check_decoupling, check_connector, check_io_ground, check_return_via, check_switch_node, check_via_current
 from .compare import NEAR_MM, STITCH_NOISE_MM2, TINY_SHARE, Baseline, _by_uuid, compare, match_names, stale_fills
 from .copper_path import of_loops
 from .drc import rules_key
@@ -48,7 +48,7 @@ MOVE_MM, FAR_MM, LENGTH_MM, LENGTH_SHARE = 0.5, 2.0, 1.0, 0.05  # own choices: w
 MAX_NETS, MAX_ROWS, MAX_CHARS, KEEP, MAX_DETAIL, MAX_ABOUT = 8, 5, 4500, 60, 8000, 8  # rows and characters of a block, events and blocks kept, characters of one part of a detail
 MAX_NAMED = 3  # so many small changes are named, more are only counted
 LABELS = {"worse": "WORSE", "new": "NEW", "no_longer_checked": "NOT CHECKED ANY MORE", "better": "BETTER", "gone": "NO LONGER REPORTED"}
-LOCAL = [check_hot_loop, check_connector, check_io_ground, check_switch_node, check_return_via, _check_decoupling]
+LOCAL = [check_hot_loop, check_connector, check_io_ground, check_switch_node, check_return_via, _check_decoupling, check_via_current]
 
 
 @dataclass

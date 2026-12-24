@@ -9,6 +9,9 @@ crash or SIGKILL nothing can run, so every temporary folder says whose it is and
 ends what is certainly left over (``sweep``).
 
 Whoever is told ``Stopped`` or ``TooLong`` knows nothing about the board: it was not checked.
+
+KiCad's command-line tool writes its settings files anew each time it runs. So that it never writes the user's own, every
+KiCad started here is given a copy of them to work on (``kicad_env``).
 """
 
 from __future__ import annotations
@@ -22,6 +25,7 @@ import re
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -37,6 +41,8 @@ _starting: list[int] = []  # one entry per KiCad that is just being started
 _closing = threading.Event()  # the advisor is ending: nothing is started any more
 _OWNER, _STARTED = ".emc-owner.json", ".emc-run-"  # in each folder: which advisor made it, and each KiCad started in it
 _CHECKS = (" pcb drc ", " pcb export ", " sch erc ", " sch export netlist ")  # what is started here
+_SETTINGS: list[str] = []  # our copy of KiCad's settings, made at the first start
+_SETTINGS_LOCK = threading.Lock()
 _SAME_S = 3.0  # how far a start time read from the system may be from the one written down
 SEARCH_RUNS = 30  # per check: one cause among 100 changes takes about 8
 
@@ -143,6 +149,35 @@ def _kill(p: subprocess.Popen) -> None:
             pass
 
 
+def user_settings() -> Path:
+    """Where KiCad keeps the user's settings, one folder per version, when nobody tells it another place."""
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Preferences" / "kicad"
+    if os.name == "nt":
+        return Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming") / "kicad"
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "kicad"
+
+
+def kicad_env() -> dict[str, str]:
+    """The environment for a KiCad started by the advisor: its settings folder is a copy of the user's, made once per advisor
+    and removed with it. The copy keeps the library tables and paths, which KiCad's checks read; what KiCad writes goes into
+    the copy and is thrown away. A place that is already chosen (``KICAD_CONFIG_HOME``, as on the cloud machines) stays."""
+    if os.environ.get("KICAD_CONFIG_HOME"):
+        return dict(os.environ)
+    with _SETTINGS_LOCK:
+        if not _SETTINGS or not os.path.isdir(_SETTINGS[0]):
+            d = tempfile.mkdtemp(prefix="kicad-settings-emc-")
+            try:
+                src = user_settings()
+                if src.is_dir():
+                    shutil.copytree(src, d, dirs_exist_ok=True, ignore=shutil.ignore_patterns("3d", "*.bak*", ".DS_Store", "*.lock"))
+            except (OSError, shutil.Error):
+                pass  # without the user's settings KiCad starts with its defaults: library warnings may differ, the copper rules do not
+            _SETTINGS[:] = [d]
+            atexit.register(shutil.rmtree, d, ignore_errors=True)
+        return {**os.environ, "KICAD_CONFIG_HOME": _SETTINGS[0]}
+
+
 def run(args: list[str], timeout: float) -> subprocess.CompletedProcess:
     """Like ``subprocess.run`` with text output, as part of the current ``Run``. Raises ``Stopped`` or ``TooLong``."""
     job = current() or Run()
@@ -153,7 +188,7 @@ def run(args: list[str], timeout: float) -> subprocess.CompletedProcess:
         try:
             if _closing.is_set():
                 raise Stopped(_CLOSED)
-            p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True, errors="replace", process_group=0)
+            p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True, errors="replace", process_group=0, env=kicad_env())
             _LIVE.add(p)
         finally:
             _starting.pop()

@@ -21,6 +21,7 @@ from .fixes import fence_cover
 from .findings import PIN_TO_INDUCTOR_MM, Context, Finding, Shape, line_shapes, poly_shapes, r3, saturate
 from .loops import LINK_OHM, _CONTROL_PIN, _OUTPUT_SIDE, _DCDC_WORDS, _POWER_IN, _SUPPLY_PIN, _local_returns, _own_ground, _supply_pads, _sure_bulk, asks_for_cap, find_loops, get_loop, parse_farads
 from .loops import check_hot_loop as _hot_loops
+from .via_current import check_via_current
 from .roles import SHUNT_OHM, _BST_PIN, _SIGNAL_TYPES, _SW_PIN, is_thermal_pin, says_supply, _USB_PIN, _AMP_SUPPLY_PIN, _BOOT_PIN, _GATE_HIGH_PIN, _GATE_LOW_PIN, _HIGH_SUPPLY_PIN, _MOTOR_PIN, _REGULATOR_PIN, _is_rail_name, _pin_names, _transistors, is_connector, is_return_pin, is_sense_input, is_status_pin, pin_name, FAST_ROLES, OVERLAP_VICTIM_ROLES, PLANE_GAP_ROLES, SENSITIVE_ROLES, is_ic, part_kind, part_words, short_name
 from .stackup import PRIMARY_SHARE, reference_layers, reference_shares
 
@@ -2303,4 +2304,4 @@ def check_stitching(ctx: Context) -> list[Finding]:
     return out
 
 
-ALL_CHECKS = [barrier.check_isolation, check_return_gap, check_hot_loop, check_return_via, check_connector, check_switch_node, check_edge_decap, check_io_ground, check_stitching]
+ALL_CHECKS = [barrier.check_isolation, check_return_gap, check_hot_loop, check_return_via, check_connector, check_switch_node, check_edge_decap, check_io_ground, check_stitching, check_via_current]

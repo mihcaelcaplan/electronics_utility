@@ -301,6 +301,7 @@ UNKNOWN_POUR_MIN_MM2 = 100.0  # own choice: smaller pours on unclassified nets a
 _CHECK_NAMES = {
     "return_gap": "plane gaps", "hot_loop": "switching loops", "return_via": "return vias", "connector": "connectors",
     "switch_node": "switch nodes", "edge": "board edge", "decoupling": "decoupling", "io_ground": "I/O grounds", "stitching": "ground stitching",
+    "via_current": "vias in switching paths",
 }
 
 
@@ -386,7 +387,7 @@ def coverage(ctx: Context, no_planes: bool, missing: dict, failed: set[str]) -> 
                 limit(k, "failed", "the check stopped with an error")
 
     if not ctx.ground_nets:
-        limit("hot_loop return_via decoupling io_ground stitching", "withheld", "no ground net")
+        limit("hot_loop via_current return_via decoupling io_ground stitching", "withheld", "no ground net")
         limit("return_gap", "partial", "no ground net")
         warn("no_ground", "error", "No ground net was found. Switching loops, return vias, decoupling, I/O grounds and ground stitching could not be checked.",
              "Set the ground net's role in setup.")

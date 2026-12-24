@@ -28,6 +28,7 @@ CHECKS = {
     "edge_decap": {"rank": 6, "weight": 0.55, "title": "Edge proximity and decoupling"},
     "io_ground": {"rank": 7, "weight": 0.5, "title": "I/O ground pad far from a ground via"},
     "stitching": {"rank": 8, "weight": 0.4, "title": "Ground pours stitched too sparsely"},
+    "via_current": {"rank": 9, "weight": 0.7, "title": "Switching current through too few vias"},
 }
 MAIN_MAX = 5  # own choice: the owner wants a handful; the list is never filled up to it
 
@@ -747,6 +748,8 @@ def _main_group(f: Finding) -> tuple[int | None, str]:
         return REST, x["exposed"]
     if f.check == "switch_node" and x.get("pin_to_inductor_mm", 0.0) > PIN_TO_INDUCTOR_MM:
         return REST, f"the inductor is more than {PIN_TO_INDUCTOR_MM:g} mm from the switch pin"
+    if f.check == "via_current":
+        return REST, "switching current that has to pass " + ("one via" if f.metric_value == 1 else "fewer vias than its own track asks for")
     if f.check == "io_ground" and x.get("clamp") and f.metric_value > CLAMP_VIA_MM:
         return REST, f"a clamp more than {CLAMP_VIA_MM:g} mm from a ground via"
     return None, {
