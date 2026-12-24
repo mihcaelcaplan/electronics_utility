@@ -17,6 +17,7 @@ from __future__ import annotations
 import math
 import re
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 import shapely
@@ -33,6 +34,8 @@ from .quoting import prose, q, ref
 
 TOUCH = 0.02  # mm: copper this close is one piece
 NECK_STEP = 0.004  # mm: how finely the narrowest width is searched
+MANY, ROUGH = 60_000, 0.03  # a net with so many corners: seconds for each width tried, so to this share of the width, and the answer says so
+LADDER = (0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0)  # widths from which a very large net is shrunk further
 MAX_CHARS = 2600  # of one answer: a longer one is cut, and says so
 MAX_ASKED = 24  # questions in one call
 SERIES_OHMS = 10.0  # own choice: a series part up to this still lets a capacitor behind it serve the rail
@@ -76,6 +79,8 @@ class Explorer:
         self.log: list[dict] = []  # every question in order, also the repeated ones and those without an answer
         self._region = None  # what the question at hand looks at
         self._copper: dict[str, dict] = {}
+        self._ladder: dict[str, dict] = {}
+        self._worn_at: dict[str, dict] = {}  # {net: {width: ...}}, the net used last at the end
         self._known: dict[str, str] = {}
 
     # ---- asking ------------------------------------------------------------------------------------
@@ -291,8 +296,12 @@ class Explorer:
             if leg.way.joined and not leg.plane and leg.a.footprint != leg.b.footprint:
                 got = self.neck(leg.a, leg.b)
                 if got["joined"]:
-                    out.append(f"{leg.a.footprint}.{leg.a.number}-{leg.b.footprint}.{leg.b.number} narrowest {got['width']:.2f} mm" + (f", {got['vias']}" if got["vias"] else ""))
+                    out.append(f"{leg.a.footprint}.{leg.a.number}-{leg.b.footprint}.{leg.b.number} narrowest {self._wide(got)}" + (f", {got['vias']}" if got["vias"] else ""))
         return "; ".join(out)
+
+    @staticmethod
+    def _wide(got: dict) -> str:
+        return f"{got['width']:.2f} mm" + (f" (up to {ROUGH:.0%} more: a very large net)" if got["rough"] else "")
 
     def _neck(self, arg: str, shapes: list) -> str:
         names = arg.replace("->", " ").replace("|", " ").replace(",", " ").split()
@@ -310,25 +319,57 @@ class Explorer:
         shapes += [line(pts, "", "measure", l) for l, pts in way.runs if len(pts) > 1]
         if got["at"]:
             shapes.append(spot(got["at"], f"{got['width']:.2f} mm"))
-        return (f"on {q(a.net)}, narrowest copper on the widest way {got['width']:.2f} mm" + (f" near {got['at'][0]:.1f},{got['at'][1]:.1f}" if got["at"] else "")
+        return (f"on {q(a.net)}, narrowest copper on the widest way {self._wide(got)}" + (f" near {got['at'][0]:.1f},{got['at'][1]:.1f}" if got["at"] else "")
                 + (f"; shortest way {way.length:.1f} mm" if way.joined else "") + (f"; {got['vias']}" if got["vias"] else "; no layer change"))
+
+    def _large(self, net: str) -> bool:
+        return sum(shapely.get_num_coordinates(s) for s in self.copper(net).values()) >= MANY
+
+    def _shrunk(self, net: str, w: float) -> dict:
+        """A net's copper by layer after ``w / 2`` was taken off all round. Taking 4 mm off 60 thousand corners at once needs half a minute, taking it
+        off what 2 mm left of them a moment: for a very large net it goes down a ladder of fixed widths, so that the way there never depends on what was asked."""
+        start, off = self.copper(net), w
+        if self._large(net) and (below := [x for x in LADDER if x < w]):
+            kept = self._ladder.setdefault(net, {})
+            if below[-1] not in kept:
+                kept[below[-1]] = self._shrunk(net, below[-1])
+            start, off = kept[below[-1]], w - below[-1]
+        with ThreadPoolExecutor(4) as pool:  # GEOS works without the lock: the layers side by side
+            return dict(zip(start, pool.map(lambda s: s.buffer(-off / 2, quad_segs=4), start.values())))
+
+    def _worn(self, net: str, w: float) -> tuple[list, dict]:
+        """What is left of a net's copper after ``w / 2`` was taken off all round, as [(layer, piece)], and which pieces each via and plated hole
+        still touches, {id: piece numbers}. A review asks for many ways on one supply and halves the same widths each time, and a loop goes from net to net: kept for a few."""
+        kept = self._worn_at[net] = self._worn_at.pop(net, {})
+        if len(self._worn_at) > 8:
+            del self._worn_at[next(iter(self._worn_at))]
+        if w not in kept:
+            pieces = [(l, g) for l, s in self._shrunk(net, w).items() for g in shapely.get_parts(s) if not g.is_empty]
+            shapely.prepare([g for _, g in pieces])  # a ground pour has thousands of corners: looked up, not gone through for every via
+            posts = [(id(p), p.poly, p.layers) for p in self.facts.pads[net] if len(p.layers) > 1] + [(id(v), Point(v.at).buffer(v.size / 2), via_layers(self.board, v)) for v in self.facts.vias[net]]
+            on: dict = defaultdict(list)
+            shapes = [s for _, s, _ in posts]
+            for j, (l, g) in enumerate(pieces):
+                for i in shapely.dwithin(g, shapes, w / 2 + TOUCH).nonzero()[0] if shapes else ():
+                    if l in posts[i][2]:
+                        on[posts[i][0]].append(j)
+            kept[w] = pieces, on
+        return kept[w]
 
     def neck(self, a, b) -> dict:
         """How wide the widest way from ``a`` to ``b`` is at its narrowest. Copper that is ``w`` wide is still there after ``w / 2`` was taken off all round:
         the largest ``w`` at which what is left still leads from the one pad to the other. The pads' own size does not count."""
-        copper = self.copper(a.net)
         posts = [(p, p.poly, p.layers) for p in self.facts.pads[a.net] if len(p.layers) > 1 or p is a or p is b]
         posts += [(v, Point(v.at).buffer(v.size / 2), via_layers(self.board, v)) for v in self.facts.vias[a.net]]
         ia, ib = (next(i for i, x in enumerate(posts) if x[0] is p) for p in (a, b))
 
         def at(w: float):
-            pieces = [(l, g) for l, s in copper.items() for g in shapely.get_parts(s.buffer(-w / 2, quad_segs=4)) if not g.is_empty]
+            pieces, on = self._worn(a.net, w)
             to = defaultdict(set)
-            for i, (_, shape, ls) in enumerate(posts):
-                for j, (l, g) in enumerate(pieces):
-                    if l in ls and g.distance(shape) <= w / 2 + TOUCH:
-                        to["post", i].add(("piece", j))
-                        to["piece", j].add(("post", i))
+            for i, (x, shape, ls) in enumerate(posts):
+                for j in on.get(id(x), ()) if len(ls) > 1 else [j for j, (l, g) in enumerate(pieces) if l in ls and shapely.dwithin(g, shape, w / 2 + TOUCH)]:
+                    to["post", i].add(("piece", j))
+                    to["piece", j].add(("post", i))
             came, todo = {("post", ia): None}, [("post", ia)]
             for x in todo:
                 for y in sorted(to[x]):
@@ -342,7 +383,8 @@ class Explorer:
         if ("post", ib) not in best[2]:
             return {"joined": False, "width": 0.0, "at": None, "vias": ""}
         lost = None
-        while hi - lo > NECK_STEP:
+        rough = self._large(a.net)
+        while hi - lo > (max(NECK_STEP, ROUGH * lo) if rough else NECK_STEP):
             w = (lo + hi) / 2 if hi < 50 else max(lo * 2, 0.25)
             got = at(w)
             if ("post", ib) in got[2]:
@@ -369,7 +411,7 @@ class Explorer:
             there = [g for k, (l, g) in enumerate(lost[0]) if ("piece", k) not in lost[2]] or [b.poly]
             p, r = nearest_points(shapely.union_all(here), shapely.union_all(there))
             where = ((p.x + r.x) / 2, (p.y + r.y) / 2)
-        return {"joined": True, "width": lo, "at": where, "vias": "layer change " + ", ".join(changes) if changes else ""}
+        return {"joined": True, "width": lo, "rough": rough, "at": where, "vias": "layer change " + ", ".join(changes) if changes else ""}
 
     def _gap(self, arg: str, shapes: list) -> str:
         names = [x.strip() for x in arg.split("|")]
