@@ -22,7 +22,7 @@ from .findings import PIN_TO_INDUCTOR_MM, Context, Finding, Shape, line_shapes, 
 from .loops import LINK_OHM, _CONTROL_PIN, _OUTPUT_SIDE, _DCDC_WORDS, _POWER_IN, _SUPPLY_PIN, _local_returns, _own_ground, _supply_pads, _sure_bulk, asks_for_cap, find_loops, get_loop, parse_farads
 from .loops import check_hot_loop as _hot_loops
 from .via_current import check_via_current
-from .roles import SHUNT_OHM, _BST_PIN, _SIGNAL_TYPES, _SW_PIN, is_thermal_pin, says_supply, _USB_PIN, _AMP_SUPPLY_PIN, _BOOT_PIN, _GATE_HIGH_PIN, _GATE_LOW_PIN, _HIGH_SUPPLY_PIN, _MOTOR_PIN, _REGULATOR_PIN, _is_rail_name, _pin_names, _transistors, is_connector, is_return_pin, is_sense_input, is_status_pin, pin_name, FAST_ROLES, OVERLAP_VICTIM_ROLES, PLANE_GAP_ROLES, SENSITIVE_ROLES, is_ic, part_kind, part_words, short_name
+from .roles import SHUNT_OHM, supply_by_its_pin, _BST_PIN, _SIGNAL_TYPES, _SW_PIN, is_thermal_pin, says_supply, _USB_PIN, _AMP_SUPPLY_PIN, _BOOT_PIN, _GATE_HIGH_PIN, _GATE_LOW_PIN, _HIGH_SUPPLY_PIN, _MOTOR_PIN, _REGULATOR_PIN, _is_rail_name, _pin_names, _transistors, is_connector, is_return_pin, is_sense_input, is_status_pin, pin_name, FAST_ROLES, OVERLAP_VICTIM_ROLES, PLANE_GAP_ROLES, SENSITIVE_ROLES, is_ic, part_kind, part_words, short_name
 from .stackup import PRIMARY_SHARE, reference_layers, reference_shares
 
 # thresholds ---------------------------------------------------------------------
@@ -1661,18 +1661,34 @@ def _loose_types(ctx: Context, fp) -> bool:
     return any(p.pintype == "power_in" and (ctx.role(p.net) == "switch_node" or _SW_PIN.match(pin_name(p)) or _BST_PIN.match(pin_name(p))) for p in fp.pads)
 
 
-def _passive_network(ctx: Context, fp) -> bool:
-    """A filter or protection array, by what its symbol says: every pin that is neither a supply nor a ground is typed passive, and
-    none of them is on a gate or a switching node. Nothing in it drives or reads a line, so nothing draws a switching current. A
-    symbol whose author typed nothing at all names its pins and has passive supplies too: that one is judged by its names, as
-    before. Without pin names, all passive is all there is."""
+def _passive_network(ctx: Context, fp) -> str | None:
+    """Why a part is a filter or protection array and no chip, or None. Its symbol has to say so: every pin that is neither a supply
+    nor a ground is typed passive. That alone holds for a part without pin names (an optocoupler, a clamp array, a header drawn as a
+    box). A part with pin names needs the board to agree, because controllers are drawn with plain pins too: at least half of those
+    pins must sit on a line of a connector, or of a card holder, where a filter array stands, and none on a gate or a switching node. A controller's
+    plain pins lead to resistors, capacitors and transistors."""
     types = {p.pintype for p in fp.pads if p.pintype}
     if not types or types & _SIGNAL_TYPES:
-        return False
-    rest = [p for p in fp.pads if p.pintype not in ("power_in", "power_out") and "no_connect" not in p.pintype]
-    if not rest or any(p.pintype != "passive" or ctx.role(p.net) in ("gate_drive", "switch_node") for p in rest):
-        return False  # a controller drawn with plain pins still drives its gates
-    return not any(p.pinfunction for p in fp.pads) or bool(types & {"power_in", "power_out"})
+        return None
+    rest = [p for p in fp.pads if p.pintype not in ("power_in", "power_out") and "no_connect" not in p.pintype and p.net and not p.net.startswith("unconnected-")]
+    if not rest or any(p.pintype != "passive" for p in rest):
+        return None
+    if not any(p.pinfunction for p in fp.pads):
+        return "no pin has a name and all are typed passive"
+    rest = [p for p in rest if p.net not in ctx.ground_nets | ctx.power_nets]  # a regulator's ground pins are drawn passive too
+    if not types & {"power_in", "power_out"} or len(rest) < 2 or any(ctx.role(p.net) in ("gate_drive", "switch_node") for p in rest):
+        return None
+    plugs = {q.footprint for p in rest for q in ctx.pads_by_net.get(p.net, []) if q.footprint != fp.ref and q.footprint in _connector_refs(ctx)}
+    at = sum(any(q.footprint in plugs for q in ctx.pads_by_net.get(p.net, [])) for p in rest)
+    return f"its signal pins are typed passive and {at} of {len(rest)} sit on lines of {', '.join(sorted(plugs)[:2])}: a filter or protection array" if 2 * at >= len(rest) else None
+
+
+def _connector_refs(ctx: Context) -> set[str]:
+    """Connectors and holders of cards: where a line leaves the board."""
+    return kept(ctx.board, ("connector refs",), lambda: frozenset(f.ref for f in ctx.board.footprints if is_connector(f) or set(part_words(f"{f.value} {f.lib_id}")) & _HOLDER_WORDS))
+
+
+_HOLDER_WORDS = {"sim", "simcard", "microsd", "sd", "card", "holder"}
 
 
 _CONVERTER_IN = re.compile(r"^(?:P?VIN|VBUS|PVDD|PVCC)[_A-D\d]*$", re.I)
@@ -1724,17 +1740,38 @@ def _chip_grounds(fp) -> set[str]:
     return {p.net for p in fp.pads if p.net and _CHIP_GND_PIN.match(pin_name(p))}
 
 
+UNKNOWN_SIDE = "on the far side of the chip's own inductor, and without pin names nothing tells a step-down's output from a step-up's input"
+
+
+def _inductor_side(ctx: Context, fp, pin) -> str | None:
+    """Which side of the chip's own converter a pin is on that an inductor joins to another, switched pin of the chip: "output" (a
+    step-down delivers here; the pin only watches), "input" (a step-up draws from here), "unknown", or None where no such inductor is.
+    A step-down with both switches inside and a step-up with its rectifier inside are the same circuit run in opposite directions,
+    so the wiring of the power path cannot tell them apart (derived). What tells them: a pin's name; a diode that leads on from
+    the switched end (step-up); the feedback divider, which hangs on the output whichever way the power runs."""
+    mine = {q.net for q in fp.pads if q.net} - {pin.net}
+    if not _through(ctx, pin.net, "L") & mine - ctx.return_nets:
+        return None
+    if _boost_through_diode(ctx, fp, pin):
+        return "input"
+    if pin.pinfunction:
+        return "output"
+    watched = {n for m in mine - ctx.return_nets if (ends := _through(ctx, m, "R")) & ctx.ground_nets for n in ends & ctx.power_nets}  # what a divider to ground hangs on
+    return "output" if pin.net in watched else "input" if watched & mine else "unknown"
+
+
 def _no_supply(ctx: Context, fp, pin) -> str | None:
     """Why a pin on a supply-like net draws no supply current, told by what is on the net (derived), or None. A pin with a supply's
     name stays one, unless it is a converter's output."""
     rest = [o for o in ctx.board.footprints if o.ref != fp.ref and any(p.net == pin.net for p in o.pads) and part_kind(o) != "TP"]
     if any(part_kind(o) == "L" for o in rest) and _DCDC_OUT_PIN.match(pin_name(pin)):
         return "a converter output: it drives an inductor"
-    if not _SUPPLY_PIN.match(pin_name(pin)) and _through(ctx, pin.net, "L") & {q.net for q in fp.pads if q.net} - ctx.return_nets - {pin.net} and not _boost_input(ctx, fp, pin):
-        # an inductor leads here from another pin of this chip, on a net that holds no voltage: the chip switches that end. Without a
-        # supply's name this pin watches what the inductor delivers (FB, SRP). A step-up's input is wired the same way; it is told by
-        # the diode that leads on from the switched end, and stays
-        return "on the far side of the chip's own inductor: its output or feedback"
+    if not _SUPPLY_PIN.match(pin_name(pin)) and (side := _inductor_side(ctx, fp, pin)) in ("output", "unknown"):
+        # an inductor leads here from another pin of this chip, on a net that holds no voltage: the chip switches that end. A pin
+        # with a name that says no supply watches what the inductor delivers (FB, SRP)
+        return UNKNOWN_SIDE if side == "unknown" else "on the far side of the chip's own inductor: its output or feedback"
+    if rest and all(part_kind(o) == "R" and (parse_ohms(o.value) or 0.0) >= DIVIDER_OHM for o in rest if not not_fitted(o)) and any(not not_fitted(o) for o in rest):
+        return "fed through a kilohm or more and nothing else: no supply current can run there, whatever the pin is called"
     if _SUPPLY_PIN.match(pin.pinfunction or "") or not rest:
         return None
     far = {o.ref: {p.net for p in o.pads if p.net} - {pin.net} for o in rest}
@@ -1810,11 +1847,15 @@ def _corner_supply(ctx: Context, fp) -> str | None:
     return str(n) if on[str(n // 2)] in ctx.ground_nets else None
 
 
-def _boost_input(ctx: Context, fp, pin) -> bool:
-    """The input of a step-up converter: an inductor leads from this supply to another pin of the chip, and a diode from there on
-    to a third net (derived)."""
+def _boost_through_diode(ctx: Context, fp, pin) -> bool:
     own = {p.net for p in fp.pads if p.net} - ctx.ground_nets
     return any(_through(ctx, sw, "D") - ctx.ground_nets - {pin.net} for sw in _through(ctx, pin.net, "L") & own)
+
+
+def _boost_input(ctx: Context, fp, pin) -> bool:
+    """The input of a step-up converter: an inductor leads from this supply to another pin of the chip, and a diode from there on
+    to a third net; or, with the rectifier inside the chip, the feedback divider hangs on the chip's other supply (derived)."""
+    return _boost_through_diode(ctx, fp, pin) or not pin.pinfunction and _inductor_side(ctx, fp, pin) == "input"
 
 
 def _into_plane(ctx: Context, pin) -> bool:
@@ -1907,6 +1948,7 @@ def _light_load(ctx: Context, fp) -> str | None:
     return None
 
 
+LOCAL_SUPPLY_CONFIDENCE = 0.5  # own choice: a capacitor that is there but far, on one part's own supply behind a diode or a switch, ranks below the same on a rail
 ASK_SUPPLY_SEVERITY = 0.3  # own choice: a question, below every measured distance
 
 
@@ -1959,6 +2001,7 @@ def _check_decoupling(ctx: Context) -> list[Finding]:
     """Supply pins whose nearest capacitor is far away, or that have none at all. Any value counts (at
     these distances the connection matters more), unless it is known to be an RF bypass."""
     out = []
+    ctx.not_checked[:] = [n for n in ctx.not_checked if n.get("check") != "decoupling"]
     looped = asks_for_cap(ctx)
     closed: dict[str, set[str]] = {}  # part -> the supplies from which its switching loop draws, through a capacitor that is there
     for l in find_loops(ctx).loops:
@@ -1972,12 +2015,16 @@ def _check_decoupling(ctx: Context) -> list[Finding]:
         named = any(p.pinfunction for p in fp.pads)
         if not named and not any(p.net in ctx.ground_nets for p in fp.pads):
             continue  # nothing says that this part has a supply: an optocoupler, a switch
-        if _passive_network(ctx, fp):
-            continue  # its symbol says so: a filter, a clamp array, an optocoupler drawn with plain pins
+        if why := _passive_network(ctx, fp):
+            if named and any(p.net in ctx.power_nets for p in fp.pads):  # said, not passed over in silence: the board agreed, but nothing proves it
+                ctx.not_checked.append({"check": "decoupling", "ref": fp.ref, "reason": f"{why}, so its supply pin was not measured to a capacitor"})
+            continue
         out += _supply_questions(ctx, fp)
         by_net: dict[str, list] = {}
         for p in _served_pins(ctx, fp):
-            if (fp.ref, p.net) in looped or _no_supply(ctx, fp, p) or _measures_only(ctx, fp, p):
+            if (fp.ref, p.net) in looped or (why := _no_supply(ctx, fp, p)) or _measures_only(ctx, fp, p):
+                if (fp.ref, p.net) not in looped and why == UNKNOWN_SIDE:
+                    ctx.not_checked.append({"check": "decoupling", "ref": f"{fp.ref}.{p.number}", "reason": f"{why}; if it is an input, look at its capacitor by eye"})
                 continue  # the switching-loop check already asks for this capacitor, or the pin needs none
             if (mine := closed.get(fp.ref)) and p.net not in mine and any(q.net in mine and q.pintype == "power_out" for q in fp.pads):
                 continue  # the chip's own output pin holds the supply its loop draws from: it hands this pin's supply on through a switch inside, and the capacitors behind that carry the pulses
@@ -2054,7 +2101,7 @@ def _check_decoupling(ctx: Context) -> list[Finding]:
                                 f"{whose} then {'run through the plane that the via at the pin reaches' if _into_plane(ctx, p) else 'run through long supply copper'}, over a larger area."),
             metric_name="pin to decoupling cap", metric_value=round(d, 1) if cap else 99.0, metric_unit="mm", threshold=DECAP_WARN_MM,
             severity=min(1.0, 0.3 + 0.7 * saturate(min(d, 99.0) - DECAP_WARN_MM, DECAP_ERR_MM - DECAP_WARN_MM)),
-            confidence=0.7, nets=[p.net], refs=[fp.ref] + ([cap.ref] if cap else []), layers=p.layers[:1],
+            confidence=LOCAL_SUPPLY_CONFIDENCE if cap and supply_by_its_pin(ctx.roles.get(p.net)) else 0.7, nets=[p.net], refs=[fp.ref] + ([cap.ref] if cap else []), layers=p.layers[:1],
             item_uuids=_uuids([p] + ([cpad] if cap else [])), shapes=shapes,
             fix=advice,
             fix_kind="suggest", aggressor=0.5, subject=pin, extra={**({} if cap else {"not_measured": "no such capacitor on the board"}), **({"quiet": quiet} if quiet else {})},

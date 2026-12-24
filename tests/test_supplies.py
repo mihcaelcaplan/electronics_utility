@@ -157,7 +157,7 @@ def test_the_far_side_of_its_own_inductor(tmp_path):
     The inductor delivers the output's current smoothly; the pad there only watches the voltage. Its input, 12 mm from the next
     capacitor, is where the pulses are drawn. Wrong: the output capacitor is asked to move to the feedback pin."""
     b = Pcb()
-    b.part("U1", "BUCK", "Package_TO_SOT_SMD:TSOT-23-6", (20, 15), [(n, at, (.6, .6), net) for n, at, net in (("1", (0, 0), "+3V3"), ("2", (0, 2), "+12V"), ("3", (0, 4), "GND"), ("4", (2, 0), "BUCK_SW"))])
+    b.part("U1", "BUCK", "Package_TO_SOT_SMD:TSOT-23-6", (20, 15), [(n, at, (.6, .6), net, "", "") for n, at, net in (("1", (0, 0), "+3V3"), ("2", (0, 2), "+12V"), ("3", (0, 4), "GND"), ("4", (2, 0), "BUCK_SW"))])
     b.part("L1", "4.7uH", "Inductor_SMD:L_1210", (26, 15), [("1", (-1.5, 0), (1, 2), "BUCK_SW"), ("2", (1.5, 0), (1, 2), "+3V3")])
     b.cap("C1", (20 - 12 - 0.8, 15), "GND", "+3V3", "22u").cap("C2", (20 - 12 - 0.8, 17), "GND", "+12V", "10u")
     for l in b.layers[1:-1]:
@@ -257,3 +257,146 @@ def test_a_switch_in_the_return_line(app, tmp_path):
     assert loop["measured"]["length"] == pytest.approx(round_trip((14 + .8, 12), (18, 10), (22, 10), (20, 15), (20, 17), (14 - .8, 12)), abs=0.02)
     res = analyse(tmp_path / "board.kicad_pcb")[1]
     assert not [f["title"] for f in res["findings"] if f["metric_name"].startswith("pin to")]
+
+
+# ---- what the symbol does not settle --------------------------------------------------------------------
+
+
+def notes(res: dict) -> str:
+    return " ".join(w["message"] for w in res["warnings"] if w["message"].startswith("Left out of the decoupling check"))
+
+
+@pytest.mark.parametrize("lines_to", ["connector", "parts"])
+def test_plain_pins_and_the_board(tmp_path, lines_to):
+    """A filter array and a controller can be drawn alike: supply pins typed as such, every other pin passive. The board tells them
+    apart. A filter array stands in the lines of a connector; a controller's pins lead to resistors and capacitors, and it draws
+    switching current like any chip, here 12 mm from its capacitor. Wrong: a controller is passed over in silence. And where the
+    tool does pass a part over on such evidence, it has to say so: the evidence is good, not proof."""
+    names = ("A_IN", "A_EXT", "B_IN", "B_EXT") if lines_to == "connector" else ("COMP", "RT", "SS", "CS")
+    pads = [("1", (0, 0), (.6, .6), "+3V3", "VCC", "power_in"), ("2", (0, 2), (.6, .6), "GND", "GND", "power_in")]
+    pads += [(str(i + 3), (2, 2 * i), (.6, .6), n, n, "passive") for i, n in enumerate(names)]
+    b = board(("U1", "PART", SOIC, (20, 15), pads))
+    b.parts[-1].at = (20 - 12, 15)
+    if lines_to == "connector":
+        b.part("J1", "Conn_01x02", "Connector_PinHeader_2.54mm:PinHeader_1x02", (32, 15), [("1", (0, 0), (1.7, 1.7), "A_EXT", "", "passive", 1.0), ("2", (0, 2.54), (1.7, 1.7), "B_EXT", "", "passive", 1.0)])
+    else:
+        for i, n in enumerate(names):
+            b.part(*resistor(f"R{i + 1}", (30, 8 + 3 * i), n, "GND", "10k"))
+    res = run(b, tmp_path)
+    assert bool(caps_asked(res)) is (lines_to == "parts")
+    assert ("U1" in notes(res)) is (lines_to == "connector")
+
+
+@pytest.mark.parametrize("divider_on, told", [("+3V3", set()), ("+12V", {"+3V3"}), (None, set())])
+def test_which_way_a_converter_runs(tmp_path, divider_on, told):
+    """A converter without pin names, both switches inside: an inductor from its switch pin to +3V3, a pad on +3V3, 12 mm from the
+    next capacitor there, and one on +12V.
+    Run one way it steps 12 V down and the pad on +3V3 only watches the output; run the other way it steps 3.3 V up and that pad
+    is its input. The power path is the same circuit both ways. The feedback divider is not: it hangs on the output. So with a
+    divider on +3V3 that pad needs no capacitor, with one on +12V it is an input 12 mm from its capacitor, and with none the tool
+    cannot know and has to say so. Wrong: a step-up's input capacitor is never looked at, and nobody is told."""
+    b = Pcb()
+    pads = [("1", (0, 0), "+3V3"), ("2", (0, 2), "+12V"), ("3", (0, 4), "GND"), ("4", (2, 0), "CONV_SW"), ("5", (2, 2), "CONV_FB")]
+    b.part("U1", "CONV", "Package_TO_SOT_SMD:TSOT-23-6", (20, 15), [(n, at, (.6, .6), net, "", "") for n, at, net in pads])  # a file without pin names or types
+    b.part("L1", "4.7uH", "Inductor_SMD:L_1210", (26, 15), [("1", (-1.5, 0), (1, 2), "CONV_SW"), ("2", (1.5, 0), (1, 2), "+3V3")])
+    b.cap("C1", (20 - 12 - 0.8, 15), "GND", "+3V3", "22u").cap("C2", (18.6, 17), "GND", "+12V", "10u")  # the +12V pad has its capacitor beside it
+    if divider_on:
+        b.part(*resistor("R1", (26, 22), divider_on, "CONV_FB", "100k")).part(*resistor("R2", (30, 22), "CONV_FB", "GND", "22k"))
+    for l in b.layers[1:-1]:
+        b.pour("GND", l)
+    res = run(b, tmp_path)
+    assert {f["nets"][0] for f in res["findings"] if f["check"] in ("edge_decap", "hot_loop") and f["metric_name"].startswith("pin to")} == told
+    assert ("U1.1" in notes(res)) is (divider_on is None)
+
+
+# ---- names that say fast data and mean something else ----------------------------------------------------
+
+
+def roles_of(b: Pcb, folder) -> dict[str, str]:
+    return {n: r["role"] for n, r in run(b, folder)["roles"].items()}
+
+
+def controller(*lines) -> tuple:
+    """A module with eight port pins IO0 to IO7, on the nets given (the rest unconnected), a supply and a ground."""
+    nets = dict(lines)
+    pads = [("1", (0, 0), (.6, .6), "+3V3", "VDD", "power_in"), ("2", (0, 2), (.6, .6), "GND", "GND", "power_in")]
+    pads += [(str(i + 3), (2 + i % 4 * 2, 2 * (i // 4)), (.6, .6), nets.get(f"IO{i}", ""), f"IO{i}", "bidirectional") for i in range(8)]
+    return "U1", "MODULE", SOIC, (20, 15), pads
+
+
+def test_a_port_pin_says_where_a_line_starts(tmp_path):
+    """IO2 is the name of a place on a controller, not of what runs there. A battery's voltage measured on IO2 is no data line,
+    and neither is a push-button on a net called IO0 after its pin. A memory's four pins IO0 to IO3 are another matter: they
+    are its data lines, and say so. Wrong: a ferrite is advised against on a battery lead, "to spare the fast pair"."""
+    b = board(controller(("IO2", "LIPO+"), ("IO0", "IO0"), ("IO4", "QD0")))
+    b.part("J1", "Conn_01x02", "Connector_JST:JST_PH_B2B-PH-K_1x02", (32, 8), [("1", (0, 0), (1.2, 1.7), "LIPO+", "", "passive", 0.75), ("2", (2, 0), (1.2, 1.7), "GND", "", "passive", 0.75)])
+    b.part("SW1", "SW_Push", "Button_Switch_SMD:SW_SPST", (32, 20), [("1", (-2, 0), (1, 1), "IO0"), ("2", (2, 0), (1, 1), "GND")])
+    b.part("U2", "W25Q32", SOIC, (30, 15), [("1", (0, 0), (.6, .6), "QD0", "IO0", "bidirectional"), ("2", (0, 2), (.6, .6), "GND", "GND", "power_in"), ("3", (0, 4), (.6, .6), "+3V3", "VCC", "power_in")])
+    got = roles_of(b, tmp_path)
+    assert got["LIPO+"] != "fast_digital" and got["IO0"] != "fast_digital"
+    assert got["QD0"] == "fast_digital"
+
+
+def test_no_data_without_a_chip(tmp_path):
+    """A data line has somebody who sends or receives. A net with a transformer winding, a transistor's drain and a clamp diode on
+    it, and neither a chip nor a connector, is a power stage, whatever it is called. Wrong: ground copper is advised under a
+    switching node at 400 V because its name begins with TX."""
+    b = board(chip(), fet("Q1", (30, 15), "GATE", "GND", "TX_PL"))
+    b.part("T1", "Transformer", "Transformer_SMD:Transformer", (36, 15), [("1", (0, 0), (1, 1), "TX_PL"), ("2", (0, 3), (1, 1), "TX_PH"), ("3", (4, 0), (1, 1), "SEC_A"), ("4", (4, 3), (1, 1), "SEC_B")])
+    assert roles_of(b, tmp_path)["TX_PL"] != "fast_digital"
+
+
+def test_a_bus_reset_is_slow(tmp_path):
+    """The reset line of a bus changes when the device is started, not with every bit. Wrong: a return via is asked for a line
+    that moves once a day."""
+    b = board(controller(("IO5", "SPI_RST_EPD"), ("IO6", "SPI_MOSI")))
+    b.part("J1", "Conn_01x02", "Connector_PinHeader_2.54mm:PinHeader_1x02", (32, 15), [("1", (0, 0), (1.7, 1.7), "SPI_RST_EPD", "", "passive", 1.0), ("2", (0, 2.54), (1.7, 1.7), "SPI_MOSI", "", "passive", 1.0)])
+    got = roles_of(b, tmp_path)
+    assert got["SPI_RST_EPD"] == "slow_digital" and got["SPI_MOSI"] == "fast_digital"
+
+
+# ---- two witnesses make a supply ---------------------------------------------------------------------------
+
+
+def regulator(pin: str, kind: str, net: str) -> Pcb:
+    """A regulator whose input pad (20, 15) sits on ``net`` behind a diode from +12V; its output has a capacitor beside it."""
+    b = Pcb().part("U1", "REG", SOIC, (20, 15), [("1", (0, 0), (.6, .6), net, pin, kind), ("2", (0, 2), (.6, .6), "GND", "GND", "power_in"), ("3", (0, 4), (.6, .6), "+3V3", "OUT", "power_out")])
+    b.part("D1", "1N5819", "Diode_SMD:D_SOD-123", (26, 15), [("1", (-1.6, 0), (.9, 1.2), net, "K"), ("2", (1.6, 0), (.9, 1.2), "+12V", "A")])
+    b.cap("C1", (18.6, 19), "GND", "+3V3", "1u").cap("C9", (36, 15), "+12V", "GND", "10u")
+    for l in b.layers[1:-1]:
+        b.pour("GND", l)
+    return b
+
+
+@pytest.mark.parametrize("pin, kind, found", [("VIN", "power_in", True), ("V_{IN}", "power_in", True), ("IN", "power_in", True), ("INH", "power_in", False), ("ACDRV", "power_in", False), ("VIN", "input", False)])
+def test_name_and_type_make_a_supply_pin(tmp_path, pin, kind, found):
+    """A regulator's input behind a diode: KiCad names the net after the diode's pad, so the net says nothing (Net-(D1-Pad1)). The pin does, twice:
+    it is called VIN (or IN, or V_{IN} in KiCad's subscript) and typed "power input". Two witnesses make a supply, and this one has
+    no capacitor at all: its nearest is behind the diode. One witness does not: a name that is also a signal's (INH) or says
+    something else (ACDRV) under the type, or the name on a pin typed "input". Wrong: the regulator that oscillates for want of
+    its input capacitor is the one pin the check never looks at; or every pin typed in haste asks for a capacitor."""
+    got = caps_asked(run(regulator(pin, kind, "Net-(D1-Pad1)"), tmp_path))
+    assert bool(got) is found
+    if found:
+        assert next(iter(got.values()))["title"].endswith("has no decoupling cap at all")
+
+
+def test_a_far_capacitor_on_a_parts_own_supply_ranks_lower(tmp_path):
+    """The same distance, 12 mm, to the capacitor of a board's rail and to that of one part's own supply behind a diode. Both are
+    found. The rail feeds many parts and its copper runs across the board; the other is one part's corner. The second must not
+    rank above the first. Wrong: a new kind of finding pushes the old ones out of the short list."""
+    scores = {}
+    for net in ("+5V", "Net-(D1-Pad1)"):
+        b = regulator("VIN", "power_in", net).cap("C2", (20 - 12 - 0.8, 15), "GND", net, "1u")
+        (f,) = caps_asked(run(b, tmp_path / net.strip("+")[:3])).values()
+        assert f["metric_value"] == pytest.approx(12 - 0.7, abs=0.05)
+        scores[net] = f["score"]
+    assert scores["Net-(D1-Pad1)"] < scores["+5V"]
+
+
+def test_a_pin_fed_through_kilohms_draws_nothing(tmp_path):
+    """A pin called AVCC and typed as a supply, fed through 100 kilohms and nothing else: at 1 mA that resistor drops 100 V, so
+    no supply current runs there, and a capacitor would decouple nothing. Wrong: "no capacitor at all" where the fault, if there
+    is one, is the resistor."""
+    b = board(chip(("4", "Net-(R1-Pad2)", "AVCC", "power_in")), resistor("R1", (26, 12), "+3V3", "Net-(R1-Pad2)", "100k"))
+    assert not caps_asked(run(b, tmp_path))
