@@ -40,7 +40,7 @@ from .feed import Feed, add_routes
 from .findings import list_summary
 from .fixes import NewTrack, NewVia, Placer, ZoneEdit, design_rules
 from .roles import FAST_ROLES
-from .moves import Move, Mover, compose, dependents, merged_zone_edits, touches, with_widths
+from .moves import Move, Mover, compose, dependents, merged_zone_edits, touches, with_all_widths
 from .pace import Pace, Superseded
 from .planes import MIN_PIECE_MM2, WEAK_TIES, PlanePieces
 from .project import apply_patch, decide, load_setup, save_guides, save_setup, setup_notes
@@ -248,8 +248,9 @@ def rebase_moves(moves: list[Move], was: Mover, now: Mover) -> tuple[list[Move],
             gone |= m.touched
             dropped.append({"id": m.id, "kind": m.kind, "layer": m.layer, "name": was.ctx.name(m.net), "note": m.note, "reason": why})
         else:
-            new = with_widths(cur, new, kept) if redo else new
             kept.append(replace(new, status=m.status, drc="pending", drc_notes=[]))
+    if pours_changed or dropped:
+        kept = with_all_widths(now, kept)
     return kept, dropped
 
 
@@ -1908,14 +1909,7 @@ class PickReq(BaseModel):
 
 
 def _plan(req: "PlanReq", mid: str):
-    m = _plan_drag(req, mid)
-    if mid == "preview":
-        return m  # drawn while you drag: the widths are measured when you drop it
-    return with_widths(state.mover(), m, [x for x in state.moves.values() if x.id != m.id])
-
-
-def _plan_drag(req: "PlanReq", mid: str):
-    """Plan a drag on the board as the moves in the batch leave it. A drag on the last move's
+    """Plan a drag on the board as the moves in the batch leave it. The widths left are measured once it is dropped. A drag on the last move's
     own copper (its green line, or a segment joined to it) is folded into that move."""
     mv = state.mover()
     queued = list(state.moves.values())
@@ -2058,9 +2052,14 @@ def _plan_move_impl(req: PlanReq):
     m.status = "approved"  # a drop goes straight into the batch; KiCad DRC checks it next
     if m.steps > 1:
         state.moves.pop(list(state.moves)[-1])  # folded into the last move: replace it
-    state.moves[m.id] = m
+    _queue([*state.moves.values(), m])
+    return {"move": state.moves[m.id].to_dict(), "moves": _moves_out()}
+
+
+def _queue(moves: list[Move]) -> None:
+    """These are the planned moves now: what each leaves of a pour is measured again, since it depends on the others, and KiCad checks them."""
+    state.moves = {m.id: m for m in with_all_widths(state.mover(), moves)}
     _check_moves()
-    return {"move": m.to_dict(), "moves": _moves_out()}
 
 
 @app.post("/api/moves/plan")
@@ -2081,16 +2080,15 @@ class MoveDecideReq(BaseModel):
 def decide_move(req: MoveDecideReq):
     """Undo a queued move (``reject``); moves that built on its copper go with it."""
     _require()
-    m = state.moves.get(req.id)
-    if m is None:
-        raise HTTPException(404, "no such move (the board may have changed)")
-    if req.action != "reject":
-        raise HTTPException(422, "moves are approved by dropping them; the only action is reject (undo)")
-    for d in dependents(list(state.moves.values()), m):
-        del state.moves[d.id]
-    del state.moves[req.id]
-    _check_moves()
-    return {"moves": _moves_out()}
+    with state.geo:
+        m = state.moves.get(req.id)
+        if m is None:
+            raise HTTPException(404, "no such move (the board may have changed)")
+        if req.action != "reject":
+            raise HTTPException(422, "moves are approved by dropping them; the only action is reject (undo)")
+        gone = {m.id, *(d.id for d in dependents(list(state.moves.values()), m))}
+        _queue([x for x in state.moves.values() if x.id not in gone])
+        return {"moves": _moves_out()}
 
 
 class MovesApplyReq(BaseModel):

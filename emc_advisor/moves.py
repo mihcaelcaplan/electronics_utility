@@ -1052,7 +1052,7 @@ def taken_from_pours(moves: list["Move"]) -> list[FillCut]:
 
 
 def with_widths(mover: "Mover", m: "Move", taken: list["Move"] = ()) -> "Move":
-    """The move, with a sentence in its note for every pour that it leaves a narrower way than the saved board has. ``taken``: the moves before it."""
+    """The move, with a sentence in its note for every pour that it leaves a narrower way than the saved board has. ``taken``: the other moves made with it."""
     note = _NARROWER.sub("", m.note)
     prior = taken_from_pours(taken)
     said = []
@@ -1063,6 +1063,12 @@ def with_widths(mover: "Mover", m: "Move", taken: list["Move"] = ()) -> "Move":
     if any(said):
         note += "; narrower: " + ", ".join(s for s in said if s)
     return dataclasses.replace(m, note=note)
+
+
+
+def with_all_widths(mover: "Mover", moves: list["Move"]) -> list["Move"]:
+    """The same for all planned moves: each told with all the others made, since they are written together. ``mover``: of the saved board."""
+    return [with_widths(mover, m, [x for x in moves if x is not m]) for m in moves]
 
 
 def merged_zone_edits(board, moves) -> list[ZoneEdit]:

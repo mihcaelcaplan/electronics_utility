@@ -5,7 +5,7 @@ import math
 import re
 
 import pytest
-from boards import CLEARANCE, CLOCK_ROLES, SCATTER_ROLES, Copper, buck, copper, isolated_board, scatter, supply_lane, supply_patch, supply_strip, usb_board
+from boards import CLEARANCE, CLOCK_ROLES, SCATTER_ROLES, Copper, Pcb, buck, copper, isolated_board, scatter, supply_lane, supply_patch, supply_strip, usb_board
 from copper_sums import Grid, clashes
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
@@ -178,3 +178,31 @@ def test_a_connector_via_reaches_its_pad(tmp_path):
     metal = unary_union([c.shape for c in items if c.net == "GND" and "F.Cu" in c.layers])
     piece = next(g for g in getattr(metal, "geoms", [metal]) if g.contains(pad))
     assert piece.contains(Point(via.at)) and math.dist(via.at, (3, 12)) < 2.0
+
+
+def test_a_move_by_hand_says_what_all_planned_moves_leave(app, tmp_path):
+    """A via dragged into a +5V lane, and the lane's edge pulled back. What each move says is left must hold for the two together, whichever came
+    first, and again for the one that stays when the other is undone. Wrong: the first keeps saying 3.4 mm where the second left 2.5."""
+    b = Pcb()
+    b.pour("+5V", "F.Cu", [(4, 10), (36, 10), (36, 18), (4, 18)])
+    for ref, x in (("C1", 5), ("C2", 35)):
+        b.part(ref, "10u", "Capacitor_SMD:C_0603_1608Metric", (x, 15.5), [("1", (0, 0), (.6, .6), "+5V"), ("2", (0, -8), (.6, .6), "GND")])
+    b.via("SIG", (20, 21)).track("SIG", "B.Cu", (20, 21), (20, 26)).track("SIG", "F.Cu", (20, 21), (25, 21))
+    board = b.save(tmp_path)
+    app.open(board)
+    via = next(c.uid for c in copper(board.read_text()) if c.what == "via")
+    zone = re.search(r'\(zone.*?\(uuid "([^"]+)"', board.read_text(), re.S)[1]
+    drags = {"via": {"kind": "via", "uuid": via, "grab": [20, 21], "drop": [20, 14.6]}, "zone": {"kind": "zone", "uuid": zone, "edge": 0, "grab": [12, 10], "drop": [12, 12]}}
+    left = lambda: {m["kind"]: float(m_[1]) if (m_ := re.search(r"keeps a way ([\d.]+) mm", m["note"])) else None for m in app.ok("GET", "/api/moves")["moves"]}  # noqa: E731
+    undo = lambda kind: app.ok("POST", "/api/moves/decide", {"id": next(m["id"] for m in app.ok("GET", "/api/moves")["moves"] if m["kind"] == kind), "action": "reject"})  # noqa: E731
+    alone, both = {}, []
+    for first, second in (("via", "zone"), ("zone", "via")):
+        app.ok("POST", "/api/moves/plan", drags[first])
+        alone[first] = left()[first]
+        app.ok("POST", "/api/moves/plan", drags[second])
+        both.append(left())
+        undo(second)
+        assert left() == {first: alone[first]}
+        undo(first)
+    y = 14.6 - .3 - CLEARANCE  # the lane's copper ends here, above the via
+    assert both[0] == both[1] and both[0]["via"] <= (y - 12) * 1.01 < alone["via"] <= (y - 10) * 1.01
