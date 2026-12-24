@@ -731,6 +731,8 @@ def _main_group(f: Finding) -> tuple[int | None, str]:
             return None, "a question about a pour, not a fault"
         if x.get("returns_in"):
             return None, x["returns_in"]
+        if x.get("minor"):  # line_weight.py: a true gap that is not worth a change, and why
+            return None, x["minor"]
         change = x.get("reference_change") or {}
         opening = x.get("longest_mm", f.metric_value)
         # a supply plane usually has capacitors to ground somewhere; two separate grounds may have no joint at all
