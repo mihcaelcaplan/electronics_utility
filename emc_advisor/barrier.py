@@ -386,12 +386,18 @@ def _without(copper: dict[str, list], fp: Footprint) -> dict[str, list]:
 
 def _pairs(ga: list, gb: list) -> tuple:
     """(which of ``ga``, the one of ``gb`` nearest to it, their distance), for all that may be the closest pair. Looks close by first."""
-    tree = STRtree(gb)
-    for reach in (1.0, 5.0, None):
-        (i, j), d = tree.query_nearest(ga, max_distance=reach, return_distance=True, all_matches=False)
-        if len(d) and (reach is None or d.min() < reach - 1e-3):
-            break
-    return i, j, d
+    ga, gb = np.array(ga, dtype=object), np.array(gb, dtype=object)
+    large = shapely.get_num_coordinates(gb) > 100
+    shapely.prepare(gb[large])  # a trace against a pour is quick to measure only with the pour prepared
+    small, near, reach = STRtree(gb[~large]), np.zeros(len(ga), dtype=bool), 0.1
+    while not near.any() and reach < 1000:
+        reach *= 1.6
+        near[small.query(ga, predicate="dwithin", distance=reach)[0]] = True
+        for g in gb[large]:
+            near |= shapely.dwithin(g, ga, reach)
+    k = np.flatnonzero(near) if near.any() else np.arange(len(ga))
+    (i, j), d = STRtree(gb).query_nearest(ga[k], return_distance=True, all_matches=False)
+    return k[i], j, d
 
 
 def _nearest(ctx, ca: dict[str, list], cb: dict[str, list]) -> dict | None:
