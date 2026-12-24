@@ -1,0 +1,1492 @@
+[
+ {
+  "part": 1,
+  "slug": "raziz1-bt-speaker",
+  "item": "dd094410018e",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U3.VINA is 9.0 mm away",
+  "class": "duplicate_of_other_finding",
+  "low_confidence": true,
+  "reason": "VINA is the low-current analog supply; 'the defect that matters is VIN pin 5 (covered by the hot-loop entry)'; duplicate in effect"
+ },
+ {
+  "part": 1,
+  "slug": "raziz1-bt-speaker",
+  "item": "bd799b13cec7",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U5.3V3 is 6.0 mm away",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "ESP32-C3 module has its own decoupling under the can; caps at 7.2 mm on 0.5 mm trace over GND 0.1 mm below; 'tidy-up only'"
+ },
+ {
+  "part": 1,
+  "slug": "micromanipulator-control",
+  "item": "dd24b684a80c",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U3.VM is 7.9 mm away",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "plug-in TB6612 breakout carries its own ceramic and bulk caps; header pin 7.9 mm from C3 through solid +12V pour"
+ },
+ {
+  "part": 1,
+  "slug": "micromanipulator-control",
+  "item": "d80c04617f46",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U2.VM is 7.9 mm away",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "plug-in TB6612 breakout carries its own caps; header pin, not a chip supply pin; 7.9 mm through solid pour"
+ },
+ {
+  "part": 1,
+  "slug": "micromanipulator-control",
+  "item": "eec06b6883de",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U1.VM is 7.9 mm away",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "plug-in TB6612 breakout carries its own caps; 7.9 mm through solid pour; three identical entries"
+ },
+ {
+  "part": 1,
+  "slug": "bedcooler",
+  "item": "f7a8ddca5023",
+  "check": "edge_decap",
+  "title": "U1.VBAT has no decoupling cap at all",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "VBAT is a microamp backup-domain pin fed from a coin cell: no fast supply current; '99 mm is a placeholder'"
+ },
+ {
+  "part": 1,
+  "slug": "bedcooler",
+  "item": "e21d1ac88795",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U9.IN is 31.2 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "AP22811 is a load switch, not a fast-switching IC; pin sits on two +5V planes 0.1 mm from ground; 31 mm real"
+ },
+ {
+  "part": 1,
+  "slug": "bedcooler",
+  "item": "53bd67ff95f8",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U11.IN is 42.2 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "load switch on a plane, low EMC weight; 1-10 uF is the useful size, not 100 nF; 42 mm real"
+ },
+ {
+  "part": 1,
+  "slug": "bedcooler",
+  "item": "67b662a4fca3",
+  "check": "return_gap",
+  "title": "StmUSb+ crosses a gap in its reference plane and changes reference (+12V → +3.3V)",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "full-speed USB 12 Mbit/s over 19 mm: 'harmless to the signal'; two stitching caps more than it deserves"
+ },
+ {
+  "part": 1,
+  "slug": "pd-power-bank-30w",
+  "item": "09343e6e43fb",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U2.VCC is 12.1 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "BM3451 battery protector fed through 1k: microamp, no fast supply current; 12 mm real"
+ },
+ {
+  "part": 1,
+  "slug": "pd-power-bank-30w",
+  "item": "555f45f36fc7",
+  "check": "return_gap",
+  "title": "DP crosses a gap in its reference plane",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "charger D+/D- handshake lines (DC levels), not USB data; role 'fast_digital' wrong; 5.6 mm gap real"
+ },
+ {
+  "part": 1,
+  "slug": "pd-power-bank-30w",
+  "item": "bfd5bfee82c0",
+  "check": "return_gap",
+  "title": "DPC crosses a gap in its reference plane",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "SW3518 fast-charge handshake, no data path on a power bank; harmless net"
+ },
+ {
+  "part": 1,
+  "slug": "easercat-2000",
+  "item": "fca5b03e6361",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U1.VDDIO is 7.5 mm away",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "adjacent solid GND and +3.3V planes, host bus is SPI-rate; 8.9 mm; 'not a pre-order blocker'"
+ },
+ {
+  "part": 1,
+  "slug": "easercat-2000",
+  "item": "a3e9794c1762",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U4.VDD is 5.0 mm away",
+  "class": "small_margin",
+  "low_confidence": false,
+  "reason": "5.0 mm edge: 'exactly at the tool's own threshold'; plane pair present"
+ },
+ {
+  "part": 1,
+  "slug": "easercat-2000",
+  "item": "4fc509c51dde",
+  "check": "return_gap",
+  "title": "IO9 crosses a gap in its reference plane",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "IO9 is a GPIO to a JST header: slow; 2.5 mm over merged connector antipads that cannot be filled"
+ },
+ {
+  "part": 1,
+  "slug": "sc8703-buck-boost",
+  "item": "bd45461e6027",
+  "check": "connector",
+  "title": "D+ leaves the board on J3, and it is not clear whether it is protected",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "D+/D- carry only charger handshake to a CH224Q; honest 'not known' wording"
+ },
+ {
+  "part": 1,
+  "slug": "ac-dc-24v-5a",
+  "item": "5d4a17e4c71b",
+  "check": "hot_loop",
+  "title": "Rectifier D28 on a transformer winding has no output capacitor nearby (to be confirmed)",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "LLC secondary: quasi-sinusoidal current, zero-current turn-off; 16-18 mm set by TO-220 and 10 mm can sizes"
+ },
+ {
+  "part": 1,
+  "slug": "ac-dc-24v-5a",
+  "item": "6fd3d0961ff7",
+  "check": "hot_loop",
+  "title": "Rectifier D29 on a transformer winding has no output capacitor nearby (to be confirmed)",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "resonant secondary, soft currents; 14-16 mm; duplicate of the D28/D18 entries"
+ },
+ {
+  "part": 1,
+  "slug": "ac-dc-24v-5a",
+  "item": "02da0cc78067",
+  "check": "hot_loop",
+  "title": "Rectifier D18 on a transformer winding has no output capacitor nearby (to be confirmed)",
+  "class": "duplicate_of_other_finding",
+  "low_confidence": false,
+  "reason": "same loop as D29 reported again; 'three entries should be one'; soft-switched LLC secondary"
+ },
+ {
+  "part": 1,
+  "slug": "dpf-monitor-esp32p4",
+  "item": "67183262b86b",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U10.VDD is 9.8 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "U10 is the microSD socket, not a chip; +3V3 plane 0.1 mm from GND under it; real reason is hot-insert inrush (1-10 uF)"
+ },
+ {
+  "part": 1,
+  "slug": "dpf-monitor-esp32p4",
+  "item": "5faece58aca1",
+  "check": "return_gap",
+  "title": "FLASH_CK crosses a gap in its reference plane and changes reference (+3V3 → GND)",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "In4 and In1 GND solid under all of it; return moves to In4 for 4 mm on an 11.4 mm trace"
+ },
+ {
+  "part": 1,
+  "slug": "silkscreen-ereader",
+  "item": "e6d373c1c0e5",
+  "check": "hot_loop",
+  "title": "This is your longest switching loop: Q4, C14, 30 mm. Is this the path?",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "panel-driven gate with slow edges, 47 uH, few hundred mA through 2.2 ohm, runs only during refresh; 30 mm"
+ },
+ {
+  "part": 1,
+  "slug": "silkscreen-ereader",
+  "item": "de243ab78f6f",
+  "check": "return_gap",
+  "title": "GDR crosses a gap in its reference plane",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "weak panel-driver output at a few hundred kHz with slow edges; 2-layer pour chopped everywhere"
+ },
+ {
+  "part": 1,
+  "slug": "scan2000-ssr",
+  "item": "42949ffdaf69",
+  "check": "return_gap",
+  "title": "DATA crosses a gap in its reference plane",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "shift-register data that toggles only on channel change; 'fast_digital' guess wrong; 16 mm in connector pin field"
+ },
+ {
+  "part": 1,
+  "slug": "artix-dev-board",
+  "item": "d8b4ee70d660",
+  "check": "return_gap",
+  "title": "FLASH_SPI_CLK crosses a gap in its reference plane",
+  "class": "short_or_tiny",
+  "low_confidence": false,
+  "reason": "config clock on a sub-10 mm net (9.7 mm), solid GND 1.24 mm behind; extra loop a few mm2"
+ },
+ {
+  "part": 1,
+  "slug": "artix-dev-board",
+  "item": "0b35fab2b534",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U112.VCC is 22.7 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "NC7SZ125 buffering HDMI hot-plug-detect: quasi-static line, no repetitive aggressor; 22.7 mm"
+ },
+ {
+  "part": 1,
+  "slug": "artix-dev-board",
+  "item": "3554777f047a",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U111.VCC is 24.1 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "single gate on quasi-static HPD line: no EMC consequence; 24.1 mm"
+ },
+ {
+  "part": 1,
+  "slug": "artix-dev-board",
+  "item": "255fc582ecd0",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U109.VCC is 21.5 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "single gate on quasi-static HPD line: no EMC consequence; 21.5 mm"
+ },
+ {
+  "part": 1,
+  "slug": "artix-dev-board",
+  "item": "5faa3699c704",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U114.VCC is 25.0 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "single gate on quasi-static HPD line: no EMC consequence; 25.0 mm"
+ },
+ {
+  "part": 1,
+  "slug": "zynq-a9-mb",
+  "item": "2ee89655a357",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U9.VDD is 6.6 mm away",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "DDR3 BGA with 11 x 0.47 uF within 8 mm (C130 at 1.9 mm) on a plane pair; only 2 of 18 balls beyond 5 mm"
+ },
+ {
+  "part": 1,
+  "slug": "zynq-a9-mb",
+  "item": "f5fefcf9d1e3",
+  "check": "return_gap",
+  "title": "MIO_6 crosses a gap in its reference plane",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "trace embedded in In4 GND pour so a coplanar return runs beside it; 11.2 mm under BGA escape; 'worth a look, not a respin'"
+ },
+ {
+  "part": 1,
+  "slug": "azonenberg-common-ibc",
+  "item": "571f9f081ba8",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U9.VDD is 5.6 mm away",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "pins 36 and 48 have caps <1 mm, pin 24 has a via into the 3V3 plane; low-power MCU; 6.1 mm"
+ },
+ {
+  "part": 1,
+  "slug": "azonenberg-common-ibc",
+  "item": "2a8c0bddd607",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U1.P_IN is 6.9 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "TPS16630 eFuse has no fast supply-current edges in normal work; 8.2 mm to polymer C27"
+ },
+ {
+  "part": 1,
+  "slug": "azonenberg-common-ibc",
+  "item": "4b199c89a36e",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U6.VIN is 32.5 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "slew-controlled load switch draws no fast supply current; 32 mm through a plane; '100 nF changes nothing material'"
+ },
+ {
+  "part": 1,
+  "slug": "firehat",
+  "item": "ee68bc89d43b",
+  "check": "edge_decap",
+  "title": "OLED.VCC has no decoupling cap at all",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "OLED is a plug-in I2C module that carries its own decoupling and charge-pump caps"
+ },
+ {
+  "part": 1,
+  "slug": "sdr-trx",
+  "item": "93f94ff99d83",
+  "check": "switch_node",
+  "title": "Switch node U10.PH: 52 mm², inductor 11 mm away",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "52 mm2 switch node 'real but well contained': GND plane 0.1 mm below, ringed by pour, nearest sensitive net >18 mm"
+ },
+ {
+  "part": 1,
+  "slug": "overlord-cm5",
+  "item": "56e8b1ad8f9c",
+  "check": "return_gap",
+  "title": "B.Cu has almost no ground or power plane next to it",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "solid In3 +5V plane 0.67 mm under 97% of each trace, GND pour beside; SPI <=10 MHz"
+ },
+ {
+  "part": 1,
+  "slug": "overlord-cm5",
+  "item": "c1ee46475e9e",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U6.VCC is 6.9 mm away",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "a cap exists 7 mm away through a plane; borderline (U6 drives off-board line)"
+ },
+ {
+  "part": 1,
+  "slug": "overlord-cm5",
+  "item": "b2b33ea2f33e",
+  "check": "return_gap",
+  "title": "ETH_3_N crosses a gap in its reference plane and changes reference (GND → +5V)",
+  "class": "short_or_tiny",
+  "low_confidence": false,
+  "reason": "one transformer-coupled 1000BASE-T pair, 26 mm long, electrically short; small impedance bump"
+ },
+ {
+  "part": 1,
+  "slug": "creapunk-cln17-v2-5",
+  "item": "c737c65667fb",
+  "check": "return_gap",
+  "title": "USB_DP crosses a gap in its reference plane and changes reference (GND → +5V)",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "full-speed USB (12 Mbit/s), whole run 19 mm, GND pour alongside; 'no real aggressor'"
+ },
+ {
+  "part": 1,
+  "slug": "creapunk-cln17-v2-5",
+  "item": "82c925adebcd",
+  "check": "connector",
+  "title": "USB_DN leaves the board on J3, and it is not clear whether it is protected",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "U5 H5VU25U TVS array sits 3 mm from J3: the line is protected; tool just does not know the part"
+ },
+ {
+  "part": 1,
+  "slug": "nrf9151-feather",
+  "item": "b7bb70c3377f",
+  "check": "edge_decap",
+  "title": "U12.VDD has no decoupling cap at all",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "C26/C27/C28 sit on the other pad of bead FB1, 1.0-3.3 mm from the pin; SiP decouples internally"
+ },
+ {
+  "part": 2,
+  "slug": "hvgene",
+  "item": "1",
+  "check": "hot_loop",
+  "title": "IC1 switches with no input capacitor nearby (to be confirmed)",
+  "class": "small_margin",
+  "low_confidence": true,
+  "reason": "LM2574 52 kHz 0.5 A; C8 is 1.8 mm over the 10 mm limit; loop over unbroken GND pour"
+ },
+ {
+  "part": 2,
+  "slug": "rioctrl-controller",
+  "item": "1",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U22.VP is 97.5 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "SRV05-4 rail-clamp TVS array, not a logic chip: draws no switching supply current; 97.6 mm real"
+ },
+ {
+  "part": 2,
+  "slug": "rioctrl-controller",
+  "item": "2",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U20.VP is 72.4 mm away",
+  "class": "duplicate_of_other_finding",
+  "low_confidence": false,
+  "reason": "same TVS-array case; 'duplicate of items 1, 3, 6 in substance'; 72.5 mm"
+ },
+ {
+  "part": 2,
+  "slug": "rioctrl-controller",
+  "item": "3",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U19.VP is 72.5 mm away",
+  "class": "duplicate_of_other_finding",
+  "low_confidence": false,
+  "reason": "fact right, mechanism wrong (TVS clamp rail); 'duplicate in substance'"
+ },
+ {
+  "part": 2,
+  "slug": "rioctrl-controller",
+  "item": "6",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U16.VP is 47.5 mm away",
+  "class": "duplicate_of_other_finding",
+  "low_confidence": false,
+  "reason": "duplicate in substance; one finding for 18 clamp arrays on an unbypassed rail would be the useful form"
+ },
+ {
+  "part": 2,
+  "slug": "smartled-4ch",
+  "item": "1",
+  "check": "io_ground",
+  "title": "D1 (TVS/ESD part) ground pad 8.3 mm from a ground via",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "D1 is a secondary clamp behind GDT, ferrite and polyfuse; clamp current small (and pour was unfilled in file)"
+ },
+ {
+  "part": 2,
+  "slug": "smartled-4ch",
+  "item": "2",
+  "check": "io_ground",
+  "title": "D2 (TVS/ESD part) ground pad 13.0 mm from a ground via",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "secondary clamp behind GDT + polyfuse, so minor; 13.7 mm real"
+ },
+ {
+  "part": 2,
+  "slug": "smartled-4ch",
+  "item": "3",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U7.V+ is 19.4 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "GS8521 op-amp as current-sense amp: no fast supply edges of its own; 20.8 mm"
+ },
+ {
+  "part": 2,
+  "slug": "my-bikes-got-led",
+  "item": "2",
+  "check": "return_gap",
+  "title": "D+ ESP32 crosses a gap in its reference plane and changes reference (-BATT → GND)",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "full-speed USB on a 2-layer board, used only when plugged; radiated consequence small; -BATT/GND split by design"
+ },
+ {
+  "part": 2,
+  "slug": "my-bikes-got-led",
+  "item": "8",
+  "check": "return_gap",
+  "title": "ESP_IO1 crosses a gap in its reference plane",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "plain GPIO to a pin header, nothing makes it fast; 3.7 mm gap"
+ },
+ {
+  "part": 2,
+  "slug": "powercore-v3-boost-module",
+  "item": "1",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U2.BIAS is 6.6 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "BIAS feeds the LM5156 internal regulator, near DC (few mA); gate pulses served by C10 at 2.2 mm"
+ },
+ {
+  "part": 2,
+  "slug": "powercore-v3-boost-module",
+  "item": "2",
+  "check": "hot_loop",
+  "title": "This is your longest switching loop: U3, C15, 47 mm. Is this the path?",
+  "class": "already_mitigated",
+  "low_confidence": true,
+  "reason": "47 mm loop lies on a solid plane 0.1 mm below, about 1 A peak: 'a few nH'; moving C15 gains little"
+ },
+ {
+  "part": 2,
+  "slug": "rtb-c02-railcom-logger",
+  "item": "1",
+  "check": "edge_decap",
+  "title": "Nearest input capacitor for U2.VIN+ is 9.4 mm away",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "through-hole pin lands directly in the VUSB plane with GNDS fill beside; 1 W ~100 kHz module; 9.4 mm"
+ },
+ {
+  "part": 2,
+  "slug": "uzab",
+  "item": "2",
+  "check": "connector",
+  "title": "USB_D_P leaves the board on J5 with no filter or protection part",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "USB3320 PHY has integrated IEC 61000-4-2 ESD protection on DP/DM, 'so the board is not unprotected'"
+ },
+ {
+  "part": 2,
+  "slug": "uzab",
+  "item": "4",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U6.VCC is 11.9 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "SGM706 reset supervisor draws microamps, no fast supply current; 3V3 plane under the part"
+ },
+ {
+  "part": 2,
+  "slug": "uzab",
+  "item": "5",
+  "check": "return_gap",
+  "title": "MDI0_N changes reference plane (3V3 → GND)",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "half of a 100 ohm MDI pair, 15 mm, behind magjack chokes; GND via 0.76 mm from signal via"
+ },
+ {
+  "part": 2,
+  "slug": "rt-stack-ecu",
+  "item": "3",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U49.VCC is 28.8 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "ADCMP354 comparator draws microamps with open-drain output; +5V is a full plane; borderline with ACT"
+ },
+ {
+  "part": 2,
+  "slug": "smart-motor-driver",
+  "item": "5",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U8.V+ is 37.1 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "LM358 draws no fast supply current; benefit is supply rejection only; 39 mm"
+ },
+ {
+  "part": 2,
+  "slug": "tinkerforge-evse-v3",
+  "item": "1",
+  "check": "return_gap",
+  "title": "S-CLK crosses a gap in its reference plane",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "bricklet SPI clock of 1-2 MHz with 82 ohm series; gaps are 1-2 mm slits with GND continuous under"
+ },
+ {
+  "part": 2,
+  "slug": "pico2-ice",
+  "item": "2",
+  "check": "via_current",
+  "title": "V_{in}: one 0.25 mm via between C20 and U3",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "RP2350 regulator input of the order of 0.1 A: no thermal or inductive concern for one 0.25 mm via; loop is short"
+ },
+ {
+  "part": 2,
+  "slug": "pico2-ice",
+  "item": "6",
+  "check": "return_gap",
+  "title": "ICE_SCK crosses a gap in its reference plane and changes reference (GND → +3V3_FPGA)",
+  "class": "short_or_tiny",
+  "low_confidence": true,
+  "reason": "reference change is on a 3.8 mm stub to an unpopulated header; config SPI behind 27 ohm"
+ },
+ {
+  "part": 2,
+  "slug": "kururugi-esc",
+  "item": "2",
+  "check": "via_current",
+  "title": "VBAT: one 0.2 mm via between C10 and Q1",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "bridge current is shared with C1-C5 and off-board bulk; 'in full' overstates; second via changes little"
+ },
+ {
+  "part": 2,
+  "slug": "llc-1200w-v4",
+  "item": "3",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for IC3.VIN is 9.6 mm away",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "LM2575 is a 52 kHz bipolar switcher with slow edges over a GND_ISO plane 0.1 mm below; 11.2 mm"
+ },
+ {
+  "part": 2,
+  "slug": "llc-1200w-v4",
+  "item": "4",
+  "check": "hot_loop",
+  "title": "IC4 switches with no input capacitor nearby (to be confirmed)",
+  "class": "small_margin",
+  "low_confidence": false,
+  "reason": "'marginal against the 10 mm limit' (10.9 mm edge), 52 kHz slow switcher, GND2 on all four layers"
+ },
+ {
+  "part": 2,
+  "slug": "llc-1200w-v4",
+  "item": "5",
+  "check": "hot_loop",
+  "title": "The longest switching loop the tool could read: IC3, C46, 69 mm. Is this the path?",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "52 kHz, about 1 A slow-edge regulator over a plane; 'not worth the question'; the 138 mm 400 V loop was not read"
+ },
+ {
+  "part": 2,
+  "slug": "spirit-cm5-carrier",
+  "item": "1",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U16.VDD is 107.4 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "slow CC-logic chip (TUSB321); and U16 is parked outside the outline so 107.4 mm means nothing"
+ },
+ {
+  "part": 2,
+  "slug": "powerline-usb-c",
+  "item": "1",
+  "check": "return_gap",
+  "title": "DP crosses a gap in its reference plane",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "DP/DM go only to CH224K: DC levels, no data; 'nothing radiates'"
+ },
+ {
+  "part": 2,
+  "slug": "powerline-usb-c",
+  "item": "2",
+  "check": "connector",
+  "title": "DM leaves the board on J1 with no filter or protection part",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "lines carry no data and the chip has its own ESD cells; 'not a reason to hold the order'"
+ },
+ {
+  "part": 2,
+  "slug": "adc-module-4ch",
+  "item": "3",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for JB1.VCCIO35 is 32.6 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "JB1 is the mezzanine connector to a SoM that decouples its own bank supplies; 32.6 mm"
+ },
+ {
+  "part": 2,
+  "slug": "freeeeg32",
+  "item": "3",
+  "check": "return_gap",
+  "title": "ADC1_32_XTAL2_MCLK crosses a gap in its reference plane",
+  "class": "short_or_tiny",
+  "low_confidence": false,
+  "reason": "detours of a few mm (longest ~5 mm past antipads) for an 8 MHz clock; small next to whole-board plane problem"
+ },
+ {
+  "part": 2,
+  "slug": "freeeeg32",
+  "item": "4",
+  "check": "return_gap",
+  "title": "ADC3_19_DCLK2_SCLK crosses a gap in its reference plane",
+  "class": "short_or_tiny",
+  "low_confidence": false,
+  "reason": "4.8 mm off plane, all via antipads of 0.4-1.1 mm; cannot be filled, reroute gains nothing"
+ },
+ {
+  "part": 2,
+  "slug": "foc8313",
+  "item": "3",
+  "check": "isolation",
+  "title": "U10 and PS1 separate two circuits whose copper comes within 0.15 mm",
+  "class": "design_intent",
+  "low_confidence": false,
+  "reason": "open jumpers bridge the barrier with 0.2 mm gaps: designer intends functional isolation only; 0.15 mm passes at 36 V"
+ },
+ {
+  "part": 2,
+  "slug": "foc8313",
+  "item": "4",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U2.Vin is 5.7 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "XC6206 LDO draws no fast supply current; concern is stability/PSRR and wants 1 uF; 5.7 mm"
+ },
+ {
+  "part": 3,
+  "slug": "thinkbook-hub",
+  "item": "thinkbook-hub/6",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U2.VDD33 is 8.3 mm away",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "5 caps for 4 VDD33 pins, via 0.84 mm from pin into a 985 mm2 pour 0.21 mm over solid GND; 8.3 mm"
+ },
+ {
+  "part": 3,
+  "slug": "ikoka-pro",
+  "item": "ikoka-pro/5",
+  "check": "return_gap",
+  "title": "DC_In cuts a 34 mm slot in the ground on B.Cu, and LORA_SCK, LORA_MISO, LORA_MOSI and LORA_RXEN cross it",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "GND stitching vias already on both sides of the slot 5-9 mm from the crossing; SPI at a few MHz"
+ },
+ {
+  "part": 3,
+  "slug": "rescue-robot-base",
+  "item": "rescue-robot-base/2",
+  "check": "hot_loop",
+  "title": "This is your longest switching loop: U2, C1, 34 mm. Is this the path?",
+  "class": "true_but_unfixable_or_costly",
+  "low_confidence": false,
+  "reason": "SO-8, SMA diode and 1210 caps on 2 layers: 'close to what the parts allow'; 33.5 mm, 53 mm2"
+ },
+ {
+  "part": 3,
+  "slug": "nimrs-21pin-decoder",
+  "item": "nimrs-21pin-decoder/1",
+  "check": "return_gap",
+  "title": "AMP_LRCLK crosses a gap in its reference plane",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "In1 is solid GND 0.73 mm away (In2 is a routing layer); LRCLK is tens of kHz; void cannot be filled"
+ },
+ {
+  "part": 3,
+  "slug": "am32-ai8051u-esc",
+  "item": "am32-ai8051u-esc/2",
+  "check": "return_gap",
+  "title": "U3.LO crosses a gap in its reference plane and changes reference (VBAT → GND)",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "trace is cut into the B.Cu bridge-GND pour with return both sides; F.Cu VBAT is not its reference; 10R gate drive"
+ },
+ {
+  "part": 3,
+  "slug": "am32-ai8051u-esc",
+  "item": "am32-ai8051u-esc/3",
+  "check": "return_gap",
+  "title": "U4.LO crosses a gap in its reference plane and changes reference (VBAT → GND)",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "embedded in B.Cu GND pour (coplanar return); slow 10R gate drive; stitching cap would change nothing"
+ },
+ {
+  "part": 3,
+  "slug": "am32-ai8051u-esc",
+  "item": "am32-ai8051u-esc/4",
+  "check": "return_gap",
+  "title": "U2.LO crosses a gap in its reference plane and changes reference (VBAT → +10V)",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "reference is the same-layer GND pour; 'VBAT -> +10V' change is an artefact of a 1.3 mm crossing; 10R gate drive"
+ },
+ {
+  "part": 3,
+  "slug": "pocketsdr-fe8ch-v4-1",
+  "item": "pocketsdr-fe8ch-v4-1/1",
+  "check": "return_gap",
+  "title": "+3.3V, VANT and +1.2V cut a 330 mm slot in the ground on In2.Cu, and PLL_CLK_A, ADC_CLK_A, CLKOUT_A, PLL_CLK_H and 3 more cross it",
+  "class": "short_or_tiny",
+  "low_confidence": false,
+  "reason": "each crossing is only 1.5 mm, perpendicular, ~2 mm2 loop at 24 MHz; '330 mm slot' is total track length, not one slot"
+ },
+ {
+  "part": 3,
+  "slug": "pocketsdr-fe8ch-v4-1",
+  "item": "pocketsdr-fe8ch-v4-1/2",
+  "check": "return_gap",
+  "title": "PLL_CLK_D crosses a gap in its reference plane",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "trace cut into the In1 GND pour with In2 solid under it (0.71 mm uncovered); no detour"
+ },
+ {
+  "part": 3,
+  "slug": "pocketsdr-fe8ch-v4-1",
+  "item": "pocketsdr-fe8ch-v4-1/3",
+  "check": "return_gap",
+  "title": "USB2_DM crosses a gap in its reference plane",
+  "class": "already_mitigated",
+  "low_confidence": true,
+  "reason": "return is coplanar on In2 plus In1 solid above; 5-7 mm of USB2 is harmless"
+ },
+ {
+  "part": 3,
+  "slug": "pocketsdr-fe8ch-v4-1",
+  "item": "pocketsdr-fe8ch-v4-1/4",
+  "check": "return_gap",
+  "title": "SCLK crosses a gap in its reference plane",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "config SPI clock active only while registers are written; 'clock' role over-read from the pin name"
+ },
+ {
+  "part": 3,
+  "slug": "pocketsdr-fe8ch-v4-1",
+  "item": "pocketsdr-fe8ch-v4-1/5",
+  "check": "return_gap",
+  "title": "ADC_CLK_D crosses a gap in its reference plane",
+  "class": "short_or_tiny",
+  "low_confidence": true,
+  "reason": "reference broken for 7.5 mm but coupling is to copies of the same clock: 'small edge distortion, not a foreign aggressor'"
+ },
+ {
+  "part": 3,
+  "slug": "bt-speaker-tpa3118",
+  "item": "bt-speaker-tpa3118/3",
+  "check": "edge_decap",
+  "title": "U3.VBUS has no decoupling cap at all",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "module VBUS is a charger/USB-detect input decoupled on the module: no fast supply current; 99.0 mm is a sentinel"
+ },
+ {
+  "part": 3,
+  "slug": "bt-speaker-tpa3118",
+  "item": "bt-speaker-tpa3118/4",
+  "check": "return_gap",
+  "title": "F.Cu has almost no ground or power plane next to it",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "nets are slow: full-speed USB, a strap, a debug header; board meant for single-sided etching"
+ },
+ {
+  "part": 3,
+  "slug": "arduino-mini-amp",
+  "item": "arduino-mini-amp/1",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U2.V+ is 5.6 mm away",
+  "class": "small_margin",
+  "low_confidence": true,
+  "reason": "NE5532 audio op-amp: '5.6 vs 5 mm is meaningless here'"
+ },
+ {
+  "part": 3,
+  "slug": "arduino-mini-amp",
+  "item": "arduino-mini-amp/2",
+  "check": "edge_decap",
+  "title": "Is DS1 pad 15 a supply? DS1.LED(+) is drawn as a power input and has no capacitor",
+  "class": "question_not_worth_asking",
+  "low_confidence": false,
+  "reason": "LCD backlight anode through 330R: 'answer is obvious from the pin name LED(+)', 'the question is noise'"
+ },
+ {
+  "part": 3,
+  "slug": "arduino-mini-amp",
+  "item": "arduino-mini-amp/3",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U5.DVDD is 13.6 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "low-current digital rail on a built, working board; 15.7 mm to a 10 uF electrolytic; borderline"
+ },
+ {
+  "part": 3,
+  "slug": "data-east-ps",
+  "item": "data-east-ps/2",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U1.VIN is 20.5 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "VIN only feeds the LDO and on-time generator; gate-charge pulses served by C6 3 mm from pin 1; 22 mm"
+ },
+ {
+  "part": 3,
+  "slug": "data-east-ps",
+  "item": "data-east-ps/3",
+  "check": "switch_node",
+  "title": "Switch node U1.SW: 281 mm², inductor 14 mm away, near SS",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "12 V swing, TO-220 edges, ground under it; 'sensitive' neighbours are weak (SS has 15 nF, LG is low-impedance)"
+ },
+ {
+  "part": 3,
+  "slug": "data-east-ps",
+  "item": "data-east-ps/5",
+  "check": "return_gap",
+  "title": "B.Cu has almost no ground or power plane next to it",
+  "class": "already_mitigated",
+  "low_confidence": true,
+  "reason": "stubs of 0.7-3.7 mm lie inside the B.Cu hatched GND fill; return is coplanar a clearance away"
+ },
+ {
+  "part": 3,
+  "slug": "atverter-flyback-r10",
+  "item": "atverter-flyback-r10/1",
+  "check": "return_gap",
+  "title": "MOSI crosses a gap in its reference plane",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "SPI/ISP between a Pi and ATmega328P, 35 mm: negligible; runs on top of the 5 V track with AGND 0.5 mm either side"
+ },
+ {
+  "part": 3,
+  "slug": "atverter-flyback-r10",
+  "item": "atverter-flyback-r10/2",
+  "check": "return_gap",
+  "title": "SCLK crosses a gap in its reference plane",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "low-rate SPI clock; return is coplanar AGND 0.2-0.4 mm away"
+ },
+ {
+  "part": 3,
+  "slug": "orbweaver",
+  "item": "orbweaver/2",
+  "check": "edge_decap",
+  "title": "Is DCDC_SW a supply? U1.DCDC_SW is drawn as a power input and has no capacitor",
+  "class": "question_not_worth_asking",
+  "low_confidence": false,
+  "reason": "CC1310 DCDC_SW with a 6.8 uH inductor answers itself; 'a wrong yes would lead to a harmful capacitor on a switch node'"
+ },
+ {
+  "part": 3,
+  "slug": "tesla-smps",
+  "item": "tesla-smps/2",
+  "check": "hot_loop",
+  "title": "The longest switching loop the tool could read: rectifier D3 on a transformer winding, C9, 60 mm. Is this the path?",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "auxiliary-winding supply: tens of mA, 1 ohm resistor-damped; the power loops that matter (54 and 67 mm) not shown"
+ },
+ {
+  "part": 3,
+  "slug": "defocuser-lite",
+  "item": "defocuser-lite/2",
+  "check": "hot_loop",
+  "title": "U3 switching loop encloses about 28 mm²",
+  "class": "short_or_tiny",
+  "low_confidence": true,
+  "reason": "28 mm2 / 24 mm on 2 layers is ordinary for a TMC2209 with slope-limited outputs; tool itself says a cap gains <1/5"
+ },
+ {
+  "part": 3,
+  "slug": "defocuser-lite",
+  "item": "defocuser-lite/3",
+  "check": "via_current",
+  "title": "BRB: 2 single 0.3 mm vias in a row between U3 and R4",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "~1.4 A peak: a 0.3 mm via and track carry that; second via changes nothing while tracks stay 0.3 mm"
+ },
+ {
+  "part": 3,
+  "slug": "echook-bms-comms",
+  "item": "echook-bms-comms/1",
+  "check": "return_gap",
+  "title": "OUT3_HSD_LOGIC crosses a gap in its reference plane",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "not a clock: on/off input of a high-side switch; role read from Teensy pad name 'LRCLK1'"
+ },
+ {
+  "part": 3,
+  "slug": "echook-bms-comms",
+  "item": "echook-bms-comms/2",
+  "check": "return_gap",
+  "title": "HSD_SEn_A crosses a gap in its reference plane and changes reference (+3.3V → GND)",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "static sense-enable line; 'fast_digital' from pad name MOSI1 is wrong"
+ },
+ {
+  "part": 3,
+  "slug": "echook-bms-comms",
+  "item": "echook-bms-comms/5",
+  "check": "return_gap",
+  "title": "TX_2_logic crosses a gap in its reference plane",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "UART line, slow by EMC standards, with +5V copper 0.7 mm either side of the void"
+ },
+ {
+  "part": 3,
+  "slug": "switchbot-pdm",
+  "item": "switchbot-pdm/2",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U15.VDD is 11.0 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "analog mux switching three select lines at slow scan rate over solid planes; supply transients tiny; 11 mm"
+ },
+ {
+  "part": 3,
+  "slug": "hardware3driver",
+  "item": "hardware3driver/3",
+  "check": "return_gap",
+  "title": "3.3V and 36V cut a 30 mm slot in the ground on In1.Cu, and Y1.BRA, Y1.OA1, Y1.OA2 and Y1.OB1 cross it",
+  "class": "already_mitigated",
+  "low_confidence": true,
+  "reason": "slot ~0.9 mm wide, crossed track is the decoupled 36V rail, phase current returns in the paired output"
+ },
+ {
+  "part": 3,
+  "slug": "mystat",
+  "item": "mystat/1",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U12.4 is 9.8 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "ADG1419 analog switch draws microamps; local cap is good practice for precision path, not an EMC fix; 10.7 mm"
+ },
+ {
+  "part": 3,
+  "slug": "mystat",
+  "item": "mystat/2",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U2.G3 is 5.4 mm away",
+  "class": "small_margin",
+  "low_confidence": false,
+  "reason": "farthest ball of a bank, '0.4 mm over a 5 mm default'; 4.7 uF sits 3.9 mm from H5 as in the datasheet layout"
+ },
+ {
+  "part": 3,
+  "slug": "murphysdr",
+  "item": "murphysdr/1",
+  "check": "hot_loop",
+  "title": "This is your longest switching loop: IC3, C80, 22 mm. Is this the path?",
+  "class": "short_or_tiny",
+  "low_confidence": false,
+  "reason": "return in GND plane 0.109 mm under a wide pour so the area is tiny; close to TI's reference placement; 22 mm"
+ },
+ {
+  "part": 4,
+  "slug": "sovelar-buck",
+  "item": "sovelar-buck#3",
+  "check": "return_gap",
+  "title": "U5.LO crosses a gap in its reference plane",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "LO is a gate drive through 2 ohm with GND pour flanking; 1.5 mm 2-layer core reference is weak anyway"
+ },
+ {
+  "part": 4,
+  "slug": "sovelar-buck",
+  "item": "sovelar-buck#4",
+  "check": "return_gap",
+  "title": "CLK crosses a gap in its reference plane",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "slow SPI, short gaps (12.8 of 53.9 mm in short pieces): 'correct, harmless'"
+ },
+ {
+  "part": 4,
+  "slug": "fan32",
+  "item": "fan32#1",
+  "check": "hot_loop",
+  "title": "This is your longest switching loop: U301, C305, 28 mm. Is this the path?",
+  "class": "true_but_unfixable_or_costly",
+  "low_confidence": true,
+  "reason": "layout with 1206 parts and an SMA diode is 'already compact'; maybe 30% by turning C305; board built and works"
+ },
+ {
+  "part": 4,
+  "slug": "brainsmoke-usb2-hub",
+  "item": "brainsmoke-usb2-hub#1",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U1.VD_PLL is 5.7 mm away",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "B.Cu 1V8 pour 0.1 mm over GND plane: 6 mm of pour is ~0.3 nH, 'less than one via'"
+ },
+ {
+  "part": 4,
+  "slug": "mr-core",
+  "item": "mr-core#4",
+  "check": "return_gap",
+  "title": "DACSPI.SCK crosses a gap in its reference plane",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "slow config SPI from the STM32; and a +1V8 track lies exactly under it, not a void"
+ },
+ {
+  "part": 4,
+  "slug": "mr-core",
+  "item": "mr-core#11",
+  "check": "return_gap",
+  "title": "FPGA_CLK+ crosses a gap in its reference plane",
+  "class": "short_or_tiny",
+  "low_confidence": false,
+  "reason": "three narrow clearance gaps around 1.0 mm tracks, not a 3 mm hole; 'real aggressor, negligible effect'"
+ },
+ {
+  "part": 4,
+  "slug": "qsic",
+  "item": "qsic#4",
+  "check": "connector",
+  "title": "U205.DP leaves the board on J203 with no filter or protection part",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "USB3340 DP/DM carry integrated IEC 61000-4-2 protection (+-8 kV contact)"
+ },
+ {
+  "part": 4,
+  "slug": "qsic",
+  "item": "qsic#11",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U201.VPHY is 6.6 mm away",
+  "class": "small_margin",
+  "low_confidence": false,
+  "reason": "6.61 mm over one track, about 3 nH extra; 'FT2232H PHY supplies routinely work like this'"
+ },
+ {
+  "part": 4,
+  "slug": "eload-slave-module",
+  "item": "eload-slave-module#1",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U19.V_{DD} is 11.6 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "LMT86 analog temperature sensor, ~5 uA static, no switching; 11.6 mm"
+ },
+ {
+  "part": 4,
+  "slug": "eload-slave-module",
+  "item": "eload-slave-module#2",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U20.V_{DD} is 14.3 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "LMT86 temperature sensor, ~5 uA static, no switching; 14.3 mm"
+ },
+ {
+  "part": 4,
+  "slug": "eload-slave-module",
+  "item": "eload-slave-module#3",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U34.VS+ is 5.2 mm away",
+  "class": "small_margin",
+  "low_confidence": false,
+  "reason": "5.15 mm edge, '0.15 mm over the tool's own 5 mm line'; 5 mm is fine for a 9 MHz FDA"
+ },
+ {
+  "part": 4,
+  "slug": "eload-slave-module",
+  "item": "eload-slave-module#4",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U37.VS+ is 5.2 mm away",
+  "class": "small_margin",
+  "low_confidence": false,
+  "reason": "5.15 mm edge, 0.15 mm over the 5 mm line; same as U34"
+ },
+ {
+  "part": 4,
+  "slug": "eload-slave-module",
+  "item": "eload-slave-module#5",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U18.V_{DD} is 40.9 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "LMT86 temperature sensor, ~5 uA; 40.9 mm, the most justified of three, still low value"
+ },
+ {
+  "part": 4,
+  "slug": "catalina-mini",
+  "item": "catalina-mini#1",
+  "check": "edge_decap",
+  "title": "U4.VBAT has no decoupling cap at all",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "VBAT is the uA backup-domain supply of the STM32H750; '99.0 mm' is a placeholder"
+ },
+ {
+  "part": 4,
+  "slug": "classe-d-v2",
+  "item": "classe-d-v2#1",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U4.VDD is 8.4 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "VDD is the IR2110 logic supply (uA-mA); the gate-drive VCC pin with 2 A pulses is the one that matters, not listed"
+ },
+ {
+  "part": 4,
+  "slug": "sisyphus-soundboard",
+  "item": "sisyphus-soundboard#1",
+  "check": "return_gap",
+  "title": "QSPI_SCLK crosses a gap in its reference plane",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "runs lengthwise 0.05 mm beside a decoupled +3V3 track with GND fill 0.3 mm away; no detour; 5.2 mm"
+ },
+ {
+  "part": 4,
+  "slug": "pocketpd",
+  "item": "pocketpd#1",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U2.VCC is 13.8 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "USB-PD sink controller: VCC only feeds internal regulators decoupled at 1.4-3.2 mm; 14 mm"
+ },
+ {
+  "part": 4,
+  "slug": "internal-usb-hub",
+  "item": "internal-usb-hub#1",
+  "check": "edge_decap",
+  "title": "U22.IN has no decoupling cap at all",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "TPS25983 eFuse is not an edge source; input clamped by D13 6 mm away"
+ },
+ {
+  "part": 4,
+  "slug": "internal-usb-hub",
+  "item": "internal-usb-hub#4",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U2.VCC is 8.4 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "MIC803 reset supervisor draws microamps, no switching supply current; 9.3 mm"
+ },
+ {
+  "part": 4,
+  "slug": "pic0rick-adc",
+  "item": "pic0rick-adc#2",
+  "check": "return_gap",
+  "title": "+3.3V cuts a 75 mm slot in the ground on In2.Cu, and SCLK and MOSI cross it",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "gain-DAC SPI written occasionally (max 20 MHz), 2.8/3.5 mm uncovered; decoupled +3.3V track bridges the gap"
+ },
+ {
+  "part": 4,
+  "slug": "ha-voice-pe",
+  "item": "ha-voice-pe#4",
+  "check": "edge_decap",
+  "title": "U4.VDD has no decoupling cap at all",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "PDM microphone draws well under 1 mA through 100 ohm; 'nothing radiates'; audio PSRR, schematic choice"
+ },
+ {
+  "part": 4,
+  "slug": "ha-voice-pe",
+  "item": "ha-voice-pe#6",
+  "check": "edge_decap",
+  "title": "U5.VDD has no decoupling cap at all",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "mic draws <1 mA through 100 ohm; 'audio-quality nicety, not an EMC item'"
+ },
+ {
+  "part": 4,
+  "slug": "ha-voice-pe",
+  "item": "ha-voice-pe#7",
+  "check": "return_gap",
+  "title": "WS2812_5V and LED11.DO cut a 27 mm slot in the ground on F.Cu, and ESP32/SPI_CLK, SPI_D, SPI_HD and SPI_WP cross it",
+  "class": "short_or_tiny",
+  "low_confidence": false,
+  "reason": "the named slot opens only a 2.08 mm void; In2 GND under 11.1 of 11.8 mm; larger 5.8 mm void has another cause"
+ },
+ {
+  "part": 4,
+  "slug": "lc-rfe-reva2",
+  "item": "lc-rfe-reva2#1",
+  "check": "return_gap",
+  "title": "STM32_PB3_SPI3_SCK crosses a gap in its reference plane",
+  "class": "short_or_tiny",
+  "low_confidence": true,
+  "reason": "off any In2 copper for only 3.1 mm: 'gaps' are ~0.2 mm clearance moats; SCK only programs two attenuators"
+ },
+ {
+  "part": 4,
+  "slug": "llc-battery-charger",
+  "item": "llc-battery-charger#2",
+  "check": "hot_loop",
+  "title": "The longest switching loop the tool could read: rectifier D18 on a transformer winding, C91, 133 mm. Is this the path?",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "controller bias supply (tens of mA), not a power loop; 133 mm"
+ },
+ {
+  "part": 4,
+  "slug": "3-phase-energy-monitor",
+  "item": "3-phase-energy-monitor#1",
+  "check": "return_gap",
+  "title": "ATM9_SPI_MISO crosses a gap in its reference plane",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "one SPI data line of a metering chip at low rate; pour beside it and solid In1 plane; 'real but small'"
+ },
+ {
+  "part": 4,
+  "slug": "3-phase-energy-monitor",
+  "item": "3-phase-energy-monitor#3",
+  "check": "return_gap",
+  "title": "OSCO crosses a gap in its reference plane",
+  "class": "short_or_tiny",
+  "low_confidence": false,
+  "reason": "16 MHz crystal node, 3.1 mm off plane on a 9.5 mm trace: 'negligible as an emitter'"
+ },
+ {
+  "part": 4,
+  "slug": "pico-console-v2",
+  "item": "pico-console-v2#3",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U4.Vs is 26.0 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "IR receiver draws about 0.35 mA with a slow output; 26 mm; real reason is rail noise into the receiver"
+ },
+ {
+  "part": 4,
+  "slug": "pico-console-v2",
+  "item": "pico-console-v2#5",
+  "check": "return_gap",
+  "title": "+3V3 cuts a 14 mm slot in the ground on F.Cu, and QSPI_SCLK, QSPI_SD0, QSPI_SD1 and QSPI_SD2 cross it",
+  "class": "short_or_tiny",
+  "low_confidence": false,
+  "reason": "2-layer, traces 1.51 mm above F.Cu: a 0.65 mm slot with 3.6-7 mm detour adds only a few nH; 'worth a look, not a must'"
+ },
+ {
+  "part": 4,
+  "slug": "am32-esc-natsumi",
+  "item": "am32-esc-natsumi#3",
+  "check": "return_gap",
+  "title": "Q2.G crosses a gap in its reference plane",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "low-side gate loop with 10 ohm series, about 20 nH extra, slow; 16.8 mm uncovered"
+ },
+ {
+  "part": 4,
+  "slug": "cheetah-mx4-mini",
+  "item": "cheetah-mx4-mini#1",
+  "check": "return_gap",
+  "title": "SPI_SCK crosses a gap in its reference plane and changes reference (+3.3V → GND)",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "SPI to plug-in stepper drivers, a few MHz; most uncovered length is in header pin fields; 31.6 mm"
+ },
+ {
+  "part": 4,
+  "slug": "cheetah-mx4-mini",
+  "item": "cheetah-mx4-mini#4",
+  "check": "return_gap",
+  "title": "SD_MOSI crosses a gap in its reference plane",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "one line of a moderate-speed SPI bus; a third of the 13 mm gap is connector pin field"
+ },
+ {
+  "part": 4,
+  "slug": "cheetah-mx4-mini",
+  "item": "cheetah-mx4-mini#5",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U1.VDD is 5.5 mm away",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "+3.3V plane via 1.8 mm from the pin, GND 0.1 mm under; other VDD pins have caps at 1.8-2.9 mm; 6.5 mm"
+ },
+ {
+  "part": 4,
+  "slug": "driverino",
+  "item": "driverino#3",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U3.25 is 5.1 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": true,
+  "reason": "AVDD LDO output loaded only by hall pull-ups and LEDs; LDO still stable at 5.9 mm"
+ },
+ {
+  "part": 4,
+  "slug": "driverino",
+  "item": "driverino#4",
+  "check": "return_gap",
+  "title": "MOSI crosses a gap in its reference plane",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "SPI of a 16 MHz ATmega32U4: a few MHz with slow edges on 2 layers; right answer to the question is 'no'"
+ },
+ {
+  "part": 4,
+  "slug": "tv070wxm-hat",
+  "item": "tv070wxm-hat#3",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U6.VCC is 8.4 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "single-gate buffer driving DSI_RST, a static reset line: no repetitive supply current; 9.6 mm"
+ },
+ {
+  "part": 4,
+  "slug": "glider-mainboard",
+  "item": "glider-mainboard#3",
+  "check": "via_current",
+  "title": "GND: one 0.3 mm via between U23 and C167",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "e-ink bias boost at tens of mA: copper-area argument moot; second via removes ~0.3 nH from a ~30 mm loop"
+ },
+ {
+  "part": 4,
+  "slug": "glider-mainboard",
+  "item": "glider-mainboard#4",
+  "check": "via_current",
+  "title": "GND: 2 single 0.3 mm vias in a row between U24 and C44",
+  "class": "slow_or_quiet_net",
+  "low_confidence": false,
+  "reason": "bias-supply current is small, via copper not the limit; the ~30 mm loop itself is the real point"
+ },
+ {
+  "part": 4,
+  "slug": "glider-mainboard",
+  "item": "glider-mainboard#5",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U4.VIN is 16.2 mm away",
+  "class": "not_fast_supply",
+  "low_confidence": false,
+  "reason": "MT9700 load switch has no fast supply-current changes; wants >=1 uF not 100 nF; 17.6 mm"
+ },
+ {
+  "part": 4,
+  "slug": "librevna",
+  "item": "librevna#5",
+  "check": "edge_decap",
+  "title": "Nearest decoupling cap for U2.VCCAUX is 6.2 mm away",
+  "class": "already_mitigated",
+  "low_confidence": false,
+  "reason": "11 x 100 nF around the FPGA, other VCCAUX pins at 3.0-4.6 mm, three GND planes; 6.8 mm 'nice-to-have'"
+ }
+]
