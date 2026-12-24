@@ -1,0 +1,65 @@
+{
+ "slug": "catalina-mini",
+ "state": "not checked",
+ "why": "the check against the project's rules could not run: KiCad cannot read the condition of the project's custom rule \"sdcard-skew\": it cannot be read, so the rule is dropped or never applies. Nothing is marked as passed. Fix it in KiCad under Board Setup, Custom Rules.",
+ "steps_s": {
+  "advisor": 18.3,
+  "kicad_before": 0.0
+ },
+ "project_files": [
+  ".kicad_pro",
+  ".kicad_dru"
+ ],
+ "check": {
+  "state": "unavailable",
+  "message": "the check against the project's rules could not run: KiCad cannot read the condition of the project's custom rule \"sdcard-skew\": it cannot be read, so the rule is dropped or never applies. Nothing is marked as passed. Fix it in KiCad under Board Setup, Custom Rules.",
+  "since": 1798127431.1551952,
+  "stopped": false
+ },
+ "check_s": 18.0,
+ "errors": [],
+ "findings": 46,
+ "main": 1,
+ "fixes": {
+  "unavailable": 7
+ },
+ "not_passed": [
+  {
+   "title": "QSPI_IO1 changes layer with no ground via within 1.5 mm",
+   "drc": "unavailable",
+   "why": "the check against the project's rules could not run: KiCad cannot read the condition of the project's custom rule \"sdcard-skew\": it cannot be read, so the rule is dropped or never applies. Nothing is marked as passed. Fix it in KiCad under Board Setup, Custom Rules."
+  },
+  {
+   "title": "QSPI_IO2 changes layer with no ground via within 1.5 mm",
+   "drc": "unavailable",
+   "why": "the check against the project's rules could not run: KiCad cannot read the condition of the project's custom rule \"sdcard-skew\": it cannot be read, so the rule is dropped or never applies. Nothing is marked as passed. Fix it in KiCad under Board Setup, Custom Rules."
+  },
+  {
+   "title": "SDMMC1_D0 changes layer with no ground via within 1.5 mm",
+   "drc": "unavailable",
+   "why": "the check against the project's rules could not run: KiCad cannot read the condition of the project's custom rule \"sdcard-skew\": it cannot be read, so the rule is dropped or never applies. Nothing is marked as passed. Fix it in KiCad under Board Setup, Custom Rules."
+  },
+  {
+   "title": "QSPI_IO3 changes layer with no ground via within 1.5 mm",
+   "drc": "unavailable",
+   "why": "the check against the project's rules could not run: KiCad cannot read the condition of the project's custom rule \"sdcard-skew\": it cannot be read, so the rule is dropped or never applies. Nothing is marked as passed. Fix it in KiCad under Board Setup, Custom Rules."
+  },
+  {
+   "title": "SAI1_SCK changes layer with no ground via within 1.5 mm",
+   "drc": "unavailable",
+   "why": "the check against the project's rules could not run: KiCad cannot read the condition of the project's custom rule \"sdcard-skew\": it cannot be read, so the rule is dropped or never applies. Nothing is marked as passed. Fix it in KiCad under Board Setup, Custom Rules."
+  },
+  {
+   "title": "SAI1_FS changes layer with no ground via within 1.5 mm",
+   "drc": "unavailable",
+   "why": "the check against the project's rules could not run: KiCad cannot read the condition of the project's custom rule \"sdcard-skew\": it cannot be read, so the rule is dropped or never applies. Nothing is marked as passed. Fix it in KiCad under Board Setup, Custom Rules."
+  },
+  {
+   "title": "QSPI_IO0 changes layer with no ground via within 1.5 mm",
+   "drc": "unavailable",
+   "why": "the check against the project's rules could not run: KiCad cannot read the condition of the project's custom rule \"sdcard-skew\": it cannot be read, so the rule is dropped or never applies. Nothing is marked as passed. Fix it in KiCad under Board Setup, Custom Rules."
+  }
+ ],
+ "left_out": [],
+ "seconds": 18.3
+}

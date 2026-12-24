@@ -1,0 +1,42 @@
+{
+ "slug": "pic0rick-adc",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 11.7,
+  "kicad_before": 1.4,
+  "torn": 0.6,
+  "kicad_after": 1.8
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127478.6872292,
+  "message": "17 proposed changes checked against the project's rules"
+ },
+ "check_s": 8.1,
+ "errors": [],
+ "findings": 13,
+ "main": 8,
+ "fixes": {
+  "passed": 2
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 17,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 17.5
+}

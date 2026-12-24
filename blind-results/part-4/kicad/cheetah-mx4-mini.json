@@ -1,0 +1,24 @@
+{
+ "slug": "cheetah-mx4-mini",
+ "state": "nothing to write",
+ "why": "",
+ "steps_s": {
+  "advisor": 7.2,
+  "kicad_before": 0.0
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "message": ""
+ },
+ "check_s": 7.0,
+ "errors": [],
+ "findings": 32,
+ "main": 8,
+ "fixes": {},
+ "not_passed": [],
+ "left_out": [],
+ "seconds": 7.2
+}

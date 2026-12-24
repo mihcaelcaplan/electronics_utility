@@ -1,0 +1,30 @@
+nothing to write  soleil-solar-pi                         4 s  fixes {}  written None  
+nothing to write  glider-mainboard                        6 s  fixes {}  written None  
+passed            brainsmoke-usb2-hub                    15 s  fixes {'passed': 1}  written {'vias': 39, 'tracks': 0, 'zones': 0, 'moves': 0}  
+passed            driverino                              22 s  fixes {'passed': 2}  written {'vias': 15, 'tracks': 0, 'zones': 0, 'moves': 0}  
+nothing to write  classe-d-v2                             3 s  fixes {}  written None  
+passed            pocketpd                               24 s  fixes {'passed': 2}  written {'vias': 16, 'tracks': 0, 'zones': 0, 'moves': 0}  
+passed            ha-voice-pe                            87 s  fixes {'passed': 7}  written {'vias': 10, 'tracks': 0, 'zones': 0, 'moves': 0}  
+passed            fan32                                  26 s  fixes {'passed': 1}  written {'vias': 0, 'tracks': 0, 'zones': 1, 'moves': 0}  
+passed            am32-esc-natsumi                       31 s  fixes {'passed': 1}  written {'vias': 2, 'tracks': 0, 'zones': 0, 'moves': 0}  
+passed            3-phase-energy-monitor                 38 s  fixes {'passed': 1}  written {'vias': 13, 'tracks': 0, 'zones': 0, 'moves': 0}  
+nothing to write  cheetah-mx4-mini                        7 s  fixes {}  written None  
+passed            qsic                                   74 s  fixes {'passed': 2}  written {'vias': 3, 'tracks': 4, 'zones': 1, 'moves': 0}  
+not checked       internal-usb-hub                       22 s  fixes {'unavailable': 8}  written None  the check against the project's rules could not run: the board already breaks them in so many places that KiCad stops listing them (clearance), so a new problem could go unseen. Nothing is marked as p
+passed            mr-core                               101 s  fixes {'passed': 4}  written {'vias': 6, 'tracks': 0, 'zones': 1, 'moves': 0}  
+not checked       catalina-mini                          18 s  fixes {'unavailable': 7}  written None  the check against the project's rules could not run: KiCad cannot read the condition of the project's custom rule "sdcard-skew": it cannot be read, so the rule is dropped or never applies. Nothing is 
+partly checked    librevna                              290 s  fixes {'passed': 4, 'unavailable': 6}  written {'vias': 23, 'tracks': 0, 'zones': 0, 'moves': 0}  
+passed            tv070wxm-hat                           54 s  fixes {'passed': 5}  written {'vias': 33, 'tracks': 0, 'zones': 1, 'moves': 0}  
+passed            lc-rfe-reva2                           53 s  fixes {'passed': 5}  written {'vias': 10, 'tracks': 0, 'zones': 0, 'moves': 0}  
+passed            pic0rick-adc                           18 s  fixes {'passed': 2}  written {'vias': 17, 'tracks': 0, 'zones': 0, 'moves': 0}  
+passed            blackpants                             60 s  fixes {'passed': 4}  written {'vias': 45, 'tracks': 0, 'zones': 1, 'moves': 0}  
+nothing to write  twinusb                                 4 s  fixes {}  written None  
+nothing to write  the-tick                                4 s  fixes {}  written None  
+nothing to write  bike-dynamo-rectifier                   4 s  fixes {}  written None  
+passed            sisyphus-soundboard                    22 s  fixes {'passed': 1}  written {'vias': 12, 'tracks': 0, 'zones': 0, 'moves': 0}  
+nothing to write  llc-battery-charger                     5 s  fixes {}  written None  
+passed            eload-slave-module                     45 s  fixes {'passed': 1}  written {'vias': 1, 'tracks': 0, 'zones': 1, 'moves': 0}  
+passed            sata-backplane-3port                   34 s  fixes {'passed': 1}  written {'vias': 62, 'tracks': 0, 'zones': 0, 'moves': 0}  
+passed            sovelar-buck                           25 s  fixes {'passed': 1}  written {'vias': 80, 'tracks': 0, 'zones': 0, 'moves': 0}  
+passed            pico-console-v2                        62 s  fixes {'passed': 5}  written {'vias': 87, 'tracks': 0, 'zones': 0, 'moves': 0}  
+29 boards: {'nothing to write': 8, 'passed': 18, 'partly checked': 1, 'not checked': 2}

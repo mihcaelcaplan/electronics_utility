@@ -1,0 +1,566 @@
+[
+ {
+  "slug": "tv070wxm-hat",
+  "board_file": "/tmp/blind4/grading/g6/boards/tv070wxm-hat/tv070hat.kicad_pcb",
+  "source_url": "https://github.com/ScandentLLC/tv070wxm-hat",
+  "what_it_is": "display interface: MIPI DSI to Steam Deck panel, TPS92380 backlight boost",
+  "layers": "4",
+  "built": "yes (README: assembly guide)",
+  "entries": [
+   {
+    "kind": "finding",
+    "check": "hot_loop",
+    "title": "This is your longest switching loop: U3, C9, 28 mm. Is this the path?",
+    "explanation": "The current that U3 switches runs C9.1 to D1.K to D1.A to U3.SW to U3.PGND to C9.2 and back: 27.8 mm round, 20.2 mm of it outside the parts. It lies 0.21 mm from the GND plane on In1.Cu. C9 (10u) closes it, 2.5 mm from D1.K.",
+    "fix_shown_to_user": "Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.",
+    "metric": "hot-loop length: 27.8 mm",
+    "nets": [
+     "/PWR-BL-TOUCH/VLED",
+     "GND",
+     "Net-(D1-A)"
+    ],
+    "parts": [
+     "U3",
+     "C9",
+     "D1"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     143.35,
+     88.05,
+     149.85,
+     100.8
+    ],
+    "assumptions": [
+     "asked from 20 mm on, our own choice",
+     "drawn through pad centres (boost); trace routing is not followed"
+    ],
+    "item": "tv070wxm-hat#1"
+   },
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "Nearest input capacitor for U3.VIN is 5.0 mm away",
+    "explanation": "The closest capacitor on +5V to U3.VIN is C8 (10u), 5.0 mm away (warning above 5 mm, error above 8 mm). The changes in the converter's input current then run through long supply copper, over a larger area.",
+    "fix_shown_to_user": "Place an input capacitor, of the value its data sheet asks for, within a few mm of U3.VIN, with short vias to ground.",
+    "metric": "pin to decoupling cap: 5.0 mm",
+    "nets": [
+     "/PWR-BL-TOUCH/+5V"
+    ],
+    "parts": [
+     "U3",
+     "C8"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     140.525,
+     99.3,
+     143.925,
+     106.5
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "tv070wxm-hat#2"
+   },
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "Nearest decoupling cap for U6.VCC is 8.4 mm away",
+    "explanation": "The closest capacitor on +1V8 to U6.VCC is C16 (0.1u), 8.4 mm away (warning above 5 mm, error above 8 mm). C16 sits closer to U5: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U6.VCC, with short vias to ground.",
+    "metric": "pin to decoupling cap: 8.4 mm",
+    "nets": [
+     "/MIPI-lanes/+1V8"
+    ],
+    "parts": [
+     "U6",
+     "C16"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     116.015,
+     90.1,
+     126.675,
+     92.145
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "tv070wxm-hat#3"
+   }
+  ]
+ },
+ {
+  "slug": "glider-mainboard",
+  "board_file": "/tmp/blind4/grading/g6/boards/glider-mainboard/pcb.kicad_pcb",
+  "source_url": "https://github.com/zephray/Glider",
+  "what_it_is": "FPGA: Spartan-6 with DDR3, HDMI/DP input (ADV7611, PTN3460), USB-C PD, e-ink bias supplies, 4 bucks",
+  "layers": "4",
+  "built": "yes (Crowd Supply)",
+  "entries": [
+   {
+    "kind": "finding",
+    "check": "return_gap",
+    "title": "DRAM_ADDR10 crosses a gap in its reference plane and changes reference (+1V35 \u2192 +3V3)",
+    "explanation": "4.61 mm of DRAM_ADDR10 run over no ground or power copper on the reference layer (In1.Cu (+1V35, +3V3)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. DRAM_ADDR10 changes reference: about 20.69 mm over +1V35 and 6.33 mm over +3V3. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. Nothing bridges +1V35 and +3V3 within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 4.61 mm: 6.61 mm in all.",
+    "fix_shown_to_user": "Confirm first that DRAM_ADDR10 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.",
+    "metric": "length over a gap, plus 2 mm counted for the reference change: 6.608 mm",
+    "nets": [
+     "/fpga_ddr/DRAM_ADDR10"
+    ],
+    "parts": [],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     79.5,
+     77.901,
+     89.0,
+     100.226
+    ],
+    "assumptions": [
+     "role 'fast_digital' inferred: one of 15 parallel bus lines DRAM_ADDR0 to DRAM_ADDR14 between U1 and U12; its clock rate is not known"
+    ],
+    "fix_HIDDEN_until_user_confirms": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep the signal over one plane, or add two capacitors (10\u2013100 nF, 0402 or smaller, short vias, each rated for its supply), one from +1V35 and one from +3V3 to GND, both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between +1V35 and +3V3 also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.",
+    "hidden_waits_for": "net",
+    "same_fault_also": [
+     "DRAM_ADDR10 changes layer between the +1V35 and GND planes with no stitching cap within 3 mm",
+     "DRAM_ADDR13 crosses a gap in its reference plane and changes reference (+1V35 \u2192 +3V3)",
+     "DRAM_ADDR13 changes layer between the +1V35 and GND planes with no stitching cap within 3 mm"
+    ],
+    "item": "glider-mainboard#1"
+   },
+   {
+    "kind": "finding",
+    "check": "return_gap",
+    "title": "LVDS_ODD_CP crosses a gap in its reference plane and changes reference (+3V3 \u2192 +1V2_FPGA)",
+    "explanation": "4.50 mm of LVDS_ODD_CP run over no ground or power copper on the reference layer (In1.Cu (+1V2_FPGA, +3V3)), in 3 places (the longest 3.23 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. LVDS_ODD_CP changes reference: about 19.84 mm over +3V3 and 3.50 mm over +1V2_FPGA. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. Nothing bridges +3V3 and +1V2_FPGA within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 4.50 mm: 6.50 mm in all.",
+    "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep the signal over one plane, or add two capacitors (10\u2013100 nF, 0402 or smaller, short vias, each rated for its supply), one from +3V3 and one from +1V2_FPGA to GND, both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between +3V3 and +1V2_FPGA also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.",
+    "metric": "length over a gap, plus 2 mm counted for the reference change: 6.503 mm",
+    "nets": [
+     "LVDS_ODD_CP"
+    ],
+    "parts": [],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     96.0,
+     74.7,
+     120.862,
+     78.45
+    ],
+    "assumptions": [
+     "role 'fast_digital' inferred: net class 'LVDS'"
+    ],
+    "same_fault_also": [
+     "LVDS_ODD_CN crosses a gap in its reference plane and changes reference (+3V3 \u2192 +1V2_FPGA)"
+    ],
+    "item": "glider-mainboard#2"
+   },
+   {
+    "kind": "finding",
+    "check": "via_current",
+    "title": "GND: one 0.3 mm via between U23 and C167",
+    "explanation": "Between U23 and C167 the copper of GND changes layer through one via with a 0.3 mm hole, at (92.80, 47.00). No other copper joins the two parts, so the switched current of U23's loop on its return side passes there in full. The via at (92.80, 47.00) joins copper with a 0.6 mm track on F.Cu and the pour on In2.Cu. Its barrel has about 0.020 mm\u00b2 of copper, the widest track into it 0.021 mm\u00b2: 1.0 times as much, the copper of 2 such vias. C166, across the same two nets within 10 mm, is counted with the capacitor named, and gives the current no way round. Vias side by side share the current and the inductance they add to the loop; fewer of them carry all of it and run warmer than the copper around them. The tool does not know the current: this says where the copper is tight, not that a via is overloaded.",
+    "fix_shown_to_user": "Put another via of this size beside it, joined to the same copper on both layers: 2 of them have the copper of the 0.6 mm track. Or bring U23 and C167 onto one layer, so that this current need not change layer at all.",
+    "metric": "vias that share this current: 1",
+    "nets": [
+     "GND"
+    ],
+    "parts": [
+     "U23",
+     "C167"
+    ],
+    "layers": [
+     "F.Cu",
+     "In1.Cu",
+     "In2.Cu",
+     "B.Cu"
+    ],
+    "bbox_mm": [
+     91.45,
+     34.075,
+     96.725,
+     47.0
+    ],
+    "assumptions": [
+     "hole plating taken as 20 \u00b5m (IPC-6012 class 2, average); your fab may plate more or less",
+     "copper foil 35 \u00b5m (from the board's stackup)",
+     "the current is not known; only the copper is compared",
+     "a via is taken to have a ring on every layer it spans"
+    ],
+    "item": "glider-mainboard#3"
+   },
+   {
+    "kind": "finding",
+    "check": "via_current",
+    "title": "GND: 2 single 0.3 mm vias in a row between U24 and C44",
+    "explanation": "Between U24 and C44 the copper of GND changes layer through 2 single vias one after the other (0.3 mm holes), at (87.64, 46.96); (85.60, 34.60). No other copper joins the two parts, so the switched current of U24's loop on its return side passes there in full. The via at (87.64, 46.96) joins copper with a 0.6 mm track on F.Cu and the pour on In2.Cu; the via at (85.60, 34.60) joins the pour on In2.Cu. The smallest of these barrels has about 0.020 mm\u00b2 of copper, the widest track into them 0.021 mm\u00b2: 1.0 times as much, the copper of 2 such vias. Vias side by side share the current and the inductance they add to the loop; fewer of them carry all of it and run warmer than the copper around them. The tool does not know the current: this says where the copper is tight, not that a via is overloaded.",
+    "fix_shown_to_user": "Put another via of this size beside each of them, joined to the same copper on both layers: 2 of them have the copper of the 0.6 mm track. Or bring U24 and C44 onto one layer, so that this current need not change layer at all.",
+    "metric": "vias that share this current: 1",
+    "nets": [
+     "GND"
+    ],
+    "parts": [
+     "U24",
+     "C44"
+    ],
+    "layers": [
+     "F.Cu",
+     "In1.Cu",
+     "In2.Cu",
+     "B.Cu"
+    ],
+    "bbox_mm": [
+     85.6,
+     34.075,
+     87.642,
+     46.958
+    ],
+    "assumptions": [
+     "hole plating taken as 20 \u00b5m (IPC-6012 class 2, average); your fab may plate more or less",
+     "copper foil 35 \u00b5m (from the board's stackup)",
+     "the current is not known; only the copper is compared",
+     "a via is taken to have a ring on every layer it spans"
+    ],
+    "item": "glider-mainboard#4"
+   },
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "Nearest decoupling cap for U4.VIN is 16.2 mm away",
+    "explanation": "The closest capacitor on +5V_DCDC to U4.VIN is C96 (22uF/10V), 16.2 mm away (warning above 5 mm, error above 8 mm). C96 sits closer to U13: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U4.VIN, with short vias to ground.",
+    "metric": "pin to decoupling cap: 16.2 mm",
+    "nets": [
+     "+5V_DCDC"
+    ],
+    "parts": [
+     "U4",
+     "C96"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     121.275,
+     64.75,
+     140.225,
+     66.3
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "glider-mainboard#5"
+   }
+  ]
+ },
+ {
+  "slug": "twinusb",
+  "board_file": "/tmp/blind4/grading/g6/boards/twinusb/twinusb.kicad.kicad_pcb",
+  "source_url": "https://github.com/s-t-e-f-a-n/twinusb",
+  "what_it_is": "USB interface: GL852G USB 2.0 hub, FSUSB42 host switch, TPS2553 port switches, STM32G0B1",
+  "layers": "4",
+  "built": "yes (sold on Tindie)",
+  "entries": []
+ },
+ {
+  "slug": "blackpants",
+  "board_file": "/tmp/blind4/grading/g6/boards/blackpants/blackpants.kicad_pcb",
+  "source_url": "https://github.com/o7-machinehum/Blackpants",
+  "what_it_is": "USB interface / charger: USB2514B hub, IP5306 charger/boost, AOZ1280 buck, AP3032 boost",
+  "layers": "4",
+  "built": "yes (sold as Flipper Blackhat add-on)",
+  "entries": [
+   {
+    "kind": "connector_via",
+    "for": "U12 (TVS/ESD part) ground pad 1.9 mm from a ground via",
+    "via": {
+     "at": [
+      110.482,
+      49.62
+     ],
+     "size": 0.6,
+     "drill": 0.2,
+     "net": "GND",
+     "layers": [
+      "F.Cu",
+      "B.Cu"
+     ]
+    },
+    "plan": "Add 1 ground via(s) next to the ground pad(s). The +3V3 pour is cut back around it (+3V3 on In1.Cu keeps a way at least 4 mm wide past it (at least 4 mm before)): refill zones in KiCad (B) after applying",
+    "tracks_added": [],
+    "item": "blackpants#1"
+   },
+   {
+    "kind": "finding",
+    "check": "hot_loop",
+    "title": "U7 switching loop is 15 mm long, 1.2 mm above its plane (to be confirmed)",
+    "explanation": "The current that U7 switches on and off runs C4.2 to U7.VIN to U7.LX to D1.K to D1.A to C4.1 and back, around about 13 mm\u00b2 and 15 mm long. It lies 1.2 mm from the +3V3 plane on In1.Cu; at that height a loop of this shape is reported from 14 mm. Closer to it, GND on In2.Cu, 0.2 mm away, lies under 68% of the path. The longer this loop and the higher above its plane, the more strongly it radiates. This loop is the tool's reading, and it is not sure: if U7 has its own low-side switch, the loop closes in the chip and not through D1. Please confirm or correct it.",
+    "fix_shown_to_user": "Confirm or correct this loop first. No change is proposed for a loop the tool is not sure about.",
+    "metric": "hot-loop length: 14.9 mm",
+    "nets": [
+     "+5V",
+     "GND",
+     "Net-(D1-K)"
+    ],
+    "parts": [
+     "U7",
+     "C4",
+     "D1"
+    ],
+    "layers": [
+     "B.Cu"
+    ],
+    "bbox_mm": [
+     92.793,
+     106.75,
+     98.162,
+     112.375
+    ],
+    "assumptions": [
+     "drawn through pad centres (buck, separate diode or low-side transistor); trace routing is not followed",
+     "the limit is our own choice: it ranks loops and predicts nothing"
+    ],
+    "fix_HIDDEN_until_user_confirms": "Confirm or correct this loop first. No change is proposed for a loop the tool is not sure about.",
+    "hidden_waits_for": "loop",
+    "item": "blackpants#2"
+   },
+   {
+    "kind": "connector_via",
+    "for": "J4 (cable connector) ground pad 2.2 mm from a ground via",
+    "via": {
+     "at": [
+      105.386,
+      102.422
+     ],
+     "size": 0.6,
+     "drill": 0.2,
+     "net": "GND",
+     "layers": [
+      "F.Cu",
+      "B.Cu"
+     ]
+    },
+    "plan": "Add 1 ground via(s) next to the ground pad(s). The +3V3 pour is cut back around it (+3V3 on In1.Cu keeps a way at least 5 mm wide past it (at least 5 mm before)): refill zones in KiCad (B) after applying",
+    "tracks_added": [],
+    "item": "blackpants#3"
+   },
+   {
+    "kind": "connector_via",
+    "for": "U6 (TVS/ESD part) ground pad 1.0 mm from a ground via",
+    "via": {
+     "at": [
+      103.173,
+      99.765
+     ],
+     "size": 0.6,
+     "drill": 0.2,
+     "net": "GND",
+     "layers": [
+      "F.Cu",
+      "B.Cu"
+     ]
+    },
+    "plan": "Add 1 ground via(s) next to the ground pad(s). The +3V3 pour is cut back around it (+3V3 on In1.Cu keeps a way at least 5 mm wide past it (at least 5 mm before)): refill zones in KiCad (B) after applying",
+    "tracks_added": [],
+    "item": "blackpants#4"
+   },
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "Nearest decoupling cap for U4.IN is 15.2 mm away",
+    "explanation": "The closest capacitor on +5V to U4.IN is C30 (1uF), 15.2 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U4.IN, with short vias to ground.",
+    "metric": "pin to decoupling cap: 15.2 mm",
+    "nets": [
+     "+5V"
+    ],
+    "parts": [
+     "U4",
+     "C30"
+    ],
+    "layers": [
+     "B.Cu"
+    ],
+    "bbox_mm": [
+     60.75,
+     88.34,
+     77.61,
+     94.465
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "blackpants#5"
+   }
+  ]
+ },
+ {
+  "slug": "librevna",
+  "board_file": "/tmp/blind4/grading/g6/boards/librevna/VNA.kicad_pcb",
+  "source_url": "https://github.com/jankae/LibreVNA",
+  "what_it_is": "radio / measurement: 100 kHz-6 GHz VNA: MAX2871 synthesizers, mixers, Spartan-6, 16-bit ADCs, USB",
+  "layers": "6",
+  "built": "yes (sold product)",
+  "entries": [
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "Nearest decoupling cap for IC11.VDD is 23.5 mm away",
+    "explanation": "The closest capacitor on 3V3_SRC_2 to IC11.VDD is C57 (100nF), 23.5 mm away (warning above 5 mm, error above 8 mm). C57 sits closer to IC10: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of IC11.VDD, with short vias to ground.",
+    "metric": "pin to decoupling cap: 23.5 mm",
+    "nets": [
+     "/HF Source/3V3_SRC_2"
+    ],
+    "parts": [
+     "IC11",
+     "C57"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     139.178,
+     79.544,
+     160.501,
+     92.454
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "librevna#1"
+   },
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "Nearest decoupling cap for IC21.VCC_PLL is 8.1 mm away",
+    "explanation": "The closest capacitor on 3V3_LO1_2 to IC21.VCC_PLL is C86 (100nF), 8.1 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of IC21.VCC_PLL, with short vias to ground.",
+    "metric": "pin to decoupling cap: 8.1 mm",
+    "nets": [
+     "/1.LO/3V3_LO1_2"
+    ],
+    "parts": [
+     "IC21",
+     "C86"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     171.101,
+     115.279,
+     178.276,
+     121.764
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "librevna#2"
+   },
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "Nearest decoupling cap for IC12.VDD is 30.1 mm away",
+    "explanation": "The closest capacitor on 3V3_SRC_2 to IC12.VDD is C57 (100nF), 30.1 mm away (warning above 5 mm, error above 8 mm). C57 sits closer to IC10: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of IC12.VDD, with short vias to ground.",
+    "metric": "pin to decoupling cap: 30.1 mm",
+    "nets": [
+     "/HF Source/3V3_SRC_2"
+    ],
+    "parts": [
+     "IC12",
+     "C57"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     137.337,
+     79.544,
+     160.501,
+     100.854
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "librevna#3"
+   },
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "Nearest decoupling cap for IC10.VCC_PLL is 9.5 mm away",
+    "explanation": "The closest capacitor on 3V3_SRC_2 to IC10.VCC_PLL is C57 (100nF), 9.5 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of IC10.VCC_PLL, with short vias to ground.",
+    "metric": "pin to decoupling cap: 9.5 mm",
+    "nets": [
+     "/HF Source/3V3_SRC_2"
+    ],
+    "parts": [
+     "IC10",
+     "C57"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     152.576,
+     79.544,
+     160.501,
+     87.179
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "librevna#4"
+   },
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "Nearest decoupling cap for U2.VCCAUX is 6.2 mm away",
+    "explanation": "The closest capacitor on +3V3 to U2.VCCAUX is C217 (100nF), 6.2 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U2.VCCAUX, with short vias to ground.",
+    "metric": "pin to decoupling cap: 6.2 mm",
+    "nets": [
+     "+3V3"
+    ],
+    "parts": [
+     "U2",
+     "C217"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     115.8,
+     58.96,
+     122.801,
+     61.629
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "librevna#5"
+   }
+  ]
+ }
+]

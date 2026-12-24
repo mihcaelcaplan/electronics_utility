@@ -1,0 +1,73 @@
+Gadas_MSE_Slave_Module  6 layers  {'tracks': 3101, 'vias': 3221, 'footprints': 576, 'pads': 1539, 'zones': 83, 'nets': 347}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+info: Not counted as return planes: I+ (8971 mm², its role is not known), I- (1585 mm², its role is not known), U+ (341 mm², its role is not known) and 1 more. A gap reported over such a pour may not be one.
+    do: If a net listed here is a supply or ground, set its role in setup.
+cable connectors (assumed): JP2
+timings: {'load_s': 0.517, 'context_s': 0.07, 'check_isolation': 0.0, 'check_return_gap': 0.141, 'check_hot_loop': 0.022, 'check_return_via': 0.01, 'check_connector': 0.001, 'check_switch_node': 0.0, 'check_edge_decap': 0.111, 'check_io_ground': 0.003, 'check_stitching': 0.152, 'check_via_current': 0.002, 'check_slots': 0.003, 'plan_fixes': 0.439, 'usb_esd': 0.019, 'total_s': 1.672}
+
+ 1. [edge_decap] score 0.327  Nearest decoupling cap for U18.V_{DD} is 40.9 mm away
+    pin to decoupling cap: 40.9 mm  sev 1.00 conf 0.70
+    The closest capacitor on iso_+3V3 to U18.V_{DD} is C104 (2.2u), 40.9 mm away (warning above 5 mm, error above 8 mm). C104 sits closer to U17: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U18.V_{DD}, with short vias to ground.
+
+ 2. [edge_decap] score 0.317  Nearest decoupling cap for U20.V_{DD} is 14.3 mm away
+    pin to decoupling cap: 14.3 mm  sev 0.97 conf 0.70
+    The closest capacitor on iso_+3V3 to U20.V_{DD} is C67 (1u), 14.3 mm away (warning above 5 mm, error above 8 mm). C67 sits closer to U21: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U20.V_{DD}, with short vias to ground.
+
+ 3. [edge_decap] score 0.302  Nearest decoupling cap for U19.V_{DD} is 11.6 mm away
+    pin to decoupling cap: 11.6 mm  sev 0.92 conf 0.70
+    The closest capacitor on iso_+3V3 to U19.V_{DD} is C104 (2.2u), 11.6 mm away (warning above 5 mm, error above 8 mm). C104 sits closer to U32: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U19.V_{DD}, with short vias to ground.
+
+ 4. [edge_decap] score 0.109  Nearest decoupling cap for U37.VS+ is 5.2 mm away
+    pin to decoupling cap: 5.2 mm  sev 0.33 conf 0.70
+    The closest capacitor on iso_+5V to U37.VS+ is C134 (100n), 5.2 mm away (warning above 5 mm, error above 8 mm). C134 sits closer to U35: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U37.VS+, between iso_+5V and iso_-5V, the return of that supply, not to the board's ground.
+
+ 5. [edge_decap] score 0.109  Nearest decoupling cap for U34.VS+ is 5.2 mm away
+    pin to decoupling cap: 5.2 mm  sev 0.33 conf 0.70
+    The closest capacitor on iso_+5V to U34.VS+ is C110 (100n), 5.2 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U34.VS+, between iso_+5V and iso_-5V, the return of that supply, not to the board's ground.
+
+ 6. [edge_decap] score 0.109 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U36.VS+ is 5.2 mm away
+    pin to decoupling cap: 5.2 mm  sev 0.33 conf 0.70
+    The closest capacitor on iso_+5V to U36.VS+ is C126 (100n), 5.2 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U36.VS+, between iso_+5V and iso_-5V, the return of that supply, not to the board's ground.
+
+ 7. [return_gap] score 0.465 (note: its longest opening is 1.8 mm; under 3 mm none was worth a change so far)  SPI3_SCLK crosses a gap in its reference plane
+    length over a gap: 3.493 mm  sev 0.58 conf 0.70
+    3.49 mm of SPI3_SCLK run over no ground or power copper on the reference layer (In4.Cu (iso_GND)), in 3 places (the longest 1.80 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 8. [return_gap] score 0.366 (note: its longest opening is 2.2 mm; under 3 mm none was worth a change so far)  SPI3_DIN crosses a gap in its reference plane
+    length over a gap: 3.461 mm  sev 0.58 conf 0.60
+    3.46 mm of SPI3_DIN run over no ground or power copper on the reference layer (In4.Cu (iso_GND)), in 2 places (the longest 2.17 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that SPI3_DIN is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 9. [stitching] score 0.149 (note: more stitching is good practice, but was never worth a change by itself so far)  iso_GND pours overlap on 2 layers, with 641 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 10.57 mm  sev 0.65 conf 0.80
+    iso_GND is poured on In1.Cu, In4.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 641 mm² of the overlap is more than 5 mm from any iso_GND via (up to 10.6 mm), so the pours there can resonate and radiate on their own.
+    fix: Add iso_GND stitching vias so no point of the overlap is more than 5 mm from one. No fix is offered automatically: a via at (93.4, 68.8) would mend 67 mm², but none fits here without cutting into the iso_+3V3 pour on In3.Cu; a via at (214.4, 89.8) would mend 62 mm², but in its way are the iso_+3V3 pour on In3.Cu; the trace iso_-12V on In2.Cu, 0.45 mm too close; a via at (90.4, 89.8) would mend 59 mm², but none fits here without cutting into the iso_+3V3 pour on In3.Cu
+
+10. [edge_decap] score 0.056 (note: runs near an edge are rarely worth a change by themselves)  SPI3_SCLK runs 2.9 mm along the edge of its reference plane
+    length near an edge: 2.9 mm  sev 0.13 conf 0.70
+    SPI3_SCLK runs 2.9 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SPI3_SCLK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+11. [edge_decap] score 0.042 (note: runs near an edge are rarely worth a change by themselves)  SPI3_DIN runs 2.7 mm along the edge of its reference plane
+    length near an edge: 2.7 mm  sev 0.12 conf 0.60
+    SPI3_DIN runs 2.7 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SPI3_DIN at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+12. [return_via] score 0.302 (note: the same fault as "SPI3_SCLK crosses a gap in its reference plane")  SPI3_SCLK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.86 mm  sev 0.44 conf 0.70
+    1 via on SPI3_SCLK moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (iso_GND) to In4.Cu (iso_GND)). The nearest ground via that joins them is 2.86 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+13. [return_via] score 0.251 (note: the same fault as "SPI3_DIN crosses a gap in its reference plane")  SPI3_DIN changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.06 mm  sev 0.47 conf 0.60
+    1 via on SPI3_DIN moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (iso_GND) to In4.Cu (iso_GND)). The nearest ground via that joins them is 3.06 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that SPI3_DIN is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).

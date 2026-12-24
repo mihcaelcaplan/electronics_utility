@@ -1,0 +1,75 @@
+2025_11_17_ver6.0  2 layers  {'tracks': 1807, 'vias': 64, 'footprints': 199, 'pads': 494, 'zones': 0, 'nets': 163}
+stackup: two_layer_default - 2-layer board on KiCad defaults. That is roughly right for a standard 1.6 mm board, so the analysis concentrates on copper continuity and loop size.
+warning: This board has no ground or power pour at all. Every trace lacks a return plane: that is one fault, however many findings repeat it, and there is no plane edge, gap or stitching to check.
+    do: Add a ground pour, best on the layer next to the fast traces, and analyse again.
+warning: Possible isolation between PGND1 and SGND1 / SGND2 / SGND and GND_STM32 and GND (TR2, U1 sit across it). Automatic fixes near it are withheld; please confirm.
+    do: Treat every suggestion near this gap with care: add no copper, via or capacitor across it unless you know the circuits may be joined.
+cable connectors (assumed): J2, J3, J1, J4, J5
+timings: {'load_s': 0.187, 'context_s': 0.026, 'check_isolation': 0.195, 'check_return_gap': 0.003, 'check_hot_loop': 0.023, 'check_return_via': 0.0, 'check_connector': 0.0, 'check_switch_node': 0.007, 'check_edge_decap': 0.449, 'check_io_ground': 0.001, 'check_stitching': 0.0, 'check_via_current': 0.039, 'check_slots': 0.0, 'plan_fixes': 0.033, 'usb_esd': 0.017, 'total_s': 1.131}
+
+ 1. [isolation] score 0.950  TR2 and U1 separate two circuits whose copper comes within 0.51 mm
+    copper between two separated circuits: 0.51 mm  sev 1.00 conf 0.90
+    The circuit of PGND1 and that of SGND and SGND1 meet at TR2 (transformer) and U1 (optocoupler), made to separate two circuits. No conducting path was found between them. On B.Cu, near (116.4, 112.3), PGND1 and SGND are 0.51 mm apart. The pads of TR2 itself are 2.0 mm apart. Smallest distance per layer: F.Cu 0.86 mm, B.Cu 0.51 mm. Seen from above, the two also overlap on neighbouring layers, with only board material between them: 39 mm² on F.Cu and B.Cu. Whether that matters depends on what the isolation is for, which the board file does not say.
+    fix: Must these circuits stay isolated? If they must, check this distance and the rest of the gap against the spacing your standard asks for. Until you answer, the tool adds no copper, via or capacitor across or near the gap. Possible isolation here: no automatic fix is offered, and nothing should be added across the gap until you have confirmed it.
+
+ 2. [hot_loop] score 0.869  Q3 switches with no input capacitor nearby
+    pin to input capacitor: 45.0 mm  sev 0.99 conf 0.90
+    Q3 draws its switched current at Q3.D (V_BUS) and has no capacitor of 100 nF or more within 10 mm that leads from there to PGND1: the nearest one, C2 (1.0uF Safety Cap 275VAC), is 45 mm away. The switched current then flows through the supply copper across the board, and that large loop radiates. Through C2 the loop is 166 mm round, measured straight from pad centre to pad centre; the traces usually make it longer. Its ground ends are not joined on one layer, so the real way is longer still.
+    fix: This circuit looks joined to the mains (the name ACN), and so does what lies behind its rectifier. A capacitor at Q3.D would shorten this loop, but it has to be rated for that, so no place is offered.
+
+ 3. [hot_loop] score 0.437  Q11 switches with no input capacitor nearby
+    pin to input capacitor: 99.0 mm  sev 0.50 conf 0.90
+    Q11 draws its switched current at Q11.E (LLC-LOA1) and has no capacitor of 100 nF or more within 10 mm that leads from there to PGND1: there is none farther away either. The switched current then flows through the supply copper across the board, and that large loop radiates.
+    fix: Confirm or correct this loop first: the tool is not sure of it. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add an input capacitor right at Q11.E, on the same side as Q11, with its other pad next to the low side's ground. Leave the capacitors that serve other chips where they are. Keep it on its own side of the gap.
+
+ 4. [hot_loop] score 0.262  The longest switching loop the tool could read: rectifier D18 on a transformer winding, C91, 133 mm. Is this the path?
+    hot-loop length: 133.4 mm  sev 0.30 conf 0.90
+    The current that D18 switches runs C91.1 to R86.1 to R86.2 to D18.K to D18.A to TR2.14 to TR2.15 to C91.2 and back: 133.4 mm round, 116.7 mm of it outside the parts. No plane was found under it. C91 (330uF/25V) closes it, 3.0 mm from R86.1. The tool is not sure: which pins belong to one winding was read from the nets.
+    fix: Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.
+
+ 5. [return_gap] score 0.712  No ground or power pour on this board
+    fast track with no plane next to it: 29.038 mm  sev 0.77 conf 0.86
+    29 mm of 30 mm of fast traces on F.Cu and B.Cu have no ground or power copper on the next layer: +3.3V_Sec_SW (21 mm), LO (8 mm). Without it the return current has no path close by, and the loop is as large as the board allows. This is one property of the board, so it is reported once instead of per net.
+    fix: Pour ground on the layer next to these traces, as unbroken as the routing allows, and tie it to the ground net with vias; or move the fastest nets to a layer that has a plane next to it. Possible isolation between PGND1 and SGND1 / SGND2 / SGND and GND_STM32. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated, and keep each pour on its own side. Possible isolation here: no automatic fix is offered, and nothing should be added across the gap until you have confirmed it.
+
+ 6. [edge_decap] score 0.327 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U5.V+ is 85.6 mm away
+    pin to decoupling cap: 85.6 mm  sev 1.00 conf 0.70
+    The closest capacitor on +3.3V_Sec to U5.V+ is C111 (44uF/25V), behind a link or shunt on +3.3V_Sec_SW1, 85.6 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U5.V+, with short vias to ground.
+
+ 7. [edge_decap] score 0.327 (note: a supply pin without a capacitor close by; 5 others rank higher)  U4.V+ has no decoupling cap at all
+    pin to decoupling cap: 99.0 mm  sev 1.00 conf 0.70
+    No capacitor on the board joins V+, the supply of U4.V+, to its ground. The nearest one on that net, C3 (1uF/25V), 1.0 mm away, leads to unconnected-(C3-Pad2) instead. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U4.V+, between V+ and GND, the return of that supply, not to the board's ground.
+
+ 8. [edge_decap] score 0.307 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for IC4.VDD is 12.2 mm away
+    pin to decoupling cap: 12.2 mm  sev 0.94 conf 0.70
+    The closest capacitor on RVCC to IC4.VDD is C50 (4.7uF/25V), 12.2 mm away (warning above 5 mm, error above 8 mm). C50 sits closer to U2: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of IC4.VDD, between RVCC and PGND1, the return of that supply, not to the board's ground.
+
+ 9. [edge_decap] score 0.224 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U2.VCC is 7.4 mm away
+    pin to decoupling cap: 7.4 mm  sev 0.69 conf 0.70
+    The closest capacitor on VCCP1 to U2.VCC is C90 (10uF/25V), behind a link or shunt on VCCP, 7.4 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U2.VCC, between VCCP1 and PGND1, the return of that supply, not to the board's ground.
+
+10. [via_current] score 0.503 (note: switching current that has to pass one via; 5 others rank higher)  VCCP3: 2 single 0.5 mm vias in a row between D18 and TR2
+    vias that share this current: 1   sev 0.76 conf 0.90
+    Between D18 and TR2 the copper of VCCP3 changes layer through 2 single vias one after the other (0.5 mm holes), at (105.37, 102.95); (158.58, 103.17). No other copper joins the two parts, so the switched current of D18's loop on its supply side passes there in full. The via at (105.37, 102.95) joins copper with a 1 mm track on F.Cu; the via at (158.58, 103.17) joins copper with a 3 mm track on B.Cu. The smallest of these barrels has about 0.033 mm² of copper, the widest track into them 0.105 mm²: 3.2 times as much, the copper of 4 such vias. Vias side by side share the current and the inductance they add to the loop; fewer of them carry all of it and run warmer than the copper around them. The tool does not know the current: this says where the copper is tight, not that a via is overloaded.
+    fix: Confirm or correct the loop of D18 first: the tool is not sure that this copper carries its current. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: move a part): Put 3 more vias of this size beside each of them, joined to the same copper on both layers: 4 of them have the copper of the 3 mm track. Or bring D18 and TR2 onto one layer, so that this current need not change layer at all.
+
+11. [via_current] score 0.285 (note: switching current that has to pass one via; 5 others rank higher)  +3.3V_Sec_SW: 2 single 0.5 mm vias in a row between U25 and L12
+    vias that share this current: 1   sev 0.43 conf 0.90
+    Between U25 and L12 the copper of +3.3V_Sec_SW changes layer through 2 single vias one after the other (0.5 mm holes), at (89.17, 121.78); (89.17, 119.55). No other copper joins the two parts, so the inductor current of U25 on its way from U25 to L12 passes there in full. The via at (89.17, 121.78) joins copper with a 1 mm track on F.Cu; the via at (89.17, 119.55) joins copper with a 1 mm track on F.Cu. The smallest of these barrels has about 0.033 mm² of copper, the widest track into them 0.035 mm²: 1.1 times as much, the copper of 2 such vias. Vias side by side share the current and the inductance they add to the loop; fewer of them carry all of it and run warmer than the copper around them. The tool does not know the current: this says where the copper is tight, not that a via is overloaded.
+    fix: Put another via of this size beside each of them, joined to the same copper on both layers: 2 of them have the copper of the 1 mm track. Or bring U25 and L12 onto one layer, so that this current need not change layer at all.
+
+12. [switch_node] score 0.332 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node HB: 26 mm², near IC3.IN+
+    switch-node copper area: 26.0 mm²  sev 0.60 conf 0.70
+    HB has 26 mm² of copper (warning above 25 mm²). Sensitive nets close to it: IC3.IN+. Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. HB floats on LLC-HSA: keep the two together, without ground between.
+
+13. [switch_node] score 0.201 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node +3.3V_Sec_SW: 28 mm²
+    switch-node copper area: 27.7 mm²  sev 0.32 conf 0.90
+    +3.3V_Sec_SW has 28 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep CB close to it, without ground between: it returns through this switch node.

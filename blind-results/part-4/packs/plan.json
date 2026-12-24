@@ -1,0 +1,106 @@
+{
+ "graders": {
+  "g1": {
+   "boards": [
+    "mr-core",
+    "sovelar-buck",
+    "brainsmoke-usb2-hub",
+    "fan32",
+    "sata-backplane-3port"
+   ],
+   "items": 19
+  },
+  "g2": {
+   "boards": [
+    "qsic",
+    "eload-slave-module",
+    "classe-d-v2",
+    "catalina-mini"
+   ],
+   "items": 19
+  },
+  "g3": {
+   "boards": [
+    "ha-voice-pe",
+    "internal-usb-hub",
+    "pic0rick-adc",
+    "pocketpd",
+    "sisyphus-soundboard"
+   ],
+   "items": 19
+  },
+  "g4": {
+   "boards": [
+    "lc-rfe-reva2",
+    "3-phase-energy-monitor",
+    "llc-battery-charger",
+    "bike-dynamo-rectifier",
+    "the-tick"
+   ],
+   "items": 19
+  },
+  "g5": {
+   "boards": [
+    "pico-console-v2",
+    "cheetah-mx4-mini",
+    "driverino",
+    "am32-esc-natsumi",
+    "soleil-solar-pi"
+   ],
+   "items": 18
+  },
+  "g6": {
+   "boards": [
+    "glider-mainboard",
+    "librevna",
+    "blackpants",
+    "tv070wxm-hat",
+    "twinusb"
+   ],
+   "items": 18
+  },
+  "g7": {
+   "boards": [
+    "mr-core",
+    "classe-d-v2",
+    "internal-usb-hub",
+    "llc-battery-charger",
+    "am32-esc-natsumi",
+    "glider-mainboard"
+   ],
+   "items": 33
+  }
+ },
+ "second_grader": "g7",
+ "items_per_board": {
+  "soleil-solar-pi": 0,
+  "ha-voice-pe": 7,
+  "glider-mainboard": 5,
+  "librevna": 5,
+  "brainsmoke-usb2-hub": 1,
+  "driverino": 4,
+  "classe-d-v2": 2,
+  "pocketpd": 2,
+  "fan32": 1,
+  "3-phase-energy-monitor": 5,
+  "am32-esc-natsumi": 3,
+  "cheetah-mx4-mini": 5,
+  "qsic": 11,
+  "mr-core": 13,
+  "internal-usb-hub": 5,
+  "catalina-mini": 1,
+  "tv070wxm-hat": 3,
+  "blackpants": 5,
+  "lc-rfe-reva2": 6,
+  "pic0rick-adc": 4,
+  "eload-slave-module": 5,
+  "twinusb": 0,
+  "sisyphus-soundboard": 1,
+  "the-tick": 1,
+  "bike-dynamo-rectifier": 2,
+  "sata-backplane-3port": 0,
+  "llc-battery-charger": 5,
+  "sovelar-buck": 4,
+  "pico-console-v2": 6
+ }
+}

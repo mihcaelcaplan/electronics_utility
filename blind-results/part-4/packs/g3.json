@@ -1,0 +1,599 @@
+[
+ {
+  "slug": "sisyphus-soundboard",
+  "board_file": "/tmp/blind4/grading/g3/boards/sisyphus-soundboard/sisyphus.kicad_pcb",
+  "source_url": "https://github.com/Plajta/sisyphus",
+  "what_it_is": "class-D audio / charger: MAX98357A class-D amp, BQ25619 switching charger, TPS62291 buck, RP2040",
+  "layers": "2",
+  "built": "likely (README: describes finished device)",
+  "entries": [
+   {
+    "kind": "finding",
+    "check": "return_gap",
+    "title": "QSPI_SCLK crosses a gap in its reference plane",
+    "explanation": "5.22 mm of QSPI_SCLK run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.",
+    "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.",
+    "metric": "length over a gap: 5.219 mm",
+    "nets": [
+     "/QSPI_SCLK"
+    ],
+    "parts": [],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     96.75,
+     89.78,
+     99.0,
+     96.562
+    ],
+    "assumptions": [
+     "role 'clock' inferred: clock of the QSPI interface"
+    ],
+    "same_fault_also": [
+     "I2S_BIT_CLOCK crosses a gap in its reference plane",
+     "I2S_FRAME_CLOCK crosses a gap in its reference plane",
+     "USB_D- crosses a gap in its reference plane",
+     "USB_D+ crosses a gap in its reference plane",
+     "QSPI_SD3 crosses a gap in its reference plane",
+     "RGB_DATA crosses a gap in its reference plane",
+     "I2S_ENABLE crosses a gap in its reference plane",
+     "I2S_DATA crosses a gap in its reference plane",
+     "QSPI_SD0 crosses a gap in its reference plane",
+     "QSPI_SD1 crosses a gap in its reference plane",
+     "QSPI_SD2 crosses a gap in its reference plane"
+    ],
+    "item": "sisyphus-soundboard#1"
+   }
+  ]
+ },
+ {
+  "slug": "pocketpd",
+  "board_file": "/tmp/blind4/grading/g3/boards/pocketpd/PicoPDSupply.kicad_pcb",
+  "source_url": "https://github.com/CentyLab/PocketPD_HW",
+  "what_it_is": "USB-PD supply: AP33772 USB-PD PPS sink, LM73100 ideal diodes, INA226, RP2040 (no converter on board)",
+  "layers": "2",
+  "built": "yes (Crowd Supply)",
+  "entries": [
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "Nearest decoupling cap for U2.VCC is 13.8 mm away",
+    "explanation": "The closest capacitor on VBUS to U2.VCC is C15 (10u), 13.8 mm away (warning above 5 mm, error above 8 mm). C15 sits closer to U4: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U2.VCC, with short vias to ground.",
+    "metric": "pin to decoupling cap: 13.8 mm",
+    "nets": [
+     "VBUS"
+    ],
+    "parts": [
+     "U2",
+     "C15"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     43.21,
+     45.55,
+     50.01,
+     60.275
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "pocketpd#1"
+   },
+   {
+    "kind": "connector_via",
+    "for": "D6 (TVS/ESD part) ground pad 1.6 mm from a ground via",
+    "via": {
+     "at": [
+      63.482,
+      83.12
+     ],
+     "size": 0.5,
+     "drill": 0.3,
+     "net": "GND",
+     "layers": [
+      "F.Cu",
+      "B.Cu"
+     ]
+    },
+    "plan": "Add 1 ground via(s) next to the ground pad(s)",
+    "tracks_added": [],
+    "item": "pocketpd#2"
+   }
+  ]
+ },
+ {
+  "slug": "internal-usb-hub",
+  "board_file": "/tmp/blind4/grading/g3/boards/internal-usb-hub/USB_hub.kicad_pcb",
+  "source_url": "https://github.com/wozniak-works/Internal-USB-Hub",
+  "what_it_is": "USB interface: USB7206 USB 3.2 hub, TUSB1142 redriver, TPS25762 USB-PD with buck, MP8795 buck",
+  "layers": "6",
+  "built": "unknown",
+  "entries": [
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "U22.IN has no decoupling cap at all",
+    "explanation": "No capacitor on the board joins U22.IN, the supply of U22.IN, to its ground. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U22.IN, with short vias to ground.",
+    "metric": "pin to decoupling cap: 99.0 mm",
+    "nets": [
+     "Net-(D13-C)"
+    ],
+    "parts": [
+     "U22"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     113.456,
+     116.477,
+     114.031,
+     116.717
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "internal-usb-hub#1"
+   },
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "Nearest decoupling cap for U26.VCC33 is 17.2 mm away",
+    "explanation": "The closest capacitor on +3V3 to U26.VCC33 is C17 (0.1uF), 17.2 mm away (warning above 5 mm, error above 8 mm). C17 sits closer to U1: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U26.VCC33, with short vias to ground.",
+    "metric": "pin to decoupling cap: 17.2 mm",
+    "nets": [
+     "+3V3"
+    ],
+    "parts": [
+     "U26",
+     "C17"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     105.329,
+     86.674,
+     121.668,
+     94.902
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "internal-usb-hub#2"
+   },
+   {
+    "kind": "finding",
+    "check": "hot_loop",
+    "title": "U24 switches with no input capacitor nearby",
+    "explanation": "U24 draws its switched current at U24.VIN (+12V) and has no capacitor of 100 nF or more within 10 mm that leads from there to ground: there is none farther away either. The switched current then flows through the supply copper across the board, and that large loop radiates. This loop is the tool's reading. Please confirm or correct it.",
+    "fix_shown_to_user": "Add a ceramic capacitor of 100 nF or more at U24.VIN, from +12V to GND. No capacitor closes this loop today; with one, at best about 18 mm. 12 V here: rated 15 V or more. Confirm this loop first.",
+    "metric": "pin to input capacitor: 99.0 mm",
+    "nets": [
+     "+12V"
+    ],
+    "parts": [
+     "U24"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     88.978,
+     118.779,
+     90.978,
+     119.079
+    ],
+    "assumptions": [
+     "10 mm and 100 nF are our own choice, not cited limits",
+     "a ceramic capacitor closer to another chip's pin on the same net is counted as that chip's"
+    ],
+    "item": "internal-usb-hub#3"
+   },
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "Nearest decoupling cap for U2.VCC is 8.4 mm away",
+    "explanation": "The closest capacitor on +3V3 to U2.VCC is C15 (0.1uF), 8.4 mm away (warning above 5 mm, error above 8 mm). C15 sits closer to U1: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U2.VCC, with short vias to ground.",
+    "metric": "pin to decoupling cap: 8.4 mm",
+    "nets": [
+     "+3V3"
+    ],
+    "parts": [
+     "U2",
+     "C15"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     104.2,
+     67.003,
+     109.779,
+     75.536
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "internal-usb-hub#4"
+   },
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "Nearest decoupling cap for U3.VCC33 is 10.9 mm away",
+    "explanation": "The closest capacitor on +3V3 to U3.VCC33 is C68 (0.1uF), 10.9 mm away (warning above 5 mm, error above 8 mm). C68 sits closer to U14: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U3.VCC33, with short vias to ground.",
+    "metric": "pin to decoupling cap: 10.9 mm",
+    "nets": [
+     "+3V3"
+    ],
+    "parts": [
+     "U3",
+     "C68"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     120.636,
+     47.362,
+     132.097,
+     49.527
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "internal-usb-hub#5"
+   }
+  ]
+ },
+ {
+  "slug": "pic0rick-adc",
+  "board_file": "/tmp/blind4/grading/g3/boards/pic0rick-adc/PICO_ADC_Test.kicad_pcb",
+  "source_url": "https://github.com/kelu124/pic0rick",
+  "what_it_is": "measurement front end: ultrasound: AD8331 VGA, ADC10065 65 Msps ADC, MD0100 T/R switch, Pico socket",
+  "layers": "4",
+  "built": "yes (README: assembled kit; OSHWA listed)",
+  "entries": [
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "Nearest decoupling cap for U2.3V3 is 27.1 mm away",
+    "explanation": "The closest capacitor on +3.3V to U2.3V3 is C7 (4.7uF), 27.1 mm away (warning above 5 mm, error above 8 mm). C7 sits closer to IC3: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U2.3V3, with short vias to ground.",
+    "metric": "pin to decoupling cap: 27.1 mm",
+    "nets": [
+     "+3.3V"
+    ],
+    "parts": [
+     "U2",
+     "C7"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     137.21,
+     102.4,
+     168.65,
+     111.82
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "pic0rick-adc#1"
+   },
+   {
+    "kind": "finding",
+    "check": "return_gap",
+    "title": "+3.3V cuts a 75 mm slot in the ground on In2.Cu, and SCLK and MOSI cross it",
+    "explanation": "+3.3V runs 75.5 mm on In2.Cu with ground on both sides, so it parts the ground there. SCLK and MOSI cross it on the next layer. The return current on In2.Cu cannot follow across the slot. It has to go round its end, up to 4 mm away, or through another plane, and the loop grows by that much. The cause is this one track, so it is reported once instead of per crossing net.",
+    "fix_shown_to_user": "Route +3.3V on F.Cu or B.Cu, so that the ground on In2.Cu stays whole under SCLK and MOSI, not on In1.Cu: that would only cut the plane there. If it has to stay on In2.Cu, keep that stretch short and away from where they cross.",
+    "metric": "slot length: 75.467 mm",
+    "nets": [
+     "+3.3V",
+     "SCLK",
+     "MOSI"
+    ],
+    "parts": [],
+    "layers": [
+     "In2.Cu"
+    ],
+    "bbox_mm": [
+     131.081,
+     72.87,
+     175.2,
+     101.2
+    ],
+    "assumptions": [
+     "a slot counts from 10 mm, with ground within 2 mm on both sides of the track, crossed more than 3 mm from its end (own choices)"
+    ],
+    "same_fault_also": [
+     "SCLK crosses a gap in its reference plane",
+     "MOSI crosses a gap in its reference plane",
+     "SCLK changes layer with no ground via within 1.5 mm",
+     "MOSI changes layer with no ground via within 1.5 mm"
+    ],
+    "item": "pic0rick-adc#2"
+   },
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "IC1.VIN+ has no decoupling cap at all",
+    "explanation": "No capacitor on the board joins IC1.VIN+, the supply of IC1.VIN+, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of IC1.VIN+, between IC1.VIN+ and IC1.VIN-, the return of that supply, not to the board's ground.",
+    "metric": "pin to decoupling cap: 99.0 mm",
+    "nets": [
+     "Net-(IC1-VIN+)"
+    ],
+    "parts": [
+     "IC1"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     174.95,
+     108.413,
+     176.425,
+     108.862
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "pic0rick-adc#3"
+   },
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "IC2.VIN has no decoupling cap at all",
+    "explanation": "No capacitor on the board joins IC2.VIN, the supply of IC2.VIN, to its ground. The nearest one on that net, C10 (100nF), 6.7 mm away, leads to IC2.LON instead. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of IC2.VIN, with short vias to ground.",
+    "metric": "pin to decoupling cap: 99.0 mm",
+    "nets": [
+     "Net-(IC2-VIN)"
+    ],
+    "parts": [
+     "IC2"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     185.68,
+     89.775,
+     186.12,
+     91.295
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "pic0rick-adc#4"
+   }
+  ]
+ },
+ {
+  "slug": "ha-voice-pe",
+  "board_file": "/tmp/blind4/grading/g3/boards/ha-voice-pe/Home Assistant Voice PE.kicad_pcb",
+  "source_url": "https://github.com/esphome/home-assistant-voice-pe",
+  "what_it_is": "audio / radio: ESP32-S3 Wi-Fi, XMOS XU316, AIC3204 codec, TPA6211 speaker amp, 2 bucks, USB",
+  "layers": "4",
+  "built": "yes (commercial product)",
+  "entries": [
+   {
+    "kind": "connector_via",
+    "for": "D14 (TVS/ESD part) ground pad 1.8 mm from a ground via",
+    "via": {
+     "at": [
+      178.858,
+      48.492
+     ],
+     "size": 0.4064,
+     "drill": 0.2032,
+     "net": "GND",
+     "layers": [
+      "F.Cu",
+      "B.Cu"
+     ]
+    },
+    "plan": "Add 1 ground via(s) next to the ground pad(s)",
+    "tracks_added": [],
+    "item": "ha-voice-pe#1"
+   },
+   {
+    "kind": "connector_via",
+    "for": "D16 (TVS/ESD part) ground pad 1.9 mm from a ground via",
+    "via": {
+     "at": [
+      208.256,
+      92.184
+     ],
+     "size": 0.4064,
+     "drill": 0.2032,
+     "net": "GND",
+     "layers": [
+      "F.Cu",
+      "B.Cu"
+     ]
+    },
+    "plan": "Add 1 ground via(s) next to the ground pad(s)",
+    "tracks_added": [],
+    "item": "ha-voice-pe#2"
+   },
+   {
+    "kind": "connector_via",
+    "for": "D5 (TVS/ESD part) ground pad 1.7 mm from a ground via",
+    "via": {
+     "at": [
+      208.266,
+      88.223
+     ],
+     "size": 0.4064,
+     "drill": 0.2032,
+     "net": "GND",
+     "layers": [
+      "F.Cu",
+      "B.Cu"
+     ]
+    },
+    "plan": "Add 1 ground via(s) next to the ground pad(s)",
+    "tracks_added": [],
+    "item": "ha-voice-pe#3"
+   },
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "U4.VDD has no decoupling cap at all",
+    "explanation": "No capacitor on the board joins L/R, the supply of U4.VDD, to its ground. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U4.VDD, with short vias to ground.",
+    "metric": "pin to decoupling cap: 99.0 mm",
+    "nets": [
+     "Net-(U4-L{slash}R)"
+    ],
+    "parts": [
+     "U4"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     238.034,
+     74.263,
+     238.484,
+     75.213
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "ha-voice-pe#4"
+   },
+   {
+    "kind": "finding",
+    "check": "return_gap",
+    "title": "I2S_MCLK crosses a gap in its reference plane and changes reference (GND \u2192 +5V)",
+    "explanation": "11.65 mm of I2S_MCLK run over no ground or power copper on the reference layer (In1.Cu (+5V, GND); F.Cu (GND)), in 7 places (the longest 5.48 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 4.98 mm of that, but at 1.24 mm against 0.10 mm it carries only about 7% of the return current. I2S_MCLK changes reference: about 61.97 mm over GND and 26.93 mm over +5V. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges GND and +5V within 3 mm of where it changes (the nearest, C73, is 10.5 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 11.65 mm: 13.65 mm in all.",
+    "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10\u2013100 nF, 0402 or smaller, short fat vias to both planes) between GND and +5V within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.",
+    "metric": "length over a gap, plus 2 mm counted for the reference change: 13.649 mm",
+    "nets": [
+     "I2S_MCLK"
+    ],
+    "parts": [],
+    "layers": [
+     "F.Cu",
+     "In1.Cu"
+    ],
+    "bbox_mm": [
+     181.313,
+     52.273,
+     233.68,
+     91.338
+    ],
+    "assumptions": [
+     "role 'clock' inferred: IC pin function 'MCLK'",
+     "the nearer plane alone is the reference when it carries at least 67% of the return current (far height / sum of heights); this weighting is our own choice, not a cited limit"
+    ],
+    "same_fault_also": [
+     "I2S_BCLK crosses a gap in its reference plane and changes reference (GND \u2192 +5V)",
+     "I2S_LRCK crosses a gap in its reference plane and changes reference (GND \u2192 +5V)",
+     "I2S2_LRCLK crosses a gap in its reference plane",
+     "I2S2_BCLK crosses a gap in its reference plane",
+     "I2S2_MCLK crosses a gap in its reference plane",
+     "I2S_DIN_SEC crosses a gap in its reference plane and changes reference (GND \u2192 +5V)",
+     "I2S_MCLK changes layer with no ground via within 1.5 mm",
+     "I2S_BCLK changes layer with no ground via within 1.5 mm",
+     "I2S_LRCK changes layer with no ground via within 1.5 mm",
+     "I2S2_MCLK changes layer with no ground via within 1.5 mm",
+     "I2S2_LRCLK changes layer with no ground via within 1.5 mm",
+     "I2S2_BCLK changes layer with no ground via within 1.5 mm",
+     "I2S_DIN_SEC changes layer with no ground via within 1.5 mm"
+    ],
+    "item": "ha-voice-pe#5"
+   },
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "U5.VDD has no decoupling cap at all",
+    "explanation": "No capacitor on the board joins VDD, the supply of U5.VDD, to its ground. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U5.VDD, with short vias to ground.",
+    "metric": "pin to decoupling cap: 99.0 mm",
+    "nets": [
+     "Net-(U5-VDD)"
+    ],
+    "parts": [
+     "U5"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     167.041,
+     74.263,
+     167.491,
+     75.213
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "ha-voice-pe#6"
+   },
+   {
+    "kind": "finding",
+    "check": "return_gap",
+    "title": "WS2812_5V and LED11.DO cut a 27 mm slot in the ground on F.Cu, and ESP32/SPI_CLK, SPI_D, SPI_HD and SPI_WP cross it",
+    "explanation": "WS2812_5V runs 26.9 mm on F.Cu with ground on both sides, so it parts the ground there, and LED11.DO cuts it beside WS2812_5V, where the nets cross; USB_SEL, ESP_MUTE_DET and +3V3 run in the same slot. ESP32/SPI_CLK, SPI_D, SPI_HD and SPI_WP cross it on the next layer. The return current on F.Cu cannot follow across the slot. It has to go round its end, up to 4 mm away, or through another plane, and the loop grows by that much. The cause is these tracks together, so it is reported once instead of per crossing net.",
+    "fix_shown_to_user": "Route WS2812_5V and LED11.DO on B.Cu, so that the ground on F.Cu stays whole under ESP32/SPI_CLK, SPI_D, SPI_HD and 1 more, not on In1.Cu and In2.Cu: that would only cut the plane there. Move all of them: one that stays leaves the slot. If they have to stay on F.Cu, keep that stretch short and away from where they cross.",
+    "metric": "slot length: 26.869 mm",
+    "nets": [
+     "WS2812_5V",
+     "/ESP32/SPI_CLK",
+     "/ESP32/SPI_D",
+     "/ESP32/SPI_HD",
+     "/ESP32/SPI_WP"
+    ],
+    "parts": [],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     175.006,
+     56.49,
+     197.46,
+     86.462
+    ],
+    "assumptions": [
+     "a slot counts from 10 mm, with ground within 2 mm on both sides of the track, crossed more than 3 mm from its end (own choices)"
+    ],
+    "same_fault_also": [
+     "ESP32/SPI_CLK crosses a gap in its reference plane",
+     "SPI_D crosses a gap in its reference plane",
+     "SPI_HD crosses a gap in its reference plane",
+     "SPI_Q crosses a gap in its reference plane",
+     "SPI_WP crosses a gap in its reference plane",
+     "ESP32/SPI_CLK changes layer with no ground via within 1.5 mm",
+     "SPI_D changes layer with no ground via within 1.5 mm",
+     "SPI_HD changes layer with no ground via within 1.5 mm",
+     "SPI_WP changes layer with no ground via within 1.5 mm",
+     "SPI_Q changes layer with no ground via within 1.5 mm"
+    ],
+    "item": "ha-voice-pe#7"
+   }
+  ]
+ }
+]

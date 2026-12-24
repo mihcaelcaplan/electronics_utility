@@ -1,0 +1,87 @@
+Driverino  2 layers  {'tracks': 389, 'vias': 51, 'footprints': 73, 'pads': 285, 'zones': 9, 'nets': 79}
+stackup: missing - The board has no stackup; heights to reference planes are KiCad-default guesses and every height-scaled number is unreliable.
+warning: 115 of 115 IC pins have no pin name in this file. Converters, supply pins and clocks are then recognised from net names only, so switching loops, switch nodes and decoupling may be missed.
+    do: Update the PCB from the schematic in KiCad to bring the pin names in, or set the roles in setup.
+warning: L1 looks like part of a switching converter or filter, but no switch node was recognised there, so its loop and copper area were not checked.
+    do: Set the role of the net between the inductor and the switch in setup.
+info: Left out of the decoupling check: U1.2, U1.14, U1.24, U1.34: on the far side of the chip's own inductor, and without pin names nothing tells a step-down's output from a step-up's input; if it is an input, look at its capacitor by eye.
+    do: Look at these by eye.
+cable connectors (assumed): P4, P3, P6
+timings: {'load_s': 0.085, 'context_s': 0.012, 'check_isolation': 0.0, 'check_return_gap': 0.073, 'check_hot_loop': 0.006, 'check_return_via': 0.004, 'check_connector': 0.001, 'check_switch_node': 0.0, 'check_edge_decap': 0.009, 'check_io_ground': 0.001, 'check_stitching': 0.038, 'check_via_current': 0.001, 'check_slots': 0.057, 'plan_fixes': 0.049, 'usb_esd': 0.015, 'total_s': 0.526}
+
+ 1. [edge_decap] score 0.144  Nearest decoupling cap for U1.7 is 5.7 mm away
+    pin to decoupling cap: 5.7 mm  sev 0.44 conf 0.70
+    The closest capacitor on VBUS to U1.7 is C16 (100nF), 5.7 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U1.7, with short vias to ground.
+
+ 2. [edge_decap] score 0.106  Nearest decoupling cap for U3.25 is 5.1 mm away
+    pin to decoupling cap: 5.1 mm  sev 0.32 conf 0.70
+    The closest capacitor on +3.3V to U3.25 is C23 (1uF), 5.1 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U3.25, with short vias to ground.
+
+ 3. [return_gap] score 0.585  MOSI crosses a gap in its reference plane
+    length over a gap: 10.395 mm  sev 0.93 conf 0.60
+    10.40 mm of MOSI run over no ground or power copper on the reference layer (F.Cu (GND); B.Cu (GND)), in 5 places (the longest 6.02 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 4. [return_gap] score 0.582 (note: the same fault as "MOSI crosses a gap in its reference plane")  MISO crosses a gap in its reference plane
+    length over a gap: 10.172 mm  sev 0.92 conf 0.60
+    10.17 mm of MISO run over no ground or power copper on the reference layer (F.Cu (GND); B.Cu (GND)), in 6 places (the longest 4.62 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that MISO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 5. [return_via] score 0.419 (note: the same fault as "MOSI crosses a gap in its reference plane")  MISO changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 11.49 mm  sev 0.78 conf 0.60
+    1 via on MISO moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (B.Cu (GND) to F.Cu (GND, GNDPWR)). The nearest ground via that joins them is 11.49 mm away (one 7.53 mm away does not connect to both); without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that MISO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 6. [return_gap] score 0.555 (note: every opening it makes is under 3 mm)  MISO, VCC and D4 cut a 22 mm slot in the ground on B.Cu, and C10 pad 1 and C11 pad 1 cross it
+    slot length: 22.433 mm  sev 0.67 conf 0.75
+    MISO runs 22.4 mm on B.Cu with ground on both sides, so it parts the ground there, and VCC and D4 cut it beside MISO, where the nets cross; +5V, MOSI, FAULT, SCK and 3 more run in the same slot. C10 pad 1 and C11 pad 1 cross it on the next layer. The return current on B.Cu cannot follow across the slot. It has to go round its end, up to 7 mm away, or through another plane, and the loop grows by that much. The cause is these tracks together, so it is reported once instead of per crossing net.
+    fix: Route MISO, VCC and D4 on F.Cu, so that the ground on B.Cu stays whole under C10 pad 1 and C11 pad 1. Move all of them: one that stays leaves the slot. If they have to stay on B.Cu, keep that stretch short and away from where they cross.
+
+ 7. [return_gap] score 0.359 (note: its longest opening is 1.9 mm; under 3 mm none was worth a change so far)  D+ crosses a gap in its reference plane
+    length over a gap: 3.357 mm  sev 0.57 conf 0.60
+    3.36 mm of D+ run over no ground or power copper on the reference layer (B.Cu (GND)), in 2 places (the longest 1.90 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that D+ is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 8. [connector] score 0.276 (note: not a line known to need protection or a filter on a cable)  TX_232 leaves the board on P4 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.55
+    P4 (RS232) carries a cable. TX_232 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that TX_232 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a low-capacitance ESD part made for this interface on TX_232, right at P4. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+ 9. [io_ground] score 0.252 (note: the ground via is close enough that moving it is rarely worth it)  P3 (cable connector) ground pad 4.1 mm from a ground via
+    ground pad to nearest ground via: 4.13 mm  sev 0.75 conf 0.76
+    1 ground pad(s) of P3 reach the ground plane only through 4.1 mm or more of copper. Whatever this cable connector passes to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad.
+
+10. [stitching] score 0.163 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 2 layers, with 247 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 12.31 mm  sev 0.65 conf 0.95
+    GND is poured on F.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 247 mm² of the overlap is more than 5 mm from any GND via (up to 12.3 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.
+
+11. [return_gap] score 0.192 (note: the same fault as "MISO, VCC and D4 cut a 22 mm slot in the ground on B.Cu, and C10 pad 1 and C11 pad 1 cross it")  C10 pad 1 crosses a gap in its reference plane
+    length over a gap: 1.062 mm  sev 0.23 conf 0.75
+    1.06 mm of C10 pad 1 run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+12. [return_gap] score 0.184 (note: the same fault as "MISO, VCC and D4 cut a 22 mm slot in the ground on B.Cu, and C10 pad 1 and C11 pad 1 cross it")  C11 pad 1 crosses a gap in its reference plane
+    length over a gap: 1.012 mm  sev 0.22 conf 0.75
+    1.01 mm of C11 pad 1 run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+13. [return_gap] score 0.333 (note: the same fault as "D+ crosses a gap in its reference plane")  D- crosses a gap in its reference plane
+    length over a gap: 2.994 mm  sev 0.53 conf 0.60
+    2.99 mm of D- run over no ground or power copper on the reference layer (B.Cu (GND)), in 3 places (the longest 1.36 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that D- is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+14. [connector] score 0.276 (note: the same fault as "TX_232 leaves the board on P4 with no filter or protection part")  RX_232 leaves the board on P4 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.55
+    P4 (RS232) carries a cable. RX_232 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that RX_232 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a low-capacitance ESD part made for this interface on RX_232, right at P4. No ferrite or capacitor to ground: they would slow the edges of a fast line.

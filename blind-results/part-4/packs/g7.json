@@ -1,0 +1,1027 @@
+[
+ {
+  "slug": "glider-mainboard",
+  "board_file": "/tmp/blind4/grading/g7/boards/glider-mainboard/pcb.kicad_pcb",
+  "source_url": "https://github.com/zephray/Glider",
+  "what_it_is": "FPGA: Spartan-6 with DDR3, HDMI/DP input (ADV7611, PTN3460), USB-C PD, e-ink bias supplies, 4 bucks",
+  "layers": "4",
+  "built": "yes (Crowd Supply)",
+  "entries": [
+   {
+    "kind": "finding",
+    "check": "return_gap",
+    "title": "DRAM_ADDR10 crosses a gap in its reference plane and changes reference (+1V35 \u2192 +3V3)",
+    "explanation": "4.61 mm of DRAM_ADDR10 run over no ground or power copper on the reference layer (In1.Cu (+1V35, +3V3)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. DRAM_ADDR10 changes reference: about 20.69 mm over +1V35 and 6.33 mm over +3V3. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. Nothing bridges +1V35 and +3V3 within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 4.61 mm: 6.61 mm in all.",
+    "fix_shown_to_user": "Confirm first that DRAM_ADDR10 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.",
+    "metric": "length over a gap, plus 2 mm counted for the reference change: 6.608 mm",
+    "nets": [
+     "/fpga_ddr/DRAM_ADDR10"
+    ],
+    "parts": [],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     79.5,
+     77.901,
+     89.0,
+     100.226
+    ],
+    "assumptions": [
+     "role 'fast_digital' inferred: one of 15 parallel bus lines DRAM_ADDR0 to DRAM_ADDR14 between U1 and U12; its clock rate is not known"
+    ],
+    "fix_HIDDEN_until_user_confirms": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep the signal over one plane, or add two capacitors (10\u2013100 nF, 0402 or smaller, short vias, each rated for its supply), one from +1V35 and one from +3V3 to GND, both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between +1V35 and +3V3 also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.",
+    "hidden_waits_for": "net",
+    "same_fault_also": [
+     "DRAM_ADDR10 changes layer between the +1V35 and GND planes with no stitching cap within 3 mm",
+     "DRAM_ADDR13 crosses a gap in its reference plane and changes reference (+1V35 \u2192 +3V3)",
+     "DRAM_ADDR13 changes layer between the +1V35 and GND planes with no stitching cap within 3 mm"
+    ],
+    "item": "glider-mainboard#1"
+   },
+   {
+    "kind": "finding",
+    "check": "return_gap",
+    "title": "LVDS_ODD_CP crosses a gap in its reference plane and changes reference (+3V3 \u2192 +1V2_FPGA)",
+    "explanation": "4.50 mm of LVDS_ODD_CP run over no ground or power copper on the reference layer (In1.Cu (+1V2_FPGA, +3V3)), in 3 places (the longest 3.23 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. LVDS_ODD_CP changes reference: about 19.84 mm over +3V3 and 3.50 mm over +1V2_FPGA. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to GND. Nothing bridges +3V3 and +1V2_FPGA within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 4.50 mm: 6.50 mm in all.",
+    "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep the signal over one plane, or add two capacitors (10\u2013100 nF, 0402 or smaller, short vias, each rated for its supply), one from +3V3 and one from +1V2_FPGA to GND, both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between +3V3 and +1V2_FPGA also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.",
+    "metric": "length over a gap, plus 2 mm counted for the reference change: 6.503 mm",
+    "nets": [
+     "LVDS_ODD_CP"
+    ],
+    "parts": [],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     96.0,
+     74.7,
+     120.862,
+     78.45
+    ],
+    "assumptions": [
+     "role 'fast_digital' inferred: net class 'LVDS'"
+    ],
+    "same_fault_also": [
+     "LVDS_ODD_CN crosses a gap in its reference plane and changes reference (+3V3 \u2192 +1V2_FPGA)"
+    ],
+    "item": "glider-mainboard#2"
+   },
+   {
+    "kind": "finding",
+    "check": "via_current",
+    "title": "GND: one 0.3 mm via between U23 and C167",
+    "explanation": "Between U23 and C167 the copper of GND changes layer through one via with a 0.3 mm hole, at (92.80, 47.00). No other copper joins the two parts, so the switched current of U23's loop on its return side passes there in full. The via at (92.80, 47.00) joins copper with a 0.6 mm track on F.Cu and the pour on In2.Cu. Its barrel has about 0.020 mm\u00b2 of copper, the widest track into it 0.021 mm\u00b2: 1.0 times as much, the copper of 2 such vias. C166, across the same two nets within 10 mm, is counted with the capacitor named, and gives the current no way round. Vias side by side share the current and the inductance they add to the loop; fewer of them carry all of it and run warmer than the copper around them. The tool does not know the current: this says where the copper is tight, not that a via is overloaded.",
+    "fix_shown_to_user": "Put another via of this size beside it, joined to the same copper on both layers: 2 of them have the copper of the 0.6 mm track. Or bring U23 and C167 onto one layer, so that this current need not change layer at all.",
+    "metric": "vias that share this current: 1",
+    "nets": [
+     "GND"
+    ],
+    "parts": [
+     "U23",
+     "C167"
+    ],
+    "layers": [
+     "F.Cu",
+     "In1.Cu",
+     "In2.Cu",
+     "B.Cu"
+    ],
+    "bbox_mm": [
+     91.45,
+     34.075,
+     96.725,
+     47.0
+    ],
+    "assumptions": [
+     "hole plating taken as 20 \u00b5m (IPC-6012 class 2, average); your fab may plate more or less",
+     "copper foil 35 \u00b5m (from the board's stackup)",
+     "the current is not known; only the copper is compared",
+     "a via is taken to have a ring on every layer it spans"
+    ],
+    "item": "glider-mainboard#3"
+   },
+   {
+    "kind": "finding",
+    "check": "via_current",
+    "title": "GND: 2 single 0.3 mm vias in a row between U24 and C44",
+    "explanation": "Between U24 and C44 the copper of GND changes layer through 2 single vias one after the other (0.3 mm holes), at (87.64, 46.96); (85.60, 34.60). No other copper joins the two parts, so the switched current of U24's loop on its return side passes there in full. The via at (87.64, 46.96) joins copper with a 0.6 mm track on F.Cu and the pour on In2.Cu; the via at (85.60, 34.60) joins the pour on In2.Cu. The smallest of these barrels has about 0.020 mm\u00b2 of copper, the widest track into them 0.021 mm\u00b2: 1.0 times as much, the copper of 2 such vias. Vias side by side share the current and the inductance they add to the loop; fewer of them carry all of it and run warmer than the copper around them. The tool does not know the current: this says where the copper is tight, not that a via is overloaded.",
+    "fix_shown_to_user": "Put another via of this size beside each of them, joined to the same copper on both layers: 2 of them have the copper of the 0.6 mm track. Or bring U24 and C44 onto one layer, so that this current need not change layer at all.",
+    "metric": "vias that share this current: 1",
+    "nets": [
+     "GND"
+    ],
+    "parts": [
+     "U24",
+     "C44"
+    ],
+    "layers": [
+     "F.Cu",
+     "In1.Cu",
+     "In2.Cu",
+     "B.Cu"
+    ],
+    "bbox_mm": [
+     85.6,
+     34.075,
+     87.642,
+     46.958
+    ],
+    "assumptions": [
+     "hole plating taken as 20 \u00b5m (IPC-6012 class 2, average); your fab may plate more or less",
+     "copper foil 35 \u00b5m (from the board's stackup)",
+     "the current is not known; only the copper is compared",
+     "a via is taken to have a ring on every layer it spans"
+    ],
+    "item": "glider-mainboard#4"
+   },
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "Nearest decoupling cap for U4.VIN is 16.2 mm away",
+    "explanation": "The closest capacitor on +5V_DCDC to U4.VIN is C96 (22uF/10V), 16.2 mm away (warning above 5 mm, error above 8 mm). C96 sits closer to U13: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U4.VIN, with short vias to ground.",
+    "metric": "pin to decoupling cap: 16.2 mm",
+    "nets": [
+     "+5V_DCDC"
+    ],
+    "parts": [
+     "U4",
+     "C96"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     121.275,
+     64.75,
+     140.225,
+     66.3
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "glider-mainboard#5"
+   }
+  ]
+ },
+ {
+  "slug": "llc-battery-charger",
+  "board_file": "/tmp/blind4/grading/g7/boards/llc-battery-charger/2025_11_17_ver6.0.kicad_pcb",
+  "source_url": "https://github.com/samanmo/12V_Battery_Charger",
+  "what_it_is": "mains / isolated: PFC front end and UCC256404 half-bridge LLC with 2x 600 V FETs, UCC27517 drivers, LMR51430 buck",
+  "layers": "2",
+  "built": "unknown",
+  "entries": [
+   {
+    "kind": "finding",
+    "check": "isolation",
+    "title": "TR2 and U1 separate two circuits whose copper comes within 0.51 mm",
+    "explanation": "The circuit of PGND1 and that of SGND and SGND1 meet at TR2 (transformer) and U1 (optocoupler), made to separate two circuits. No conducting path was found between them. On B.Cu, near (116.4, 112.3), PGND1 and SGND are 0.51 mm apart. The pads of TR2 itself are 2.0 mm apart. Smallest distance per layer: F.Cu 0.86 mm, B.Cu 0.51 mm. Seen from above, the two also overlap on neighbouring layers, with only board material between them: 39 mm\u00b2 on F.Cu and B.Cu. Whether that matters depends on what the isolation is for, which the board file does not say.",
+    "fix_shown_to_user": "Must these circuits stay isolated? If they must, check this distance and the rest of the gap against the spacing your standard asks for. Until you answer, the tool adds no copper, via or capacitor across or near the gap. Possible isolation here: no automatic fix is offered, and nothing should be added across the gap until you have confirmed it.",
+    "metric": "copper between two separated circuits: 0.51 mm",
+    "nets": [
+     "PGND1",
+     "SGND"
+    ],
+    "parts": [
+     "TR2",
+     "U1"
+    ],
+    "layers": [
+     "B.Cu"
+    ],
+    "bbox_mm": [
+     112.402,
+     73.03,
+     197.64,
+     113.57
+    ],
+    "assumptions": [
+     "only copper on the same layer is compared; the distance over the board's surface around an edge or slot is not worked out",
+     "main list if the distance is under 50% of the distance between the part's own pads (own choice)",
+     "protective earth is not compared"
+    ],
+    "item": "llc-battery-charger#1"
+   },
+   {
+    "kind": "finding",
+    "check": "hot_loop",
+    "title": "The longest switching loop the tool could read: rectifier D18 on a transformer winding, C91, 133 mm. Is this the path?",
+    "explanation": "The current that D18 switches runs C91.1 to R86.1 to R86.2 to D18.K to D18.A to TR2.14 to TR2.15 to C91.2 and back: 133.4 mm round, 116.7 mm of it outside the parts. No plane was found under it. C91 (330uF/25V) closes it, 3.0 mm from R86.1. The tool is not sure: which pins belong to one winding was read from the nets.",
+    "fix_shown_to_user": "Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.",
+    "metric": "hot-loop length: 133.4 mm",
+    "nets": [
+     "/LLC_Power/VCCP",
+     "/LLC_Power/VCCP2",
+     "/LLC_Power/VCCP3",
+     "PGND1"
+    ],
+    "parts": [
+     "D18",
+     "C91",
+     "R86",
+     "TR2"
+    ],
+    "layers": [
+     "B.Cu",
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     107.353,
+     85.14,
+     164.14,
+     108.219
+    ],
+    "assumptions": [
+     "asked from 20 mm on, our own choice",
+     "drawn through pad centres (transformer secondary side); trace routing is not followed"
+    ],
+    "item": "llc-battery-charger#2"
+   },
+   {
+    "kind": "finding",
+    "check": "return_gap",
+    "title": "No ground or power pour on this board",
+    "explanation": "29 mm of 30 mm of fast traces on F.Cu and B.Cu have no ground or power copper on the next layer: +3.3V_Sec_SW (21 mm), LO (8 mm). Without it the return current has no path close by, and the loop is as large as the board allows. This is one property of the board, so it is reported once instead of per net.",
+    "fix_shown_to_user": "Pour ground on the layer next to these traces, as unbroken as the routing allows, and tie it to the ground net with vias; or move the fastest nets to a layer that has a plane next to it. Possible isolation between PGND1 and SGND1 / SGND2 / SGND and GND_STM32. Fixes that would add copper, vias or capacitors towards it are withheld: please check whether these circuits are meant to be isolated, and keep each pour on its own side. Possible isolation here: no automatic fix is offered, and nothing should be added across the gap until you have confirmed it.",
+    "metric": "fast track with no plane next to it: 29.038 mm",
+    "nets": [
+     "/Output_Filtering/STM32Controller/+3.3V_Sec_SW",
+     "Net-(U2-LO)"
+    ],
+    "parts": [],
+    "layers": [
+     "F.Cu",
+     "B.Cu"
+    ],
+    "bbox_mm": [
+     89.13,
+     81.67,
+     134.25,
+     124.65
+    ],
+    "assumptions": [
+     "a layer counts as having no plane when more than 50% of its fast track has none next to it and that copper covers less than 25% of the board (own choices)"
+    ],
+    "item": "llc-battery-charger#3"
+   },
+   {
+    "kind": "finding",
+    "check": "hot_loop",
+    "title": "Q11 switches with no input capacitor nearby",
+    "explanation": "Q11 draws its switched current at Q11.E (LLC-LOA1) and has no capacitor of 100 nF or more within 10 mm that leads from there to PGND1: there is none farther away either. The switched current then flows through the supply copper across the board, and that large loop radiates.",
+    "fix_shown_to_user": "Confirm or correct this loop first: the tool is not sure of it. The fix is shown after that.",
+    "metric": "pin to input capacitor: 99.0 mm",
+    "nets": [
+     "/LLC_Power/LLC-LOA1"
+    ],
+    "parts": [
+     "Q11"
+    ],
+    "layers": [
+     "B.Cu"
+    ],
+    "bbox_mm": [
+     138.137,
+     55.81,
+     139.613,
+     56.41
+    ],
+    "assumptions": [
+     "severity is held at 0.5 until you confirm this loop",
+     "10 mm and 100 nF are our own choice, not cited limits",
+     "a ceramic capacitor closer to another chip's pin on the same net is counted as that chip's"
+    ],
+    "fix_HIDDEN_until_user_confirms": "Add an input capacitor right at Q11.E, on the same side as Q11, with its other pad next to the low side's ground. Leave the capacitors that serve other chips where they are. Keep it on its own side of the gap.",
+    "hidden_waits_for": "loop",
+    "item": "llc-battery-charger#4"
+   },
+   {
+    "kind": "finding",
+    "check": "hot_loop",
+    "title": "Q3 switches with no input capacitor nearby",
+    "explanation": "Q3 draws its switched current at Q3.D (V_BUS) and has no capacitor of 100 nF or more within 10 mm that leads from there to PGND1: the nearest one, C2 (1.0uF Safety Cap 275VAC), is 45 mm away. The switched current then flows through the supply copper across the board, and that large loop radiates. Through C2 the loop is 166 mm round, measured straight from pad centre to pad centre; the traces usually make it longer. Its ground ends are not joined on one layer, so the real way is longer still.",
+    "fix_shown_to_user": "This circuit looks joined to the mains (the name ACN), and so does what lies behind its rectifier. A capacitor at Q3.D would shorten this loop, but it has to be rated for that, so no place is offered.",
+    "metric": "pin to input capacitor: 45.0 mm",
+    "nets": [
+     "/LLC_Power/V_BUS"
+    ],
+    "parts": [
+     "Q3"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     99.993,
+     48.99,
+     114.623,
+     95.03
+    ],
+    "assumptions": [
+     "10 mm and 100 nF are our own choice, not cited limits",
+     "a ceramic capacitor closer to another chip's pin on the same net is counted as that chip's"
+    ],
+    "item": "llc-battery-charger#5"
+   }
+  ]
+ },
+ {
+  "slug": "classe-d-v2",
+  "board_file": "/tmp/blind4/grading/g7/boards/classe-d-v2/Audio_classe_D_amplifier.kicad_pcb",
+  "source_url": "https://github.com/Jeremie777777/amplificateur-audio-classe-d",
+  "what_it_is": "class-D audio: discrete class-D with 2x IR2110 half-bridge drivers",
+  "layers": "2",
+  "built": "yes (README: prototypes made, JLCPCB)",
+  "entries": [
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "Nearest decoupling cap for U4.VDD is 8.4 mm away",
+    "explanation": "The closest capacitor on 5V to U4.VDD is 10uf/50V (2200uf/16V), 8.4 mm away (warning above 5 mm, error above 8 mm). 10uf/50V sits closer to U8: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U4.VDD, with short vias to ground.",
+    "metric": "pin to decoupling cap: 8.4 mm",
+    "nets": [
+     "5V"
+    ],
+    "parts": [
+     "U4",
+     "10uf/50V"
+    ],
+    "layers": [
+     "B.Cu"
+    ],
+    "bbox_mm": [
+     52.36,
+     32.305,
+     61.532,
+     40.33
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "classe-d-v2#1"
+   },
+   {
+    "kind": "finding",
+    "check": "return_gap",
+    "title": "No ground or power pour on this board",
+    "explanation": "66 mm of 66 mm of fast traces on F.Cu and B.Cu have no ground or power copper on the next layer: L10 (48 mm), L11 (18 mm). Without it the return current has no path close by, and the loop is as large as the board allows. This is one property of the board, so it is reported once instead of per net.",
+    "fix_shown_to_user": "Pour ground on the layer next to these traces, as unbroken as the routing allows, and tie it to the ground net with vias; or move the fastest nets to a layer that has a plane next to it.",
+    "metric": "fast track with no plane next to it: 65.885 mm",
+    "nets": [
+     "L10",
+     "L11"
+    ],
+    "parts": [],
+    "layers": [
+     "F.Cu",
+     "B.Cu"
+    ],
+    "bbox_mm": [
+     59.01,
+     31.78,
+     82.702,
+     52.89
+    ],
+    "assumptions": [
+     "a layer counts as having no plane when more than 50% of its fast track has none next to it and that copper covers less than 25% of the board (own choices)"
+    ],
+    "item": "classe-d-v2#2"
+   }
+  ]
+ },
+ {
+  "slug": "mr-core",
+  "board_file": "/tmp/blind4/grading/g7/boards/mr-core/MR-Core.kicad_pcb",
+  "source_url": "https://github.com/hansgaensbauer/MR-Core",
+  "what_it_is": "measurement front end / FPGA: MRI console: Artix-7, LTC2145-14 ADC, DAC5687, FT601 USB 3.0, LAN8742 Ethernet, STM32F767",
+  "layers": "4",
+  "built": "yes (README: operating instructions, photos)",
+  "entries": [
+   {
+    "kind": "connector_via",
+    "for": "J23 (cable connector) ground pads 9.5 mm from a ground via",
+    "via": {
+     "at": [
+      184.308,
+      41.939
+     ],
+     "size": 0.45,
+     "drill": 0.3,
+     "net": "GND",
+     "layers": [
+      "F.Cu",
+      "B.Cu"
+     ]
+    },
+    "plan": "Add 4 ground via(s) next to the ground pad(s). The +3V3 pour is cut back around it (+3V3 on In2.Cu keeps a way at least 3 mm wide past it (at least 5 mm before)): refill zones in KiCad (B) after applying",
+    "tracks_added": [],
+    "item": "mr-core#1"
+   },
+   {
+    "kind": "finding",
+    "check": "hot_loop",
+    "title": "U22 has only an electrolytic input capacitor nearby",
+    "explanation": "U22 draws its switched current at U22.VM (+13V8), and C202 (150u), an electrolytic capacitor, and C196 are the only ones of 100 nF or more within 10 mm that lead from there to GND and serves no other chip. Also there, at 9 mm, is C201 (10u), but it sits closer to U18 and is counted as that chip's. There is no ceramic one from +13V8 to GND that serves no other chip. C202 is an electrolytic capacitor, which is too slow for the edges, and their current then looks for a longer way. This loop is the tool's reading. Please confirm or correct it.",
+    "fix_shown_to_user": "Add a ceramic input capacitor right at U22.VM, and keep C202. It takes 100 nF or more. There are 13.8 V between +13V8 and GND. Pick a part that is rated clearly above that, for 18 V or more.",
+    "metric": "pin to ceramic input capacitor: 99.0 mm",
+    "nets": [
+     "+13V8"
+    ],
+    "parts": [
+     "U22",
+     "C202"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     95.05,
+     98.7,
+     104.7,
+     105.8
+    ],
+    "assumptions": [
+     "electrolytic and tantalum capacitors are recognised by their footprint and value",
+     "10 mm and 100 nF are our own choice, not cited limits"
+    ],
+    "item": "mr-core#2"
+   },
+   {
+    "kind": "connector_via",
+    "for": "D2 (TVS/ESD part) ground pad 5.2 mm from a ground via",
+    "via": {
+     "at": [
+      173.033,
+      98.866
+     ],
+     "size": 0.45,
+     "drill": 0.3,
+     "net": "GND",
+     "layers": [
+      "F.Cu",
+      "B.Cu"
+     ]
+    },
+    "plan": "Add 1 ground via(s) next to the ground pad(s). The +3V3 pour is cut back around it (+3V3 on In2.Cu keeps a way at least 5 mm wide past it (at least 5 mm before)): refill zones in KiCad (B) after applying",
+    "tracks_added": [],
+    "item": "mr-core#3"
+   },
+   {
+    "kind": "finding",
+    "check": "return_gap",
+    "title": "DACSPI.SCK crosses a gap in its reference plane",
+    "explanation": "29.43 mm of DACSPI.SCK run over no ground or power copper on the reference layer (In2.Cu (+3V3); In1.Cu (GND)), in 7 places (the longest 19.95 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.",
+    "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.",
+    "metric": "length over a gap: 29.426 mm",
+    "nets": [
+     "/Controller/DACSPI.SCK"
+    ],
+    "parts": [],
+    "layers": [
+     "B.Cu",
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     109.572,
+     75.25,
+     152.95,
+     123.77
+    ],
+    "assumptions": [
+     "role 'clock' inferred: IC pin function 'SCLK'"
+    ],
+    "same_fault_also": [
+     "DACSPI.SCK changes layer between the GND and +3V3 planes with no stitching cap within 3 mm"
+    ],
+    "item": "mr-core#4"
+   },
+   {
+    "kind": "connector_via",
+    "for": "J18 (cable connector) ground pads 2.1 mm from a ground via",
+    "via": {
+     "at": [
+      152.849,
+      139.358
+     ],
+     "size": 0.45,
+     "drill": 0.3,
+     "net": "GND",
+     "layers": [
+      "F.Cu",
+      "B.Cu"
+     ]
+    },
+    "plan": "Add 1 ground via(s) next to the ground pad(s). The +3V3 pour is cut back around it (+3V3 on In2.Cu keeps a way at least 2.5 mm wide past it (at least 2.5 mm before)): refill zones in KiCad (B) after applying",
+    "tracks_added": [],
+    "item": "mr-core#5"
+   },
+   {
+    "kind": "connector_via",
+    "for": "J23 (cable connector) ground pads 9.5 mm from a ground via",
+    "via": {
+     "at": [
+      177.17,
+      35.021
+     ],
+     "size": 0.45,
+     "drill": 0.3,
+     "net": "GND",
+     "layers": [
+      "F.Cu",
+      "B.Cu"
+     ]
+    },
+    "plan": "Add 4 ground via(s) next to the ground pad(s). The +3V3 pour is cut back around it (+3V3 on In2.Cu keeps a way at least 3 mm wide past it (at least 5 mm before)): refill zones in KiCad (B) after applying",
+    "tracks_added": [],
+    "item": "mr-core#6"
+   },
+   {
+    "kind": "esd_place",
+    "connector": "J23",
+    "lines": [
+     "/Controller/USB_D-",
+     "/Controller/USB_D+"
+    ],
+    "part_kind": "low-capacitance ESD protection for USB data lines",
+    "text": "Room for a low-capacitance ESD protection part for USB data lines at J23: a 1.6 mm square on F.Cu, 0.5 mm from its data pads. A ground via fits beside it.",
+    "notes": [
+     "One part for both lines: USB_D-, USB_D+.",
+     "Lead the lines over the part's pads, not to it on a branch. Their tracks inside the square have to move for that. Checked is only that the part fits once they are gone, not that there is room to lay them again.",
+     "The ground via makes a small hole in the filled area of +3V3 on In2.Cu when you refill the zones.",
+     "Its ground pad lies in or right beside the filled area of GND: join it there without thermal relief.",
+     "Size of the square: for a part up to about DFN1006-3 or SOT-883.",
+     "No ferrite and no capacitor on these lines.",
+     "The distances used here are this tool's own defaults, not limits from a standard."
+    ],
+    "square": {
+     "at": [
+      174.575,
+      38.0
+     ],
+     "size_mm": 1.6,
+     "side": "F",
+     "layer": "F.Cu",
+     "corners": [
+      [
+       173.775,
+       37.2
+      ],
+      [
+       175.375,
+       37.2
+      ],
+      [
+       175.375,
+       38.8
+      ],
+      [
+       173.775,
+       38.8
+      ]
+     ]
+    },
+    "ground_via": {
+     "at": [
+      174.57,
+      36.76
+     ],
+     "size": 0.45,
+     "drill": 0.3,
+     "net": "GND",
+     "new": true
+    },
+    "package": "DFN1006-3 or SOT-883",
+    "fit": {
+     "footprint": "DFN1006-3",
+     "at": [
+      174.575,
+      38.0
+     ],
+     "angle": 90,
+     "nets": {
+      "1": "/Controller/USB_D+",
+      "2": "/Controller/USB_D-",
+      "3": "GND"
+     },
+     "mask_ok": true,
+     "tracks_move": true
+    },
+    "item": "mr-core#7"
+   },
+   {
+    "kind": "connector_via",
+    "for": "D3 (TVS/ESD part) ground pad 4.3 mm from a ground via",
+    "via": {
+     "at": [
+      173.033,
+      98.866
+     ],
+     "size": 0.45,
+     "drill": 0.3,
+     "net": "GND",
+     "layers": [
+      "F.Cu",
+      "B.Cu"
+     ]
+    },
+    "plan": "Add 1 ground via(s) next to the ground pad(s). The +3V3 pour is cut back around it (+3V3 on In2.Cu keeps a way at least 5 mm wide past it (at least 5 mm before)): refill zones in KiCad (B) after applying",
+    "tracks_added": [],
+    "item": "mr-core#8"
+   },
+   {
+    "kind": "connector_via",
+    "for": "J23 (cable connector) ground pads 9.5 mm from a ground via",
+    "via": {
+     "at": [
+      184.308,
+      33.139
+     ],
+     "size": 0.45,
+     "drill": 0.3,
+     "net": "GND",
+     "layers": [
+      "F.Cu",
+      "B.Cu"
+     ]
+    },
+    "plan": "Add 4 ground via(s) next to the ground pad(s). The +3V3 pour is cut back around it (+3V3 on In2.Cu keeps a way at least 3 mm wide past it (at least 5 mm before)): refill zones in KiCad (B) after applying",
+    "tracks_added": [],
+    "item": "mr-core#9"
+   },
+   {
+    "kind": "finding",
+    "check": "hot_loop",
+    "title": "U27 has only an electrolytic input capacitor nearby",
+    "explanation": "U27 draws its switched current at U27.VM (+13V8), and C196 (150u), an electrolytic capacitor, and C138 are the only ones of 100 nF or more within 10 mm that lead from there to GND. There is no ceramic one from +13V8 to GND that serves no other chip. C196 is an electrolytic capacitor, which is too slow for the edges, and their current then looks for a longer way. This loop is the tool's reading. Please confirm or correct it.",
+    "fix_shown_to_user": "Add a ceramic input capacitor right at U27.VM, and keep C196. It takes several \u00b5F. No larger ceramic one is near, so take the value from the data sheet of U27. There are 13.8 V between +13V8 and GND. Pick a part that is rated clearly above that, for 18 V or more.",
+    "metric": "pin to ceramic input capacitor: 99.0 mm",
+    "nets": [
+     "+13V8"
+    ],
+    "parts": [
+     "U27",
+     "C196"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     95.05,
+     87.45,
+     104.7,
+     94.3
+    ],
+    "assumptions": [
+     "electrolytic and tantalum capacitors are recognised by their footprint and value",
+     "10 mm and 100 nF are our own choice, not cited limits"
+    ],
+    "item": "mr-core#10"
+   },
+   {
+    "kind": "finding",
+    "check": "return_gap",
+    "title": "FPGA_CLK+ crosses a gap in its reference plane",
+    "explanation": "3.02 mm of FPGA_CLK+ run over no ground or power copper on the reference layer (In2.Cu (+3V3)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.",
+    "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.",
+    "metric": "length over a gap: 3.025 mm",
+    "nets": [
+     "/FPGA_CLK+"
+    ],
+    "parts": [],
+    "layers": [
+     "B.Cu"
+    ],
+    "bbox_mm": [
+     118.45,
+     92.5,
+     146.0,
+     104.288
+    ],
+    "assumptions": [
+     "role 'clock' inferred: IC pin function 'Y2'"
+    ],
+    "same_fault_also": [
+     "FPGA_CLK+ changes layer between the GND and +3V3 planes with no stitching cap within 3 mm"
+    ],
+    "item": "mr-core#11"
+   },
+   {
+    "kind": "connector_via",
+    "for": "J23 (cable connector) ground pads 9.5 mm from a ground via",
+    "via": {
+     "at": [
+      178.808,
+      41.939
+     ],
+     "size": 0.45,
+     "drill": 0.3,
+     "net": "GND",
+     "layers": [
+      "F.Cu",
+      "B.Cu"
+     ]
+    },
+    "plan": "Add 4 ground via(s) next to the ground pad(s). The +3V3 pour is cut back around it (+3V3 on In2.Cu keeps a way at least 3 mm wide past it (at least 5 mm before)): refill zones in KiCad (B) after applying",
+    "tracks_added": [],
+    "item": "mr-core#12"
+   },
+   {
+    "kind": "finding",
+    "check": "hot_loop",
+    "title": "U23 has only an electrolytic input capacitor nearby",
+    "explanation": "U23 draws its switched current at U23.VM (+13V8), and C138 (150u), an electrolytic capacitor, is the only one of 100 nF or more within 10 mm that leads from there to GND. There is no ceramic one from +13V8 to GND that serves no other chip. C138 is an electrolytic capacitor, which is too slow for the edges, and their current then looks for a longer way. This loop is the tool's reading. Please confirm or correct it.",
+    "fix_shown_to_user": "Add a ceramic input capacitor right at U23.VM, and keep C138. It takes several \u00b5F. No larger ceramic one is near, so take the value from the data sheet of U23. There are 13.8 V between +13V8 and GND. Pick a part that is rated clearly above that, for 18 V or more.",
+    "metric": "pin to ceramic input capacitor: 99.0 mm",
+    "nets": [
+     "+13V8"
+    ],
+    "parts": [
+     "U23",
+     "C138"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     95.05,
+     76.45,
+     104.7,
+     83.3
+    ],
+    "assumptions": [
+     "electrolytic and tantalum capacitors are recognised by their footprint and value",
+     "10 mm and 100 nF are our own choice, not cited limits"
+    ],
+    "item": "mr-core#13"
+   }
+  ]
+ },
+ {
+  "slug": "am32-esc-natsumi",
+  "board_file": "/tmp/blind4/grading/g7/boards/am32-esc-natsumi/AM32\u7535\u8c03.kicad_pcb",
+  "source_url": "https://github.com/NatsumiAi/AM32-ESC",
+  "what_it_is": "ESC: 3-phase bridge 6x IRF7480M, INA240 current sense, STM32G071",
+  "layers": "4",
+  "built": "unknown (student competition team)",
+  "entries": [
+   {
+    "kind": "finding",
+    "check": "via_current",
+    "title": "GND: one 0.2 mm via between Q2 and C6",
+    "explanation": "Between Q2 and C6 the copper of GND changes layer through one via with a 0.2 mm hole, at (147.50, 66.78). No other copper joins the two parts, so the switched current of Q1's loop on its return side passes there in full. The via at (147.50, 66.78) joins the pour on In2.Cu and B.Cu. Its barrel has about 0.014 mm\u00b2 of copper; no track leads into it, so there is no width to compare. Q2 is a transistor of the stage's own: it was built for more current than a chip switches alone. C5, across the same two nets within 10 mm, is counted with the capacitor named, and gives the current no way round. The way from Q4 to C6 passes the same via. The way from Q6 to C5 passes the same via. Vias side by side share the current and the inductance they add to the loop; fewer of them carry all of it and run warmer than the copper around them. The tool does not know the current: this says where the copper is tight, not that a via is overloaded.",
+    "fix_shown_to_user": "Put another via of this size beside it, joined to the same copper on both layers. Or bring Q2 and C6 onto one layer, so that this current need not change layer at all.",
+    "metric": "vias that share this current: 1",
+    "nets": [
+     "GND"
+    ],
+    "parts": [
+     "Q2",
+     "C6",
+     "Q4",
+     "Q6",
+     "C5"
+    ],
+    "layers": [
+     "F.Cu",
+     "In1.Cu",
+     "In2.Cu",
+     "B.Cu"
+    ],
+    "bbox_mm": [
+     142.475,
+     65.7,
+     149.06,
+     77.375
+    ],
+    "assumptions": [
+     "hole plating taken as 20 \u00b5m (IPC-6012 class 2, average); your fab may plate more or less",
+     "copper foil 35 \u00b5m (from the board's stackup)",
+     "the current is not known; only the copper is compared",
+     "a via is taken to have a ring on every layer it spans"
+    ],
+    "item": "am32-esc-natsumi#1"
+   },
+   {
+    "kind": "finding",
+    "check": "hot_loop",
+    "title": "This is your longest switching loop: Q5, C5, 27 mm. Is this the path?",
+    "explanation": "The current that Q5 switches runs C5.1 to Q5.D to Q5.S to Q6.D to Q6.S to C5.2 and back: 27.1 mm round, 22.6 mm of it outside the parts. The closest plane, GND on In2.Cu, 1.3 mm away, lies under 21% of it. C5 (100n(50v)) closes it, 5.8 mm from Q5.D. Loops of the same kind on this supply: Q1 (23 mm), Q3 (22 mm).",
+    "fix_shown_to_user": "Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.",
+    "metric": "hot-loop length: 27.1 mm",
+    "nets": [
+     "GND",
+     "MOTOR_C_1",
+     "VM"
+    ],
+    "parts": [
+     "Q5",
+     "C5",
+     "Q6"
+    ],
+    "layers": [
+     "B.Cu",
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     148.44,
+     64.74,
+     155.825,
+     74.275
+    ],
+    "assumptions": [
+     "asked from 20 mm on, our own choice",
+     "drawn through pad centres (half-bridge of separate transistors); trace routing is not followed"
+    ],
+    "item": "am32-esc-natsumi#2"
+   },
+   {
+    "kind": "finding",
+    "check": "return_gap",
+    "title": "Q2.G crosses a gap in its reference plane",
+    "explanation": "15.97 mm of Q2.G run over no ground or power copper on the reference layer (In2.Cu (GND); B.Cu (GND)), in 6 places (the longest 7.93 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.",
+    "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.",
+    "metric": "length over a gap: 15.972 mm",
+    "nets": [
+     "Net-(Q2-G)"
+    ],
+    "parts": [],
+    "layers": [
+     "B.Cu",
+     "In2.Cu"
+    ],
+    "bbox_mm": [
+     144.0,
+     72.01,
+     157.26,
+     77.8
+    ],
+    "assumptions": [
+     "role 'gate_drive' inferred: gate of Q2, which switches MOTOR_A_1"
+    ],
+    "same_fault_also": [
+     "Q6.G crosses a gap in its reference plane",
+     "Q4.G crosses a gap in its reference plane"
+    ],
+    "item": "am32-esc-natsumi#3"
+   }
+  ]
+ },
+ {
+  "slug": "internal-usb-hub",
+  "board_file": "/tmp/blind4/grading/g7/boards/internal-usb-hub/USB_hub.kicad_pcb",
+  "source_url": "https://github.com/wozniak-works/Internal-USB-Hub",
+  "what_it_is": "USB interface: USB7206 USB 3.2 hub, TUSB1142 redriver, TPS25762 USB-PD with buck, MP8795 buck",
+  "layers": "6",
+  "built": "unknown",
+  "entries": [
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "U22.IN has no decoupling cap at all",
+    "explanation": "No capacitor on the board joins U22.IN, the supply of U22.IN, to its ground. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U22.IN, with short vias to ground.",
+    "metric": "pin to decoupling cap: 99.0 mm",
+    "nets": [
+     "Net-(D13-C)"
+    ],
+    "parts": [
+     "U22"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     113.456,
+     116.477,
+     114.031,
+     116.717
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "internal-usb-hub#1"
+   },
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "Nearest decoupling cap for U26.VCC33 is 17.2 mm away",
+    "explanation": "The closest capacitor on +3V3 to U26.VCC33 is C17 (0.1uF), 17.2 mm away (warning above 5 mm, error above 8 mm). C17 sits closer to U1: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U26.VCC33, with short vias to ground.",
+    "metric": "pin to decoupling cap: 17.2 mm",
+    "nets": [
+     "+3V3"
+    ],
+    "parts": [
+     "U26",
+     "C17"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     105.329,
+     86.674,
+     121.668,
+     94.902
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "internal-usb-hub#2"
+   },
+   {
+    "kind": "finding",
+    "check": "hot_loop",
+    "title": "U24 switches with no input capacitor nearby",
+    "explanation": "U24 draws its switched current at U24.VIN (+12V) and has no capacitor of 100 nF or more within 10 mm that leads from there to ground: there is none farther away either. The switched current then flows through the supply copper across the board, and that large loop radiates. This loop is the tool's reading. Please confirm or correct it.",
+    "fix_shown_to_user": "Add a ceramic capacitor of 100 nF or more at U24.VIN, from +12V to GND. No capacitor closes this loop today; with one, at best about 18 mm. 12 V here: rated 15 V or more. Confirm this loop first.",
+    "metric": "pin to input capacitor: 99.0 mm",
+    "nets": [
+     "+12V"
+    ],
+    "parts": [
+     "U24"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     88.978,
+     118.779,
+     90.978,
+     119.079
+    ],
+    "assumptions": [
+     "10 mm and 100 nF are our own choice, not cited limits",
+     "a ceramic capacitor closer to another chip's pin on the same net is counted as that chip's"
+    ],
+    "item": "internal-usb-hub#3"
+   },
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "Nearest decoupling cap for U2.VCC is 8.4 mm away",
+    "explanation": "The closest capacitor on +3V3 to U2.VCC is C15 (0.1uF), 8.4 mm away (warning above 5 mm, error above 8 mm). C15 sits closer to U1: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U2.VCC, with short vias to ground.",
+    "metric": "pin to decoupling cap: 8.4 mm",
+    "nets": [
+     "+3V3"
+    ],
+    "parts": [
+     "U2",
+     "C15"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     104.2,
+     67.003,
+     109.779,
+     75.536
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "internal-usb-hub#4"
+   },
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "Nearest decoupling cap for U3.VCC33 is 10.9 mm away",
+    "explanation": "The closest capacitor on +3V3 to U3.VCC33 is C68 (0.1uF), 10.9 mm away (warning above 5 mm, error above 8 mm). C68 sits closer to U14: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U3.VCC33, with short vias to ground.",
+    "metric": "pin to decoupling cap: 10.9 mm",
+    "nets": [
+     "+3V3"
+    ],
+    "parts": [
+     "U3",
+     "C68"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     120.636,
+     47.362,
+     132.097,
+     49.527
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "internal-usb-hub#5"
+   }
+  ]
+ }
+]

@@ -1,0 +1,14 @@
+Tick  2 layers  {'tracks': 517, 'vias': 72, 'footprints': 38, 'pads': 111, 'zones': 3, 'nets': 32}
+stackup: two_layer_default - 2-layer board on KiCad defaults. That is roughly right for a standard 1.6 mm board, so the analysis concentrates on copper continuity and loop size.
+cable connectors (assumed): none
+timings: {'load_s': 0.032, 'context_s': 0.008, 'check_isolation': 0.0, 'check_return_gap': 0.012, 'check_hot_loop': 0.03, 'check_return_via': 0.0, 'check_connector': 0.0, 'check_switch_node': 0.002, 'check_edge_decap': 0.001, 'check_io_ground': 0.0, 'check_stitching': 0.003, 'check_via_current': 0.008, 'check_slots': 0.0, 'plan_fixes': 0.0, 'usb_esd': 0.002, 'total_s': 0.288}
+
+ 1. [hot_loop] score 0.020  U1's input capacitor C5 is 5.1 mm from U1.VIN
+    pin to input capacitor: 5.1 mm  sev 0.02 conf 0.90
+    The current that U1 switches on and off runs C5.1 to U1.VIN to U1.GND to C5.2 and back, around about 6 mm² and 14 mm long. It is judged by the distance of its capacitor alone, because no single piece of plane covers 90% of the loop (the largest covers 54%). The longer this loop and the higher above its plane, the more strongly it radiates. This loop is the tool's reading. Please confirm or correct it.
+    fix: Add a ceramic capacitor of 100 nF or more at U1.VIN, from VIN to GND. Loop today 14 mm through C5, at best about 4 mm. Voltage not known: check it, and rate the part clearly above it. Confirm this loop first.
+
+ 2. [return_gap] score 0.398 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  SW crosses a gap in its reference plane
+    length over a gap: 2.174 mm  sev 0.42 conf 0.90
+    2.17 mm of SW run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.

@@ -1,0 +1,43 @@
+{
+ "slug": "fan32",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 20.6,
+  "kicad_before": 2.2,
+  "torn": 0.6,
+  "kicad_after": 2.6
+ },
+ "project_files": [
+  ".kicad_pro",
+  ".kicad_dru"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127259.6947956,
+  "message": "1 proposed change checked against the project's rules"
+ },
+ "check_s": 15.1,
+ "errors": [],
+ "findings": 7,
+ "main": 1,
+ "fixes": {
+  "passed": 1
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 0,
+  "tracks": 0,
+  "zones": 1,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 26.0
+}

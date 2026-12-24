@@ -1,0 +1,90 @@
+[
+ {
+  "slug": "sovelar-buck",
+  "problem": "No ceramic capacitor across the half bridge: commutation loop closes through THT electrolytics",
+  "where": "Q1.D (165.9,120.55) to Q2.S (184.85,120.55); C8 (155.5,122.95), C5/C6 (149.8,134.75/152.3)",
+  "measured": "nearest ceramic on input net C14 2.2uF at 23.6 mm; FET D-S span 19 mm",
+  "covered_by": "sovelar-buck#2",
+  "importance": "must-fix"
+ },
+ {
+  "slug": "sovelar-buck",
+  "problem": "Switch node poured on both layers from FETs to inductor",
+  "where": "167.4-205 x 93-121.7, F.Cu and B.Cu",
+  "measured": "about 580 mm2 per side, Q1.S to L1.1 33 mm",
+  "covered_by": "sovelar-buck#1",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "sata-backplane-3port",
+  "problem": "SATA pairs are far from 100 ohm on this 2-layer stack (estimate, not field-solved)",
+  "where": "all six pairs on F.Cu, e.g. 1A+/1A- P2.S2 (77.65,46.47) to P1.S2 (153.42,37.65)",
+  "measured": "w 0.20, pair gap 0.25, coplanar GND gap 0.25, plane 1.5 mm below, length 78-93 mm; my CPW estimate 150-180 ohm differential. B.Cu GND is continuous under them (80.1 of 81.6 mm)",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "sata-backplane-3port",
+  "problem": "Bootstrap/SW link of U1 runs on B.Cu between the IC ground via and the input-cap ground via",
+  "where": "B.Cu (157.8,97.6)-(161.3,97.9), under U1 (161.07,98.12)",
+  "measured": "4 mm slot in B.Cu GND; detour about 1 mm, input caps C1/C14 1.3 mm from VIN",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "fan32",
+  "problem": "Switch node of the 3V3 buck U102 is routed as an island in the In1 ground plane, under the input capacitors",
+  "where": "In1.Cu island about 119.5-132.5 x 52.5-58, from 4 vias at (121,54.3) to L101.1 (131.3,54.5)",
+  "measured": "about 13 x 3 mm L-shape cut out of GND directly below the VBUS pour and C103/C104/C105; roughly 7 pF SW to VBUS",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "fan32",
+  "problem": "SEPIC hot loops of both fan converters",
+  "where": "U301/C304/D301/C305 (94-103 x 78-88) and the same at U201",
+  "measured": "about 28 mm round, solid GND 0.21 mm below",
+  "covered_by": "fan32#1",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "brainsmoke-usb2-hub",
+  "problem": "USB pairs are much wider than the stackup in the file allows for 90 ohm",
+  "where": "all five pairs on F.Cu, 27-63 mm long",
+  "measured": "w 0.40, gap 0.20 over 0.10 mm prepreg (er 4.5) to In1 GND: my estimate about 55 ohm differential. If the board was really made on a 0.21 mm prepreg stack it is about 80 ohm and fine",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "mr-core",
+  "problem": "Three more DRV8220 on B.Cu have no VM capacitor near at all",
+  "where": "U10.VM (146.8,47.35), U28.VM (132.25,47.25), U24.VM (117.8,47.25)",
+  "measured": "nearest +13V8 cap: C200 47u THT at 10.3 and 10.9 mm, C154 330n at 8.5 mm",
+  "covered_by": null,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "mr-core",
+  "problem": "DRV8220 U22/U27/U23 bypassed by aluminium electrolytics only",
+  "where": "U22/U27/U23 VM at (104.45, 100.25/89.0/78.0)",
+  "measured": "150u aluminium at 5.0-5.3 mm, no ceramic",
+  "covered_by": "mr-core#2, #10, #13",
+  "importance": "must-fix"
+ },
+ {
+  "slug": "mr-core",
+  "problem": "USB mini-B J23: ground and shell have no via to the plane, data lines have no ESD part",
+  "where": "J23 (179.7,37.3)",
+  "measured": "nearest GND via 8.6-14.5 mm; D+/D- go straight to STM32 PA11/PA12",
+  "covered_by": "mr-core#1, #6, #9, #12, #7",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "mr-core",
+  "problem": "Power rails routed as tracks in the In2 plane, with B.Cu signals along and across them",
+  "where": "+1V8 0.349 mm track x=109.5, y 57-101.5 (146 mm in total on In2); +1V8/+1V0 1.0 mm feeds from FPGA (140,98) to (165,111)/(165,122)",
+  "measured": "DAC control bus runs 22-34 mm along the x=109.5 track; FPGA_CLK+ and the FT601 bus cross the feeds",
+  "covered_by": "mr-core#4, #11 (described as voids)",
+  "importance": "worth-fixing"
+ }
+]

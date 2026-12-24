@@ -1,0 +1,83 @@
+[
+ {
+  "slug": "tv070wxm-hat",
+  "item": "tv070wxm-hat#1",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "Path is the real boost output loop of U3 (TPS92380): SW pin18 (145.03,100.05) -> D1.A (144.6,88.95) is 11.1 mm centre to centre on a 41.8 mm2 SW pour, D1 SMA 4.0 mm, D1.K (148.6,88.95) -> C9.1 (145.75,92.73) 4.7 mm, C9 body 2.95 mm, C9.2 (145.75,95.68) -> PGND pin17 (145.68,100.05) 4.4 mm with 4 GND vias at (145-146.25,97-97.75). Sum 27.8 mm, matches. C9 is the nearest VLED cap (C10/C11 at y 82-85 are farther). In1 GND covers 97% of the loop bbox at 0.21 mm, which limits the radiating area, but an 11 mm SW run to an SMA diode on a boost of up to ~40 V next to the DSI FFC is worth an engineer's look: D1 could sit right at SW with C9 from K to PGND for roughly half the length. The question asked is the right one."
+ },
+ {
+  "slug": "tv070wxm-hat",
+  "item": "tv070wxm-hat#2",
+  "kind": "finding",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.75,
+  "note": "U3 has two pads named VIN on +5V: pin 1 (143.725,105.85) and pin 20 (143.725,100.05), both in the same 148.7 mm2 F.Cu +5V pour. The tool measured pin 20 (pad edge to C8.1 edge 4.95 mm) and ignored pin 1, whose pad edge is 1.55 mm (2.5 mm centre to centre) from C8.1 (141.25,106.0). So the chip's VIN already has a 10 uF 0805 beside it; the value is also exactly at the 5 mm threshold, not above. Explanation is also wrong for a boost: the converter input current is the continuous inductor current, fed at L1.1 (139.57,91.05) where C5/C6 (2x10 uF) sit 4.3-6.4 mm away in the same pour; the pulsed current is in the output loop. Adding a cap changes nothing."
+ },
+ {
+  "slug": "tv070wxm-hat",
+  "item": "tv070wxm-hat#3",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.75,
+  "note": "Measured: U6.5 VCC (126.01,90.4) to C16.2 (116.49,91.7) is 9.6 mm centre to centre (8.4 edge to edge); C16 really sits at U5.1/U4.5 (U4.5 is 3.2 mm away). True that U6 has no own bypass cap (next +1V8 caps: C4 0.47u at 11 mm, C13/C17 at 11 mm). But U6 is a single-gate SN74LV1T34 buffer driving DSI_RST, a static reset line: no repetitive supply current. A 100 nF is cheap and harmless, low value."
+ },
+ {
+  "slug": "glider-mainboard",
+  "item": "glider-mainboard#1",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "hidden_fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "Stackup F.Cu / In1 power (0.127 mm) / In2 GND / B.Cu, no pours on F.Cu. DRAM_ADDR10 (U1.G6 at 89.0,78.4 to U12.L7, 0.127 mm trace, 36 mm) has F.Cu segment (81.4,77.9)-(88.5,77.9) lying lengthwise in the clearance gap between the +1V35 island and the +3V3 plane on In1 (boundary at y~77.85 from x 84 to 93): centreline 4.54 mm with no copper under it (tool 4.61). It then runs 6.33 mm over +3V3 (x 79.5-84) and re-enters +1V35 near (79.5,81.5); I measure 20.0 mm over +1V35 (tool 20.69). The premise holds: it is a DDR3 address line of a Spartan-6/MT41K64M16 bus (sub-ns SSTL edges). Cheapest cure is to move the +1V35 zone edge about 1 mm north/west so the whole address bundle stays over one plane; the hidden fix (fill under the trace / keep over one plane / caps to GND) says that. Severity moderate: one or two lines of 15, GND plane continuous 0.75 mm below."
+ },
+ {
+  "slug": "glider-mainboard",
+  "item": "glider-mainboard#2",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.5,
+  "note": "LVDS_ODD_CP (U19.48 at 120.86,74.7 to U1.P6 at 96.0,78.4; 0.127 mm wide, pair pitch 0.24 mm, 0.127 mm above In1). Centreline off the In1 zones: 2.28 mm on the diagonal (117.12,74.78)-(113.45,78.45) and 1.24 mm on y=78.45, total 3.5 mm (tool 4.50 incl. width overhang). Caveat: the 'void' at x 112-115 is not empty, it is a 1.5 mm wide +5V TRACK routed on In1 from (114.3,65.0) to (113.4,86.8) that slots the +3V3 plane for 22 mm; counting that track as copper only 0.6 mm is truly bare, so 'over no ground or power copper' is loosely worded, but the reference is still broken. 3.5 mm more is over the 1.2 mm wide +1V2_FPGA feed strip near x 102-105. All seven LVDS pairs (ODD/EVEN A,B,C,CK) cross the same slot (my list: gaps 1.7-2.6 mm each at x~113-115). Tightly coupled pairs tolerate this better than single-ended nets, so borderline ACT/MINOR; moving the +5V track off In1 in this corridor is cheap. 'Fill the void' cannot be done literally (a track is in it); reroute/caps advice is sound."
+ },
+ {
+  "slug": "glider-mainboard",
+  "item": "glider-mainboard#3",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "confidence": 0.65,
+  "note": "U23 = LGS6302B5 boost (+VP e-ink bias), L10, D15, C167/C166 4.7uF. U23.2 GND (92.11,43.2) -> 0.6 mm track to C17.1 (93.28,46.0) -> 0.25 mm stub (not 0.6 as stated) -> single via (92.8,47.0) 0.45/0.3 to the In2 GND plane; C167.1 (92.3,34.8) -> single via (91.4,34.8); C166.1 -> via (96.0,34.0). No GND copper on F.Cu joins them, so the claim (one via in the switched return) is right. But the copper-area argument is moot at tens of mA of bias current, and a second via removes ~0.3 nH from a loop that is ~30 mm long because the return dives into In2 for 12.3 mm between the vias. The problem worth acting on is that loop (SW 92.1,42.25 -> D15 at y 36.8 -> C167 at y 34.8 -> plane -> back to y 47), which the proposed extra via does not change; the alternative wording 'bring U23 and C167 onto one layer' is confusing since both are on F.Cu (it means joining their GND pads with top copper, which would help)."
+ },
+ {
+  "slug": "glider-mainboard",
+  "item": "glider-mainboard#4",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "confidence": 0.65,
+  "note": "Same pattern as #3 for U24 (LGS6302B5, +VGH boost, L5, D2, C44). U24.2 GND (86.31,43.2) -> 0.6 mm track -> via (87.64,46.96); C44.1 (86.5,34.8) -> 0.6 mm track -> via (85.6,34.6); both 0.45/0.3, single, 12.5 mm apart, joined only by the In2 plane. Stated geometry is right. Bias-supply current is small, so via copper is not the limit; duplicating vias barely changes the ~30 mm loop. Low value as worded; the loop length itself is the real point."
+ },
+ {
+  "slug": "glider-mainboard",
+  "item": "glider-mainboard#5",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.7,
+  "note": "U4 is an MT9700 current-limited load switch (+5V_DCDC -> +5V), VIN pin 5 at (121.94,66.0). Nearest +5V_DCDC caps: C96 22uF at (139.5,65.25) 17.6 mm centre to centre (tool 16.2), C95 1nF at 14.8 mm, fed by a 1.5 mm track. Distance is right. But a load switch has no fast supply-current changes, so the stated mechanism does not apply, and 100 nF is not what such a part wants (its data sheet asks for >=1 uF at VIN to hold the rail during turn-on or a fault). Output side has C103 22uF 7.5 mm away. Harmless, little value."
+ }
+]

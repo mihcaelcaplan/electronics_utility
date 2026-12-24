@@ -1,0 +1,199 @@
+LC_RFE-RevA2  4 layers  {'tracks': 1307, 'vias': 2201, 'footprints': 262, 'pads': 1092, 'zones': 150, 'nets': 196}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+info: Not counted as return planes: 24V_IN (328 mm², a supply with no capacitor to ground), 24V_F (143 mm², a supply with no capacitor to ground). A gap reported over such a pour may not be one.
+    do: If a net listed here is a supply or ground, set its role in setup.
+info: Not checked for plane gaps: 0.2 mm of CON502.In, 0.2 mm of CON503.In, 0.2 mm of CON504.In, 0.2 mm of CON501.In and 4 more, inside an area that rule areas keep free of copper on every layer and that holds the pad each line ends on. Such an area is drawn under a network jack, a transformer or a module, and the line has to cross it.
+    do: Leave the area free unless you know why it was drawn. Keep these lines short inside it, and each pair close together.
+cable connectors (assumed): CON509, CON103, CON104, CON506, CON504, CON404, CON511, CON515, CON102, CON507, CON901, CON403, CON502, CON505, CON510, CON514, CON513, CON512, CON516, CON501, CON508, CON503, CON1001
+timings: {'load_s': 0.364, 'context_s': 0.044, 'check_isolation': 0.0, 'check_return_gap': 0.742, 'check_hot_loop': 0.057, 'check_return_via': 0.058, 'check_connector': 0.001, 'check_switch_node': 0.004, 'check_edge_decap': 0.219, 'check_io_ground': 0.652, 'check_stitching': 0.802, 'check_via_current': 0.119, 'check_slots': 0.049, 'plan_fixes': 0.175, 'usb_esd': 0.015, 'total_s': 3.474}
+
+ 1. [return_gap] score 0.823  STM32_PB3_SPI3_SCK crosses a gap in its reference plane
+    length over a gap: 14.46 mm  sev 0.97 conf 0.80
+    14.46 mm of STM32_PB3_SPI3_SCK run over no ground or power copper on the reference layer (In2.Cu (GND)), in 6 places (the longest 9.90 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 2. [edge_decap] score 0.327  IC1201.VDD has no decoupling cap at all
+    pin to decoupling cap: 99.0 mm  sev 1.00 conf 0.70
+    No capacitor on the board joins IC1201.VDD, the supply of IC1201.VDD, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of IC1201.VDD, with short vias to ground.
+
+ 3. [edge_decap] score 0.327  IC1301.VDD has no decoupling cap at all
+    pin to decoupling cap: 99.0 mm  sev 1.00 conf 0.70
+    No capacitor on the board joins IC1301.VDD, the supply of IC1301.VDD, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of IC1301.VDD, with short vias to ground.
+
+ 4. [edge_decap] score 0.327  IC1401.VDD has no decoupling cap at all
+    pin to decoupling cap: 99.0 mm  sev 1.00 conf 0.70
+    No capacitor on the board joins IC1401.VDD, the supply of IC1401.VDD, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of IC1401.VDD, with short vias to ground.
+
+ 5. [edge_decap] score 0.327  IC1101.VDD has no decoupling cap at all
+    pin to decoupling cap: 99.0 mm  sev 1.00 conf 0.70
+    No capacitor on the board joins IC1101.VDD, the supply of IC1101.VDD, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of IC1101.VDD, with short vias to ground.
+
+ 6. [return_via] score 0.221 (note: the same fault as "STM32_PB3_SPI3_SCK crosses a gap in its reference plane")  STM32_PB3_SPI3_SCK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.89 mm  sev 0.31 conf 0.80
+    1 via on STM32_PB3_SPI3_SCK moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 1.89 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 7. [return_gap] score 0.613 (note: a gap in the return path; 5 others rank higher)  STM32_PB5_SPI3_MOSI crosses a gap in its reference plane
+    length over a gap: 13.999 mm  sev 0.97 conf 0.60
+    14.00 mm of STM32_PB5_SPI3_MOSI run over no ground or power copper on the reference layer (In2.Cu (GND)), in 4 places (the longest 10.40 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that STM32_PB5_SPI3_MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 8. [return_gap] score 0.846 (note: every opening it makes is under 3 mm)  3V3_D cuts a 220 mm slot in the ground on In2.Cu, and STM32_PA0_SPI2_SCK, STM32_PA5_SPI1_SCK, STM32_PA3_SPI2_MISO and STM32_PA6_SPI1_MISO cross it
+    slot length: 219.54 mm  sev 1.00 conf 0.80
+    3V3_D runs 219.5 mm on In2.Cu with ground on both sides, so it parts the ground there; 5V_SENSE, 12V_SENSE and 24V_SENSE run in the same slot. STM32_PA0_SPI2_SCK, STM32_PA5_SPI1_SCK, STM32_PA3_SPI2_MISO and STM32_PA6_SPI1_MISO cross it on the next layer. The return current on In2.Cu cannot follow across the slot. It has to go round its end, up to 12 mm away, or through another plane, and the loop grows by that much. The cause is this one track, so it is reported once instead of per crossing net.
+    fix: Route 3V3_D on F.Cu or B.Cu, so that the ground on In2.Cu stays whole under STM32_PA0_SPI2_SCK, STM32_PA5_SPI1_SCK, STM32_PA3_SPI2_MISO and 1 more, not on In1.Cu: that would only cut the plane there. If it has to stay on In2.Cu, keep that stretch short and away from where they cross.
+
+ 9. [connector] score 0.365 (note: not a line known to need protection or a filter on a cable)  CON901.In leaves the board on CON901 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    CON901 (uFL) carries a cable. CON901.In reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on CON901.In, right at CON901. No ferrite or capacitor to ground: they would detune a radio line.
+
+10. [connector] score 0.365 (note: not a line known to need protection or a filter on a cable)  CON1001.In leaves the board on CON1001 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    CON1001 (uFL) carries a cable. CON1001.In reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on CON1001.In, right at CON1001. No ferrite or capacitor to ground: they would detune a radio line.
+
+11. [io_ground] score 0.222 (note: the ground via is close enough that moving it is rarely worth it)  D501 (TVS/ESD part) ground pad 2.7 mm from a ground via
+    ground pad to nearest ground via: 2.66 mm  sev 0.60 conf 0.95
+    1 ground pad(s) of D501 reach the ground plane only through 2.7 mm or more of copper. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad.
+
+12. [edge_decap] score 0.188 (note: a linear regulator draws no switching current)  Nearest decoupling cap for IC402.Vin is 6.5 mm away
+    pin to decoupling cap: 6.5 mm  sev 0.57 conf 0.70
+    The closest capacitor on +5V to IC402.Vin is C218 (22u), 6.5 mm away (warning above 5 mm, error above 8 mm). C218 sits closer to IC202: leave it there. A linear regulator draws no switching current, but without a capacitor close by it can oscillate.
+    fix: Place a 100 nF capacitor within a few mm of IC402.Vin, with short vias to ground.
+
+13. [edge_decap] score 0.177 (note: runs near an edge are rarely worth a change by themselves)  STM32_PB3_SPI3_SCK runs 14.4 mm along the edge of its reference plane
+    length near an edge: 14.4 mm  sev 0.38 conf 0.80
+    STM32_PB3_SPI3_SCK runs 14.4 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull STM32_PB3_SPI3_SCK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+14. [edge_decap] score 0.124 (note: runs near an edge are rarely worth a change by themselves)  STM32_PA6_SPI1_MISO runs 12.5 mm along the edge of its reference plane
+    length near an edge: 12.5 mm  sev 0.36 conf 0.60
+    STM32_PA6_SPI1_MISO runs 12.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull STM32_PA6_SPI1_MISO at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+15. [return_gap] score 0.107 (note: its longest opening is 0.5 mm; under 3 mm none was worth a change so far)  CON501.In crosses a gap in its reference plane
+    length over a gap: 0.497 mm  sev 0.12 conf 0.95
+    0.50 mm of CON501.In run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+16. [return_gap] score 0.107 (note: its longest opening is 0.5 mm; under 3 mm none was worth a change so far)  CON505.In crosses a gap in its reference plane
+    length over a gap: 0.497 mm  sev 0.12 conf 0.95
+    0.50 mm of CON505.In run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+17. [return_gap] score 0.107 (note: its longest opening is 0.5 mm; under 3 mm none was worth a change so far)  CON503.In crosses a gap in its reference plane
+    length over a gap: 0.497 mm  sev 0.12 conf 0.95
+    0.50 mm of CON503.In run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+18. [return_gap] score 0.107 (note: its longest opening is 0.5 mm; under 3 mm none was worth a change so far)  CON507.In crosses a gap in its reference plane
+    length over a gap: 0.497 mm  sev 0.12 conf 0.95
+    0.50 mm of CON507.In run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+19. [return_gap] score 0.107 (note: its longest opening is 0.5 mm; under 3 mm none was worth a change so far)  CON508.In crosses a gap in its reference plane
+    length over a gap: 0.497 mm  sev 0.12 conf 0.95
+    0.50 mm of CON508.In run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+20. [return_gap] score 0.107 (note: its longest opening is 0.5 mm; under 3 mm none was worth a change so far)  CON506.In crosses a gap in its reference plane
+    length over a gap: 0.497 mm  sev 0.12 conf 0.95
+    0.50 mm of CON506.In run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+21. [return_gap] score 0.107 (note: its longest opening is 0.5 mm; under 3 mm none was worth a change so far)  CON502.In crosses a gap in its reference plane
+    length over a gap: 0.497 mm  sev 0.12 conf 0.95
+    0.50 mm of CON502.In run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+22. [return_gap] score 0.107 (note: its longest opening is 0.5 mm; under 3 mm none was worth a change so far)  CON504.In crosses a gap in its reference plane
+    length over a gap: 0.497 mm  sev 0.12 conf 0.95
+    0.50 mm of CON504.In run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+23. [edge_decap] score 0.104 (note: a linear regulator draws no switching current)  Nearest decoupling cap for IC401.Vin is 5.1 mm away
+    pin to decoupling cap: 5.1 mm  sev 0.32 conf 0.70
+    The closest capacitor on +5V to IC401.Vin is C220 (22u), 5.1 mm away (warning above 5 mm, error above 8 mm). A linear regulator draws no switching current, but without a capacitor close by it can oscillate.
+    fix: Place a 100 nF capacitor within a few mm of IC401.Vin, with short vias to ground.
+
+24. [stitching] score 0.102 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 4 layers, with 116 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 7.22 mm  sev 0.41 conf 0.95
+    GND is poured on F.Cu, In1.Cu, In2.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 116 mm² of the overlap is more than 5 mm from any GND via (up to 7.2 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.
+
+25. [edge_decap] score 0.095 (note: runs near an edge are rarely worth a change by themselves)  STM32_PA5_SPI1_SCK runs 5.3 mm along the edge of its reference plane
+    length near an edge: 5.3 mm  sev 0.20 conf 0.80
+    STM32_PA5_SPI1_SCK runs 5.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull STM32_PA5_SPI1_SCK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+26. [edge_decap] score 0.081 (note: runs near an edge are rarely worth a change by themselves)  STM32_PB5_SPI3_MOSI runs 6.3 mm along the edge of its reference plane
+    length near an edge: 6.3 mm  sev 0.23 conf 0.60
+    STM32_PB5_SPI3_MOSI runs 6.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull STM32_PB5_SPI3_MOSI at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+27. [edge_decap] score 0.069 (note: runs near an edge are rarely worth a change by themselves)  STM32_PA0_SPI2_SCK runs 3.5 mm along the edge of its reference plane
+    length near an edge: 3.5 mm  sev 0.15 conf 0.80
+    STM32_PA0_SPI2_SCK runs 3.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull STM32_PA0_SPI2_SCK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+28. [edge_decap] score 0.060 (note: runs near an edge are rarely worth a change by themselves)  STM32_PA3_SPI2_MISO runs 4.2 mm along the edge of its reference plane
+    length near an edge: 4.2 mm  sev 0.17 conf 0.60
+    STM32_PA3_SPI2_MISO runs 4.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull STM32_PA3_SPI2_MISO at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+29. [return_via] score 0.132 (note: the same fault as "STM32_PB5_SPI3_MOSI crosses a gap in its reference plane")  STM32_PB5_SPI3_MOSI changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.53 mm  sev 0.24 conf 0.60
+    1 via on STM32_PB5_SPI3_MOSI moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 1.53 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that STM32_PB5_SPI3_MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+30. [return_gap] score 0.669 (note: the same fault as "3V3_D cuts a 220 mm slot in the ground on In2.Cu, and STM32_PA0_SPI2_SCK, STM32_PA5_SPI1_SCK, STM32_PA3_SPI2_MISO and STM32_PA6_SPI1_MISO cross it")  STM32_PA5_SPI1_SCK crosses a gap in its reference plane
+    length over a gap: 6.259 mm  sev 0.79 conf 0.80
+    6.26 mm of STM32_PA5_SPI1_SCK run over no ground or power copper on the reference layer (In2.Cu (GND)), in 4 places (the longest 1.65 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+31. [return_gap] score 0.552 (note: the same fault as "3V3_D cuts a 220 mm slot in the ground on In2.Cu, and STM32_PA0_SPI2_SCK, STM32_PA5_SPI1_SCK, STM32_PA3_SPI2_MISO and STM32_PA6_SPI1_MISO cross it")  STM32_PA0_SPI2_SCK crosses a gap in its reference plane
+    length over a gap: 4.224 mm  sev 0.65 conf 0.80
+    4.22 mm of STM32_PA0_SPI2_SCK run over no ground or power copper on the reference layer (In2.Cu (GND)), in 3 places (the longest 1.65 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+32. [return_gap] score 0.500 (note: the same fault as "3V3_D cuts a 220 mm slot in the ground on In2.Cu, and STM32_PA0_SPI2_SCK, STM32_PA5_SPI1_SCK, STM32_PA3_SPI2_MISO and STM32_PA6_SPI1_MISO cross it")  STM32_PA6_SPI1_MISO crosses a gap in its reference plane
+    length over a gap: 6.259 mm  sev 0.79 conf 0.60
+    6.26 mm of STM32_PA6_SPI1_MISO run over no ground or power copper on the reference layer (In2.Cu (GND)), in 4 places (the longest 1.65 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that STM32_PA6_SPI1_MISO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+33. [return_via] score 0.462 (note: the same fault as "3V3_D cuts a 220 mm slot in the ground on In2.Cu, and STM32_PA0_SPI2_SCK, STM32_PA5_SPI1_SCK, STM32_PA3_SPI2_MISO and STM32_PA6_SPI1_MISO cross it")  STM32_PA5_SPI1_SCK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 4.18 mm  sev 0.64 conf 0.80
+    2 vias on STM32_PA5_SPI1_SCK move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 4.18 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+34. [return_gap] score 0.432 (note: the same fault as "3V3_D cuts a 220 mm slot in the ground on In2.Cu, and STM32_PA0_SPI2_SCK, STM32_PA5_SPI1_SCK, STM32_PA3_SPI2_MISO and STM32_PA6_SPI1_MISO cross it")  STM32_PA3_SPI2_MISO crosses a gap in its reference plane
+    length over a gap: 4.606 mm  sev 0.68 conf 0.60
+    4.61 mm of STM32_PA3_SPI2_MISO run over no ground or power copper on the reference layer (In2.Cu (GND)), in 3 places (the longest 1.65 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that STM32_PA3_SPI2_MISO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+35. [return_via] score 0.306 (note: the same fault as "3V3_D cuts a 220 mm slot in the ground on In2.Cu, and STM32_PA0_SPI2_SCK, STM32_PA5_SPI1_SCK, STM32_PA3_SPI2_MISO and STM32_PA6_SPI1_MISO cross it")  STM32_PA6_SPI1_MISO changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 4.17 mm  sev 0.57 conf 0.60
+    1 via on STM32_PA6_SPI1_MISO moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 4.17 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that STM32_PA6_SPI1_MISO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+36. [return_via] score 0.231 (note: the same fault as "3V3_D cuts a 220 mm slot in the ground on In2.Cu, and STM32_PA0_SPI2_SCK, STM32_PA5_SPI1_SCK, STM32_PA3_SPI2_MISO and STM32_PA6_SPI1_MISO cross it")  STM32_PA3_SPI2_MISO changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.75 mm  sev 0.43 conf 0.60
+    1 via on STM32_PA3_SPI2_MISO moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 2.75 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that STM32_PA3_SPI2_MISO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+37. [return_via] score 0.217 (note: the same fault as "3V3_D cuts a 220 mm slot in the ground on In2.Cu, and STM32_PA0_SPI2_SCK, STM32_PA5_SPI1_SCK, STM32_PA3_SPI2_MISO and STM32_PA6_SPI1_MISO cross it")  STM32_PA0_SPI2_SCK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.85 mm  sev 0.30 conf 0.80
+    1 via on STM32_PA0_SPI2_SCK moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 1.85 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).

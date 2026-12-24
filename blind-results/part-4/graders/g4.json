@@ -1,0 +1,213 @@
+[
+ {
+  "slug": "the-tick",
+  "item": "the-tick#1",
+  "kind": "finding",
+  "check": "hot_loop",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "note": "Loop is right: TPS54202 (U1) VIN pin 3 at (147.77,96.78), GND pin 1 at (149.67,96.78), SW pin between them. The only input capacitor is C5 22u 0805, pads (153.49,94.0) VIN / (151.42,94.0) GND. Measured copper: VIN is a 0.5 mm trace from C5.1 down-left and then under the IC body to pin 3, about 8.3 mm; ground return C5.2 to pin 1 about 3.3 mm in the F.Cu pour; about 12 mm round (tool: 14 mm via pad centres, 5.1 mm pin to capacitor - agrees). No small capacitor at the pin. 500 kHz 2 A buck on a 2-layer board: a real aggressor. A 100 nF+ part straight across VIN/GND helps; because SW sits between VIN and GND the part must straddle the SW pin or C5 must move to the pin-3 side, which the fix text does not say. Board was built and works: an improvement, not a show-stopper."
+ },
+ {
+  "slug": "lc-rfe-reva2",
+  "item": "lc-rfe-reva2#1",
+  "kind": "finding",
+  "check": "return_gap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "confidence": 0.75,
+  "note": "SCK is 58.5 mm on B.Cu (0.2 mm wide), reference In2.Cu 0.1 mm above. Trace centre is off the In2 GND pour for 7.0 mm, but off ANY In2 copper for only 3.1 mm: the 'gaps' are the ~0.2 mm clearance moats beside In2 supply traces (3V3/5V rails) that SCK crosses diagonally or runs beside near (138-140.25, 121-129). The tool's 14.46 mm comes from counting partial overhang. SCK only programs two F1956 attenuators (IC701/IC801 pin 24), B.Cu has its own ground pour beside the trace and In1 is a solid plane. 'Fill the void' is not possible (the void is the clearance of a supply trace). Layer-change claim: GND vias at 1.14, 1.15 and 1.89 mm from the three signal vias - true by the 1.5 mm rule for one of three, harmless between two solid ground planes stitched every ~2 mm."
+ },
+ {
+  "slug": "lc-rfe-reva2",
+  "item": "lc-rfe-reva2#2",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "FALSE",
+  "fix_verdict": "harmful",
+  "explanation_ok": "wrong",
+  "confidence": 0.85,
+  "note": "IC1201 is a TQL9063 LNA. Pin 8 VDD (112.5,84.5) goes by a 1.2 mm trace to L1202 68 nH (114.25,84.54); the other end of L1202 has C1206 1000p (114.27,81.5) and C1202 1u (114.25,80.25), then bead L1201 to 5V_RF with C1201 4u7. That is the LNA's bias feed with its bypass on the supply side of the choke, 2.5-4 mm from the pin. Rule that failed: the search does not follow a series inductor, so it reports 'no capacitor at all' and prints a 99.0 mm placeholder as a measured distance. An LNA has no fast supply-current steps. A 100 nF on the pin side of the 68 nH choke would shunt the RF/bias node and change gain and match."
+ },
+ {
+  "slug": "lc-rfe-reva2",
+  "item": "lc-rfe-reva2#3",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "FALSE",
+  "fix_verdict": "harmful",
+  "explanation_ok": "wrong",
+  "confidence": 0.85,
+  "note": "Same as #2 for IC1101 (TQL9063): VDD pin -> L1102 68 nH (88.2,83.8) -> C1106 1000p (88.8,81.5) + C1102 1u (88.8,80.2) -> bead L1101 -> 5V_RF with C1101 4u7. Decoupling exists behind the designed-in series choke; '99.0 mm' is a placeholder, not a distance. Capacitor on the pin would load the RF bias node."
+ },
+ {
+  "slug": "lc-rfe-reva2",
+  "item": "lc-rfe-reva2#4",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "FALSE",
+  "fix_verdict": "harmful",
+  "explanation_ok": "wrong",
+  "confidence": 0.85,
+  "note": "Same as #2 for IC1401 (TQL9063): VDD pin -> L1402 68 nH (96.8,83.2) -> C1406 1000p (96.2,85.5) + C1402 1u (96.2,86.8) -> bead L1401 -> 5V_RF with C1401 4u7. Decoupling exists behind the series choke; '99.0 mm' is a placeholder."
+ },
+ {
+  "slug": "lc-rfe-reva2",
+  "item": "lc-rfe-reva2#5",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "FALSE",
+  "fix_verdict": "harmful",
+  "explanation_ok": "wrong",
+  "confidence": 0.85,
+  "note": "Same as #2 for IC1301 (TQL9063): VDD pin -> L1302 68 nH (70.8,83.2) -> C1306 1000p (70.2,85.5) + C1302 1u (70.2,86.8) -> bead L1301 -> 5V_RF with C1301 4u7. Decoupling exists behind the series choke; '99.0 mm' is a placeholder."
+ },
+ {
+  "slug": "lc-rfe-reva2",
+  "item": "lc-rfe-reva2#6",
+  "kind": "connector_via",
+  "check": "connector_via",
+  "verdict": "WORTH-ADDING",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.55,
+  "note": "D501 USBLC6-2P6 (SOT-666) clamps the external TDD control lines of CON517. Its GND pad 2 at (124.5,144.55) is boxed in by the traces of pads 1 and 3 and reaches the F.Cu pour only through the ~0.7 mm strip under the body; nearest GND vias are 2.3 mm (127.44,143.0) and 3.3 mm from the proposed spot, so 2.7 mm from the pad is right. Proposed via (125.251,143.746), 0.5/0.25: lies in that strip under the body, about 0.9 mm of pour from pad 2, GND pour on all four layers at that point, no foreign copper on In1/In2, nearest B.Cu track 0.99 mm. On F.Cu its copper is 0.20 mm from pad 4 and 0.21 mm from pad 3 (centre distances 0.45/0.46 mm) - at the board's own ~0.2 mm clearance, and under the package, so it must be tented. Electrically useful (shorter clamp return into two solid planes); I would shift it about 0.5 mm in +x, clear of the body. Gain is modest because the pour already joins solid planes."
+ },
+ {
+  "slug": "llc-battery-charger",
+  "item": "llc-battery-charger#1",
+  "kind": "finding",
+  "check": "isolation",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.9,
+  "note": "Reproduced independently before reading the finding. Primary (rectified mains, V_BUS/PGND1) and secondary (SGND, +20V, VOUT, STM32) only meet at TR2 and optocoupler U1 (Y-cap C7 goes to EARTH). Measured same-layer copper gaps: PGND1-SGND 0.51 mm on B.Cu at (116.39,112.06) - the 5 mm PGND1 run above the SGND trace; ISNS1 (resonant-capacitor node) to Net-(U3-K) 0.72 mm at (172.13,78.01); PGND1 to BluePill pads U10.18/U10.19 0.73 mm at (129.7,106.3)/(127.15,106.3); +20V to VCCP3 via 0.86 mm on F.Cu at (158.58,104.53); +20V to through-hole pad C2.2 (PGND1) 1.01 mm at (99.99,112.14); +20V to V_BUS 2.49 mm at (80.16,112.24). TR2's own primary/secondary pad rows are 35 mm apart; the tool's '2.0 mm' is TR2.16 (a winding it puts on the secondary side) to pin 15. A mains charger with a battery output needs about 6 mm or more. The tool's wording is cautious but the number and place are right; asking instead of adding copper is the right behaviour."
+ },
+ {
+  "slug": "llc-battery-charger",
+  "item": "llc-battery-charger#2",
+  "kind": "finding",
+  "check": "hot_loop",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "note": "Path is right: bias winding TR2.14 (162.64,86.64, VCCP3) -> D18 anode at (109.4,95.2) -> R86 -> C91 330u (111.2,102.9) -> PGND1 -> TR2.15 (162.64,91.64); roughly 53 mm out and 52 mm back, so 133 mm is plausible. It is the controller's bias supply (tens of mA), not a power loop; the question is right but low value. More useful would have been: VCCP3 is a 55 mm long AC node that passes 0.86 mm from secondary +20V at (158.58,104.53) - D18 belongs at the transformer pin. Label 'transformer secondary side' is loose (it is the primary-side auxiliary winding)."
+ },
+ {
+  "slug": "llc-battery-charger",
+  "item": "llc-battery-charger#3",
+  "kind": "finding",
+  "check": "return_gap",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.5,
+  "note": "True: the file has no zones at all, 1807 tracks on two layers. The evidence is uneven: Net-(U2-LO) 8 mm is a controller output into a driver input and harmless; the real one is the LMR51430 (U25) switch node: U25.2 (92.77,121.64) -> B.Cu to about x=88.8 -> via -> F.Cu vertical run from y=116.5 to 124.5 with three vias -> L12.2 (92.98,115.87) and boot capacitor C113 (90.45,124.65), about 21 mm with nothing on the other layer, and the input capacitor C112 5.6 mm from VIN (pads (87.16,120.63)/(87.16,122.71) vs pins (92.77,120.69)/(92.77,122.59)). A local SGND pour under the buck and controller is worth doing; the tool correctly warns to keep each pour on its own side of the isolation gap. The tool sees only 30 mm of 'fast' track on a board whose main aggressor is the 400 V half-bridge node LLC-HSA; that node is not mentioned."
+ },
+ {
+  "slug": "llc-battery-charger",
+  "item": "llc-battery-charger#4",
+  "kind": "finding",
+  "check": "hot_loop",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "hidden_fix_verdict": "harmful",
+  "explanation_ok": "wrong",
+  "confidence": 0.9,
+  "note": "Q11 is a BC858 PNP (SOT-23 at (139.8,57.1)): base = LLC-LOA, emitter = LLC-LOA1, collector = PGND1, with R40 5.6R between LOA and LOA1 and R67 3.3R on to the gate of Q4 (LOA2). That is the standard PNP gate turn-off stage; its 'supply' is the gate charge of Q4, there is no input rail and nothing to decouple. Rule that failed: any transistor with a pin on ground is treated as a power switch; '99.0 mm' is again a placeholder printed as a distance. Hidden fix: a capacitor of 100 nF or more from Q11.E (the gate-drive node) to PGND1 loads the UCC27517 output with about 30 times the FET's gate capacitance, slows or stalls the low-side gate and risks shoot-through on a 400 V half bridge - harmful."
+ },
+ {
+  "slug": "llc-battery-charger",
+  "item": "llc-battery-charger#5",
+  "kind": "finding",
+  "check": "hot_loop",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.75,
+  "note": "Reproduced before reading it. Half bridge Q3 (drain V_BUS at (113.67,49.99)) / Q4 (source PGND1 at (143.01,49.59)). Capacitors from V_BUS to PGND1: C2 1u film at (99.99,95.03)/(99.99,110.03), 47 mm from Q3.D; bulk C13 at (75.4,106.15)/(75.4,96.15), about 68 mm. The series pair C47 (V_BUS (158.11,47.13) to ISNS1) + C49/C48 (ISNS1 to PGND1) is no closer: 44 mm from Q3.D. So no bus capacitor within 40 mm of a 400 V half bridge; 166 mm round via C2 is credible. An LLC switches softly in normal run, but start-up, light load and body-diode recovery are hard events; a 100-470 nF 630 V film or X7R part across Q3.D-Q4.S is normal practice. The tool is right to offer no automatic place and to ask for a rated part."
+ },
+ {
+  "slug": "bike-dynamo-rectifier",
+  "item": "bike-dynamo-rectifier#1",
+  "kind": "finding",
+  "check": "hot_loop",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.85,
+  "note": "Path is the right one for a boost (PAM2803 U2): switch pin U2.1 SW (75.69,37.32) -> D5 anode -> D5 cathode (60.1,52.7 area) -> C9 (57.8,46.4) -> GND -> U2.2 (75.69,36.37). Followed along the copper it is worse than the tool's pad-centre figure: SW pin to D5 is 30.8 mm of F.Cu track with 0.127 mm segments, SW pin to inductor L2 17.6 mm, D5 cathode to C9 17.5 mm, and the ground return is about 20 mm more through the B.Cu pour (F.Cu ground is only 36 mm2 in 9 islands). The parts of one boost stage sit in three corners of a 25 x 22 mm board. Well worth the question; the answer is to regroup L2, D5 and C9 at U2. Only the '4.6 mm from D5.K' is a straight-line figure, not copper."
+ },
+ {
+  "slug": "bike-dynamo-rectifier",
+  "item": "bike-dynamo-rectifier#2",
+  "kind": "finding",
+  "check": "hot_loop",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.85,
+  "note": "TPS63070 (U1) Vout pads at (59.98-60.15,35.24-35.75). No capacitor on 2.7V near them: C8 (65.8,43.8) is 8.2 mm in a straight line but 17.5 mm along the copper, through vias and 0.127 mm track; C6 24.3 mm, C7 26.7 mm, C5 42.1 mm by copper. Output side of a 2.4 MHz buck-boost is a pulsed loop in boost mode. The finding is right and understates it (24 mm round is a pad-centre figure). A ceramic at the pin helps; it should be the 10-22 uF output capacitor itself rather than only 100 nF, and the same is needed on the input side, which no entry covers: U1 Vin (57.35,35.5) reaches C1 after 14.9 mm, C3 after 17.7 mm and C10 after 25.5 mm of copper."
+ },
+ {
+  "slug": "3-phase-energy-monitor",
+  "item": "3-phase-energy-monitor#1",
+  "kind": "finding",
+  "check": "return_gap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "hidden_fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "note": "MISO runs on B.Cu from U6.15 (97.35,75.83) to the via at U4.25 (97.42,62.21), 13.8 mm, 0.2 mm wide, reference In2.Cu 0.1 mm away. In2 here is cut up by 0.5 mm +3.3V and +5V_SYS tracks: the trace centre is off the In2 GND pour for 11.3 mm (x=97.57, y=62.4-71.8 and x=97.04, y=72.9-75.3) and off any In2 copper for 5.4 mm, so the tool's 11.08 mm is right. It is one SPI data line of an energy-metering chip behind a Si8660 isolator (edges of a few ns, low rate), with B.Cu ground pour beside it and a solid In1 plane. Real but small. Asking first whether the net is fast is reasonable; the hidden reroute would help a little and correctly refuses to add copper near the isolation gap."
+ },
+ {
+  "slug": "3-phase-energy-monitor",
+  "item": "3-phase-energy-monitor#2",
+  "kind": "finding",
+  "check": "connector",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.65,
+  "note": "Checked the nets: USB_D- has only U4.23 (95.7,62.2) and J2.A6/B6 (80.0,67.5)/(78.7,68.4); USB_D+ only U4.24 and J2.A7/B7. No part on either line; CC1/CC2 have only the 5.1k resistors; D2 SMBJ5.0CA protects VBUS only. The Ethernet side has U2 (TVS array), so leaving the user-facing USB-C data pins of the ESP32-S3 bare is an oversight; a low-capacitance two-line clamp at J2 is a one-part change before ordering. The mechanism that matters is ESD coming in, not noise going out as the text says; the fix itself, and the warning against ferrites or capacitors on the pair, is right."
+ },
+ {
+  "slug": "3-phase-energy-monitor",
+  "item": "3-phase-energy-monitor#3",
+  "kind": "finding",
+  "check": "return_gap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "note": "OSCO: U5.21 (95.62,97.02) -> Y1.2 (92.26,97.26) -> C24.2 (87.54,97.59), about 9.5 mm on B.Cu, 0.15 mm wide. Trace centre is off the In2 GND pour for about 3.1 mm (around x=91.3-94.0, y=96.4-97.3) where In2 tracks pass; tool says 3.49 mm. A 16 MHz crystal node of a metering chip, a few mm: negligible as an emitter. The real oddity is that the plane under this crystal is the low-voltage GND while the crystal belongs to the isolated metering circuit (see #4). 'Reroute over copper of its own circuit' cannot be followed as written: ISO_GND exists only on B.Cu, the same layer as the trace."
+ },
+ {
+  "slug": "3-phase-energy-monitor",
+  "item": "3-phase-energy-monitor#4",
+  "kind": "finding",
+  "check": "isolation",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.9,
+  "note": "Found independently before reading it; the most important thing on this board. The GND zone (ESP32, Ethernet, USB side) is poured over the whole board on F.Cu, In1.Cu and In2.Cu (In1 6880 mm2 of an 8700 mm2 board), so it lies under the isolated metering circuit and under the mains section, with ISO_GND and P_GND only on B.Cu. Measured: GND to ICN 0.20 mm on B.Cu at (98.93,104.53) (tool: (98.8,104.5)); many more 0.20 mm via-to-track pairs, e.g. +48V via to ICP at (99.8,108.01), GND via to OSCO at (90.1,96.12); U5 pads 9/10 carry net GND 0.22 mm from pad 11 Vref at (97.91,103.12). In2 GND overlaps 2128 mm2 of the 2359 mm2 ISO_GND pour and 1828 of 1844 mm2 of the P_GND pour through 0.1 mm of prepreg (tool: 2386 mm2 In2/B.Cu). The tool does not spell out the worst part: the mains terminal J7 pins 2-4 (91.19/94.69/98.19,176.37), the varistors F3-F5 and all eighteen 240k divider resistors R28-R57 are through-hole and pass the GND plane on F.Cu, In1 and In2 with 0.50 mm clearance. U6/U7 (7.2 mm pad gap) and the NMA0505 are bypassed by the copper. 'Whether that matters depends...' is too mild for a 3-phase mains meter, but the numbers, the overlap and the refusal to add copper are right."
+ },
+ {
+  "slug": "3-phase-energy-monitor",
+  "item": "3-phase-energy-monitor#5",
+  "kind": "finding",
+  "check": "hot_loop",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.6,
+  "note": "U1 is an NMA0505 isolated DC-DC module: input VIN+ pin 14 (121.53,105.9) / VIN- pin 1 (129.15,105.9) on +5V_SYS / GND, output on pins 8/9/11 (ISO_GND side). The input loop returns to GND, not ISO_GND. Rule that failed: the return net was taken from the output 0 V pin, so the search looked for a capacitor from +5V_SYS to ISO_GND - a part that would bridge the isolation barrier - found none, and printed the 99.0 mm placeholder with 'none farther away either'. That statement is wrong: C13 100 nF (106.6,71.9) goes from +5V_SYS to GND, about 37 mm from pin 14. There is a real, different weakness underneath: C13 is the only capacitor on the whole +5V_SYS rail (C63/C64 sit before diode D6), so a 1-10 uF part from pin 14 to pin 1 is worth adding. The finding as written points at the wrong loop; only its title is true by accident. The shown text withholds any fix, so it changes nothing."
+ }
+]

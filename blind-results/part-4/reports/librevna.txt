@@ -1,0 +1,263 @@
+VNA  6 layers  {'tracks': 3708, 'vias': 2932, 'footprints': 592, 'pads': 1857, 'zones': 119, 'nets': 439}
+stackup: ok - Stackup has explicit thicknesses and materials.
+info: Not reported as plane gaps: C136 pad 1, 1.1 mm against In2.Cu, 0.61 mm of board below F.Cu; C99 pad 1, 1.1 mm against In2.Cu, 0.61 mm of board below F.Cu. The plane next to these lines is cut out under them, by a rule area that bans pours or by an opening that follows the line, and ground lies under their whole width farther down: that ground is taken as their reference. The tool has not worked out the impedance of these lines, and has not checked that ground vias join the planes at the ends of each cut-out, where the return current changes plane.
+    do: If a cut-out is there to set the line's impedance, leave it: filling it would lower the impedance. If it is not, that stretch is a gap after all.
+cable connectors (assumed): J4, J2, J3, X2, X1
+timings: {'load_s': 0.673, 'context_s': 0.235, 'check_isolation': 0.0, 'check_return_gap': 1.04, 'check_hot_loop': 0.158, 'check_return_via': 0.151, 'check_connector': 0.003, 'check_switch_node': 0.019, 'check_edge_decap': 0.31, 'check_io_ground': 0.144, 'check_stitching': 2.869, 'check_via_current': 0.561, 'check_slots': 0.0, 'plan_fixes': 0.456, 'usb_esd': 0.316, 'total_s': 7.119}
+
+ 1. [edge_decap] score 0.327  Nearest decoupling cap for IC12.VDD is 30.1 mm away
+    pin to decoupling cap: 30.1 mm  sev 1.00 conf 0.70
+    The closest capacitor on 3V3_SRC_2 to IC12.VDD is C57 (100nF), 30.1 mm away (warning above 5 mm, error above 8 mm). C57 sits closer to IC10: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of IC12.VDD, with short vias to ground.
+
+ 2. [edge_decap] score 0.327  Nearest decoupling cap for IC11.VDD is 23.5 mm away
+    pin to decoupling cap: 23.5 mm  sev 1.00 conf 0.70
+    The closest capacitor on 3V3_SRC_2 to IC11.VDD is C57 (100nF), 23.5 mm away (warning above 5 mm, error above 8 mm). C57 sits closer to IC10: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of IC11.VDD, with short vias to ground.
+
+ 3. [edge_decap] score 0.275  Nearest decoupling cap for IC10.VCC_PLL is 9.5 mm away
+    pin to decoupling cap: 9.5 mm  sev 0.84 conf 0.70
+    The closest capacitor on 3V3_SRC_2 to IC10.VCC_PLL is C57 (100nF), 9.5 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of IC10.VCC_PLL, with short vias to ground.
+
+ 4. [edge_decap] score 0.246  Nearest decoupling cap for IC21.VCC_PLL is 8.1 mm away
+    pin to decoupling cap: 8.1 mm  sev 0.75 conf 0.70
+    The closest capacitor on 3V3_LO1_2 to IC21.VCC_PLL is C86 (100nF), 8.1 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of IC21.VCC_PLL, with short vias to ground.
+
+ 5. [edge_decap] score 0.173  Nearest decoupling cap for U2.VCCAUX is 6.2 mm away
+    pin to decoupling cap: 6.2 mm  sev 0.53 conf 0.70
+    The closest capacitor on +3V3 to U2.VCCAUX is C217 (100nF), 6.2 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U2.VCCAUX, with short vias to ground.
+
+ 6. [edge_decap] score 0.164 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for IC26.AVDD is 6.0 mm away
+    pin to decoupling cap: 6.0 mm  sev 0.50 conf 0.70
+    The closest capacitor on IC25.OUT to IC26.AVDD is C131 (1uF), 6.0 mm away (warning above 5 mm, error above 8 mm). C131 sits closer to IC25: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of IC26.AVDD, with short vias to ground.
+
+ 7. [edge_decap] score 0.099 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for IC35.AVDD is 5.0 mm away
+    pin to decoupling cap: 5.0 mm  sev 0.30 conf 0.70
+    The closest capacitor on IC34.OUT to IC35.AVDD is C198 (1uF), 5.0 mm away (warning above 5 mm, error above 8 mm). C198 sits closer to IC34: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of IC35.AVDD, with short vias to ground.
+
+ 8. [connector] score 0.289 (note: a USB or Ethernet line without a protection part; 5 others rank higher)  USB_DN leaves the board on J4 with no protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    J4 (USB_C_Receptacle_USB2.0_16P) carries a cable. USB_DN reaches it only through R118. A series part does not stop a static discharge, and no protection part was found on either side of it.
+    fix: Add a low-capacitance ESD part made for this interface on USB_DN, right at J4. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+ 9. [return_via] score 0.487 (note: layer changes are rarely worth a board change by themselves)  MCU_FPGA_NSS changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 4.62 mm  sev 0.68 conf 0.80
+    2 vias on MCU_FPGA_NSS move the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND) and In4.Cu (GND, +6V)). The nearest ground via that joins them is 4.62 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No automatic fix is offered: the best one found leaves the distance to nearest ground via at 4.62 mm (now 4.62 mm); no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there).
+
+10. [return_via] score 0.433 (note: layer changes are rarely worth a board change by themselves)  SRC_REFOUT_EN changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.74 mm  sev 0.60 conf 0.80
+    2 vias on SRC_REFOUT_EN move the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND) and In4.Cu (GND, +6V)). The nearest ground via that joins them is 3.74 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+11. [return_via] score 0.400 (note: layer changes are rarely worth a board change by themselves)  MCU_FPGA_CCLK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.62 mm  sev 0.59 conf 0.70
+    2 vias on MCU_FPGA_CCLK move the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND) and In4.Cu (GND, +6V)). The nearest ground via that joins them is 3.62 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+12. [return_via] score 0.393 (note: layer changes are rarely worth a board change by themselves)  MCU_SCK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.87 mm  sev 0.55 conf 0.80
+    1 via on MCU_SCK moves the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND) and In4.Cu (GND, +6V)). The nearest ground via that joins them is 3.87 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there)
+
+13. [return_via] score 0.389 (note: layer changes are rarely worth a board change by themselves)  PORT2_SCLK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.19 mm  sev 0.54 conf 0.80
+    2 vias on PORT2_SCLK move the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND) and In4.Cu (GND, +6V)). The nearest ground via that joins them is 3.19 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+14. [connector] score 0.365 (note: not a line known to need protection or a filter on a cable)  CLKIN leaves the board on X1 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    X1 (SMA) carries a cable. CLKIN reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on CLKIN, right at X1. No ferrite or capacitor to ground: they would detune a radio line.
+
+15. [connector] score 0.365 (note: not a line known to need protection or a filter on a cable)  C99 pad 1 leaves the board on J2 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    J2 (SMA) carries a cable. C99 pad 1 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on C99 pad 1, right at J2. No ferrite or capacitor to ground: they would detune a radio line.
+
+16. [connector] score 0.365 (note: not a line known to need protection or a filter on a cable)  CLKOUT leaves the board on X2 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    X2 (SMA) carries a cable. CLKOUT reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on CLKOUT, right at X2. No ferrite or capacitor to ground: they would detune a radio line.
+
+17. [connector] score 0.365 (note: not a line known to need protection or a filter on a cable)  C136 pad 1 leaves the board on J3 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    J3 (SMA) carries a cable. C136 pad 1 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on C136 pad 1, right at J3. No ferrite or capacitor to ground: they would detune a radio line.
+
+18. [return_via] score 0.359 (note: layer changes are rarely worth a board change by themselves)  LO1_RF_EN changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.86 mm  sev 0.50 conf 0.80
+    2 vias on LO1_RF_EN move the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND) and In4.Cu (GND, +6V)). The nearest ground via that joins them is 2.86 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+19. [return_via] score 0.346 (note: layer changes are rarely worth a board change by themselves)  MCU_FPGA_DIN changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 4.2 mm  sev 0.64 conf 0.60
+    2 vias on MCU_FPGA_DIN move the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND) and In4.Cu (GND, +6V)). The nearest ground via that joins them is 4.20 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that MCU_FPGA_DIN is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+20. [return_via] score 0.343 (note: layer changes are rarely worth a board change by themselves)  SRC_SCK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.69 mm  sev 0.48 conf 0.80
+    2 vias on SRC_SCK move the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND) and In4.Cu (GND, +6V)). The nearest ground via that joins them is 2.69 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+21. [return_via] score 0.342 (note: layer changes are rarely worth a board change by themselves)  SOURCE_CLK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.89 mm  sev 0.50 conf 0.70
+    2 vias on SOURCE_CLK move the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND) and In4.Cu (GND, +6V)). The nearest ground via that joins them is 2.89 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+22. [return_via] score 0.341 (note: layer changes are rarely worth a board change by themselves)  SOURCE_RF_EN changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.0 mm  sev 0.52 conf 0.65
+    2 vias on SOURCE_RF_EN move the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND) and In4.Cu (GND, +6V)). The nearest ground via that joins them is 3.00 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that SOURCE_RF_EN is a radio line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+23. [return_via] score 0.328 (note: layer changes are rarely worth a board change by themselves)  FLASH_MOSI changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.84 mm  sev 0.61 conf 0.60
+    2 vias on FLASH_MOSI move the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND) and In4.Cu (GND, +6V)). The nearest ground via that joins them is 3.84 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that FLASH_MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+24. [return_via] score 0.324 (note: layer changes are rarely worth a board change by themselves)  REF_SCLK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.91 mm  sev 0.45 conf 0.80
+    1 via on REF_SCLK moves the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND) and In4.Cu (GND, +6V)). The nearest ground via that joins them is 2.91 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+25. [return_via] score 0.304 (note: layer changes are rarely worth a board change by themselves)  FPGA_CLK_R changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.89 mm  sev 0.45 conf 0.70
+    1 via on FPGA_CLK_R moves the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND) and In4.Cu (GND, +6V)). The nearest ground via that joins them is 2.89 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there)
+
+26. [return_via] score 0.299 (note: layer changes are rarely worth a board change by themselves)  SRC_DATA changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.31 mm  sev 0.56 conf 0.60
+    2 vias on SRC_DATA move the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND) and In4.Cu (GND, +6V)). The nearest ground via that joins them is 3.31 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that SRC_DATA is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+27. [return_via] score 0.290 (note: layer changes are rarely worth a board change by themselves)  LO1_MOSI changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.17 mm  sev 0.54 conf 0.60
+    2 vias on LO1_MOSI move the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND) and In4.Cu (GND, +6V)). The nearest ground via that joins them is 3.17 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that LO1_MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+28. [return_via] score 0.287 (note: layer changes are rarely worth a board change by themselves)  PORT1_SCLK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.5 mm  sev 0.40 conf 0.80
+    1 via on PORT1_SCLK moves the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND) and In4.Cu (GND, +6V)). The nearest ground via that joins them is 2.50 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+29. [return_via] score 0.276 (note: layer changes are rarely worth a board change by themselves)  LO1_CLK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.39 mm  sev 0.38 conf 0.80
+    1 via on LO1_CLK moves the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND) and In4.Cu (GND, +6V)). The nearest ground via that joins them is 2.39 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there)
+
+30. [return_via] score 0.269 (note: layer changes are rarely worth a board change by themselves)  SOURCE_MOSI changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.86 mm  sev 0.50 conf 0.60
+    2 vias on SOURCE_MOSI move the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND) and In4.Cu (GND, +6V)). The nearest ground via that joins them is 2.86 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that SOURCE_MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+31. [hot_loop] score 0.262 (note: only 13 mm of its 24 mm lie outside the parts, so it is short for its parts; you can still check it on the loop screen)  This is your longest switching loop: IC1, C13, 24 mm. Is this the path?
+    hot-loop length: 23.5 mm  sev 0.30 conf 0.90
+    The current that IC1 switches runs C13.1 to D1.K to D1.A to IC1.SW to IC1.PGND to C13.2 and back: 23.5 mm round, 13.4 mm of it outside the parts. It lies 0.21 mm from the GND plane on In1.Cu. C13 (10uF) closes it, 1.4 mm from D1.K.
+    fix: Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.
+
+32. [return_via] score 0.257 (note: layer changes are rarely worth a board change by themselves)  REF_SDO changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.17 mm  sev 0.48 conf 0.60
+    1 via on REF_SDO moves the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND) and In4.Cu (GND, +6V)). The nearest ground via that joins them is 3.17 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that REF_SDO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+33. [return_via] score 0.251 (note: layer changes are rarely worth a board change by themselves)  PORT2_SDO_R changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.63 mm  sev 0.47 conf 0.60
+    2 vias on PORT2_SDO_R move the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND) and In4.Cu (GND, +6V)). The nearest ground via that joins them is 2.63 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that PORT2_SDO_R is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+34. [return_via] score 0.241 (note: layer changes are rarely worth a board change by themselves)  MCU_MISO changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.5 mm  sev 0.45 conf 0.60
+    2 vias on MCU_MISO move the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND) and In4.Cu (GND, +6V)). The nearest ground via that joins them is 2.50 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that MCU_MISO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+35. [switch_node] score 0.218 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node VREG6V_SW: 31 mm²
+    switch-node copper area: 30.9 mm²  sev 0.35 conf 0.90
+    VREG6V_SW has 31 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. No automatic fix is offered: nearly all of the pour is needed to keep the ways between its pads and vias as wide as they are today.
+
+36. [return_via] score 0.208 (note: layer changes are rarely worth a board change by themselves)  MCU_MOSI changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.12 mm  sev 0.39 conf 0.60
+    2 vias on MCU_MOSI move the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND) and In4.Cu (GND, +6V)). The nearest ground via that joins them is 2.12 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that MCU_MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+37. [return_via] score 0.203 (note: layer changes are rarely worth a board change by themselves)  CLK_CLKIN changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.62 mm  sev 0.26 conf 0.95
+    1 via on CLK_CLKIN moves the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND) and In4.Cu (GND, +6V)). The nearest ground via that joins them is 1.62 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+38. [return_via] score 0.167 (note: layer changes are rarely worth a board change by themselves)  PORT1_SDO changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.7 mm  sev 0.31 conf 0.60
+    2 vias on PORT1_SDO move the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND) and In4.Cu (GND, +6V)). The nearest ground via that joins them is 1.70 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that PORT1_SDO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+39. [stitching] score 0.167 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 6 layers, with 480 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 11.5 mm  sev 0.67 conf 0.95
+    GND is poured on F.Cu, In1.Cu, In2.Cu, In3.Cu, In4.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 480 mm² of the overlap is more than 5 mm from any GND via (up to 11.5 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.
+
+40. [return_via] score 0.154 (note: layer changes are rarely worth a board change by themselves)  MCU_AUX2 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.68 mm  sev 0.31 conf 0.50
+    2 vias on MCU_AUX2 move the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND) and In4.Cu (GND, +6V)). The nearest ground via that joins them is 1.68 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that MCU_AUX2 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+41. [edge_decap] score 0.083 (note: runs near an edge are rarely worth a change by themselves)  LO1_CLK runs 4.4 mm along the edge of its reference plane
+    length near an edge: 4.4 mm  sev 0.18 conf 0.80
+    LO1_CLK runs 4.4 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull LO1_CLK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+42. [edge_decap] score 0.071 (note: runs near an edge are rarely worth a change by themselves)  REFLO1 runs 3.3 mm along the edge of its reference plane
+    length near an edge: 3.3 mm  sev 0.14 conf 0.95
+    REFLO1 runs 3.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull REFLO1 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+43. [edge_decap] score 0.068 (note: runs near an edge are rarely worth a change by themselves)  MCU_FPGA_NSS runs 3.5 mm along the edge of its reference plane
+    length near an edge: 3.5 mm  sev 0.15 conf 0.80
+    MCU_FPGA_NSS runs 3.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull MCU_FPGA_NSS at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+44. [edge_decap] score 0.065 (note: runs near an edge are rarely worth a change by themselves)  CLK_CLKIN runs 3.0 mm along the edge of its reference plane
+    length near an edge: 3.0 mm  sev 0.13 conf 0.95
+    CLK_CLKIN runs 3.0 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull CLK_CLKIN at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+45. [edge_decap] score 0.060 (note: runs near an edge are rarely worth a change by themselves)  CLK_CLKOUT runs 2.7 mm along the edge of its reference plane
+    length near an edge: 2.7 mm  sev 0.12 conf 0.95
+    CLK_CLKOUT runs 2.7 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull CLK_CLKOUT at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+46. [edge_decap] score 0.051 (note: runs near an edge are rarely worth a change by themselves)  FPGA_DIN runs 3.5 mm along the edge of its reference plane
+    length near an edge: 3.5 mm  sev 0.15 conf 0.60
+    FPGA_DIN runs 3.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull FPGA_DIN at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+47. [edge_decap] score 0.039 (note: runs near an edge are rarely worth a change by themselves)  SOURCE_MOSI runs 2.6 mm along the edge of its reference plane
+    length near an edge: 2.6 mm  sev 0.11 conf 0.60
+    SOURCE_MOSI runs 2.6 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SOURCE_MOSI at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+48. [edge_decap] score 0.034 (note: runs near an edge are rarely worth a change by themselves)  FPGA_MOSI runs 2.2 mm along the edge of its reference plane
+    length near an edge: 2.2 mm  sev 0.10 conf 0.60
+    FPGA_MOSI runs 2.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull FPGA_MOSI at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+49. [connector] score 0.289 (note: the same fault as "USB_DN leaves the board on J4 with no protection part")  USB_DP leaves the board on J4 with no protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    J4 (USB_C_Receptacle_USB2.0_16P) carries a cable. USB_DP reaches it only through R119. A series part does not stop a static discharge, and no protection part was found on either side of it.
+    fix: Add a low-capacitance ESD part made for this interface on USB_DP, right at J4. No ferrite or capacitor to ground: they would spoil a fast differential pair.

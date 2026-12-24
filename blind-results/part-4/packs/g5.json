@@ -1,0 +1,625 @@
+[
+ {
+  "slug": "pico-console-v2",
+  "board_file": "/tmp/blind4/grading/g5/boards/pico-console-v2/pico_concole_v2_daughter_board.kicad_pcb",
+  "source_url": "https://github.com/Crem2y/pico-console-v2-pcb",
+  "what_it_is": "class-D audio / charger: 2x PAM8403 class-D amps, BQ25619 switching charger, PCM5102A DAC, RP2350",
+  "layers": "2",
+  "built": "unknown",
+  "entries": [
+   {
+    "kind": "finding",
+    "check": "connector",
+    "title": "SPK_L+ leaves the board on SPK1 with no filter or protection part",
+    "explanation": "SPK1 (SPK_L) carries a cable. SPK_L+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.",
+    "fix_shown_to_user": "The output filter belongs to the amplifier's design: take its parts and values from the amplifier's datasheet, and place them between the amplifier and SPK1.",
+    "metric": "filter parts on net: 0",
+    "nets": [
+     "/Daughterboard/SPK_L+"
+    ],
+    "parts": [
+     "SPK1"
+    ],
+    "layers": [
+     "B.Cu"
+    ],
+    "bbox_mm": [
+     82.88,
+     101.19,
+     84.48,
+     101.99
+    ],
+    "assumptions": [
+     "SPK1 assumed to carry a cable from its footprint name; mark it in setup"
+    ],
+    "same_fault_also": [
+     "SPK_L- leaves the board on SPK1 with no filter or protection part"
+    ],
+    "item": "pico-console-v2#1"
+   },
+   {
+    "kind": "connector_via",
+    "for": "J7 (cable connector) ground pad 2.3 mm from a ground via",
+    "via": {
+     "at": [
+      80.877,
+      30.281
+     ],
+     "size": 0.6,
+     "drill": 0.3,
+     "net": "GND",
+     "layers": [
+      "F.Cu",
+      "B.Cu"
+     ]
+    },
+    "plan": "Add 1 ground via(s) next to the ground pad(s)",
+    "tracks_added": [],
+    "item": "pico-console-v2#2"
+   },
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "Nearest decoupling cap for U4.Vs is 26.0 mm away",
+    "explanation": "The closest capacitor on +3V3 to U4.Vs is C36 (1u), 26.0 mm away (warning above 5 mm, error above 8 mm). C36 sits closer to DP1: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U4.Vs, with short vias to ground.",
+    "metric": "pin to decoupling cap: 26.0 mm",
+    "nets": [
+     "+3V3"
+    ],
+    "parts": [
+     "U4",
+     "C36"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     96.89,
+     28.31,
+     110.925,
+     53.65
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "pico-console-v2#3"
+   },
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "Nearest decoupling cap for U5.VBAT is 37.7 mm away",
+    "explanation": "The closest capacitor on VBAT to U5.VBAT is C43 (10u), 37.7 mm away (warning above 5 mm, error above 8 mm). C43 sits closer to U10: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U5.VBAT, with short vias to ground.",
+    "metric": "pin to decoupling cap: 37.7 mm",
+    "nets": [
+     "VBAT"
+    ],
+    "parts": [
+     "U5",
+     "C43"
+    ],
+    "layers": [
+     "B.Cu"
+    ],
+    "bbox_mm": [
+     106.255,
+     44.14,
+     144.58,
+     55.725
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "pico-console-v2#4"
+   },
+   {
+    "kind": "finding",
+    "check": "return_gap",
+    "title": "+3V3 cuts a 14 mm slot in the ground on F.Cu, and QSPI_SCLK, QSPI_SD0, QSPI_SD1 and QSPI_SD2 cross it",
+    "explanation": "+3V3 runs 14.5 mm on F.Cu with ground on both sides, so it parts the ground there. QSPI_SCLK, QSPI_SD0, QSPI_SD1 and QSPI_SD2 cross it on the next layer. The return current on F.Cu cannot follow across the slot. It has to go round its end, up to 4 mm away, or through another plane, and the loop grows by that much. The cause is this one track, so it is reported once instead of per crossing net.",
+    "fix_shown_to_user": "Route +3V3 on B.Cu, so that the ground on F.Cu stays whole under QSPI_SCLK, QSPI_SD0, QSPI_SD1 and 1 more. If it has to stay on F.Cu, keep that stretch short and away from where they cross.",
+    "metric": "slot length: 14.483 mm",
+    "nets": [
+     "+3V3",
+     "/Southbridge/QSPI_SCLK",
+     "/Southbridge/QSPI_SD0",
+     "/Southbridge/QSPI_SD1",
+     "/Southbridge/QSPI_SD2"
+    ],
+    "parts": [],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     93.599,
+     96.647,
+     104.575,
+     110.236
+    ],
+    "assumptions": [
+     "a slot counts from 10 mm, with ground within 2 mm on both sides of the track, crossed more than 3 mm from its end (own choices)"
+    ],
+    "same_fault_also": [
+     "QSPI_SD1 crosses a gap in its reference plane",
+     "QSPI_SCLK crosses a gap in its reference plane",
+     "QSPI_SD2 crosses a gap in its reference plane",
+     "QSPI_SD0 crosses a gap in its reference plane",
+     "QSPI_SD3 crosses a gap in its reference plane"
+    ],
+    "item": "pico-console-v2#5"
+   },
+   {
+    "kind": "finding",
+    "check": "hot_loop",
+    "title": "U10 switches with no input capacitor nearby",
+    "explanation": "U10 draws its switched current at U10.PMID (PMID) and has no capacitor of 100 nF or more within 10 mm that leads from there to GND: there is none farther away either. The switched current then flows through the supply copper across the board, and that large loop radiates. This loop is the tool's reading. Please confirm or correct it.",
+    "fix_shown_to_user": "Add an input capacitor right at U10.PMID, on the same side as U10, with its other pad next to U10's ground. Leave the capacitors that serve other chips where they are. It takes several \u00b5F. No larger ceramic one is near, so take the value from the data sheet of U10. The voltage between PMID and GND is not known here. Check it, and pick a part that is rated clearly above it.",
+    "metric": "pin to input capacitor: 99.0 mm",
+    "nets": [
+     "Net-(U10-PMID)"
+    ],
+    "parts": [
+     "U10"
+    ],
+    "layers": [
+     "B.Cu"
+    ],
+    "bbox_mm": [
+     140.5,
+     40.4,
+     141.325,
+     40.65
+    ],
+    "assumptions": [
+     "10 mm and 100 nF are our own choice, not cited limits",
+     "a ceramic capacitor closer to another chip's pin on the same net is counted as that chip's"
+    ],
+    "item": "pico-console-v2#6"
+   }
+  ]
+ },
+ {
+  "slug": "soleil-solar-pi",
+  "board_file": "/tmp/blind4/grading/g5/boards/soleil-solar-pi/soleil.kicad_pcb",
+  "source_url": "https://github.com/protolux-electronics/soleil_hardware",
+  "what_it_is": "charger / power management: BQ25185 solar charger, MP3423 boost, load switches",
+  "layers": "4",
+  "built": "yes (Crowd Supply)",
+  "entries": []
+ },
+ {
+  "slug": "am32-esc-natsumi",
+  "board_file": "/tmp/blind4/grading/g5/boards/am32-esc-natsumi/AM32\u7535\u8c03.kicad_pcb",
+  "source_url": "https://github.com/NatsumiAi/AM32-ESC",
+  "what_it_is": "ESC: 3-phase bridge 6x IRF7480M, INA240 current sense, STM32G071",
+  "layers": "4",
+  "built": "unknown (student competition team)",
+  "entries": [
+   {
+    "kind": "finding",
+    "check": "via_current",
+    "title": "GND: one 0.2 mm via between Q2 and C6",
+    "explanation": "Between Q2 and C6 the copper of GND changes layer through one via with a 0.2 mm hole, at (147.50, 66.78). No other copper joins the two parts, so the switched current of Q1's loop on its return side passes there in full. The via at (147.50, 66.78) joins the pour on In2.Cu and B.Cu. Its barrel has about 0.014 mm\u00b2 of copper; no track leads into it, so there is no width to compare. Q2 is a transistor of the stage's own: it was built for more current than a chip switches alone. C5, across the same two nets within 10 mm, is counted with the capacitor named, and gives the current no way round. The way from Q4 to C6 passes the same via. The way from Q6 to C5 passes the same via. Vias side by side share the current and the inductance they add to the loop; fewer of them carry all of it and run warmer than the copper around them. The tool does not know the current: this says where the copper is tight, not that a via is overloaded.",
+    "fix_shown_to_user": "Put another via of this size beside it, joined to the same copper on both layers. Or bring Q2 and C6 onto one layer, so that this current need not change layer at all.",
+    "metric": "vias that share this current: 1",
+    "nets": [
+     "GND"
+    ],
+    "parts": [
+     "Q2",
+     "C6",
+     "Q4",
+     "Q6",
+     "C5"
+    ],
+    "layers": [
+     "F.Cu",
+     "In1.Cu",
+     "In2.Cu",
+     "B.Cu"
+    ],
+    "bbox_mm": [
+     142.475,
+     65.7,
+     149.06,
+     77.375
+    ],
+    "assumptions": [
+     "hole plating taken as 20 \u00b5m (IPC-6012 class 2, average); your fab may plate more or less",
+     "copper foil 35 \u00b5m (from the board's stackup)",
+     "the current is not known; only the copper is compared",
+     "a via is taken to have a ring on every layer it spans"
+    ],
+    "item": "am32-esc-natsumi#1"
+   },
+   {
+    "kind": "finding",
+    "check": "hot_loop",
+    "title": "This is your longest switching loop: Q5, C5, 27 mm. Is this the path?",
+    "explanation": "The current that Q5 switches runs C5.1 to Q5.D to Q5.S to Q6.D to Q6.S to C5.2 and back: 27.1 mm round, 22.6 mm of it outside the parts. The closest plane, GND on In2.Cu, 1.3 mm away, lies under 21% of it. C5 (100n(50v)) closes it, 5.8 mm from Q5.D. Loops of the same kind on this supply: Q1 (23 mm), Q3 (22 mm).",
+    "fix_shown_to_user": "Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.",
+    "metric": "hot-loop length: 27.1 mm",
+    "nets": [
+     "GND",
+     "MOTOR_C_1",
+     "VM"
+    ],
+    "parts": [
+     "Q5",
+     "C5",
+     "Q6"
+    ],
+    "layers": [
+     "B.Cu",
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     148.44,
+     64.74,
+     155.825,
+     74.275
+    ],
+    "assumptions": [
+     "asked from 20 mm on, our own choice",
+     "drawn through pad centres (half-bridge of separate transistors); trace routing is not followed"
+    ],
+    "item": "am32-esc-natsumi#2"
+   },
+   {
+    "kind": "finding",
+    "check": "return_gap",
+    "title": "Q2.G crosses a gap in its reference plane",
+    "explanation": "15.97 mm of Q2.G run over no ground or power copper on the reference layer (In2.Cu (GND); B.Cu (GND)), in 6 places (the longest 7.93 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.",
+    "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.",
+    "metric": "length over a gap: 15.972 mm",
+    "nets": [
+     "Net-(Q2-G)"
+    ],
+    "parts": [],
+    "layers": [
+     "B.Cu",
+     "In2.Cu"
+    ],
+    "bbox_mm": [
+     144.0,
+     72.01,
+     157.26,
+     77.8
+    ],
+    "assumptions": [
+     "role 'gate_drive' inferred: gate of Q2, which switches MOTOR_A_1"
+    ],
+    "same_fault_also": [
+     "Q6.G crosses a gap in its reference plane",
+     "Q4.G crosses a gap in its reference plane"
+    ],
+    "item": "am32-esc-natsumi#3"
+   }
+  ]
+ },
+ {
+  "slug": "cheetah-mx4-mini",
+  "board_file": "/tmp/blind4/grading/g5/boards/cheetah-mx4-mini/board.kicad_pcb",
+  "source_url": "https://github.com/KaiPereira/Cheetah-MX4-Mini",
+  "what_it_is": "motor driver: 3D-printer mainboard: STM32H743, AP63203 buck, 6 small FETs, USB (no stepper driver ICs in the part list)",
+  "layers": "4",
+  "built": "yes (README: sponsored build; OSHWA listed)",
+  "entries": [
+   {
+    "kind": "finding",
+    "check": "return_gap",
+    "title": "SPI_SCK crosses a gap in its reference plane and changes reference (+3.3V \u2192 GND)",
+    "explanation": "33.11 mm of SPI_SCK run over no ground or power copper on the reference layer (In2.Cu (+3.3V); In1.Cu (GND)), in 19 places (the longest 7.82 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. SPI_SCK changes reference: about 35.95 mm over +3.3V and 24.09 mm over GND. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges +3.3V and GND within 3 mm of where it changes (the nearest, C33, is 4.1 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 33.11 mm: 35.11 mm in all.",
+    "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10\u2013100 nF, 0402 or smaller, short fat vias to both planes) between +3.3V and GND within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.",
+    "metric": "length over a gap, plus 2 mm counted for the reference change: 35.108 mm",
+    "nets": [
+     "SPI_SCK"
+    ],
+    "parts": [],
+    "layers": [
+     "B.Cu",
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     162.8,
+     49.3,
+     211.65,
+     76.275
+    ],
+    "assumptions": [
+     "role 'clock' inferred: name 'SPI_SCK' matches clock pattern"
+    ],
+    "item": "cheetah-mx4-mini#1"
+   },
+   {
+    "kind": "finding",
+    "check": "connector",
+    "title": "USB_DP leaves the board on J3 with no filter or protection part",
+    "explanation": "J3 (USB_C_Receptacle_USB2.0_14P) carries a cable. USB_DP reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.",
+    "fix_shown_to_user": "Add a low-capacitance ESD part made for this interface on USB_DP, right at J3. No ferrite or capacitor to ground: they would spoil a fast differential pair.",
+    "metric": "filter parts on net: 0",
+    "nets": [
+     "USB_DP"
+    ],
+    "parts": [
+     "J3"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     197.1,
+     104.78,
+     200.9,
+     111.28
+    ],
+    "assumptions": [
+     "J3 assumed to carry a cable from its footprint name; mark it in setup"
+    ],
+    "same_fault_also": [
+     "USB_DM leaves the board on J3 with no filter or protection part"
+    ],
+    "item": "cheetah-mx4-mini#2"
+   },
+   {
+    "kind": "esd_place",
+    "connector": "J3",
+    "lines": [
+     "USB_DP",
+     "USB_DM"
+    ],
+    "part_kind": "low-capacitance ESD protection for USB data lines",
+    "text": "Room for a low-capacitance ESD protection part for USB data lines at J3: a 3.8 mm square on B.Cu, 1.2 mm from its data pads. A ground via fits beside it.",
+    "notes": [
+     "One part for both lines: USB_DP, USB_DM.",
+     "It is on the other side of the board from J3; the lines already run on B.Cu there.",
+     "Lead the lines over the part's pads, not to it on a branch. Their tracks inside the square have to move for that. Checked is only that the part fits once they are gone, not that there is room to lay them again.",
+     "The ground via makes a small hole in the filled area of +3.3V on In2.Cu when you refill the zones.",
+     "Size of the square: for a part up to about SOT-23-6.",
+     "No ferrite and no capacitor on these lines.",
+     "The distances used here are this tool's own defaults, not limits from a standard."
+    ],
+    "square": {
+     "at": [
+      199.0,
+      109.38
+     ],
+     "size_mm": 3.8,
+     "side": "B",
+     "layer": "B.Cu",
+     "corners": [
+      [
+       197.1,
+       107.48
+      ],
+      [
+       200.9,
+       107.48
+      ],
+      [
+       200.9,
+       111.28
+      ],
+      [
+       197.1,
+       111.28
+      ]
+     ]
+    },
+    "ground_via": {
+     "at": [
+      199.35,
+      106.96
+     ],
+     "size": 0.6,
+     "drill": 0.3,
+     "net": "GND",
+     "new": true
+    },
+    "package": "SOT-23-6",
+    "fit": {
+     "footprint": "DFN1006-3",
+     "at": [
+      199.0,
+      109.742
+     ],
+     "angle": 0,
+     "nets": {
+      "1": "USB_DM",
+      "2": "USB_DP",
+      "3": "GND"
+     },
+     "mask_ok": true,
+     "tracks_move": true
+    },
+    "item": "cheetah-mx4-mini#3"
+   },
+   {
+    "kind": "finding",
+    "check": "return_gap",
+    "title": "SD_MOSI crosses a gap in its reference plane",
+    "explanation": "12.57 mm of SD_MOSI run over no ground or power copper on the reference layer (In2.Cu (+3.3V)), in 6 places (the longest 4.15 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.",
+    "fix_shown_to_user": "Confirm first that SD_MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.",
+    "metric": "length over a gap: 12.567 mm",
+    "nets": [
+     "SD_MOSI"
+    ],
+    "parts": [],
+    "layers": [
+     "B.Cu"
+    ],
+    "bbox_mm": [
+     163.174,
+     65.5,
+     183.748,
+     76.275
+    ],
+    "assumptions": [
+     "role 'fast_digital' inferred: name 'SD_MOSI' matches fast digital pattern"
+    ],
+    "fix_HIDDEN_until_user_confirms": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.",
+    "hidden_waits_for": "net",
+    "same_fault_also": [
+     "SPI_MISO crosses a gap in its reference plane",
+     "SD_MOSI changes layer between the GND and +3.3V planes with no stitching cap within 3 mm",
+     "SPI_MISO changes layer between the GND and +3.3V planes with no stitching cap within 3 mm"
+    ],
+    "item": "cheetah-mx4-mini#4"
+   },
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "Nearest decoupling cap for U1.VDD is 5.5 mm away",
+    "explanation": "The closest capacitor on +3.3V to U1.VDD is C5 (0.1\u00b5F), 5.5 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U1.VDD, with short vias to ground.",
+    "metric": "pin to decoupling cap: 5.5 mm",
+    "nets": [
+     "+3.3V"
+    ],
+    "parts": [
+     "U1",
+     "C5"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     185.375,
+     78.65,
+     189.425,
+     85.1
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+    ],
+    "item": "cheetah-mx4-mini#5"
+   }
+  ]
+ },
+ {
+  "slug": "driverino",
+  "board_file": "/tmp/blind4/grading/g5/boards/driverino/Driverino.kicad_pcb",
+  "source_url": "https://github.com/weirdgyn/Driverino",
+  "what_it_is": "motor driver: MCT8316Z integrated 3-phase BLDC driver, ATmega32U4 USB",
+  "layers": "2",
+  "built": "unknown",
+  "entries": [
+   {
+    "kind": "connector_via",
+    "for": "P3 (cable connector) ground pad 4.1 mm from a ground via",
+    "via": {
+     "at": [
+      137.655,
+      113.665
+     ],
+     "size": 0.5,
+     "drill": 0.2,
+     "net": "GND",
+     "layers": [
+      "F.Cu",
+      "B.Cu"
+     ]
+    },
+    "plan": "Add 1 ground via(s) next to the ground pad(s)",
+    "tracks_added": [],
+    "item": "driverino#1"
+   },
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "Nearest decoupling cap for U1.7 is 5.7 mm away",
+    "explanation": "The closest capacitor on VBUS to U1.7 is C16 (100nF), 5.7 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U1.7, with short vias to ground.",
+    "metric": "pin to decoupling cap: 5.7 mm",
+    "nets": [
+     "VBUS"
+    ],
+    "parts": [
+     "U1",
+     "C16"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     137.69,
+     101.7,
+     143.125,
+     106.55
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)",
+     "the board has no pin names, so any pin on a supply net counted as a supply pin"
+    ],
+    "item": "driverino#2"
+   },
+   {
+    "kind": "finding",
+    "check": "edge_decap",
+    "title": "Nearest decoupling cap for U3.25 is 5.1 mm away",
+    "explanation": "The closest capacitor on +3.3V to U3.25 is C23 (1uF), 5.1 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+    "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U3.25, with short vias to ground.",
+    "metric": "pin to decoupling cap: 5.1 mm",
+    "nets": [
+     "+3.3V"
+    ],
+    "parts": [
+     "U3",
+     "C23"
+    ],
+    "layers": [
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     134.51,
+     82.775,
+     138.4,
+     88.375
+    ],
+    "assumptions": [
+     "5 and 8 mm are project defaults, not cited limits",
+     "capacitors of 1 nF and up, or of unreadable value, counted (own choice)",
+     "the board has no pin names, so any pin on a supply net counted as a supply pin"
+    ],
+    "item": "driverino#3"
+   },
+   {
+    "kind": "finding",
+    "check": "return_gap",
+    "title": "MOSI crosses a gap in its reference plane",
+    "explanation": "10.40 mm of MOSI run over no ground or power copper on the reference layer (F.Cu (GND); B.Cu (GND)), in 5 places (the longest 6.02 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.",
+    "fix_shown_to_user": "Confirm first that MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.",
+    "metric": "length over a gap: 10.395 mm",
+    "nets": [
+     "/ARDUINO-MICRO/MOSI"
+    ],
+    "parts": [],
+    "layers": [
+     "B.Cu",
+     "F.Cu"
+    ],
+    "bbox_mm": [
+     139.197,
+     92.4,
+     146.25,
+     115.02
+    ],
+    "assumptions": [
+     "role 'fast_digital' inferred: name 'MOSI' matches fast digital pattern"
+    ],
+    "fix_HIDDEN_until_user_confirms": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.",
+    "hidden_waits_for": "net",
+    "same_fault_also": [
+     "MISO crosses a gap in its reference plane",
+     "MISO changes layer with no ground via within 1.5 mm"
+    ],
+    "item": "driverino#4"
+   }
+  ]
+ }
+]

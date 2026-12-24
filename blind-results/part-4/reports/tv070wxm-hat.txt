@@ -1,0 +1,99 @@
+tv070hat  4 layers  {'tracks': 1061, 'vias': 182, 'footprints': 54, 'pads': 254, 'zones': 22, 'nets': 85}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+cable connectors (assumed): none
+timings: {'load_s': 0.096, 'context_s': 0.012, 'check_isolation': 0.0, 'check_return_gap': 0.144, 'check_hot_loop': 0.014, 'check_return_via': 0.03, 'check_connector': 0.0, 'check_switch_node': 0.001, 'check_edge_decap': 0.047, 'check_io_ground': 0.0, 'check_stitching': 0.279, 'check_via_current': 0.023, 'check_slots': 0.009, 'plan_fixes': 0.581, 'usb_esd': 0.022, 'total_s': 1.434}
+
+ 1. [hot_loop] score 0.262  This is your longest switching loop: U3, C9, 28 mm. Is this the path?
+    hot-loop length: 27.8 mm  sev 0.30 conf 0.90
+    The current that U3 switches runs C9.1 to D1.K to D1.A to U3.SW to U3.PGND to C9.2 and back: 27.8 mm round, 20.2 mm of it outside the parts. It lies 0.21 mm from the GND plane on In1.Cu. C9 (10u) closes it, 2.5 mm from D1.K.
+    fix: Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.
+
+ 2. [edge_decap] score 0.254  Nearest decoupling cap for U6.VCC is 8.4 mm away
+    pin to decoupling cap: 8.4 mm  sev 0.78 conf 0.70
+    The closest capacitor on +1V8 to U6.VCC is C16 (0.1u), 8.4 mm away (warning above 5 mm, error above 8 mm). C16 sits closer to U5: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U6.VCC, with short vias to ground.
+
+ 3. [edge_decap] score 0.100  Nearest input capacitor for U3.VIN is 5.0 mm away
+    pin to decoupling cap: 5.0 mm  sev 0.30 conf 0.70
+    The closest capacitor on +5V to U3.VIN is C8 (10u), 5.0 mm away (warning above 5 mm, error above 8 mm). The changes in the converter's input current then run through long supply copper, over a larger area.
+    fix: Place an input capacitor, of the value its data sheet asks for, within a few mm of U3.VIN, with short vias to ground.
+
+ 4. [switch_node] score 0.370 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node U3.SW: 42 mm², near FB
+    switch-node copper area: 41.8 mm²  sev 0.60 conf 0.90
+    U3.SW has 42 mm² of copper (warning above 25 mm²). Sensitive nets close to it: FB. Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. No automatic fix is offered: cut down to the ways it needs, the pour would have more than 10% more resistance between the parts that carry the current.
+
+ 5. [return_via] score 0.273 (note: layer changes are rarely worth a board change by themselves)  DSI1_D3_P changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.04 mm  sev 0.47 conf 0.75
+    1 via on DSI1_D3_P moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +5V)). The nearest ground via that joins them is 3.04 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 6. [return_via] score 0.264 (note: layer changes are rarely worth a board change by themselves)  DSI1_D2_N changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.9 mm  sev 0.45 conf 0.75
+    1 via on DSI1_D2_N moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +5V)). The nearest ground via that joins them is 2.90 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 7. [edge_decap] score 0.232 (note: runs near an edge are rarely worth a change by themselves)  DSI1_D3_P runs 7.7 mm within 2 mm of the board edge
+    length near an edge: 8.3 mm  sev 0.61 conf 0.75
+    DSI1_D3_P runs 7.7 mm within 2 mm of the board edge. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull DSI1_D3_P at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+ 8. [return_via] score 0.223 (note: layer changes are rarely worth a board change by themselves)  DSI1_D0_N changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.36 mm  sev 0.38 conf 0.75
+    1 via on DSI1_D0_N moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +5V)). The nearest ground via that joins them is 2.36 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 9. [return_via] score 0.223 (note: layer changes are rarely worth a board change by themselves)  DSI1_D1_P changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.36 mm  sev 0.38 conf 0.75
+    1 via on DSI1_D1_P moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +5V)). The nearest ground via that joins them is 2.36 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No automatic fix is offered: the best one found leaves the distance to nearest ground via at 2.36 mm (now 2.36 mm).
+
+10. [return_via] score 0.206 (note: layer changes are rarely worth a board change by themselves)  DSI1_C_P changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.16 mm  sev 0.35 conf 0.75
+    1 via on DSI1_C_P moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +5V)). The nearest ground via that joins them is 2.16 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No automatic fix is offered: the best one found leaves the distance to nearest ground via at 2.14 mm (now 2.16 mm).
+
+11. [stitching] score 0.187 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 4 layers, with 822 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 13.88 mm  sev 0.75 conf 0.95
+    GND is poured on F.Cu, In1.Cu, In2.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 822 mm² of the overlap is more than 5 mm from any GND via (up to 13.9 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.
+
+12. [edge_decap] score 0.070 (note: runs near an edge are rarely worth a change by themselves)  DSI1_D0_N runs 4.6 mm along the edge of its reference plane
+    length near an edge: 4.6 mm  sev 0.18 conf 0.75
+    DSI1_D0_N runs 4.6 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull DSI1_D0_N at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+13. [return_gap] score 0.232 (note: the same fault as "DSI1_D3_P changes layer with no ground via within 1.5 mm")  DSI1_D3_N crosses a gap in its reference plane
+    length over a gap: 1.631 mm  sev 0.33 conf 0.75
+    1.63 mm of DSI1_D3_N run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+14. [return_gap] score 0.115 (note: the same fault as "DSI1_D3_P changes layer with no ground via within 1.5 mm")  DSI1_D3_P crosses a gap in its reference plane
+    length over a gap: 0.726 mm  sev 0.17 conf 0.75
+    0.73 mm of DSI1_D3_P run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+15. [return_via] score 0.240 (note: the same fault as "DSI1_D2_N changes layer with no ground via within 1.5 mm")  DSI1_D2_P changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.58 mm  sev 0.41 conf 0.75
+    1 via on DSI1_D2_P moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +5V)). The nearest ground via that joins them is 2.58 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+16. [return_via] score 0.165 (note: the same fault as "DSI1_D0_N changes layer with no ground via within 1.5 mm")  DSI1_D0_P changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.72 mm  sev 0.28 conf 0.75
+    1 via on DSI1_D0_P moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +5V)). The nearest ground via that joins them is 1.72 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No automatic fix is offered: the best one found leaves the distance to nearest ground via at 1.72 mm (now 1.72 mm).
+
+17. [return_via] score 0.200 (note: the same fault as "DSI1_D1_P changes layer with no ground via within 1.5 mm")  DSI1_D1_N changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.09 mm  sev 0.34 conf 0.75
+    1 via on DSI1_D1_N moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +5V)). The nearest ground via that joins them is 2.09 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No automatic fix is offered: the best one found leaves the distance to nearest ground via at 2.06 mm (now 2.09 mm).
+
+18. [return_via] score 0.190 (note: the same fault as "DSI1_C_P changes layer with no ground via within 1.5 mm")  DSI1_C_N changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.99 mm  sev 0.32 conf 0.75
+    1 via on DSI1_C_N moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND, +5V)). The nearest ground via that joins them is 1.99 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No automatic fix is offered: the best one found leaves the distance to nearest ground via at 1.90 mm (now 1.99 mm).
+
+19. [edge_decap] score 0.052 (note: the same fault as "DSI1_D0_N runs 4.6 mm along the edge of its reference plane")  DSI1_D0_P runs 3.2 mm along the edge of its reference plane
+    length near an edge: 3.2 mm  sev 0.14 conf 0.75
+    DSI1_D0_P runs 3.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull DSI1_D0_P at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.

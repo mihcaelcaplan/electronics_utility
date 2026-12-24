@@ -1,0 +1,43 @@
+{
+ "slug": "sovelar-buck",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "kicad_before": 1.9,
+  "advisor": 23.3,
+  "torn": 0.5,
+  "kicad_after": 1.6
+ },
+ "project_files": [
+  ".kicad_pro",
+  ".kicad_dru"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127528.0566027,
+  "message": "80 proposed changes checked against the project's rules"
+ },
+ "check_s": 16.2,
+ "errors": [],
+ "findings": 13,
+ "main": 7,
+ "fixes": {
+  "passed": 1
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 80,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 24.9
+}

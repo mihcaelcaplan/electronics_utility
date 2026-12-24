@@ -1,0 +1,47 @@
+{
+ "slug": "mr-core",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 85.5,
+  "kicad_before": 8.0,
+  "torn": 3.3,
+  "kicad_after": 5.6
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127332.2176251,
+  "message": "9 proposed changes checked against the project's rules"
+ },
+ "check_s": 50.9,
+ "errors": [],
+ "findings": 117,
+ "main": 7,
+ "fixes": {
+  "passed": 4
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 6,
+  "tracks": 0,
+  "zones": 1,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {
+  "warning:lib_footprint_mismatch": [
+   199,
+   199
+  ]
+ },
+ "kicad": {},
+ "seconds": 101.3
+}

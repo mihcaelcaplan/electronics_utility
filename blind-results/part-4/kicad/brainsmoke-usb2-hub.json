@@ -1,0 +1,42 @@
+{
+ "slug": "brainsmoke-usb2-hub",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 9.3,
+  "kicad_before": 2.1,
+  "kicad_after": 3.0,
+  "torn": 0.6
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127195.266089,
+  "message": "39 proposed changes checked against the project's rules"
+ },
+ "check_s": 6.1,
+ "errors": [],
+ "findings": 2,
+ "main": 1,
+ "fixes": {
+  "passed": 1
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 39,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 15.0
+}

@@ -1,0 +1,153 @@
+[
+ {
+  "slug": "classe-d-v2",
+  "item": "classe-d-v2#1",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.75,
+  "note": "U4.11 VDD at (52.66,33.33); nearest 5V cap pad 10uF .1 at (60.73,39.53), 10.2 mm centre to centre (8.4 edge to edge plausible); next 5V cap 104 at (62.16,24.48) 13 mm. Distance is right. But VDD is the IR2110 logic-side supply (tens of uA, no gate current); the pin that carries the 2 A gate pulses is VCC pin 3 (56.47,42.63), whose nearest VCC cap (104 at 62.81,50.17) is 9.8 mm away and was not reported. True but low value; the wording about fast supply-current changes fits VCC, not VDD."
+ },
+ {
+  "slug": "classe-d-v2",
+  "item": "classe-d-v2#2",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "note": "Board has 0 zones; 1591 mm of track on B.Cu, 140 mm on F.Cu (jumpers), GND is 368 mm of 1-2 mm trace. L10 48 mm and L11 18 mm match my track sums. LO gate-drive edges (IR2110, ~25 ns, amp-level peaks) return through COM via a trace ground. F.Cu is almost empty, so a GND pour there is free. H10/Vs10 (74/62 mm) rightly left out since they return in VS, not ground. The power stage is off board, so the gain is moderate, but pouring is the right call on a class-D board."
+ },
+ {
+  "slug": "llc-battery-charger",
+  "item": "llc-battery-charger#1",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.9,
+  "note": "Confirmed independently: PGND1 5 mm track (y=109.56, B.Cu) to SGND track 0.51 mm near (112.6,112.1); also ISNS1 (resonant-cap node, hundreds of V) to TL431 cathode net 0.72 mm at (172.1,78.0) B.Cu, and PGND1 to the BluePill U10 pad row 0.73 mm at y=106.3, x=124-137. Secondary control (BluePill, LMR51430 buck at 94,121) sits inside the primary area. Mains-to-battery isolation needs several mm (about 6 mm reinforced); 0.5 mm is a safety fault. Asking instead of auto-fixing is correct. Tool's coordinate (116.4,112.3) is on the same parallel run."
+ },
+ {
+  "slug": "llc-battery-charger",
+  "item": "llc-battery-charger#2",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "confidence": 0.65,
+  "note": "Path is correct: TR2.14 (VCCP3) - D18.A (107.95,95.17) - D18.K - R86 (112.8-114.8,95.0) - C91.1 (111.15,99.41) - C91.2 PGND1 (111.15,106.31) - TR2.15. VCCP3 track is 94 mm, so 133 mm round is plausible. But this is the bias-winding rectifier of the LLC controller: tens of mA through a 1 A Schottky, with the transformer leakage in series. Long, but a weak aggressor; not worth a question when the bridge loop and isolation are open."
+ },
+ {
+  "slug": "llc-battery-charger",
+  "item": "llc-battery-charger#3",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.55,
+  "note": "0 zones on the board, true. Named nets: buck SW 21.7 mm (my sum 21.5 mm) with 3 vias for a 6 mm pin-to-inductor distance (U25.2 92.77,121.64 to L12.2 92.98,115.87), and LO 8 mm. Both are small aggressors (3.3 V rail for a BluePill; 8 mm gate signal). The big dv/dt net LLC-HSA (167 mm of track, 400 V) is not named. A local SGND pour under U25 would help; a board-wide pour on a mains THT board is not the lever here. The isolation caveat in the fix is good."
+ },
+ {
+  "slug": "llc-battery-charger",
+  "item": "llc-battery-charger#4",
+  "kind": "finding",
+  "verdict": "FALSE",
+  "fix_verdict": "harmful",
+  "hidden_fix_verdict": "harmful",
+  "explanation_ok": "wrong",
+  "confidence": 0.9,
+  "note": "Q11 is a BC858 PNP gate turn-off transistor: base Q11.1 on LLC-LOA (138.88,58.01), emitter Q11.2 on LLC-LOA1 (gate node, via R67 3.3R to Q4 gate), collector Q11.3 on PGND1. The emitter net is the MOSFET gate, not a supply. The role rule failed (PNP pull-off read as a power switch). Its 'input capacitor' is the gate capacitance. The hidden fix, a >=100 nF capacitor from LOA1 to PGND1, would load the gate driver and stop Q4 from switching properly."
+ },
+ {
+  "slug": "llc-battery-charger",
+  "item": "llc-battery-charger#5",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.75,
+  "note": "Q3.D (113.67,49.99) V_BUS, Q4.S (143.01,49.59) PGND1. V_BUS-PGND1 capacitors: C2 at (99.99,95.03)/(99.99,110.03), 47 mm; bulk C13 at (75.4,106.15)/(75.4,96.15), 68 mm. The only closer path is C47+C49 in series (41 nF via ISNS1) at (158.1,47.1)/(164.4,40.0), still 44 mm from Q3.D. So the 400 V half-bridge commutation loop is 150+ mm round on a board without planes. LLC is soft-switched, which lowers the stakes, but a 630 V film or MLCC across Q3.D-Q4.S is cheap and standard. Declining to place a part on a mains-referenced bus and naming the rating need is the right restraint."
+ },
+ {
+  "slug": "am32-esc-natsumi",
+  "item": "am32-esc-natsumi#1",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.6,
+  "note": "Geometry is right: C5.2 and C6.2 sit on a 7.9 mm2 B.Cu GND island (145.8-149.7, 63.4-67.6) tied to In2 by the single 0.2 mm via at (147.50,66.78). But C5 (100n) and C6 (4.7u) are the input capacitors of buck U2 (VIN pin at 151.4,65.0), not the bridge's. The bridge is decoupled by C18-C23, 6 x 10 uF 1206 on F.Cu (VM pads y=59.73, 2.8 mm from Q5.D pads at y=62.55). So 'the switched current of Q1's loop passes there in full' is wrong: role of the capacitor misread. A second via helps the 8 V buck loop a little (U2.2 GND is likewise on an island with one via at 153.25,64.6) and does nothing for the bridge."
+ },
+ {
+  "slug": "am32-esc-natsumi",
+  "item": "am32-esc-natsumi#2",
+  "kind": "finding",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.6,
+  "note": "Path shown closes through C5, a 100 nF buck input capacitor on the back, on a GND island behind one 0.2 mm via. The bridge loop closes through C23/C22 (10 uF, VM pad 157.5,59.73; GND pad 157.5,56.77) on the same layer as Q5 (drain pads 157.2/154.8,62.55), under 3 mm from the drain. The capacitor choice is wrong, so the answer to 'is this the path?' is no. The remark that GND lies under only 21% of the loop does point at the board's real fault (ground return of the low-side sources, see missed list), but the finding does not say it."
+ },
+ {
+  "slug": "am32-esc-natsumi",
+  "item": "am32-esc-natsumi#3",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.65,
+  "note": "Q2 gate: 23.1 mm of 0.127 mm track on In2.Cu (143.9-157.3, 72.7-77.9), B.Cu GND under 27% of it, and it passes below phase B (45%) and phase C (17%) copper on In1. So about 16 mm without ground next to it is right. Q4.G 4.1 mm, Q6.G 8.1 mm likewise. The consequence is small: 10 ohm gate resistor dominates the gate loop and coupling through the 1 mm core is well under 0.1 pF. The real harm is the reverse: these and other signal tracks on In2 cut the only ground plane that carries the bridge return. Rerouting them off In2 is the right fix, for a reason the finding does not give."
+ },
+ {
+  "slug": "internal-usb-hub",
+  "item": "internal-usb-hub#1",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "Net-(D13-C) carries only J11.1-3, D13.1 (SMCJ12A), R67.1 and U22 IN pins 1,2,3,16,25: no capacitor, confirmed. U22 is a TPS25983 eFuse on the ATX 12 V input, not a switching chip; its maker asks for 0.1 uF at IN and the TVS is there. Cheap to add, small gain (trip transients on the harness), no EMC stake. Wording 'the supply of U22.IN' is clumsy."
+ },
+ {
+  "slug": "internal-usb-hub",
+  "item": "internal-usb-hub#2",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "note": "U26 (HD3SS3220, USB 3.1 mux) pin 8 VCC33 at (121.42,94.80). Capacitors within 9 mm of U26 are C122 100n and C121 100u, both on +5V_USB_C_SD (VDD5 pin 30), and AC-coupling caps. No +3V3 capacitor nearer than the tool's 17.2 mm (C17 at U1). VCC33 is the rail of the SuperSpeed switch; the 3V3 plane on In2 is 0.55 mm from GND on In1, so plane capacitance is weak. A 100 nF at pin 8 is a datasheet item and one part."
+ },
+ {
+  "slug": "internal-usb-hub",
+  "item": "internal-usb-hub#3",
+  "kind": "finding",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.92,
+  "note": "U24 (MP8795) VIN pin 10 at (89.98,118.93), pin 21 at (87.38,118.93). C98 10uF: +12V pad (93.87,118.81), GND pad (93.87,120.71), 2.16 mm edge to edge from pin 10, same layer. Also C97 10uF 3.3 mm, C96 10uF 4.3 mm, C99 1uF 5.0 mm, C100 1uF. Raw file confirms C98 value 10uF on +12V/GND. 'No capacitor closes this loop... none farther away either' is wrong; most likely the capacitors were all credited to U21 (drain pads at x=99.45-102.3 on the same net). Rule failed: capacitor ownership."
+ },
+ {
+  "slug": "internal-usb-hub",
+  "item": "internal-usb-hub#4",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.8,
+  "note": "U2 is a MIC803 reset supervisor (SOT-23, VCC pin 3 at 109.15,67.35), microamp static current, no fast supply current. Only 18 pF crystal caps within 9 mm, so the 8.4 mm distance to C15 is believable. Nothing to gain; the mechanism in the text does not apply to this part."
+ },
+ {
+  "slug": "internal-usb-hub",
+  "item": "internal-usb-hub#5",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "note": "U3 (HD3SS3220) pin 8 VCC33 at (120.74,47.61). Within 9 mm: C24 100n and C23 100u on +5V_USB_C_SD (VDD5), and AC-coupling caps only. No +3V3 capacitor; nearest reported 10.9 mm (C68 at U14). Same omission as U26, same one-part fix."
+ }
+]

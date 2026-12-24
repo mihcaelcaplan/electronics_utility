@@ -1,0 +1,42 @@
+{
+ "slug": "sata-backplane-3port",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 25.3,
+  "kicad_before": 4.0,
+  "torn": 1.0,
+  "kicad_after": 2.8
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127510.6027734,
+  "message": "62 proposed changes checked against the project's rules"
+ },
+ "check_s": 15.3,
+ "errors": [],
+ "findings": 2,
+ "main": 0,
+ "fixes": {
+  "passed": 1
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 62,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 33.7
+}

@@ -1,0 +1,42 @@
+{
+ "slug": "pocketpd",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 15.9,
+  "kicad_before": 2.5,
+  "torn": 0.6,
+  "kicad_after": 4.8
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127235.5987453,
+  "message": "16 proposed changes checked against the project's rules"
+ },
+ "check_s": 12.1,
+ "errors": [],
+ "findings": 20,
+ "main": 1,
+ "fixes": {
+  "passed": 2
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 16,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 23.8
+}

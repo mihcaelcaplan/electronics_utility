@@ -1,0 +1,381 @@
+Home Assistant Voice PE  4 layers  {'tracks': 3481, 'vias': 932, 'footprints': 439, 'pads': 1191, 'zones': 1582, 'nets': 264}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+info: Not checked for plane gaps: 1.4 mm of ANT2 pad 1, inside the clearance of ANT2. No layer has a pour there, as an antenna needs, and its line has to cross that area to reach it.
+    do: Pour no copper in an antenna's clearance. If the part is not an antenna, the missing copper is a fault: look at these lines by eye.
+info: Not reported as plane gaps: RF_IN, 2.9 mm against In1.Cu, 1.34 mm of board below B.Cu; ANT, 2.1 mm against In1.Cu, 1.34 mm of board below B.Cu; ANT2 pad 1, 1.8 mm against In1.Cu, 1.34 mm of board below B.Cu; ANT1.D, 1.2 mm against In1.Cu, 1.34 mm of board below B.Cu. The plane next to these lines is cut out under them, by a rule area that bans pours or by an opening that follows the line, and ground lies under their whole width farther down: that ground is taken as their reference. The tool has not worked out the impedance of these lines, and has not checked that ground vias join the planes at the ends of each cut-out, where the return current changes plane.
+    do: If a cut-out is there to set the line's impedance, leave it: filling it would lower the impedance. If it is not, that stretch is a gap after all.
+cable connectors (assumed): J1, USB1, J2
+timings: {'load_s': 0.786, 'context_s': 0.365, 'check_isolation': 0.0, 'check_return_gap': 1.805, 'check_hot_loop': 0.089, 'check_return_via': 0.076, 'check_connector': 0.001, 'check_switch_node': 0.023, 'check_edge_decap': 0.91, 'check_io_ground': 0.099, 'check_stitching': 0.969, 'check_via_current': 0.255, 'check_slots': 0.318, 'plan_fixes': 2.127, 'usb_esd': 0.017, 'total_s': 8.011}
+
+ 1. [return_gap] score 0.815  I2S_MCLK crosses a gap in its reference plane and changes reference (GND → +5V)
+    length over a gap, plus 2 mm counted for the reference change: 13.649 mm  sev 0.96 conf 0.80
+    11.65 mm of I2S_MCLK run over no ground or power copper on the reference layer (In1.Cu (+5V, GND); F.Cu (GND)), in 7 places (the longest 5.48 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 4.98 mm of that, but at 1.24 mm against 0.10 mm it carries only about 7% of the return current. I2S_MCLK changes reference: about 61.97 mm over GND and 26.93 mm over +5V. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges GND and +5V within 3 mm of where it changes (the nearest, C73, is 10.5 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 11.65 mm: 13.65 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between GND and +5V within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+ 2. [return_gap] score 0.625  WS2812_5V and LED11.DO cut a 27 mm slot in the ground on F.Cu, and ESP32/SPI_CLK, SPI_D, SPI_HD and SPI_WP cross it
+    slot length: 26.869 mm  sev 0.74 conf 0.80
+    WS2812_5V runs 26.9 mm on F.Cu with ground on both sides, so it parts the ground there, and LED11.DO cuts it beside WS2812_5V, where the nets cross; USB_SEL, ESP_MUTE_DET and +3V3 run in the same slot. ESP32/SPI_CLK, SPI_D, SPI_HD and SPI_WP cross it on the next layer. The return current on F.Cu cannot follow across the slot. It has to go round its end, up to 4 mm away, or through another plane, and the loop grows by that much. The cause is these tracks together, so it is reported once instead of per crossing net.
+    fix: Route WS2812_5V and LED11.DO on B.Cu, so that the ground on F.Cu stays whole under ESP32/SPI_CLK, SPI_D, SPI_HD and 1 more, not on In1.Cu and In2.Cu: that would only cut the plane there. Move all of them: one that stays leaves the slot. If they have to stay on F.Cu, keep that stretch short and away from where they cross.
+
+ 3. [edge_decap] score 0.327  U5.VDD has no decoupling cap at all
+    pin to decoupling cap: 99.0 mm  sev 1.00 conf 0.70
+    No capacitor on the board joins VDD, the supply of U5.VDD, to its ground. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U5.VDD, with short vias to ground.
+
+ 4. [edge_decap] score 0.327  U4.VDD has no decoupling cap at all
+    pin to decoupling cap: 99.0 mm  sev 1.00 conf 0.70
+    No capacitor on the board joins L/R, the supply of U4.VDD, to its ground. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U4.VDD, with short vias to ground.
+
+ 5. [return_gap] score 0.722 (note: the same fault as "I2S_MCLK crosses a gap in its reference plane and changes reference (GND → +5V)")  I2S_BCLK crosses a gap in its reference plane and changes reference (GND → +5V)
+    length over a gap, plus 2 mm counted for the reference change: 7.675 mm  sev 0.85 conf 0.80
+    5.67 mm of I2S_BCLK run over no ground or power copper on the reference layer (In1.Cu (+5V, GND)), in 5 places (the longest 4.08 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. I2S_BCLK changes reference: about 63.04 mm over GND and 24.89 mm over +5V. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges GND and +5V within 3 mm of where it changes (the nearest, C10, is 4.9 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 5.67 mm: 7.67 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between GND and +5V within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+ 6. [return_gap] score 0.712 (note: the same fault as "I2S_MCLK crosses a gap in its reference plane and changes reference (GND → +5V)")  I2S_LRCK crosses a gap in its reference plane and changes reference (GND → +5V)
+    length over a gap, plus 2 mm counted for the reference change: 7.383 mm  sev 0.84 conf 0.80
+    5.38 mm of I2S_LRCK run over no ground or power copper on the reference layer (In1.Cu (+5V, GND)), in 5 places (the longest 3.79 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. I2S_LRCK changes reference: about 62.78 mm over GND and 22.84 mm over +5V. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges GND and +5V within 3 mm of where it changes (the nearest, C73, is 11.7 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 5.38 mm: 7.38 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between GND and +5V within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+ 7. [return_gap] score 0.559 (note: the same fault as "I2S_MCLK crosses a gap in its reference plane and changes reference (GND → +5V)")  I2S2_LRCLK crosses a gap in its reference plane
+    length over a gap: 4.818 mm  sev 0.70 conf 0.70
+    4.82 mm of I2S2_LRCLK run over no ground or power copper on the reference layer (In1.Cu (GND)), in 3 places (the longest 3.84 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 8. [return_gap] score 0.540 (note: the same fault as "I2S_MCLK crosses a gap in its reference plane and changes reference (GND → +5V)")  I2S2_BCLK crosses a gap in its reference plane
+    length over a gap: 4.508 mm  sev 0.68 conf 0.70
+    4.51 mm of I2S2_BCLK run over no ground or power copper on the reference layer (In1.Cu (GND)), in 2 places (the longest 3.84 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 9. [return_gap] score 0.523 (note: the same fault as "I2S_MCLK crosses a gap in its reference plane and changes reference (GND → +5V)")  I2S_DIN_SEC crosses a gap in its reference plane and changes reference (GND → +5V)
+    length over a gap, plus 2 mm counted for the reference change: 7.023 mm  sev 0.83 conf 0.60
+    5.02 mm of I2S_DIN_SEC run over no ground or power copper on the reference layer (In1.Cu (+5V, GND)), in 4 places (the longest 3.84 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. I2S_DIN_SEC changes reference: about 55.18 mm over GND and 20.94 mm over +5V. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges GND and +5V within 3 mm of where it changes (the nearest, C10, is 5.9 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 5.02 mm: 7.02 mm in all.
+    fix: Confirm first that I2S_DIN_SEC is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace, add a part or via): Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between GND and +5V within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+10. [return_gap] score 0.493 (note: the same fault as "I2S_MCLK crosses a gap in its reference plane and changes reference (GND → +5V)")  I2S2_MCLK crosses a gap in its reference plane
+    length over a gap: 3.838 mm  sev 0.62 conf 0.70
+    3.84 mm of I2S2_MCLK run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+11. [return_via] score 0.444 (note: the same fault as "I2S_MCLK crosses a gap in its reference plane and changes reference (GND → +5V)")  I2S_MCLK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.31 mm  sev 0.62 conf 0.80
+    4 vias on I2S_MCLK move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND, +5V) to In2.Cu (GND, GNDA)). The nearest ground via that joins them is 3.31 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No automatic fix is offered: the best one found leaves the distance to nearest ground via at 3.31 mm (now 3.31 mm); no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there).
+
+12. [return_via] score 0.437 (note: the same fault as "I2S_MCLK crosses a gap in its reference plane and changes reference (GND → +5V)")  I2S_BCLK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.24 mm  sev 0.61 conf 0.80
+    3 vias on I2S_BCLK move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND, +5V) to In2.Cu (GND, GNDA)). The nearest ground via that joins them is 3.24 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No automatic fix is offered: the best one found leaves the distance to nearest ground via at 3.24 mm (now 3.24 mm); no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there).
+
+13. [return_via] score 0.430 (note: the same fault as "I2S_MCLK crosses a gap in its reference plane and changes reference (GND → +5V)")  I2S_LRCK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.16 mm  sev 0.60 conf 0.80
+    4 vias on I2S_LRCK move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND, +5V) to In2.Cu (GND, GNDA)). The nearest ground via that joins them is 3.16 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there)
+
+14. [return_via] score 0.389 (note: the same fault as "I2S_MCLK crosses a gap in its reference plane and changes reference (GND → +5V)")  I2S2_MCLK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.46 mm  sev 0.57 conf 0.70
+    2 vias on I2S2_MCLK move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND, +5V) to In2.Cu (GND, GNDA)). The nearest ground via that joins them is 3.46 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No automatic fix is offered: the best one found leaves the distance to nearest ground via at 3.46 mm (now 3.46 mm); no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there).
+
+15. [return_via] score 0.374 (note: the same fault as "I2S_MCLK crosses a gap in its reference plane and changes reference (GND → +5V)")  I2S2_LRCLK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.92 mm  sev 0.55 conf 0.70
+    1 via on I2S2_LRCLK moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND, +5V) to In2.Cu (GND, GNDA)). The nearest ground via that joins them is 3.92 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there)
+
+16. [return_via] score 0.308 (note: the same fault as "I2S_MCLK crosses a gap in its reference plane and changes reference (GND → +5V)")  I2S2_BCLK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.94 mm  sev 0.45 conf 0.70
+    1 via on I2S2_BCLK moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND, +5V) to In2.Cu (GND, GNDA)). The nearest ground via that joins them is 2.94 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+17. [return_via] score 0.272 (note: the same fault as "I2S_MCLK crosses a gap in its reference plane and changes reference (GND → +5V)")  I2S_DIN_SEC changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.54 mm  sev 0.51 conf 0.60
+    3 vias on I2S_DIN_SEC move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND, +5V) to In2.Cu (GND, GNDA)). The nearest ground via that joins them is 2.54 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that I2S_DIN_SEC is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+18. [return_gap] score 0.769 (note: the same fault as "WS2812_5V and LED11.DO cut a 27 mm slot in the ground on F.Cu, and ESP32/SPI_CLK, SPI_D, SPI_HD and SPI_WP cross it")  ESP32/SPI_CLK crosses a gap in its reference plane
+    length over a gap: 10.113 mm  sev 0.91 conf 0.80
+    10.11 mm of ESP32/SPI_CLK run over no ground or power copper on the reference layer (In1.Cu (GND); F.Cu (GND)), in 5 places (the longest 5.12 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 7.32 mm of that, but at 1.24 mm against 0.10 mm it carries only about 7% of the return current.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+19. [return_gap] score 0.604 (note: the same fault as "WS2812_5V and LED11.DO cut a 27 mm slot in the ground on F.Cu, and ESP32/SPI_CLK, SPI_D, SPI_HD and SPI_WP cross it")  SPI_D crosses a gap in its reference plane
+    length over a gap: 12.994 mm  sev 0.96 conf 0.60
+    12.99 mm of SPI_D run over no ground or power copper on the reference layer (In1.Cu (GND); F.Cu (GND)), in 4 places (the longest 5.54 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 6.94 mm of that, but at 1.24 mm against 0.10 mm it carries only about 7% of the return current.
+    fix: Confirm first that SPI_D is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+20. [return_gap] score 0.540 (note: the same fault as "WS2812_5V and LED11.DO cut a 27 mm slot in the ground on F.Cu, and ESP32/SPI_CLK, SPI_D, SPI_HD and SPI_WP cross it")  SPI_HD crosses a gap in its reference plane
+    length over a gap: 8.233 mm  sev 0.85 conf 0.60
+    8.23 mm of SPI_HD run over no ground or power copper on the reference layer (In1.Cu (GND); F.Cu (GND)), in 4 places (the longest 4.77 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 6.96 mm of that, but at 1.24 mm against 0.10 mm it carries only about 7% of the return current.
+    fix: Confirm first that SPI_HD is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+21. [return_gap] score 0.510 (note: the same fault as "WS2812_5V and LED11.DO cut a 27 mm slot in the ground on F.Cu, and ESP32/SPI_CLK, SPI_D, SPI_HD and SPI_WP cross it")  SPI_Q crosses a gap in its reference plane
+    length over a gap: 6.993 mm  sev 0.81 conf 0.60
+    6.99 mm of SPI_Q run over no ground or power copper on the reference layer (In1.Cu (GND); F.Cu (GND)), in 3 places (the longest 5.73 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 5.73 mm of that, but at 1.24 mm against 0.10 mm it carries only about 7% of the return current.
+    fix: Confirm first that SPI_Q is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+22. [return_gap] score 0.462 (note: the same fault as "WS2812_5V and LED11.DO cut a 27 mm slot in the ground on F.Cu, and ESP32/SPI_CLK, SPI_D, SPI_HD and SPI_WP cross it")  SPI_WP crosses a gap in its reference plane
+    length over a gap: 5.583 mm  sev 0.73 conf 0.60
+    5.58 mm of SPI_WP run over no ground or power copper on the reference layer (In1.Cu (GND); F.Cu (GND)), in 3 places (the longest 4.31 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 4.31 mm of that, but at 1.24 mm against 0.10 mm it carries only about 7% of the return current.
+    fix: Confirm first that SPI_WP is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+23. [return_via] score 0.269 (note: the same fault as "WS2812_5V and LED11.DO cut a 27 mm slot in the ground on F.Cu, and ESP32/SPI_CLK, SPI_D, SPI_HD and SPI_WP cross it")  ESP32/SPI_CLK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.32 mm  sev 0.37 conf 0.80
+    1 via on ESP32/SPI_CLK moves the signal from F.Cu to In1.Cu, so its return current has to move between reference planes (In1.Cu (GND, +5V) to F.Cu (GND)). The nearest ground via that joins them is 2.32 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No automatic fix is offered: the best one found leaves the distance to nearest ground via at 2.29 mm (now 2.32 mm).
+
+24. [return_via] score 0.241 (note: the same fault as "WS2812_5V and LED11.DO cut a 27 mm slot in the ground on F.Cu, and ESP32/SPI_CLK, SPI_D, SPI_HD and SPI_WP cross it")  SPI_D changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.9 mm  sev 0.45 conf 0.60
+    1 via on SPI_D moves the signal from F.Cu to In1.Cu, so its return current has to move between reference planes (In1.Cu (GND, +5V) to F.Cu (GND)). The nearest ground via that joins them is 2.90 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that SPI_D is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+25. [return_via] score 0.218 (note: the same fault as "WS2812_5V and LED11.DO cut a 27 mm slot in the ground on F.Cu, and ESP32/SPI_CLK, SPI_D, SPI_HD and SPI_WP cross it")  SPI_HD changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.23 mm  sev 0.41 conf 0.60
+    2 vias on SPI_HD move the signal from F.Cu to In1.Cu, so its return current has to move between reference planes (In1.Cu (GND, +5V) to F.Cu (GND)). The nearest ground via that joins them is 2.23 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that SPI_HD is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+26. [return_via] score 0.203 (note: the same fault as "WS2812_5V and LED11.DO cut a 27 mm slot in the ground on F.Cu, and ESP32/SPI_CLK, SPI_D, SPI_HD and SPI_WP cross it")  SPI_WP changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.35 mm  sev 0.38 conf 0.60
+    1 via on SPI_WP moves the signal from F.Cu to In1.Cu, so its return current has to move between reference planes (In1.Cu (GND, +5V) to F.Cu (GND)). The nearest ground via that joins them is 2.35 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that SPI_WP is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+27. [return_via] score 0.148 (note: the same fault as "WS2812_5V and LED11.DO cut a 27 mm slot in the ground on F.Cu, and ESP32/SPI_CLK, SPI_D, SPI_HD and SPI_WP cross it")  SPI_Q changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.7 mm  sev 0.28 conf 0.60
+    1 via on SPI_Q moves the signal from F.Cu to In1.Cu, so its return current has to move between reference planes (In1.Cu (GND, +5V) to F.Cu (GND)). The nearest ground via that joins them is 1.70 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that SPI_Q is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+28. [return_via] score 0.632 (note: layer changes are rarely worth a board change by themselves)  CLK changes layer between the +5V and GND planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 33.38 mm  sev 0.88 conf 0.80
+    2 vias on CLK move the signal from F.Cu to B.Cu, from over +5V to over GND. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C11, the nearest capacitor between them, is 33.38 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between +5V and GND within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+29. [return_via] score 0.482 (note: layer changes are rarely worth a board change by themselves)  CLK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 5.89 mm  sev 0.67 conf 0.80
+    1 via on CLK moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND, +5V) to In2.Cu (GND, GNDA)). The nearest ground via that joins them is 5.89 mm away (one 5.51 mm away does not connect to both); without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+30. [return_via] score 0.472 (note: layer changes are rarely worth a board change by themselves)  DATA changes layer between the +5V and GND planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 31.52 mm  sev 0.88 conf 0.60
+    2 vias on DATA move the signal from F.Cu to B.Cu, from over +5V to over GND. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C11, the nearest capacitor between them, is 31.52 mm away.
+    fix: Confirm first that DATA is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between +5V and GND within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+31. [edge_decap] score 0.439 (note: runs near an edge are rarely worth a change by themselves)  MIC_CLK_M runs 33.2 mm within 2 mm of the board edge and 5.1 mm along the edge of its reference plane
+    length near an edge: 38.4 mm  sev 1.00 conf 0.70
+    MIC_CLK_M runs 33.2 mm within 2 mm of the board edge and 5.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull MIC_CLK_M at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+32. [return_via] score 0.430 (note: layer changes are rarely worth a board change by themselves)  AUDIO_PA_EN changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.71 mm  sev 0.60 conf 0.80
+    2 vias on AUDIO_PA_EN move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND, +5V) to In2.Cu (GND, GNDA)). The nearest ground via that joins them is 3.71 mm away (one 3.62 mm away does not connect to both); without one close by, the return current spreads out and the loop grows.
+    fix: Two grounds meet at this via, and a new via could land in the wrong one. Say first whether GND and GNDA are kept apart on purpose. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+33. [return_gap] score 0.419 (note: 4% of this data line's 102 mm lie over gaps, and it is neither a clock nor a line to a cable)  I2S_DIN_ESP crosses a gap in its reference plane
+    length over a gap: 4.343 mm  sev 0.66 conf 0.60
+    4.34 mm of I2S_DIN_ESP run over no ground or power copper on the reference layer (In1.Cu (GND)), in 2 places (the longest 3.84 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that I2S_DIN_ESP is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+34. [switch_node] score 0.370 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node SW: 2 mm², near FB
+    switch-node copper area: 1.8 mm²  sev 0.60 conf 0.90
+    SW has 2 mm² of copper (warning above 25 mm²). Sensitive nets close to it: FB. Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground.
+
+35. [switch_node] score 0.370 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node LX: 10 mm², near Audio_DET
+    switch-node copper area: 9.5 mm²  sev 0.60 conf 0.90
+    LX has 10 mm² of copper (warning above 25 mm²). Sensitive nets close to it: Audio_DET, FB. Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. No automatic fix is offered: on F.Cu, it cannot be told between which parts the current flows (only a group of vias surely carries it); on B.Cu, nearly all of the pour is needed to keep the ways between its pads and vias as wide as they are today.
+
+36. [edge_decap] score 0.366 (note: runs near an edge are rarely worth a change by themselves)  I2S_LRCK runs 7.2 mm within 2 mm of the board edge and 6.1 mm along the edge of its reference plane
+    length near an edge: 13.3 mm  sev 0.79 conf 0.80
+    I2S_LRCK runs 7.2 mm within 2 mm of the board edge and 6.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull I2S_LRCK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+37. [edge_decap] score 0.357 (note: runs near an edge are rarely worth a change by themselves)  I2S_BCLK runs 6.7 mm within 2 mm of the board edge and 6.1 mm along the edge of its reference plane
+    length near an edge: 12.8 mm  sev 0.77 conf 0.80
+    I2S_BCLK runs 6.7 mm within 2 mm of the board edge and 6.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull I2S_BCLK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+38. [return_via] score 0.354 (note: layer changes are rarely worth a board change by themselves)  ESP_IO48 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.3 mm  sev 0.49 conf 0.80
+    1 via on ESP_IO48 moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND, +5V) to In2.Cu (GND, GNDA)). The nearest ground via that joins them is 3.30 mm away (one 2.88 mm away does not connect to both); without one close by, the return current spreads out and the loop grows.
+    fix: Two grounds meet at this via, and a new via could land in the wrong one. Say first whether GND and GNDA are kept apart on purpose. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+39. [return_gap] score 0.343 (note: its longest opening is 1.2 mm; under 3 mm none was worth a change so far)  MIC_CLK_M crosses a gap in its reference plane
+    length over a gap: 2.247 mm  sev 0.43 conf 0.70
+    2.25 mm of MIC_CLK_M run over no ground or power copper on the reference layer (In1.Cu (GND)), in 2 places (the longest 1.20 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+40. [edge_decap] score 0.328 (note: runs near an edge are rarely worth a change by themselves)  MIC_DATA_M runs 36.8 mm within 2 mm of the board edge and 3.4 mm along the edge of its reference plane
+    length near an edge: 40.2 mm  sev 0.94 conf 0.60
+    MIC_DATA_M runs 36.8 mm within 2 mm of the board edge and 3.4 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull MIC_DATA_M at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+41. [edge_decap] score 0.310 (note: runs near an edge are rarely worth a change by themselves)  AUDIO_PA_EN runs 3.9 mm within 2 mm of the board edge and 8.5 mm along the edge of its reference plane
+    length near an edge: 12.4 mm  sev 0.67 conf 0.80
+    AUDIO_PA_EN runs 3.9 mm within 2 mm of the board edge and 8.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull AUDIO_PA_EN at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+42. [edge_decap] score 0.295 (note: runs near an edge are rarely worth a change by themselves)  I2S_DIN_SEC runs 6.5 mm within 2 mm of the board edge and 10.2 mm along the edge of its reference plane
+    length near an edge: 16.6 mm  sev 0.85 conf 0.60
+    I2S_DIN_SEC runs 6.5 mm within 2 mm of the board edge and 10.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull I2S_DIN_SEC at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+43. [return_via] score 0.289 (note: layer changes are rarely worth a board change by themselves)  QSPI_D0 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.29 mm  sev 0.49 conf 0.75
+    1 via on QSPI_D0 moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND, +5V) to In2.Cu (GND, GNDA)). The nearest ground via that joins them is 3.29 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there)
+
+44. [edge_decap] score 0.287 (note: runs near an edge are rarely worth a change by themselves)  I2S_MCLK runs 3.3 mm within 2 mm of the board edge and 8.1 mm along the edge of its reference plane
+    length near an edge: 11.4 mm  sev 0.62 conf 0.80
+    I2S_MCLK runs 3.3 mm within 2 mm of the board edge and 8.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull I2S_MCLK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+45. [edge_decap] score 0.279 (note: runs near an edge are rarely worth a change by themselves)  I2S_DIN_ESP runs 7.3 mm within 2 mm of the board edge and 6.5 mm along the edge of its reference plane
+    length near an edge: 13.8 mm  sev 0.80 conf 0.60
+    I2S_DIN_ESP runs 7.3 mm within 2 mm of the board edge and 6.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull I2S_DIN_ESP at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+46. [edge_decap] score 0.273 (note: runs near an edge are rarely worth a change by themselves)  ESP_IO48 runs 2.6 mm within 2 mm of the board edge and 9.4 mm along the edge of its reference plane
+    length near an edge: 12.0 mm  sev 0.59 conf 0.80
+    ESP_IO48 runs 2.6 mm within 2 mm of the board edge and 9.4 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull ESP_IO48 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+47. [return_via] score 0.269 (note: layer changes are rarely worth a board change by themselves)  DATA changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.37 mm  sev 0.50 conf 0.60
+    1 via on DATA moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND, +5V) to In2.Cu (GND, GNDA)). The nearest ground via that joins them is 3.37 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that DATA is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+48. [return_gap] score 0.257 (note: 2% of this data line's 106 mm lie over gaps, and it is neither a clock nor a line to a cable)  MIC_DATA_M crosses a gap in its reference plane
+    length over a gap: 2.086 mm  sev 0.41 conf 0.60
+    2.09 mm of MIC_DATA_M run over no ground or power copper on the reference layer (In1.Cu (GND)), in 2 places (the longest 1.04 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that MIC_DATA_M is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+49. [io_ground] score 0.198 (note: the ground via is close enough that moving it is rarely worth it)  J1 (cable connector) ground pad 2.6 mm from a ground via
+    ground pad to nearest ground via: 2.62 mm  sev 0.59 conf 0.76
+    1 ground pad(s) of J1 reach the ground plane only through 2.6 mm or more of copper. Whatever this cable connector passes to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad. No fix is offered automatically: a via within 1 mm of J1.2 would have to cut another net's pour, and that is not done here: GND is a ground of its own
+
+50. [io_ground] score 0.196 (note: the ground via is close enough that moving it is rarely worth it)  D21 (TVS/ESD part) ground pad 2.2 mm from a ground via
+    ground pad to nearest ground via: 2.19 mm  sev 0.53 conf 0.95
+    1 ground pad(s) of D21 reach the ground plane only through 2.2 mm or more of copper. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad. No fix is offered automatically: a via within 1 mm of D21.1 would have to cut another net's pour, and that is not done here: the fast line CLK runs beside or over the place. Where that pour could give way, the via would stand less than 0.2 mm from C100.2, and its hole could draw the solder away
+
+51. [io_ground] score 0.177 (note: the ground via is close enough that moving it is rarely worth it)  D16 (TVS/ESD part) ground pad 1.9 mm from a ground via
+    ground pad to nearest ground via: 1.88 mm  sev 0.48 conf 0.95
+    1 ground pad(s) of D16 reach the ground plane only through 1.9 mm or more of copper. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad.
+
+52. [io_ground] score 0.175 (note: the ground via is close enough that moving it is rarely worth it)  D14 (TVS/ESD part) ground pad 1.8 mm from a ground via
+    ground pad to nearest ground via: 1.84 mm  sev 0.47 conf 0.95
+    1 ground pad(s) of D14 reach the ground plane only through 1.8 mm or more of copper. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad.
+
+53. [io_ground] score 0.162 (note: the ground via is close enough that moving it is rarely worth it)  D5 (TVS/ESD part) ground pad 1.7 mm from a ground via
+    ground pad to nearest ground via: 1.66 mm  sev 0.44 conf 0.95
+    1 ground pad(s) of D5 reach the ground plane only through 1.7 mm or more of copper. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad.
+
+54. [stitching] score 0.135 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 4 layers, with 139 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 10.16 mm  sev 0.54 conf 0.95
+    GND is poured on F.Cu, In1.Cu, In2.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 139 mm² of the overlap is more than 5 mm from any GND via (up to 10.2 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.
+
+55. [edge_decap] score 0.101 (note: runs near an edge are rarely worth a change by themselves)  SPI_Q runs 8.8 mm along the edge of its reference plane
+    length near an edge: 8.8 mm  sev 0.29 conf 0.60
+    SPI_Q runs 8.8 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SPI_Q at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+56. [edge_decap] score 0.092 (note: runs near an edge are rarely worth a change by themselves)  DATA runs 2.4 mm within 2 mm of the board edge
+    length near an edge: 2.4 mm  sev 0.27 conf 0.60
+    DATA runs 2.4 mm within 2 mm of the board edge. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more. 2.1 mm of it has ground vias between it and the board edge. That is not counted as a cure: a measured benefit is only known for traces between two ground planes.
+    fix: Pull DATA at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+57. [edge_decap] score 0.086 (note: runs near an edge are rarely worth a change by themselves)  QSPI_D1 runs 2.0 mm within 2 mm of the board edge
+    length near an edge: 2.0 mm  sev 0.22 conf 0.75
+    QSPI_D1 runs 2.0 mm within 2 mm of the board edge. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull QSPI_D1 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+58. [edge_decap] score 0.082 (note: runs near an edge are rarely worth a change by themselves)  I2S2_LRCLK runs 4.7 mm along the edge of its reference plane
+    length near an edge: 4.7 mm  sev 0.19 conf 0.70
+    I2S2_LRCLK runs 4.7 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull I2S2_LRCLK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+59. [edge_decap] score 0.081 (note: runs near an edge are rarely worth a change by themselves)  XMOS_USB_N runs 5.6 mm along the edge of its reference plane
+    length near an edge: 5.6 mm  sev 0.21 conf 0.75
+    XMOS_USB_N runs 5.6 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull XMOS_USB_N at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+60. [stitching] score 0.080 (note: more stitching is good practice, but was never worth a change by itself so far)  GNDA pours overlap on 2 layers, with 18 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 6.9 mm  sev 0.32 conf 0.95
+    GNDA is poured on In2.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 18 mm² of the overlap is more than 5 mm from any GNDA via (up to 6.9 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GNDA stitching vias so no point of the overlap is more than 5 mm from one. No fix is offered automatically: a via at (214.6, 95.1) would mend 17 mm², but none fits here without cutting into the GND pour on F.Cu and the +5V pour on In1.Cu
+
+61. [edge_decap] score 0.080 (note: runs near an edge are rarely worth a change by themselves)  CLK runs 1.5 mm within 2 mm of the board edge
+    length near an edge: 1.5 mm  sev 0.17 conf 0.80
+    CLK runs 1.5 mm within 2 mm of the board edge. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull CLK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+62. [edge_decap] score 0.066 (note: runs near an edge are rarely worth a change by themselves)  ESP32/SPI_CLK runs 3.3 mm along the edge of its reference plane
+    length near an edge: 3.3 mm  sev 0.14 conf 0.80
+    ESP32/SPI_CLK runs 3.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull ESP32/SPI_CLK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+63. [edge_decap] score 0.059 (note: runs near an edge are rarely worth a change by themselves)  SPI_WP runs 4.1 mm along the edge of its reference plane
+    length near an edge: 4.1 mm  sev 0.17 conf 0.60
+    SPI_WP runs 4.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SPI_WP at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+64. [edge_decap] score 0.057 (note: runs near an edge are rarely worth a change by themselves)  SPI_HD runs 3.9 mm along the edge of its reference plane
+    length near an edge: 3.9 mm  sev 0.16 conf 0.60
+    SPI_HD runs 3.9 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SPI_HD at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+65. [edge_decap] score 0.055 (note: runs near an edge are rarely worth a change by themselves)  MIC_CLK runs 2.9 mm along the edge of its reference plane
+    length near an edge: 2.9 mm  sev 0.12 conf 0.70
+    MIC_CLK runs 2.9 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull MIC_CLK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+66. [return_gap] score 0.131 (note: the same fault as "AUDIO_PA_EN changes layer with no ground via within 1.5 mm")  AUDIO_PA_EN crosses a gap in its reference plane and changes reference (GND → +5V)
+    length over a gap, plus 2 mm counted for the reference change: 3.875 mm  sev 0.16 conf 0.80
+    1.88 mm of AUDIO_PA_EN run over no ground or power copper on the reference layer (In1.Cu (+5V, GND)), in 3 places (the longest 1.20 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. On AUDIO_PA_EN: 10 nF to ground (C29): this line is not fast, whatever its pin or name says. AUDIO_PA_EN changes reference: about 54.95 mm over GND and 6.77 mm over +5V. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges GND and +5V within 3 mm of where it changes (the nearest, C31, is 3.4 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 1.88 mm: 3.88 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between GND and +5V within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+67. [return_via] score 0.319 (note: the same fault as "I2S_DIN_ESP crosses a gap in its reference plane")  I2S_DIN_ESP changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.14 mm  sev 0.59 conf 0.60
+    3 vias on I2S_DIN_ESP move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND, +5V) to In2.Cu (GND, GNDA)). The nearest ground via that joins them is 3.14 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that I2S_DIN_ESP is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+68. [return_gap] score 0.270 (note: the same fault as "ESP_IO48 changes layer with no ground via within 1.5 mm")  ESP_IO48 crosses a gap in its reference plane and changes reference (GND → +5V)
+    length over a gap: 1.535 mm  sev 0.32 conf 0.80
+    1.54 mm of ESP_IO48 run over no ground or power copper on the reference layer (In1.Cu (+5V, GND)), in 2 places (the longest 1.20 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. ESP_IO48 changes reference: about 24.69 mm over GND and 7.09 mm over +5V. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. C31 already bridges GND and +5V 2.8 mm from where it changes.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+69. [return_via] score 0.169 (note: the same fault as "MIC_CLK_M crosses a gap in its reference plane")  MIC_CLK_M changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.55 mm  sev 0.25 conf 0.70
+    1 via on MIC_CLK_M moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND, +5V) to In2.Cu (GND, GNDA)). The nearest ground via that joins them is 1.55 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+70. [return_via] score 0.147 (note: the same fault as "MIC_DATA_M crosses a gap in its reference plane")  MIC_DATA_M changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.68 mm  sev 0.27 conf 0.60
+    1 via on MIC_DATA_M moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND, +5V) to In2.Cu (GND, GNDA)). The nearest ground via that joins them is 1.68 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that MIC_DATA_M is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+71. [edge_decap] score 0.050 (note: the same fault as "XMOS_USB_N runs 5.6 mm along the edge of its reference plane")  XMOS_USB_P runs 3.0 mm along the edge of its reference plane
+    length near an edge: 3.0 mm  sev 0.13 conf 0.75
+    XMOS_USB_P runs 3.0 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull XMOS_USB_P at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.

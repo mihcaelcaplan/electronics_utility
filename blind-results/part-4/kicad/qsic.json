@@ -1,0 +1,47 @@
+{
+ "slug": "qsic",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 59.9,
+  "kicad_before": 6.6,
+  "torn": 1.9,
+  "kicad_after": 6.0
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127325.9771547,
+  "message": "9 proposed changes checked against the project's rules"
+ },
+ "check_s": 39.4,
+ "errors": [],
+ "findings": 41,
+ "main": 8,
+ "fixes": {
+  "passed": 2
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 3,
+  "tracks": 4,
+  "zones": 1,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {
+  "warning:lib_footprint_mismatch": [
+   199,
+   199
+  ]
+ },
+ "kicad": {},
+ "seconds": 74.4
+}

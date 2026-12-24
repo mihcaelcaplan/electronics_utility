@@ -1,0 +1,42 @@
+{
+ "slug": "driverino",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 17.3,
+  "kicad_before": 1.8,
+  "torn": 0.3,
+  "kicad_after": 2.3
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127210.2759144,
+  "message": "15 proposed changes checked against the project's rules"
+ },
+ "check_s": 14.1,
+ "errors": [],
+ "findings": 14,
+ "main": 5,
+ "fixes": {
+  "passed": 2
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 15,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 21.7
+}

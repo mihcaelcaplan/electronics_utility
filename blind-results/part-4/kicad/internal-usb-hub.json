@@ -1,0 +1,70 @@
+{
+ "slug": "internal-usb-hub",
+ "state": "not checked",
+ "why": "the check against the project's rules could not run: the board already breaks them in so many places that KiCad stops listing them (clearance), so a new problem could go unseen. Nothing is marked as passed.",
+ "steps_s": {
+  "advisor": 21.7,
+  "kicad_before": 0.0
+ },
+ "project_files": [
+  ".kicad_pro",
+  ".kicad_dru"
+ ],
+ "check": {
+  "state": "unavailable",
+  "message": "the check against the project's rules could not run: the board already breaks them in so many places that KiCad stops listing them (clearance), so a new problem could go unseen. Nothing is marked as passed.",
+  "since": 1798127405.2863133,
+  "stopped": false
+ },
+ "check_s": 21.5,
+ "errors": [],
+ "findings": 95,
+ "main": 5,
+ "fixes": {
+  "unavailable": 8
+ },
+ "not_passed": [
+  {
+   "title": "USB-C1/USB3_IN.TX1- changes layer with no ground via within 1.5 mm",
+   "drc": "unavailable",
+   "why": "the check against the project's rules could not run: the board already breaks them in so many places that KiCad stops listing them (clearance), so a new problem could go unseen. Nothing is marked as passed."
+  },
+  {
+   "title": "MODE changes layer with no ground via within 1.5 mm",
+   "drc": "unavailable",
+   "why": "the check against the project's rules could not run: the board already breaks them in so many places that KiCad stops listing them (clearance), so a new problem could go unseen. Nothing is marked as passed."
+  },
+  {
+   "title": "USB-A2.D- changes layer with no ground via within 1.5 mm",
+   "drc": "unavailable",
+   "why": "the check against the project's rules could not run: the board already breaks them in so many places that KiCad stops listing them (clearance), so a new problem could go unseen. Nothing is marked as passed."
+  },
+  {
+   "title": "GND pours overlap on 4 layers, with 2816 mm\u00b2 more than 5 mm from a via",
+   "drc": "unavailable",
+   "why": "the check against the project's rules could not run: the board already breaks them in so many places that KiCad stops listing them (clearance), so a new problem could go unseen. Nothing is marked as passed."
+  },
+  {
+   "title": "USB-C1/USB3_IN.TX1+ changes layer with no ground via within 1.5 mm",
+   "drc": "unavailable",
+   "why": "the check against the project's rules could not run: the board already breaks them in so many places that KiCad stops listing them (clearance), so a new problem could go unseen. Nothing is marked as passed."
+  },
+  {
+   "title": "USB-C1/USB3_IN.D- changes layer with no ground via within 1.5 mm",
+   "drc": "unavailable",
+   "why": "the check against the project's rules could not run: the board already breaks them in so many places that KiCad stops listing them (clearance), so a new problem could go unseen. Nothing is marked as passed."
+  },
+  {
+   "title": "USB-C2/USB3_IN.D+ changes layer with no ground via within 1.5 mm",
+   "drc": "unavailable",
+   "why": "the check against the project's rules could not run: the board already breaks them in so many places that KiCad stops listing them (clearance), so a new problem could go unseen. Nothing is marked as passed."
+  },
+  {
+   "title": "USB-A2.D+ changes layer with no ground via within 1.5 mm",
+   "drc": "unavailable",
+   "why": "the check against the project's rules could not run: the board already breaks them in so many places that KiCad stops listing them (clearance), so a new problem could go unseen. Nothing is marked as passed."
+  }
+ ],
+ "left_out": [],
+ "seconds": 21.7
+}

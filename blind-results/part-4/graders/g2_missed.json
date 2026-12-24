@@ -1,0 +1,58 @@
+[
+ {
+  "slug": "qsic",
+  "problem": "FPGA/DDR supply rails are not connected to their regulators: /1V0, /1V8 and /1V5 are each three separate copper islands (regulator output pour; a lone bulk cap with a via; the BGA balls with a small In4 island). No track or zone joins them.",
+  "where": "/1V0: U304 pour (143-147,134-140) | C304 via (136.5,107.2) | In4 island (134-139,90-99). /1V8: U302 pour (130-134,134-140) | C303 via (133.0,107.2) | In4 island (132-136,91-99). /1V5: U303 pour (117-120,134-140) | U502.1 stub (101.6-103.2,131.3) | In4 island (112-132,100-124)",
+  "measured": "connectivity by copper overlap on every layer; raw file has only the F.Cu regulator pour and one In4 island per rail; In2/In3 hold no zone; regulator to FPGA is ~40 mm",
+  "covered_by": null,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "qsic",
+  "problem": "Artix-7 has almost no high-frequency decoupling: no component on B.Cu at all, so nothing under the BGA; VCCINT/VCCBRAM island has no capacitor, VCCAUX island none; 3V3 VCCO has only 22uF 0603 parts around the outside and one 100 nF 19 mm away.",
+  "where": "U1 (133.5,94.7); C304 (136.5,109.0), C303 (133.0,109.0), C101-C107/C509 22uF at 9-15 mm from the ball field",
+  "measured": "C304 pad to nearest VCCINT ball 9.3 mm, C304 GND pad to GND via 4.1 mm; 0 footprints on B side",
+  "covered_by": "qsic#1",
+  "importance": "must-fix"
+ },
+ {
+  "slug": "qsic",
+  "problem": "USB-A J203: shield holes have no annular ring (pad 2.3 mm = drill 2.3 mm) so the shell cannot be soldered or reliably grounded; GND pin and VBUS run on 0.254 mm tracks.",
+  "where": "J203.5 at (83.34,106.93) and (83.34,120.07); J203.4 (86.92,117.0) to via (92.93,117.0); VBUS track from (86.92,110.0)",
+  "measured": "ring 0 mm; GND pin to via 6.0 mm of 0.254 mm track; VBUS 0.254 mm wide on a TPS2561-limited port",
+  "covered_by": "qsic#10",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "eload-slave-module",
+  "problem": "Spacing between drain copper (net names say up to 525 V, 600 V FETs) and low-voltage copper is 2.3-2.7 mm on the outer layers.",
+  "where": "B.Cu Net-(Q2-D) to PWR_out at (129.6,106.7) 2.27 mm; F.Cu Net-(Q4-D) to iso_GND at (205.8,105.2) 2.27 mm; F.Cu Net-(Q9-D) to SWD2_SWCLK at (216.3,53.2) 2.57 mm; inner layers 2.4-2.8 mm",
+  "measured": "minimum copper-to-copper distance per layer between I+/Qn-D and every other net; IPC-2221B uncoated external at 525 V asks 2.63 mm, coated 0.88 mm; safety standards ask more. Functional insulation (iso_GND is tied to I- by JP1), so a check rather than a certain fault.",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "catalina-mini",
+  "problem": "none found",
+  "where": "-",
+  "measured": "8 layers F/GND/3V3/sig/GND/sig/GND/B, 0.1 mm prepreg; In1/In4/In6 GND solid (742 of 840 mm2), 37 caps on +3.3V each with vias mostly <0.5 mm, VCAP caps under their balls (0.1-0.8 mm). Minor only: VDDA caps C30/C31 GND vias 2.3-2.95 mm away; single-via GND islands on F.Cu up to 5 mm2.",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "classe-d-v2",
+  "problem": "Audio input track runs beside the high-side gate track: INPUT SIGNAL lies within 0.2 mm copper gap of H10 for 41 mm (and within 3 mm of the switch node Vs10 for 37 mm), on the way from the header to the pot, with no ground between.",
+  "where": "B.Cu x=85.1/86.31 from y=33 to 54, then y=55.29/56.65 from x=75 to 84; header pins INPUT (80.79,28.66) and H10 (80.79,31.20) are neighbours",
+  "measured": "parallel length within 1.5 mm: 41.0 mm; minimum gap 0.20 mm; INPUT SIGNAL total 115 mm into a 10k pot",
+  "covered_by": null,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "classe-d-v2",
+  "problem": "No ground plane; gate-drive nets leave on long single tracks to an off-board power stage; U4 gate-drive supply has no close ceramic.",
+  "where": "H10 74 mm, Vs10 62 mm, L10 48 mm of 1.0 mm track on B.Cu; U4.3 VCC (56.47,42.63)",
+  "measured": "U4 VCC pin to nearest VCC ceramic 8.15 mm (U8: 3.2 mm to a 10 uF electrolytic, ceramic 8.0 mm); bootstrap caps 3.2 / 4.2 mm (fine)",
+  "covered_by": "classe-d-v2#2",
+  "importance": "worth-fixing"
+ }
+]

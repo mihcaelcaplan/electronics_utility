@@ -1,0 +1,248 @@
+mini_v0.2  8 layers  {'tracks': 1330, 'vias': 342, 'footprints': 96, 'pads': 671, 'zones': 2, 'nets': 242}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+cable connectors (assumed): none
+timings: {'load_s': 0.369, 'context_s': 0.042, 'check_isolation': 0.0, 'check_return_gap': 0.215, 'check_hot_loop': 0.022, 'check_return_via': 0.043, 'check_connector': 0.0, 'check_switch_node': 0.0, 'check_edge_decap': 0.191, 'check_io_ground': 0.001, 'check_stitching': 1.293, 'check_via_current': 0.0, 'check_slots': 0.0, 'plan_fixes': 7.521, 'usb_esd': 0.022, 'total_s': 9.901}
+
+ 1. [edge_decap] score 0.327  U4.VBAT has no decoupling cap at all
+    pin to decoupling cap: 99.0 mm  sev 1.00 conf 0.70
+    No capacitor on the board joins VBAT, the supply of U4.VBAT, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U4.VBAT, with short vias to ground.
+
+ 2. [edge_decap] score 0.424 (note: runs near an edge are rarely worth a change by themselves)  QSPI_IO1 runs 14.5 mm within 2 mm of the board edge and 9.5 mm along the edge of its reference plane
+    length near an edge: 24.0 mm  sev 1.00 conf 0.95
+    QSPI_IO1 runs 14.5 mm within 2 mm of the board edge and 9.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull QSPI_IO1 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+ 3. [return_via] score 0.410 (note: layer changes are rarely worth a board change by themselves)  QSPI_IO1 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.38 mm  sev 0.63 conf 0.95
+    3 vias on QSPI_IO1 move the signal from F.Cu to In5.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (GND)). The nearest ground via that joins them is 3.38 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 4. [return_via] score 0.334 (note: layer changes are rarely worth a board change by themselves)  QSPI_NCS changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 6.3 mm  sev 0.51 conf 0.95
+    1 via on QSPI_NCS moves the signal from F.Cu to In3.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C9, the nearest capacitor between them, is 6.30 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 5. [return_via] score 0.322 (note: layer changes are rarely worth a board change by themselves)  QSPI_IO2 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.81 mm  sev 0.49 conf 0.95
+    2 vias on QSPI_IO2 move the signal from In5.Cu to B.Cu, so its return current has to move between reference planes (In4.Cu (GND) to In6.Cu (GND)). The nearest ground via that joins them is 2.81 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 6. [return_via] score 0.321 (note: layer changes are rarely worth a board change by themselves)  SDMMC1_D3 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.88 mm  sev 0.55 conf 0.75
+    1 via on SDMMC1_D3 moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In6.Cu (GND)). The nearest ground via that joins them is 3.88 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there)
+
+ 7. [return_via] score 0.317 (note: layer changes are rarely worth a board change by themselves)  SDMMC1_D0 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.8 mm  sev 0.54 conf 0.75
+    1 via on SDMMC1_D0 moves the signal from In5.Cu to B.Cu, so its return current has to move between reference planes (In4.Cu (GND) to In6.Cu (GND)). The nearest ground via that joins them is 3.80 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 8. [return_via] score 0.317 (note: layer changes are rarely worth a board change by themselves)  QSPI_IO3 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.75 mm  sev 0.48 conf 0.95
+    2 vias on QSPI_IO3 move the signal from In5.Cu to B.Cu, so its return current has to move between reference planes (In4.Cu (GND) to In6.Cu (GND)). The nearest ground via that joins them is 2.75 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 9. [return_via] score 0.310 (note: layer changes are rarely worth a board change by themselves)  SAI1_SCK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.76 mm  sev 0.43 conf 0.80
+    1 via on SAI1_SCK moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In6.Cu (GND)). The nearest ground via that joins them is 2.76 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+10. [edge_decap] score 0.306 (note: runs near an edge are rarely worth a change by themselves)  QSPI_IO2 runs 14.1 mm within 2 mm of the board edge
+    length near an edge: 14.1 mm  sev 0.72 conf 0.95
+    QSPI_IO2 runs 14.1 mm within 2 mm of the board edge. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull QSPI_IO2 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+11. [return_via] score 0.297 (note: layer changes are rarely worth a board change by themselves)  SDMMC1_CK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.61 mm  sev 0.41 conf 0.80
+    1 via on SDMMC1_CK moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In6.Cu (GND)). The nearest ground via that joins them is 2.61 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there)
+
+12. [return_via] score 0.270 (note: layer changes are rarely worth a board change by themselves)  SDMMC1_CMD changes layer between the +3.3V and GND planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.79 mm  sev 0.46 conf 0.75
+    2 vias on SDMMC1_CMD move the signal from In3.Cu to B.Cu, from over +3.3V to over GND. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C16, the nearest capacitor between them, is 4.79 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between +3.3V and GND within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+13. [return_via] score 0.265 (note: layer changes are rarely worth a board change by themselves)  SAI1_FS changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.28 mm  sev 0.37 conf 0.80
+    1 via on SAI1_FS moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In6.Cu (GND)). The nearest ground via that joins them is 2.28 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+14. [return_via] score 0.263 (note: layer changes are rarely worth a board change by themselves)  QSPI_CLK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.89 mm  sev 0.35 conf 0.90
+    2 vias on QSPI_CLK move the signal from F.Cu to In5.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (GND)). The nearest ground via that joins them is 1.89 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No automatic fix is offered: the best one found leaves the distance to nearest ground via at 1.89 mm (now 1.89 mm); no via fits within 2.5 mm without cutting into the +3.3V pour on In2.Cu, and no cut was found that keeps the pour's connections and lets the via reach GND copper.
+
+15. [return_via] score 0.260 (note: layer changes are rarely worth a board change by themselves)  SPI_MISO changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.22 mm  sev 0.48 conf 0.60
+    1 via on SPI_MISO moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In6.Cu (GND)). The nearest ground via that joins them is 3.22 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that SPI_MISO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+16. [edge_decap] score 0.250 (note: runs near an edge are rarely worth a change by themselves)  FMC_BA0 runs 9.6 mm within 2 mm of the board edge
+    length near an edge: 9.6 mm  sev 0.64 conf 0.80
+    FMC_BA0 runs 9.6 mm within 2 mm of the board edge. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull FMC_BA0 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+17. [return_via] score 0.243 (note: layer changes are rarely worth a board change by themselves)  QSPI_IO0 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.02 mm  sev 0.37 conf 0.95
+    2 vias on QSPI_IO0 move the signal from In5.Cu to B.Cu, so its return current has to move between reference planes (In4.Cu (GND) to In6.Cu (GND)). The nearest ground via that joins them is 2.02 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+18. [return_via] score 0.230 (note: layer changes are rarely worth a board change by themselves)  FMC_A5 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.96 mm  sev 0.46 conf 0.50
+    1 via on FMC_A5 moves the signal from F.Cu to In5.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (GND)). The nearest ground via that joins them is 2.96 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that FMC_A5 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+19. [edge_decap] score 0.218 (note: runs near an edge are rarely worth a change by themselves)  QSPI_IO3 runs 6.2 mm within 2 mm of the board edge
+    length near an edge: 6.2 mm  sev 0.51 conf 0.95
+    QSPI_IO3 runs 6.2 mm within 2 mm of the board edge. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull QSPI_IO3 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+20. [return_via] score 0.213 (note: layer changes are rarely worth a board change by themselves)  FMC_CLK changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.53 mm  sev 0.30 conf 0.80
+    1 via on FMC_CLK moves the signal from F.Cu to In3.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C68, the nearest capacitor between them, is 3.53 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+21. [return_via] score 0.207 (note: layer changes are rarely worth a board change by themselves)  FMC_A4 changes layer between the +3.3V and GND planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.28 mm  sev 0.41 conf 0.50
+    2 vias on FMC_A4 move the signal from In3.Cu to In5.Cu, from over +3.3V to over GND. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C38, the nearest capacitor between them, is 4.28 mm away.
+    fix: Confirm first that FMC_A4 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between +3.3V and GND within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+22. [return_via] score 0.204 (note: layer changes are rarely worth a board change by themselves)  SDMMC1_D1 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.14 mm  sev 0.35 conf 0.75
+    1 via on SDMMC1_D1 moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In6.Cu (GND)). The nearest ground via that joins them is 2.14 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No automatic fix is offered: the best one found leaves the distance to nearest ground via at 2.14 mm (now 2.14 mm).
+
+23. [return_via] score 0.196 (note: layer changes are rarely worth a board change by themselves)  FMC_SDNWE changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.99 mm  sev 0.33 conf 0.80
+    1 via on FMC_SDNWE moves the signal from In5.Cu to B.Cu, so its return current has to move between reference planes (In4.Cu (GND) to In6.Cu (GND)). The nearest ground via that joins them is 1.99 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there)
+
+24. [return_via] score 0.193 (note: layer changes are rarely worth a board change by themselves)  USB_D- changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.01 mm  sev 0.33 conf 0.75
+    1 via on USB_D- moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In6.Cu (GND)). The nearest ground via that joins them is 2.01 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No automatic fix is offered: the best one found leaves the distance to nearest ground via at 2.01 mm (now 2.01 mm).
+
+25. [return_via] score 0.191 (note: layer changes are rarely worth a board change by themselves)  DIN_IN_SOURCE changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.19 mm  sev 0.36 conf 0.60
+    1 via on DIN_IN_SOURCE moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In6.Cu (GND)). The nearest ground via that joins them is 2.19 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that DIN_IN_SOURCE is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+26. [return_via] score 0.186 (note: layer changes are rarely worth a board change by themselves)  OSC_OUT changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.6 mm  sev 0.26 conf 0.80
+    1 via on OSC_OUT moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In6.Cu (GND)). The nearest ground via that joins them is 1.60 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No automatic fix is offered: the best one found leaves the distance to nearest ground via at 1.60 mm (now 1.60 mm).
+
+27. [return_via] score 0.184 (note: layer changes are rarely worth a board change by themselves)  SAI1_MCLK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.59 mm  sev 0.26 conf 0.80
+    1 via on SAI1_MCLK moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In6.Cu (GND)). The nearest ground via that joins them is 1.59 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No automatic fix is offered: the best one found leaves the distance to nearest ground via at 1.59 mm (now 1.59 mm).
+
+28. [return_via] score 0.179 (note: layer changes are rarely worth a board change by themselves)  SDMMC1_D2 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.87 mm  sev 0.30 conf 0.75
+    1 via on SDMMC1_D2 moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In6.Cu (GND)). The nearest ground via that joins them is 1.87 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there)
+
+29. [return_via] score 0.178 (note: layer changes are rarely worth a board change by themselves)  SPI_SCK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.54 mm  sev 0.25 conf 0.80
+    1 via on SPI_SCK moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In6.Cu (GND)). The nearest ground via that joins them is 1.54 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No automatic fix is offered: the best one found leaves the distance to nearest ground via at 1.54 mm (now 1.54 mm).
+
+30. [return_via] score 0.176 (note: layer changes are rarely worth a board change by themselves)  FMC_SDNCAS changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.6 mm  sev 0.29 conf 0.80
+    2 vias on FMC_SDNCAS move the signal from F.Cu to In5.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (GND)). The nearest ground via that joins them is 1.60 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No automatic fix is offered: the best one found leaves the distance to nearest ground via at 1.60 mm (now 1.60 mm); no via is proposed: the +3.3V pour would keep a way less than 0.75 mm wide there (now 0.75 mm or more), together with the other cuts planned there.
+
+31. [return_via] score 0.173 (note: layer changes are rarely worth a board change by themselves)  FMC_A2 changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.01 mm  sev 0.34 conf 0.50
+    1 via on FMC_A2 moves the signal from F.Cu to In3.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C69, the nearest capacitor between them, is 4.01 mm away.
+    fix: Confirm first that FMC_A2 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+32. [return_via] score 0.156 (note: layer changes are rarely worth a board change by themselves)  FMC_BA1 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.6 mm  sev 0.26 conf 0.80
+    1 via on FMC_BA1 moves the signal from F.Cu to In5.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (GND)). The nearest ground via that joins them is 1.60 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there)
+
+33. [return_via] score 0.146 (note: layer changes are rarely worth a board change by themselves)  DIN_IN_SINK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.68 mm  sev 0.27 conf 0.60
+    1 via on DIN_IN_SINK moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In6.Cu (GND)). The nearest ground via that joins them is 1.68 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that DIN_IN_SINK is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+34. [edge_decap] score 0.145 (note: runs near an edge are rarely worth a change by themselves)  OSC_OUT runs 3.0 mm within 2 mm of the board edge
+    length near an edge: 3.0 mm  sev 0.31 conf 0.80
+    OSC_OUT runs 3.0 mm within 2 mm of the board edge. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull OSC_OUT at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+35. [return_via] score 0.138 (note: layer changes are rarely worth a board change by themselves)  FMC_D14 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.68 mm  sev 0.27 conf 0.50
+    1 via on FMC_D14 moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In6.Cu (GND)). The nearest ground via that joins them is 1.68 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that FMC_D14 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+36. [return_via] score 0.135 (note: layer changes are rarely worth a board change by themselves)  FMC_A10 changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.25 mm  sev 0.27 conf 0.50
+    1 via on FMC_A10 moves the signal from F.Cu to In3.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C67, the nearest capacitor between them, is 3.25 mm away.
+    fix: Confirm first that FMC_A10 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+37. [return_via] score 0.130 (note: layer changes are rarely worth a board change by themselves)  FMC_A12 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.6 mm  sev 0.26 conf 0.50
+    1 via on FMC_A12 moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In6.Cu (GND)). The nearest ground via that joins them is 1.60 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that FMC_A12 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+38. [return_via] score 0.130 (note: layer changes are rarely worth a board change by themselves)  FMC_D7 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.6 mm  sev 0.26 conf 0.50
+    1 via on FMC_D7 moves the signal from F.Cu to In5.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (GND)). The nearest ground via that joins them is 1.60 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that FMC_D7 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+39. [return_via] score 0.130 (note: layer changes are rarely worth a board change by themselves)  FMC_D6 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.6 mm  sev 0.26 conf 0.50
+    1 via on FMC_D6 moves the signal from F.Cu to In5.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (GND)). The nearest ground via that joins them is 1.60 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that FMC_D6 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+40. [return_via] score 0.123 (note: layer changes are rarely worth a board change by themselves)  FMC_A7 changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.04 mm  sev 0.24 conf 0.50
+    1 via on FMC_A7 moves the signal from F.Cu to In3.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C8, the nearest capacitor between them, is 3.04 mm away.
+    fix: Confirm first that FMC_A7 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+41. [edge_decap] score 0.067 (note: runs near an edge are rarely worth a change by themselves)  QSPI_IO0 runs 1.3 mm within 2 mm of the board edge
+    length near an edge: 1.3 mm  sev 0.16 conf 0.95
+    QSPI_IO0 runs 1.3 mm within 2 mm of the board edge. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull QSPI_IO0 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+42. [edge_decap] score 0.043 (note: runs near an edge are rarely worth a change by themselves)  FMC_A2 runs 3.1 mm along the edge of its reference plane
+    length near an edge: 3.1 mm  sev 0.13 conf 0.50
+    FMC_A2 runs 3.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull FMC_A2 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+43. [return_via] score 0.225 (note: the same fault as "SAI1_SCK changes layer with no ground via within 1.5 mm")  SAI1_SCK changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.7 mm  sev 0.31 conf 0.80
+    1 via on SAI1_SCK moves the signal from F.Cu to In3.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C37, the nearest capacitor between them, is 3.70 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+44. [return_via] score 0.207 (note: the same fault as "FMC_A5 changes layer with no ground via within 1.5 mm")  FMC_A5 changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.83 mm  sev 0.41 conf 0.50
+    1 via on FMC_A5 moves the signal from F.Cu to In3.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C64, the nearest capacitor between them, is 4.83 mm away.
+    fix: Confirm first that FMC_A5 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+45. [return_via] score 0.130 (note: the same fault as "FMC_A4 changes layer between the +3.3V and GND planes with no stitching cap within 3 mm")  FMC_A4 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.6 mm  sev 0.26 conf 0.50
+    1 via on FMC_A4 moves the signal from F.Cu to In5.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (GND)). The nearest ground via that joins them is 1.60 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that FMC_A4 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+46. [return_via] score 0.192 (note: the same fault as "USB_D- changes layer with no ground via within 1.5 mm")  USB_D+ changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.01 mm  sev 0.33 conf 0.75
+    1 via on USB_D+ moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In6.Cu (GND)). The nearest ground via that joins them is 2.01 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there)

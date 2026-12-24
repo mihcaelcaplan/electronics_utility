@@ -1,0 +1,39 @@
+fan32  4 layers  {'tracks': 415, 'vias': 284, 'footprints': 101, 'pads': 387, 'zones': 121, 'nets': 83}
+stackup: ok - Stackup has explicit thicknesses and materials.
+cable connectors (assumed): J104
+timings: {'load_s': 0.156, 'context_s': 0.017, 'check_isolation': 0.0, 'check_return_gap': 0.102, 'check_hot_loop': 0.034, 'check_return_via': 0.003, 'check_connector': 0.0, 'check_switch_node': 0.005, 'check_edge_decap': 0.028, 'check_io_ground': 0.014, 'check_stitching': 0.154, 'check_via_current': 0.073, 'check_slots': 0.0, 'plan_fixes': 0.303, 'usb_esd': 0.015, 'total_s': 1.109}
+
+ 1. [hot_loop] score 0.262  This is your longest switching loop: U301, C305, 28 mm. Is this the path?
+    hot-loop length: 27.9 mm  sev 0.30 conf 0.90
+    The current that U301 switches runs C305.1 to D301.K to D301.A to C304.2 to C304.1 to U301.SW to U301.GND to C305.2 and back: 27.9 mm round, 17.1 mm of it outside the parts. It lies 0.21 mm from the GND plane on In1.Cu. C305 (10u) closes it, 0.7 mm from D301.K.
+    fix: Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.
+
+ 2. [return_via] score 0.353 (note: layer changes are rarely worth a board change by themselves)  USB_D+ changes layer between the GND and +3V3 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 6.72 mm  sev 0.60 conf 0.75
+    2 vias on USB_D+ move the signal from F.Cu to B.Cu, from over GND to over +3V3. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C119, the nearest capacitor between them, is 6.72 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 3. [switch_node] score 0.333 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node 3V3_SW: 56 mm²
+    switch-node copper area: 56.5 mm²  sev 0.54 conf 0.90
+    3V3_SW has 56 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep VBST close to it, without ground between: it returns through this switch node.
+
+ 4. [stitching] score 0.087 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 3 layers, with 39 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 7.13 mm  sev 0.35 conf 0.95
+    GND is poured on F.Cu, In1.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 39 mm² of the overlap is more than 5 mm from any GND via (up to 7.1 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one. No fix is offered automatically: a via at (111.8, 95.0) would mend 19 mm², but none fits here without cutting into the +3V3 pour on In2.Cu; a via at (87.8, 93.0) would mend 15 mm², but none fits here without cutting into the +3V3 pour on In2.Cu; a via at (83.3, 84.0) would mend 5 mm², but none fits here without cutting into the +3V3 pour on In2.Cu
+
+ 5. [edge_decap] score 0.046 (note: runs near an edge are rarely worth a change by themselves)  USB_D+ runs 2.8 mm along the edge of its reference plane
+    length near an edge: 2.8 mm  sev 0.12 conf 0.75
+    USB_D+ runs 2.8 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull USB_D+ at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+ 6. [return_via] score 0.277 (note: the same fault as "USB_D+ changes layer between the GND and +3V3 planes with no stitching cap within 3 mm")  USB_D- changes layer between the GND and +3V3 planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 5.65 mm  sev 0.47 conf 0.75
+    1 via on USB_D- moves the signal from F.Cu to B.Cu, from over GND to over +3V3. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C119, the nearest capacitor between them, is 5.65 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3V3 within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 7. [edge_decap] score 0.038 (note: the same fault as "USB_D+ runs 2.8 mm along the edge of its reference plane")  USB_D- runs 2.3 mm along the edge of its reference plane
+    length near an edge: 2.3 mm  sev 0.10 conf 0.75
+    USB_D- runs 2.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull USB_D- at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.

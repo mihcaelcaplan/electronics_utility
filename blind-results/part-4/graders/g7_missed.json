@@ -1,0 +1,82 @@
+[
+ {
+  "slug": "classe-d-v2",
+  "problem": "Copper clearance 0.05 mm between VCC track and L11 via on B.Cu (below any fab minimum; likely short of 12 V rail to a low-side gate output)",
+  "where": "B.Cu (77.0-77.6, 31.8)",
+  "measured": "VCC track x=77.03 w=1.0 (edge 77.53) vs L11 via at (78.58,31.78) dia 2.0 (edge 77.58): 0.05 mm",
+  "covered_by": null,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "classe-d-v2",
+  "problem": "No ground pour at all; ground is a trace network on a single-sided-style layout",
+  "where": "whole board",
+  "measured": "0 zones, GND 368 mm of trace",
+  "covered_by": "classe-d-v2#2",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "classe-d-v2",
+  "problem": "IR2110 U4 VCC (gate-drive supply) has no close decoupling",
+  "where": "U4.3 (56.47,42.63)",
+  "measured": "nearest VCC cap 104 at (62.81,50.17): 9.8 mm; 10 uF at (64.56,54.76): 14.6 mm",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "llc-battery-charger",
+  "problem": "Primary to secondary copper 0.5-0.7 mm apart in three places; secondary controller placed inside the primary area",
+  "where": "B.Cu (112.6,112.1); (172.1,78.0); U10 row y=106.3 x=124-137",
+  "measured": "PGND1-SGND 0.51 mm; ISNS1-TL431 K 0.72 mm; PGND1-U10 pads 0.73 mm",
+  "covered_by": "llc-battery-charger#1",
+  "importance": "must-fix"
+ },
+ {
+  "slug": "llc-battery-charger",
+  "problem": "Mains neutral to protective earth copper 0.46 mm (and 0.54 mm on F.Cu); L to N 0.8 mm at the varistor",
+  "where": "AC-N track vs EARTH track B.Cu (76.8,76.6); ACN vs EARTH F.Cu (71.8,69.4); AC-L track vs RV1.2 B.Cu (71.4,52.4)",
+  "measured": "0.46 / 0.54 / 0.80 mm; basic insulation mains to PE needs about 2.5-3 mm",
+  "covered_by": null,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "llc-battery-charger",
+  "problem": "400 V functional clearances of 0.2-0.5 mm on the primary",
+  "where": "ISNS1-PGND1 B.Cu (143.1,94.1); V_BUS-HSA B.Cu (123.0,43.9); V_BUS (Q3.2 pad)-PGND1 track F.Cu (113.7,51.0); V_BUS-U2 HV net (98.0,73.2)",
+  "measured": "0.22 / 0.39 / 0.48 / 0.35 mm",
+  "covered_by": null,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "llc-battery-charger",
+  "problem": "Half-bridge has no bus capacitor within 44 mm",
+  "where": "Q3.D (113.7,50.0) to C2 (100,95)",
+  "measured": "47 mm to C2, 68 mm to C13",
+  "covered_by": "llc-battery-charger#5",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "am32-esc-natsumi",
+  "problem": "Bridge ground return is throttled: low-side sources (Q2/Q4/Q6, y=75.7) reach battery negative and the bulk capacitors (y<57.5) only through In2 and B.Cu, both cut up by signal routing. No GND copper on F.Cu or In1 between y=58 and y=74",
+  "where": "In2.Cu and B.Cu, x 139-161, y 58-74; In2 GND width 1-3 mm at y=68-71; B.Cu through-paths pinch to 0.76 mm at (140.1-140.8,62.2) and 0.72 mm at (160.1-160.8,59.2); 9 GND vias in the band",
+  "measured": "Resistive solve on a 0.1 mm grid, 0.5 mOhm/sq on every layer, vias 0.5 mOhm per layer step: source pads to battery-negative pour 7.6 mOhm (15 squares) as drawn against 0.59 mOhm with In2 solid. About 12 W at 40 A, 3 W at 20 A, mostly in B.Cu. Same path is the HF return of every half bridge.",
+  "covered_by": null,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "am32-esc-natsumi",
+  "problem": "Buck U2 input capacitors and U2 ground each on their own B.Cu island with one 0.2 mm via",
+  "where": "(147.50,66.78) and (153.25,64.6)",
+  "measured": "islands 7.9 and 8.3 mm2, 1 via each",
+  "covered_by": "am32-esc-natsumi#1",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "internal-usb-hub",
+  "problem": "none found before reading the findings (checked: GND planes In1/In4 9040 of 10153 mm2, SuperSpeed and USB2 pairs 76-100% over the adjacent GND plane, input capacitors of U24 2.2 mm, U25 0.6 mm, U9 1.8 mm, copper clearance >= 0.085 mm on all layers). The missing 3V3 capacitor at both HD3SS3220 muxes was shown to me by the tool",
+  "where": "-",
+  "measured": "-",
+  "covered_by": "internal-usb-hub#2",
+  "importance": "worth-fixing"
+ }
+]
