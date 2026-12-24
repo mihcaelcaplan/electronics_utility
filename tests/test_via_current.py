@@ -9,7 +9,7 @@ from boards import Pcb, buck, half_bridge
 from emc_advisor.analysis import build_context
 from emc_advisor.board import load_board
 from emc_advisor.project import load_setup
-from emc_advisor.via_current import check_via_current
+from emc_advisor.via_current import check_via_current, legs, neck
 
 PLATING = 0.020  # mm of copper in a plated hole: IPC-6012 class 2, the module's stated assumption
 FOIL = 0.035  # mm, 1 oz copper: the boards written here give no stackup
@@ -214,3 +214,21 @@ def test_turning_the_board_changes_nothing(tmp_path, turn, mirror):
     at = lambda p: ((-p[0] if mirror else p[0]) * c + p[1] * s + 60, -(-p[0] if mirror else p[0]) * s + p[1] * c + 50)  # noqa: E731  as boards.Pcb.moved
     flat = lambda pts: [v for p in sorted(pts) for v in p]  # noqa: E731
     assert flat(places(g)) == pytest.approx(flat(at(p) for p in places(f)), abs=1e-3)
+
+
+# ---- the trial: the narrowest copper of a leg (not part of any finding) ------------------------------
+
+
+@pytest.mark.parametrize("thin", [None, 0.3])
+def test_the_neck_of_a_leg_is_its_narrowest_track(tmp_path, thin):
+    """From the transistors to the inductor on one layer by a 1 mm track: a strip can be 1 mm wide all the way. With 2 mm of it
+    drawn 0.3 mm wide, no strip wider than that gets through. Wrong: the trial would measure something else than it says."""
+    b = stage(coil="F.Cu")
+    if thin:
+        b.tracks = [t for t in b.tracks if not (t[0] == "SW" and t[3] == (11.5, 12))]
+        b.track("SW", "F.Cu", HUB, (15, 11.2), width=1.0).track("SW", "F.Cu", (15, 11.2), (13, 11.6), width=thin).track("SW", "F.Cu", (13, 11.6), (11.5, 12), width=1.0)
+    path = b.save(tmp_path)
+    ctx = build_context(load_board(path), load_setup(path))[0]
+    leg = next(g for g in legs(ctx) if g.net == "SW" and g.parts == ("Q1", "L1"))
+    assert neck(ctx, leg)["width"] == pytest.approx(thin or 1.0, abs=0.02)
+    assert check_via_current(ctx) == []  # the trial is in no finding

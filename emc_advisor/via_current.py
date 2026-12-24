@@ -44,7 +44,7 @@ from .loops import LOCAL_CAP_MM, MIN_CAP_F, Loop, find_loops, parse_farads
 from .roles import is_connector, part_kind
 
 TOUCH_MM = 0.01  # own choice, as in planes.py and copper_path.py: copper this close counts as touching
-PLATING_MM = 0.020  # IPC-6012 class 2: copper in a plated hole, 20 um on average (18 um at the thinnest); the fab may plate more
+PLATING_MM = 0.020  # IPC-6012 class 2: copper in a plated hole, 20 um on average, 18 um at the thinnest (class 3: 25 and 20). As fabricators quote the standard; its own table was not read. A fab may plate more
 FOIL_MM = 0.035  # 1 oz/ft2 copper, KiCad's own default for a copper layer; used where the board file gives no thickness
 FOIL_RANGE_MM = (0.008, 0.25)  # own choice: a quarter ounce to seven ounces; a thickness outside it in the file is a typing slip, and the default stands
 PLENTY = 4  # own choice, as loops.MAX_PARALLEL_VIAS: from this many vias side by side on, nothing is counted further
@@ -502,3 +502,134 @@ def check_via_current(ctx: Context) -> list[Finding]:
     """Switching or motor current that changes layer through one via, or through fewer than its own track asks for.
     An empty list says that no such place was found on the loops the tool reads, not that the vias are sufficient."""
     return [_finding(ctx, s) for s in squeezes(ctx)]
+
+
+# ---- a trial: the narrowest copper of a leg ---------------------------------------------------------------
+# Not called by ``check_via_current`` and by nothing else in the tool: cloud/neck_trial.py runs it to see whether it is worth building.
+# Verdict of the trial on 122 readable public boards: not built into the check. It measures the widest single strip, so the thermal
+# spokes of a pad in a pour read as a neck although several of them share the current; kept to copper without pours it is quiet
+# but adds little. About 1.3 s a board, ten times the via check.
+
+NECK_MAX_MM = 2.0  # own choice (trial): copper that is this wide all the way is not measured further
+NECK_STEPS = 7  # own choice (trial): halvings of NECK_MAX_MM, so a neck is known to 0.016 mm
+NECK_ROOM_MM = 5.0  # own choice (trial): the copper is looked at this far round the two parts, or 0.75 of their distance if that is more
+
+
+def _pieces_of(geom) -> list:
+    return [g for g in getattr(geom, "geoms", [geom]) if g.geom_type == "Polygon" and not g.is_empty]
+
+
+def neck(ctx: Context, leg: Leg) -> dict | None:
+    """The narrowest place of the copper between the two parts of a leg: the largest width that a strip could have and still get
+    from one to the other, through vias where it has to (each via counts as wide: the via count is the other measure).
+    {"width", "wide" (True: at least NECK_MAX_MM everywhere), "at", "layer", "length" (about how long the narrow stretch is)},
+    or None where no copper joins them in the piece of board looked at.
+
+    How: the copper of the net on each layer is shrunk by half the width on every side. What is narrower disappears. The pads
+    and via rings keep their size and join whatever of the shrunk copper they still touch."""
+    board, net = ctx.board, leg.net
+    xs = [c for p in [*leg.a, *leg.b] for c in (p.poly.bounds[0], p.poly.bounds[2])]
+    ys = [c for p in [*leg.a, *leg.b] for c in (p.poly.bounds[1], p.poly.bounds[3])]
+    for grow in (1.0, 4.0):
+        room = grow * max(NECK_ROOM_MM, 0.75 * math.hypot(max(xs) - min(xs), max(ys) - min(ys)))
+        window = shapely.box(min(xs) - room, min(ys) - room, max(xs) + room, max(ys) + room)
+        got = _neck_in(ctx, leg, window)
+        if got is not None:
+            return got
+    return None
+
+
+def _neck_in(ctx: Context, leg: Leg, window) -> dict | None:
+    board, net = ctx.board, leg.net
+    layers = board.copper_layers
+    raw: dict[str, list] = {l: [] for l in layers}
+    for z in board.zones:
+        if z.net == net and not z.keepout:
+            for l, gs in z.fills.items():
+                if l in raw:
+                    raw[l] += [g.intersection(window) for g in gs if g is not None and not g.is_empty and g.intersects(window)]
+    for t in ctx._all_tracks.get(net, []):
+        if t.layer in raw and t.line.intersects(window):
+            raw[t.layer].append(t.line.buffer(t.width / 2, quad_segs=4))
+    posts = []  # (shape, layers)
+    for p in ctx.pads_by_net.get(net, []):
+        if not p.poly.is_empty and p.poly.intersects(window):
+            for l in p.layers:
+                if l in raw:
+                    raw[l].append(p.poly)
+            if len(p.layers) > 1:
+                posts.append((p.poly, [l for l in p.layers if l in raw]))
+    for v in ctx.vias_by_net.get(net, []):
+        ring = Point(v.at).buffer(v.size / 2, quad_segs=4)
+        if ring.intersects(window):
+            span = via_layers(board, v)
+            for l in span:
+                raw[l].append(ring)
+            posts.append((ring, span))
+    whole = {l: unary_union(gs) for l, gs in raw.items() if gs}
+
+    def reach(w: float, back: bool = False):
+        """(pieces as (layer, polygon), which of them the first part reaches, is the second part reached); ``back``: from the second."""
+        pieces = [(l, g) for l, u in whole.items() for g in _pieces_of(u.buffer(-w / 2, quad_segs=4) if w else u)]
+        if not pieces:
+            return pieces, set(), False
+        tree = shapely.STRtree([g for _, g in pieces])
+        touch = lambda shape, ls: [int(k) for k in tree.query(shape, predicate="intersects") if pieces[k][0] in ls]  # noqa: E731
+        links: dict[int, set[int]] = {}
+        for shape, ls in posts:
+            ks = touch(shape, ls)
+            for k in ks:
+                links.setdefault(k, set()).update(ks)
+        seen = {k for p in leg.a for k in touch(p.poly, p.layers)}
+        ends = {k for p in leg.b for k in touch(p.poly, p.layers)}
+        if back:
+            seen, ends = ends, seen
+        todo = list(seen)
+        while todo:
+            for k in links.get(todo.pop(), ()):
+                if k not in seen:
+                    seen.add(k)
+                    todo.append(k)
+        return pieces, seen, bool(seen & ends)
+
+    if not reach(0.0)[2]:
+        return None
+    if reach(NECK_MAX_MM)[2]:
+        return {"width": NECK_MAX_MM, "wide": True, "at": None, "layer": "", "length": 0.0}
+    lo, hi = 0.0, NECK_MAX_MM
+    for _ in range(NECK_STEPS):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if reach(mid)[2] else (lo, mid)
+    pieces, seen, _ = reach(hi)
+    far = reach(hi, back=True)[1]
+    best = None  # the narrow stretch lies between what each part still reaches, on the layer where the two come closest
+    for l in whole:
+        mine = [g for k, (pl, g) in enumerate(pieces) if pl == l and k in seen] or [p.poly for p in leg.a if l in p.layers]  # a pad alone, its track gone
+        rest = [g for k, (pl, g) in enumerate(pieces) if pl == l and k in far] or [p.poly for p in leg.b if l in p.layers]
+        if not mine or not rest:
+            continue
+        a, b = unary_union(mine), unary_union(rest)
+        d = a.distance(b)
+        if best is None or d < best[0]:
+            p, q = shapely.ops.nearest_points(a, b)
+            best = (d, ((p.x + q.x) / 2, (p.y + q.y) / 2), l)
+    return {"width": round((lo + hi) / 2, 3), "wide": False, "at": best[1] if best else None, "layer": best[2] if best else "", "length": round(best[0], 2) if best else 0.0}
+
+
+def necks(ctx: Context) -> list[dict]:
+    """Every leg with its neck, and what the rule of the via check would know about it: for the trial's table."""
+    fps = {fp.ref: fp for fp in ctx.board.footprints}
+    nets: dict[str, NetCopper] = {}
+    out = []
+    for leg in legs(ctx):
+        n = neck(ctx, leg)
+        if n is None:
+            continue
+        cu = nets.get(leg.net) or nets.setdefault(leg.net, NetCopper(ctx, leg.net))
+        islands = cu.ends(leg.a) | cu.ends(leg.b)
+        widest = max((t.width for t, g in zip(cu.tracks, cu.track_island) if g in islands and g not in cu.poured), default=0.0)
+        pad = lambda pads: max(min(p.size) for p in pads)  # noqa: E731  the wider of a part's pads, across its narrow side
+        out.append({**n, "net": leg.net, "parts": list(leg.parts), "what": leg.what, "loop": leg.loop.id, "owner": leg.loop.owner, "kind": leg.loop.kind, "certain": leg.loop.certain,
+                    "power": _power_part(fps, leg), "widest_track": widest, "pads": [pad(leg.a[:len([p for p in leg.a if p.footprint == leg.parts[0]])]), pad([p for p in leg.b if p.footprint == leg.parts[1]])],
+                    "poured": bool(islands & set(cu.poured)), "ground": leg.net in ctx.ground_nets})
+    return out
