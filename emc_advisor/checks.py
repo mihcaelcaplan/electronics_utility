@@ -1666,7 +1666,7 @@ def _passive_network(ctx: Context, fp) -> str | None:
     nor a ground is typed passive. That alone holds for a part without pin names (an optocoupler, a clamp array, a header drawn as a
     box). A part with pin names needs the board to agree, because controllers are drawn with plain pins too: at least half of those
     pins must sit on a line of a connector, or of a card holder, where a filter array stands, and none on a gate or a switching node. A controller's
-    plain pins lead to resistors, capacitors and transistors."""
+    plain pins lead to resistors, capacitors and transistors. Or the symbol itself says that the part only gives: power outputs and no power input."""
     types = {p.pintype for p in fp.pads if p.pintype}
     if not types or types & _SIGNAL_TYPES:
         return None
@@ -1675,6 +1675,10 @@ def _passive_network(ctx: Context, fp) -> str | None:
         return None
     if not any(p.pinfunction for p in fp.pads):
         return "no pin has a name and all are typed passive"
+    kinds = {t.split("+")[0] for t in types}
+    if "power_out" in kinds and "power_in" not in kinds:
+        # the symbol does use the power types, and says: this part gives supplies and takes none. A chip has a power input (derived)
+        return "its symbol has power outputs, no power input and no pin typed as a signal: where supplies come onto the board (a connector, a module's contact field), not a chip that draws from them"
     rest = [p for p in rest if p.net not in ctx.ground_nets | ctx.power_nets]  # a regulator's ground pins are drawn passive too
     if not types & {"power_in", "power_out"} or len(rest) < 2 or any(ctx.role(p.net) in ("gate_drive", "switch_node") for p in rest):
         return None
@@ -1770,8 +1774,8 @@ def _no_supply(ctx: Context, fp, pin) -> str | None:
         # an inductor leads here from another pin of this chip, on a net that holds no voltage: the chip switches that end. A pin
         # with a name that says no supply watches what the inductor delivers (FB, SRP)
         return UNKNOWN_SIDE if side == "unknown" else "on the far side of the chip's own inductor: its output or feedback"
-    if rest and all(part_kind(o) == "R" and (parse_ohms(o.value) or 0.0) >= DIVIDER_OHM for o in rest if not not_fitted(o)) and any(not not_fitted(o) for o in rest):
-        return "fed through a kilohm or more and nothing else: no supply current can run there, whatever the pin is called"
+    if (through := _only_kilohms(ctx, fp, pin)) and any(to & ctx.power_nets for _, to in through):
+        return "fed from a supply through a kilohm or more and nothing else: no supply current can run there, whatever the pin is called"
     if _SUPPLY_PIN.match(pin.pinfunction or "") or not rest:
         return None
     far = {o.ref: {p.net for p in o.pads if p.net} - {pin.net} for o in rest}
@@ -1786,6 +1790,16 @@ def _no_supply(ctx: Context, fp, pin) -> str | None:
 
 
 DIVIDER_OHM = 1000.0  # own choice: no supply is fed through resistors this large
+
+
+def _only_kilohms(ctx: Context, fp, pin) -> list[tuple]:
+    """[(resistor, the nets behind it)] if nothing but fitted resistors of a kilohm or more is on the pin's net beside the chip
+    itself; else []. Where one of them leads to a supply, the pin is fed too weakly to draw a supply current. Where none does,
+    nothing feeds the pin at all."""
+    rest = [o for o in ctx.board.footprints if o.ref != fp.ref and not not_fitted(o) and part_kind(o) != "TP" and any(p.net == pin.net for p in o.pads)]
+    if not rest or not all(part_kind(o) == "R" and (parse_ohms(o.value) or 0.0) >= DIVIDER_OHM for o in rest):
+        return []
+    return [(o, {p.net for p in o.pads if p.net} - {pin.net}) for o in rest]
 
 
 _SOURCE_PIN = re.compile(r"^(?:P?V?OUT|VO|REG|\+?\d+V)", re.I)
@@ -1948,6 +1962,7 @@ def _light_load(ctx: Context, fp) -> str | None:
     return None
 
 
+UNFED_CONFIDENCE = 0.5  # own choice: a supply pin that nothing feeds is a fault or a pull-up source; the board does not say which
 LOCAL_SUPPLY_CONFIDENCE = 0.5  # own choice: a capacitor that is there but far, on one part's own supply behind a diode or a switch, ranks below the same on a rail
 ASK_SUPPLY_SEVERITY = 0.3  # own choice: a question, below every measured distance
 
@@ -2074,6 +2089,7 @@ def _check_decoupling(ctx: Context) -> list[Finding]:
                       + (f"between {ctx.name(p.net)} and {ctx.name(back)}, the return of that supply, not to the board's ground." if back else "with short vias to ground.")
                       + (" Keep it on its own side of the gap." if near_gap and ctx.isolation.status == "likely" else ""))
         shapes = poly_shapes(p.poly, p.layers[0], "problem")
+        unfed = [] if cap else _only_kilohms(ctx, fp, p)
         if cap:
             title = f"Nearest {what} for {pin} is {d:.1f} mm away"
             text = (f"The closest capacitor on {ctx.name(p.net)} to {pin} is {cap.ref} ({cap.value}), {'behind a link or shunt on ' + ctx.name(cpad.net) + ', ' if cpad.net != p.net else ''}{d:.1f} mm away "
@@ -2084,6 +2100,13 @@ def _check_decoupling(ctx: Context) -> list[Finding]:
                 text += f"{cap.ref} sits closer to {owner}: leave it there. "
             shapes += poly_shapes(cpad.poly, cpad.layers[0], "context")
             shapes.append(Shape("line", None, [[r3(q) for q in p.center], [r3(q) for q in cpad.center]], "measure", 0.1, text=f"{d:.1f} mm"))
+        elif unfed:
+            # a supply pin by its name, and nothing on its net that could feed it: said as it is, not as a missing capacitor
+            title = f"Nothing feeds {pin}"
+            text = (f"{pin} is a supply pin by its name, and its net holds only {', '.join(f'{o.ref} ({o.value})' for o, _ in unfed[:4])}, which lead{'s' if len(unfed) == 1 else ''} to "
+                    f"{', '.join(sorted({ctx.name(n) for _, to in unfed for n in to})[:4])}: to no supply. If this pin is a supply input, it is not connected to any supply, and the chip "
+                    "runs on what leaks in through its other pins. If the chip makes this voltage itself, as a source for pull-ups, nothing is missing. Its data sheet says which. ")
+            advice = f"Check {pin} in the data sheet. If it is an input, connect it to its supply, with a 100 nF capacitor within a few mm."
         else:
             title = f"{pin} has no {what} at all"
             text = f"No capacitor on the board joins {ctx.name(p.net)}, the supply of {pin}, to its ground. "
@@ -2096,15 +2119,16 @@ def _check_decoupling(ctx: Context) -> list[Finding]:
         whose = "The module switches inside; the changes in its input current" if module else "The changes in the converter's input current" if boost else "Fast changes in the chip's supply current"
         out.append(Finding(
             check="edge_decap", key=f"decap:{fp.ref}:{p.net}", title=title,
-            explanation=text + ("A linear regulator draws no switching current, but without a capacitor close by it can oscillate." if linear else
+            explanation=text + ("" if unfed else "A linear regulator draws no switching current, but without a capacitor close by it can oscillate." if linear else
                                 f"This is {quiet}: a capacitor close by is good practice, but little depends on it." if quiet else
                                 f"{whose} then {'run through the plane that the via at the pin reaches' if _into_plane(ctx, p) else 'run through long supply copper'}, over a larger area."),
             metric_name="pin to decoupling cap", metric_value=round(d, 1) if cap else 99.0, metric_unit="mm", threshold=DECAP_WARN_MM,
             severity=min(1.0, 0.3 + 0.7 * saturate(min(d, 99.0) - DECAP_WARN_MM, DECAP_ERR_MM - DECAP_WARN_MM)),
-            confidence=LOCAL_SUPPLY_CONFIDENCE if cap and supply_by_its_pin(ctx.roles.get(p.net)) else 0.7, nets=[p.net], refs=[fp.ref] + ([cap.ref] if cap else []), layers=p.layers[:1],
+            confidence=UNFED_CONFIDENCE if unfed else LOCAL_SUPPLY_CONFIDENCE if cap and supply_by_its_pin(ctx.roles.get(p.net)) else 0.7, nets=[p.net], refs=[fp.ref] + ([cap.ref] if cap else []), layers=p.layers[:1],
             item_uuids=_uuids([p] + ([cpad] if cap else [])), shapes=shapes,
             fix=advice,
-            fix_kind="suggest", aggressor=0.5, subject=pin, extra={**({} if cap else {"not_measured": "no such capacitor on the board"}), **({"quiet": quiet} if quiet else {})},
+            fix_kind="flag" if unfed else "suggest", aggressor=0.5, subject=pin,
+            extra={**({} if cap else {"not_measured": "nothing feeds this pin" if unfed else "no such capacitor on the board"}), **({"quiet": quiet} if quiet else {}), **({"unfed": True} if unfed else {})},
             assumptions=[f"{DECAP_WARN_MM:g} and {DECAP_ERR_MM:g} mm are project defaults, not cited limits", "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"]
             + ([] if named else ["the board has no pin names, so any pin on a supply net counted as a supply pin"]),
         ))

@@ -400,3 +400,34 @@ def test_a_pin_fed_through_kilohms_draws_nothing(tmp_path):
     is one, is the resistor."""
     b = board(chip(("4", "Net-(R1-Pad2)", "AVCC", "power_in")), resistor("R1", (26, 12), "+3V3", "Net-(R1-Pad2)", "100k"))
     assert not caps_asked(run(b, tmp_path))
+
+
+# ---- a supply pin that nothing feeds, and a part that only gives ---------------------------------------------
+
+
+@pytest.mark.parametrize("to, title", [("+3V3", None), ("LED_A", "Nothing feeds U1.VIO")])
+def test_a_supply_pin_behind_kilohms(tmp_path, to, title):
+    """A supply pin whose net holds only resistors of a kilohm. Where they lead to a supply, the pin is fed too weakly to draw a
+    supply current and a capacitor would decouple nothing: no finding. Where none leads to a supply, nothing feeds the pin at all.
+    That is the fault to name, or the chip makes this voltage itself; either way a capacitor is not what is missing. Wrong:
+    silence about a chip whose supply pin hangs on its own LEDs; or "add 100 nF" as the cure for it."""
+    b = board(chip(("4", "VIO", "VIO", "power_in")), resistor("R1", (26, 12), "VIO", to, "1k"), resistor("R2", (26, 18), "VIO", "RST_PULL", "1k"))
+    got = [f for f in run(b, tmp_path)["findings"] if f["check"] == "edge_decap"]
+    assert [f["title"] for f in got] == ([title] if title else [])
+    if title:
+        assert "not connected to any supply" in got[0]["explanation"] and "Place a 100 nF" not in got[0]["fix"]
+
+
+@pytest.mark.parametrize("supply_type, found", [("power_in", True), ("power_out", False)])
+def test_a_part_that_only_gives_supplies(tmp_path, supply_type, found):
+    """A chip takes power: its symbol has a power input. A symbol that uses the power types and has only power outputs, with every
+    other pin passive, is where supplies come onto the board: a connector, the contact field of a module. Its pin on a rail, 12 mm
+    from the next capacitor, draws nothing. Wrong: a capacitor is moved to a test contact. Said, not passed over in silence."""
+    pads = [("1", (0, 0), (.6, .6), "+3V3", "VCC_TEST", "passive"), ("2", (0, 2), (.6, .6), "GND", "GND", "passive"), ("3", (2, 0), (.6, .6), "+5V", "VCC_IN_5V", supply_type),
+            ("4", (2, 2), (.6, .6), "SIG_A", "GPIO_A", "passive"), ("5", (2, 4), (.6, .6), "SIG_B", "GPIO_B", "passive")]
+    b = board(("U1", "FIELD", SOIC, (20, 15), pads), resistor("R1", (30, 8), "SIG_A", "GND", "10k"), resistor("R2", (30, 12), "SIG_B", "GND", "10k"))
+    next(p for p in b.parts if p.ref == "C1").at = (20 - 12, 15)  # the capacitor of +3V3
+    b.cap("C2", (23.4, 15), "+5V", "GND", "1u")
+    res = run(b, tmp_path)
+    assert bool(caps_asked(res)) is found
+    assert ("U1" in notes(res)) is not found
