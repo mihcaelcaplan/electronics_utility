@@ -1825,8 +1825,6 @@ def _refilled(board: Path, text: str, own: list[dict], look=None) -> dict[int, s
 
 
 def _rules_broken(board: Path, text: str, build: str | None, own: list[dict]) -> tuple[dict[int, str], list[str]]:
-    from .fab_rules import DRC_TOL, _margin, new_items
-
     before = _baseline(board, build)
     report = drc._copy_and_run(board, text, build)
     items = [i for i in report.get("violations", []) + report.get("unconnected_items", []) if not i.get("excluded")]
@@ -1834,15 +1832,12 @@ def _rules_broken(board: Path, text: str, build: str | None, own: list[dict]) ->
     if full:
         raise DrcUnavailable(f"the board already breaks {', '.join(sorted(t.replace('_', ' ') for t in full))} in so many places that KiCad stops listing them, "
                              "so a new problem could go unseen")
-    had: dict = {}
-    for i in before:
-        had[drc._what(i)] = min(had.get(drc._what(i), math.inf), _margin(i))
     opens = Counter(drc._nets(i) for i in items if i.get("type") == "unconnected_items")
     opens.subtract(Counter(drc._nets(i) for i in before if i.get("type") == "unconnected_items"))
     whose = {u: k for k, o in enumerate(own) for u in o["ids"]}
     bad, notes, near_us = {}, Counter(), Counter()
-    for i in new_items(items, before):
-        if _margin(i) >= had.get(drc._what(i), math.inf) - DRC_TOL or i.get("type") == "unconnected_items" and opens[drc._nets(i)] <= 0:
+    for i in drc.new_since(items, before, set(whose)):
+        if i.get("type") == "unconnected_items" and opens[drc._nets(i)] <= 0:
             continue
         hit = {whose[x["uuid"]] for x in i.get("items", []) if x.get("uuid") in whose}
         if i.get("severity") != "error":

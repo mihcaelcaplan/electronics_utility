@@ -67,6 +67,8 @@ class Pcb:
         self.tracks: list[tuple] = []  # net, layer, a, b, width
         self.vias: list[tuple] = []  # net, at, size, drill
         self.pours: list[Pour] = []
+        self.openings: list[tuple] = []  # mask layer, corners: a shape drawn there takes the solder mask away
+        self.labels: list[tuple] = []  # mask layer, middle, text, letter height: so does a text
 
     # ---- describing ----------------------------------------------------------------------------------
 
@@ -91,6 +93,14 @@ class Pcb:
         self.pours.append(Pour(net, layer, list(outline or [(x0 + .5, y0 + .5), (x1 - .5, y0 + .5), (x1 - .5, y1 - .5), (x0 + .5, y1 - .5)]), list(holes), filled, spokes))
         return self
 
+    def opening(self, layer, corners) -> "Pcb":
+        self.openings.append((layer, list(corners)))
+        return self
+
+    def label(self, layer, at, text, height=1.0) -> "Pcb":
+        self.labels.append((layer, at, text, height))
+        return self
+
     def moved(self, turn: int = 0, mirror: bool = False, by=(0.0, 0.0), rename=None) -> "Pcb":
         """The same board: mirrored left to right, then turned by quarter turns, then shifted; nets and parts renamed."""
         rename = rename or (lambda s: s)
@@ -108,6 +118,8 @@ class Pcb:
                 q.net, q.at = rename(q.net), (-q.at[0], q.at[1]) if mirror else q.at
         b.tracks = [(rename(n), l, at(p), at(q), w) for n, l, p, q, w in self.tracks]
         b.vias = [(rename(n), at(p), *r) for n, p, *r in self.vias]
+        b.openings = [(l, [at(p) for p in ps]) for l, ps in self.openings]
+        assert not self.labels, "a text cannot be turned or mirrored here"
         for z in b.pours:
             z.net, z.outline, z.holes = rename(z.net), [at(p) for p in z.outline], [[at(p) for p in h] for h in z.holes]
         return b
@@ -165,6 +177,11 @@ class Pcb:
         for net, at, size, drill in self.vias:
             out.append(f'\t(via\n\t\t(at {xy(at)})\n\t\t(size {_n(size)})\n\t\t(drill {_n(drill)})\n\t\t(layers "F.Cu" "B.Cu")\n\t\t(net {num[net]})\n\t\t{uid()}\n\t)\n')
         ring = lambda pts, ind: f"{ind}(pts\n" + "".join(f"{ind}\t(xy {xy(p)})\n" for p in pts) + f"{ind})\n"  # noqa: E731
+        for l, pts in self.openings:
+            out.append(f'\t(gr_poly\n{ring(pts, chr(9) * 2)}\t\t(stroke\n\t\t\t(width 0)\n\t\t\t(type solid)\n\t\t)\n\t\t(fill yes)\n\t\t(layer "{l}")\n\t\t{uid()}\n\t)\n')
+        for l, at, words, h in self.labels:
+            mirror = "\n\t\t\t(justify mirror)" if l.startswith("B.") else ""
+            out.append(f'\t(gr_text "{words}"\n\t\t(at {xy(at)} 0)\n\t\t(layer "{l}")\n\t\t{uid()}\n\t\t(effects\n\t\t\t(font\n\t\t\t\t(size {_n(h)} {_n(h)})\n\t\t\t\t(thickness {_n(h * 0.15)})\n\t\t\t){mirror}\n\t\t)\n\t)\n')
         for z in self.pours:
             out.append(f'\t(zone\n\t\t(net {num[z.net]})\n\t\t(net_name "{z.net}")\n\t\t(layer "{z.layer}")\n\t\t{uid()}\n\t\t(hatch edge 0.5)\n\t\t(connect_pads{'' if z.spokes else ' yes'}\n\t\t\t(clearance {_n(CLEARANCE)})\n\t\t)\n\t\t(min_thickness 0.2)\n'
                        f"\t\t(filled_areas_thickness no)\n\t\t(fill{' yes' if z.filled else ''}\n\t\t\t(thermal_gap 0.3)\n\t\t\t(thermal_bridge_width 0.3)\n\t\t)\n\t\t(polygon\n{ring(z.outline, chr(9) * 3)}\t\t)\n")

@@ -857,15 +857,6 @@ def classify(item: dict) -> str:
     return "project_error" if item.get("severity") == "error" else "project_warning"
 
 
-def new_items(items: list[dict], before: list[dict]) -> list[dict]:
-    """The violations a proposal caused: absent before, or on the same items but now further off the limit."""
-    had: dict[tuple, float] = {}
-    for v in before:
-        k = (v.get("type"), _uuids(v))
-        had[k] = min(had.get(k, _margin(v)), _margin(v))
-    return [v for v in items if (v.get("type"), _uuids(v)) not in had or _margin(v) < had[(v.get("type"), _uuids(v))] - DRC_TOL]
-
-
 def _actual(v: dict) -> float:
     a = (v.get("fab") or {}).get("actual")
     if a is None:

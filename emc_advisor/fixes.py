@@ -355,6 +355,7 @@ class _Items:
 
 
 OPEN_MM = 0.1  # the squares of ``Placer.open_near``
+MASK_OPEN_MM = 0.05  # own choice: a new via's ring stays this far from a mask opening that is no pad's, beyond the board's own mask expansion
 
 
 def _uncovered(x, y, a, b, keep) -> np.ndarray:
@@ -552,6 +553,10 @@ class Placer:
         self._hole_at, self._hole_r = np.array([h[0] for h in holes], dtype=float).reshape(-1, 2), np.array([h[1] for h in holes], dtype=float)
         areas = [(z.outline, z.layers, z.bans) for z in b.zones if z.keepout and z.outline is not None] + b.part_keepouts
         self.keepouts = unary_union([g for g, _, no in areas if "vias" in no])
+        # a via's ring is copper on both outer layers, and each side's mask is open where ``Board.mask_open`` says so: a text, a shape drawn
+        # there. A ring under one would lie bare in an opening meant for something else, and bridge it to whatever else it bares
+        reach = max(b.mask[1], 0.0) + MASK_OPEN_MM
+        self.mask_open = unary_union([g.buffer(reach, quad_segs=4) for _, g, _ in b.mask_open])
         self.no_tracks = {l: unary_union([g for g, on, no in areas if l in on and "tracks" in no]) for l in self.cu}
         self.bare_holes = [h for fp in b.footprints for h in fp.holes]  # non-plated: no copper around them to keep a track away
         self.outline = b.outline
@@ -631,6 +636,8 @@ class Placer:
             forbidden.append(Point(v.at).buffer(v.size / 2 + R + (self.rules.clearance if v.net != net else 0.0), quad_segs=8))
         if not self.keepouts.is_empty:
             forbidden.append(self.keepouts.buffer(R))
+        if not self.mask_open.is_empty:
+            forbidden.append(self.mask_open.buffer(R))
         wall = barrier.keep_out(self.ctx, net)
         if not wall.is_empty:
             forbidden.append(wall.buffer(R))
@@ -655,12 +662,14 @@ class Placer:
         return _Grown([(q, (R + gap) * ARC) for gap, g in by_gap.items() for q in polygons(shapely.union_all(g))]) if by_gap else None
 
     def _grown(self, what: str, net: str, R: float):
-        """The keep-out areas, or the wall and rings of ``barrier``, grown by a via's radius."""
+        """The keep-out areas, the mask openings that are no pad's, or the wall and rings of ``barrier``, grown by a via's radius."""
         key = (what, net, R)
         cache = self.__dict__.setdefault("_grown_cache", {})
         if key not in cache:
-            g = self.keepouts if what == "keepouts" else barrier.keep_out(self.ctx, net)
+            g = self.keepouts if what == "keepouts" else self.mask_open if what == "mask" else barrier.keep_out(self.ctx, net)
             cache[key] = None if g.is_empty else g.buffer(R)
+            if cache[key] is not None:
+                shapely.prepare(cache[key])
         return cache[key]
 
     def legal_points(self, xs, ys, net: str, size: float, drill: float, extra: list[NewVia] = (), fills_give_way: bool = False):
@@ -676,7 +685,7 @@ class Placer:
         inner = self.inner(R)
         if inner is not None:
             ok &= shapely.contains_xy(inner, xs, ys)
-        for area in (self._grown("keepouts", "", R), self._grown("barrier", net, R)):
+        for area in (self._grown("keepouts", "", R), self._grown("mask", "", R), self._grown("barrier", net, R)):
             if area is not None:
                 ok &= ~shapely.contains_xy(area, xs, ys)
         x0, y0, x1, y1 = (xs.min(), ys.min(), xs.max(), ys.max()) if len(xs) else (0, 0, 0, 0)
@@ -858,6 +867,8 @@ class Placer:
             add(left[q], np.array(short, dtype=float), single("hole"), np.array([self.hole_owner[h] for h in i.tolist()] + [None], dtype=object)[:-1])
         if not self.keepouts.is_empty:
             add(every, R - shapely.distance(self.keepouts, heres), single("keepout"), "")
+        if not self.mask_open.is_empty:
+            add(every, R - shapely.distance(self.mask_open, heres), single("mask"), "")
         if self.outline is not None:
             edges, inside = shapely.distance(self.outline.boundary, heres), shapely.contains(self.outline, heres)
             add(every, R + self.rules.edge - np.where(inside, edges, -edges), single("edge"), "")
@@ -1213,6 +1224,7 @@ def blocked_words(ctx: Context, blocked: list[dict], most: int = 3) -> str:
     for b in blocked[:most]:
         name = ctx.name(b["net"]) if b["net"] else ""
         what = {"pour": f"the {name} pour", "trace": f"the trace {name}", "via": f"a via of {name}", "pad": f"pad {b['part']}", "drawing": f"copper drawn {'in ' + b['part'] if b['part'] else 'on the board'}, with no net", "hole": "a hole", "keepout": "a keep-out area",
+                "mask": "an opening in the solder mask that is no pad's (a text or a shape drawn there)",
                 "edge": "the board edge", "isolation": "a gap that may be there for isolation"}[b["kind"]]
         said.append(what + (f" on {b['layer']}" if b["layer"] else "") + ("" if b["kind"] == "pour" else f", {b['missing_mm']:.2f} mm too close"))
     return "; ".join(said) + (f"; and {len(blocked) - most} more" if len(blocked) > most else "")
