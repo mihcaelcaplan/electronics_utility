@@ -1,6 +1,6 @@
 """What lies under a line where the plane next to it is missing: a gap, or copper that is left out on purpose.
 
-The gap check looks at the layer next to a trace. Two things it then takes for a gap are none:
+The gap check looks at the layer next to a trace. Some things it then takes for a gap are none:
 
 - **An antenna's clearance.** An antenna needs an area with no copper on any layer around it, and its feed has to cross that
   area to reach it. ``antenna_clearing`` is the area without pour on any layer that the antenna part stands in; for the
@@ -11,7 +11,10 @@ The gap check looks at the layer next to a trace. Two things it then takes for a
   line, and ground lies under the whole width of the trace on a layer farther down with no other copper in between.
   Filling the cut-out would lower the line's impedance.
 
-Neither says that the antenna is tuned or that the impedance is right: the tool works out no impedance. It only does not
+- **The other side of an inner layer.** ``other_side``: a trace between two layers has ground on the farther one where the nearer one is open.
+- **The cable side of a transformer.** ``line_side``.
+
+None of this says that the antenna is tuned or that the impedance is right: the tool works out no impedance. It only does not
 call copper missing that was left out for a reason which can be read from the board.
 
 Where a deeper ground lies under a gap that nothing marks as wanted (a slot cut by a track, the edge of a pour), the
@@ -26,7 +29,8 @@ from shapely.ops import unary_union
 from shapely.strtree import STRtree
 
 from .coppers import kept
-from .roles import is_antenna, part_kind
+from .roles import is_antenna, is_connector, is_ic, part_kind
+from .stackup import reference_layers
 
 REACH_MM = 15.0  # own choice: an antenna's clearance is looked for no farther than this from the part; bare board beyond it is just bare board
 NECK_MM = 1.0  # own choice: an opening narrower than twice this (the slot a track leaves in a pour) is not part of an antenna's clearance
@@ -242,6 +246,113 @@ def height_to(ctx, layer: str, to: str) -> float | None:
     return None if ctx.stackup.assumed or not all(hs) else sum(hs)
 
 
+# ---- what else is at the opening ----------------------------------------------------------------------
+
+BESIDE_REACH_MM = 0.35  # own choice: ground on the trace's own layer this close to its edge runs beside it (a pour's usual clearance is 0.2 to 0.3 mm)
+ALONG_MM = 1.0  # own choice: ground on the trace's layer this close to one edge is closer than any plane of a two-layer board
+MOSTLY = 0.8  # own choice: "most of it" for what lies beside or under a gap
+FAR_PLANE_MM = 0.8  # own choice: from here the plane is about a board away (two-layer boards of 1 to 1.6 mm); no trace is close to it
+
+
+def other_side(ctx, net: str, layer: str, width: float, pieces: list) -> tuple[list, dict[str, float]]:
+    """(the stretches that stay gaps, {layer: mm of the rest}) for a trace on an inner layer. Such a trace lies between two layers.
+    Where the nearer one has no copper over it and the other one has ground under its whole width, that ground is its
+    reference: the return current is in the plane next to it, not round the opening. The nearer layer is often the pour between the
+    parts on an outer layer, which no one can fill there."""
+    near = ctx.reference_planes(layer)
+    out: dict[str, float] = {}
+    for l in reference_layers(ctx.board, layer):
+        if l in near or (g := ctx.closed(l, frozenset(ctx.ground_nets))).is_empty:
+            continue
+        still = []
+        for p in pieces:
+            open_ = ctx.gap_pieces(p, layer, width, net, ref=g, ignore=Polygon())
+            if (mm := p.length - sum(q.length for q in open_)) > 0:
+                out[l] = out.get(l, 0.0) + mm
+            still += open_
+        pieces = still
+    return pieces, out
+
+
+def other_side_whole(ctx, net: str, layer: str) -> bool:
+    """Does ground on the farther side lie under (nearly) all of ``net`` on this inner layer? Then a change of copper on the
+    nearer side changes nothing: the line keeps one reference all along."""
+    near = ctx.reference_planes(layer)
+    lines = [t.line for t in ctx.tracks_by_net.get(net, []) if t.layer == layer]
+    total = sum(l.length for l in lines)
+    for l in reference_layers(ctx.board, layer):
+        g = Polygon() if l in near else ctx.closed(l, frozenset(ctx.ground_nets))
+        if total and not g.is_empty and sum(x.intersection(g).length for x in lines) >= MOSTLY * total:
+            return True
+    return False
+
+
+def in_opening(ctx, net: str, gap_pieces: dict[str, list]) -> dict[str, float]:
+    """{net: mm} of the tracks of other nets that lie in the opening right under the trace, for the length of the gap they
+    lie under. An opening with a track in it cannot be filled; and a supply track in it carries part of the return itself."""
+    out: dict[str, float] = {}
+    for layer, ps in gap_pieces.items():
+        for ref in ctx.reference_planes(layer):
+            whole = unary_union(ps)
+            reach = whole.buffer(0.5)
+            per: dict[str, list] = {}
+            for t in ctx.board.tracks:
+                if t.layer == ref and t.net and t.net != net and t.line.intersects(reach):
+                    per.setdefault(t.net, []).append(t.line.buffer(t.width / 2 + 0.05, quad_segs=2))
+            for n, gs in per.items():
+                if (mm := whole.intersection(unary_union(gs)).length) > 0.05:
+                    out[n] = out.get(n, 0.0) + mm
+    return out
+
+
+def beside(ctx, width: float, gap_pieces: dict[str, list]) -> float:
+    """The share of the gap along which ground lies on the trace's own layer close to both of its edges: the return current runs there."""
+    total = near = 0.0
+    for layer, ps in gap_pieces.items():
+        own = ctx.fill(layer, frozenset(ctx.ground_nets))
+        for p in ps:
+            total += p.length
+            if own.is_empty:
+                continue
+            sides = []
+            for d in (1, -1):
+                q = p.offset_curve(d * (width / 2 + BESIDE_REACH_MM), quad_segs=2, join_style="mitre", mitre_limit=2.0)
+                sides.append(q.intersection(own).length / q.length if q.length else 0.0)
+            near += min(1.0, *sides) * p.length
+    return near / total if total else 0.0
+
+
+def ground_along(ctx, pieces: list[tuple[str, float, object]]) -> float:
+    """The share of ``pieces`` (layer, width, line) with ground on their own layer within ``ALONG_MM`` of an edge."""
+    total = near = 0.0
+    for layer, width, line in pieces:
+        own = ctx.fill(layer, frozenset(ctx.ground_nets))
+        total += line.length
+        if not own.is_empty:
+            near += line.intersection(own.buffer(width / 2 + ALONG_MM, quad_segs=2)).length
+    return near / total if total else 0.0
+
+
+def cable_in_opening(ctx, net: str, tracks_in: dict[str, float]) -> list[str]:
+    """The nets among those in the opening that leave on another USB or network connector than ``net`` itself and belong to
+    another circuit than the board's main ground: no capacitor ties them to it, as one ties an ordinary supply. The return
+    current that crosses there couples straight into a cable."""
+    from .checks import _data_connector
+
+    main = max(ctx.ground_nets, key=lambda n: len(ctx.pads_by_net.get(n, [])), default="")
+    ports = {fp.ref for fp in ctx.board.footprints if _data_connector(fp)} - {p.footprint for p in ctx.pads_by_net.get(net, [])}
+    tied = {n for fp in ctx.board.footprints if part_kind(fp) == "C" and len(fp.pads) == 2 and main in (ns := {p.net for p in fp.pads}) for n in ns}
+    return sorted(n for n in tracks_in if n != main and n not in tied and any(p.footprint in ports for p in ctx.pads_by_net.get(n, [])))
+
+
+def line_side(ctx, net: str) -> bool:
+    """Is ``net`` the cable side of a transformer: it joins a winding to a connector, and no chip is on it? Nothing on the board
+    drives it, it is kept away from the board's ground on purpose, and its return is the other wire of the pair."""
+    fps = {fp.ref: fp for fp in ctx.board.footprints}
+    on = [fps[p.footprint] for p in ctx.pads_by_net.get(net, []) if p.footprint in fps]
+    return any(part_kind(f) == "T" for f in on) and any(is_connector(f) for f in on) and not any(is_ic(f) and part_kind(f) != "T" for f in on)
+
+
 # ---- saying what was left out --------------------------------------------------------------------------
 
 
@@ -261,6 +372,8 @@ def said(ctx, net: str, left: dict) -> list[str]:
         out.append(f"{mm:.1f} mm inside the antenna's clearance are not counted: no layer has a pour there, as an antenna needs")
     if (mm := left["cleared"].get(net, 0.0)) >= 0.05:
         out.append(f"{mm:.1f} mm are not counted, inside an area that rule areas keep free of copper on every layer and that holds a pad of this line")
+    if other := left["other"].get(net):
+        out.append("not counted: " + " and ".join(f"{mm:.1f} mm with ground on {l}" for l, mm in sorted(other.items())) + ", the other layer next to this one, under the whole trace: there that ground is the reference")
     if below := left["below"].get(net):
         out.append(f"not counted: {_below_words(ctx, below)}, over a cut-out made for that. The tool does not work out the line's impedance")
     return out
@@ -268,7 +381,7 @@ def said(ctx, net: str, left: dict) -> list[str]:
 
 def notes(ctx) -> list[tuple[str, str, str, str]]:
     """[(key, why the gap check is partial, message, what to do)] for what ``check_return_gap`` left out on purpose."""
-    left = {"antenna": {}, "cleared": {}, "below": {}, **(getattr(ctx, "left_on_purpose", None) or {})}
+    left = {"antenna": {}, "cleared": {}, "below": {}, "other": {}, "line_side": {}, **(getattr(ctx, "left_on_purpose", None) or {})}
     out = []
     if ant := {n: mm for n, mm in left["antenna"].items() if mm >= 0.05}:
         refs = sorted({ref for ref, _, nets in antenna_clearings(ctx.board) if nets & set(ant)})
@@ -283,6 +396,11 @@ def notes(ctx) -> list[tuple[str, str, str, str]]:
                     f"Not checked for plane gaps: {text}, inside an area that rule areas keep free of copper on every layer and that holds the pad each line ends on. "
                     "Such an area is drawn under a network jack, a transformer or a module, and the line has to cross it.",
                     "Leave the area free unless you know why it was drawn. Keep these lines short inside it, and each pair close together."))
+    if side := sorted(left["line_side"], key=lambda n: -left["line_side"][n]):
+        out.append(("line_side", "the cable side of a transformer is left out",
+                    f"Not checked for plane gaps: {', '.join(ctx.name(n) for n in side[:4])}{f' and {len(side) - 4} more' if len(side) > 4 else ''}, between a transformer and its connector. "
+                    "The planes are kept away from these lines on purpose, for their isolation, and each pair carries its own return.",
+                    "Pour no copper under them. The clearance they need to the rest of the board depends on the voltage, which the tool does not know."))
     if below := left["below"]:
         text = "; ".join(f"{ctx.name(n)}, {_below_words(ctx, b)}" for n, b in sorted(below.items(), key=lambda kv: -sum(kv[1].values()))[:4]) + (f"; and {len(below) - 4} more" if len(below) > 4 else "")
         out.append(("reference_below", "lines over a cut-out with ground on the next plane down are left out",
