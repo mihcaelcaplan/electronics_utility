@@ -95,6 +95,8 @@ def _lead(session, n: int) -> bool:
                 if todo:
                     w["has"].append(todo.pop(0))
                     _tell(w, w["has"][-1])
+        for k in range(n):  # with nothing left to hand out, their input ends: a process with one test would wait for a second for ever
+            give(k)
         left, running = {*where}, n
         while running:
             k, what = said.get()
