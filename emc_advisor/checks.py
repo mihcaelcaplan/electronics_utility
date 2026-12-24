@@ -1422,13 +1422,18 @@ def check_switch_node(ctx: Context) -> list[Finding]:
 # ---- 6. edges and decoupling ---------------------------------------------------------------
 
 
-def _plane_band(ctx: Context, layer: str, reach: float):
-    """The strip ``reach`` wide along the edges of ``layer``'s reference copper."""
+def _plane_band(ctx: Context, layer: str, reach: float, lines: list):
+    """The strip ``reach`` wide along the edges of ``layer``'s reference copper, as far as one of ``lines`` can meet it: a plane has a hole
+    round every via of another net, and most of them are nowhere near."""
+    ref = ctx.reference_copper(layer)
+    rings = shapely.get_parts(ctx.reference_edge(layer))
+    near = np.unique(shapely.STRtree(lines).query(rings, predicate="dwithin", distance=reach + 0.01)[0]).tolist()
+
     def make():
-        band = ctx.reference_edge(layer).buffer(reach, quad_segs=4).intersection(ctx.reference_copper(layer))
+        band = shapely.multilinestrings(rings[near]).buffer(reach, quad_segs=4).intersection(ref) if near else Polygon()
         shapely.prepare(band)
         return band
-    return kept(ctx.board, ("edge band", *ctx.reference_key(layer), reach), make)
+    return kept(ctx.board, ("edge band", *ctx.reference_key(layer), reach, tuple(near)), make)
 
 
 def check_edge_decap(ctx: Context) -> list[Finding]:
@@ -1438,6 +1443,11 @@ def check_edge_decap(ctx: Context) -> list[Finding]:
         board_band = ctx.board.outline.boundary.buffer(EDGE_MM, quad_segs=4)
         shapely.prepare(board_band)
     plane_band: dict[str, object] = {}  # layer -> band along the edges of its reference copper
+    fast: dict[str, list] = {}  # layer -> the lines measured against it
+    for net, tracks in ctx.tracks_by_net.items():
+        if ctx.role(net) in FAST_ROLES and ctx.role(net) != "switch_node":
+            for t in tracks:
+                fast.setdefault(t.layer, []).append(t.line)
     for net, tracks in ctx.tracks_by_net.items():
         role = ctx.role(net)
         if role not in FAST_ROLES or role == "switch_node":
@@ -1455,7 +1465,7 @@ def check_edge_decap(ctx: Context) -> list[Finding]:
                 continue
             if t.layer not in plane_band:
                 h = ctx.height_to_ref(t.layer) or 0.2
-                plane_band[t.layer] = _plane_band(ctx, t.layer, max(3 * h, 0.5))
+                plane_band[t.layer] = _plane_band(ctx, t.layer, max(3 * h, 0.5), fast[t.layer])
             band = plane_band[t.layer]
             if not band.intersects(t.line):
                 continue
