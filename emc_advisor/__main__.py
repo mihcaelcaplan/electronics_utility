@@ -14,6 +14,7 @@ def main(argv: list[str] | None = None) -> int:
     rp.add_argument("board", help=".kicad_pcb, .kicad_pro or project directory")
     rp.add_argument("--json", action="store_true", help="print the full JSON result")
     rp.add_argument("--all", action="store_true", help="include the notes and the members of merged findings")
+    rp.add_argument("--held", action="store_true", help="also print the fix that a finding hides until its premise is confirmed, for a review of the advice")
     sp = sub.add_parser("serve", help="start the local web view")
     sp.add_argument("board", nargs="?", help="board to open on start")
     sp.add_argument("--port", type=int, default=8765)
@@ -26,6 +27,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     if args.cmd == "report":
+        from . import held
         from .analysis import analyse
 
         _, res = analyse(args.board)
@@ -48,6 +50,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"    {f['metric_name']}: {f['metric_value']} {f['metric_unit']}  sev {f['severity']:.2f} conf {f['confidence']:.2f}")
             print(f"    {f['explanation']}")
             print(f"    fix: {f['fix']}")
+            if args.held and (hidden := held.line(f)):
+                print(hidden)
         if empty := res["lists"]["empty"]:
             print(f"\n{empty['text']}.")
             for c in empty["not_checked"]:

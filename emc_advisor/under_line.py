@@ -122,6 +122,24 @@ def antenna_clearing(ctx, net: str | None = None):
     return unary_union(areas) if areas else Polygon()
 
 
+def cleared_for(ctx, net: str):
+    """The areas that rule areas keep free of pours on every layer and that hold a pad of ``net``: under a network jack, a
+    transformer, a module. The board says there, layer by layer, that no copper is wanted, and the line has to cross to
+    reach its pad: that stretch is no gap, and it can be neither filled nor routed elsewhere."""
+    if net in ctx.ground_nets:
+        return Polygon()
+    drawn = _polys(_no_pour_everywhere(ctx.board))
+    pads = [p.poly for p in ctx.pads_by_net.get(net, [])]
+    mine = [g for g in drawn if any(g.intersects(p) for p in pads)] if drawn else []
+    return unary_union(mine).intersection(no_pour_anywhere(ctx.board)) if mine else Polygon()
+
+
+def transformers_on(ctx, net: str) -> list[str]:
+    """The transformers with a winding on ``net``. A plane is often kept away from such a net for its voltage."""
+    fps = {fp.ref: fp for fp in ctx.board.footprints}
+    return sorted({p.footprint for p in ctx.pads_by_net.get(net, []) if p.footprint in fps and part_kind(fps[p.footprint]) == "T"})
+
+
 def antenna_at(ctx, here, net: str) -> str | None:
     """The antenna whose clearance ``here`` reaches into, if any and if ``net`` is not one of its own lines."""
     return next((ref for ref, a, nets in antenna_clearings(ctx.board) if net not in nets and a.intersects(here)), None)
@@ -240,6 +258,8 @@ def said(ctx, net: str, left: dict) -> list[str]:
     out = []
     if (mm := left["antenna"].get(net, 0.0)) >= 0.05:
         out.append(f"{mm:.1f} mm inside the antenna's clearance are not counted: no layer has a pour there, as an antenna needs")
+    if (mm := left["cleared"].get(net, 0.0)) >= 0.05:
+        out.append(f"{mm:.1f} mm are not counted, inside an area that rule areas keep free of copper on every layer and that holds a pad of this line")
     if below := left["below"].get(net):
         out.append(f"not counted: {_below_words(ctx, below)}, over a cut-out made for that. The tool does not work out the line's impedance")
     return out
@@ -247,7 +267,7 @@ def said(ctx, net: str, left: dict) -> list[str]:
 
 def notes(ctx) -> list[tuple[str, str, str, str]]:
     """[(key, why the gap check is partial, message, what to do)] for what ``check_return_gap`` left out on purpose."""
-    left = getattr(ctx, "left_on_purpose", None) or {"antenna": {}, "below": {}}
+    left = {"antenna": {}, "cleared": {}, "below": {}, **(getattr(ctx, "left_on_purpose", None) or {})}
     out = []
     if ant := {n: mm for n, mm in left["antenna"].items() if mm >= 0.05}:
         refs = sorted({ref for ref, _, nets in antenna_clearings(ctx.board) if nets & set(ant)})
@@ -256,6 +276,12 @@ def notes(ctx) -> list[tuple[str, str, str, str]]:
                     f"Not checked for plane gaps: {text}, inside the clearance of {' and '.join(refs)}. No layer has a pour there, as an antenna needs, and its "
                     "line has to cross that area to reach it.",
                     "Pour no copper in an antenna's clearance. If the part is not an antenna, the missing copper is a fault: look at these lines by eye."))
+    if free := {n: mm for n, mm in left["cleared"].items() if mm >= 0.05}:
+        text = ", ".join(f"{mm:.1f} mm of {ctx.name(n)}" for n, mm in sorted(free.items(), key=lambda kv: -kv[1])[:4]) + (f" and {len(free) - 4} more" if len(free) > 4 else "")
+        out.append(("cleared_area", "lines inside an area cleared on every layer are left out",
+                    f"Not checked for plane gaps: {text}, inside an area that rule areas keep free of copper on every layer and that holds the pad each line ends on. "
+                    "Such an area is drawn under a network jack, a transformer or a module, and the line has to cross it.",
+                    "Leave the area free unless you know why it was drawn. Keep these lines short inside it, and each pair close together."))
     if below := left["below"]:
         text = "; ".join(f"{ctx.name(n)}, {_below_words(ctx, b)}" for n, b in sorted(below.items(), key=lambda kv: -sum(kv[1].values()))[:4]) + (f"; and {len(below) - 4} more" if len(below) > 4 else "")
         out.append(("reference_below", "lines over a cut-out with ground on the next plane down are left out",
