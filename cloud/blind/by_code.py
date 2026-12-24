@@ -11,6 +11,7 @@ import contextlib
 import json
 import os
 import pathlib
+import re
 import secrets
 import shutil
 import subprocess
@@ -42,6 +43,10 @@ def surroundings(nothing: str) -> dict:
     the Console sign-in of ``ant`` would be looked for."""
     keep = {k: v for k, v in os.environ.items() if k in ("HOME", "USER", "LOGNAME", "PATH", "TMPDIR", "LANG", "SHELL") or k.startswith(("LC_", "EMC_TEST_"))}
     return {**keep, "ANTHROPIC_CONFIG_DIR": nothing, "MCP_TIMEOUT": "60000", "MCP_TOOL_TIMEOUT": "300000", "DISABLE_AUTOUPDATER": "1"}
+
+
+class LimitReached(NotSignedIn):
+    """The subscription's limit is used up: every further review would fail the same way. What is done stays; the same command goes on later."""
 
 
 def signed_in() -> None:
@@ -76,6 +81,8 @@ def say(prompt: str, system: str, model: str, effort: str, *more: str, tools: li
         got = got[-1] if isinstance(got, list) else got
     except ValueError:
         raise Failed(f"ended with {p.returncode}: {(p.stderr or p.stdout)[-300:]}") from None
+    if got.get("is_error") and re.search(r"\b(hit|reached) your\b.*\blimit\b", str(got.get("result"))):
+        raise LimitReached(str(got["result"])[:200])
     if got.get("is_error") or got.get("subtype") != "success":
         raise Failed(f"{got.get('subtype')}: {str(got.get('result') or got.get('errors'))[:300]}")
     return got

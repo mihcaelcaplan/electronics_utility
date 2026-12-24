@@ -41,6 +41,9 @@ if "--mcp-config" in sys.argv:
     for i, (name, data) in enumerate(json.load(open(here + "/calls")), 3):
         seen["said"].append(ask(i, "tools/call", {{"name": name, "arguments": data}}))
 json.dump(seen, open(here + "/seen", "w"))
+if os.path.exists(here + "/ends"):
+    print(open(here + "/ends").read())
+    sys.exit(1)
 print(json.dumps({{"type": "result", "subtype": "success", "is_error": False, "num_turns": 3, "total_cost_usd": 0.4, "structured_output": json.loads(os.environ.get("EMC_TEST_OUT", "null"))}}))
 """
 SUBSCRIBED = {"loggedIn": True, "authMethod": "claude.ai", "apiProvider": "firstParty"}
@@ -72,6 +75,14 @@ def test_claude_code_reviews_with_the_same_tools_and_nothing_else(code, tmp_path
     assert {t["name"] for t in seen["tools"]} == {"measure", "picture", "submit_review"} and "<brief>" in seen["prompt"]
     assert "of-the-user" not in json.dumps(seen["env"]) and not seen["console"] and not seen["files"]  # no key, no Console sign-in, nothing to look things up in
     assert seen["argv"][seen["argv"].index("--tools") + 1] == ""
+
+
+@pytest.mark.parametrize("words, limit", [("You've hit your 5-hour limit · resets 9:50pm (Europe/Amsterdam)", True), ("You've hit your weekly limit", True), ("The server is busy. There is no limit to this", False)])
+def test_a_used_up_subscription_ends_the_trial_and_a_hiccup_does_not(code, tmp_path, words, limit):
+    (code / "calls").write_text("[]")
+    (code / "ends").write_text(json.dumps({"type": "result", "subtype": "success", "is_error": True, "result": words}))
+    row = tune.review_one(str(half_bridge().save(tmp_path)), "code", "claude-opus-5-6", "medium", 1.0)
+    assert row["status"] == "error" and row["stop"] is limit and words[:20] in row["error"]
 
 
 @pytest.mark.parametrize("status", [{"loggedIn": False, "authMethod": "none"}, {**SUBSCRIBED, "authMethod": "console"}, {**SUBSCRIBED, "authMethod": "api_key"}, {**SUBSCRIBED, "apiProvider": "bedrock"}, {}])

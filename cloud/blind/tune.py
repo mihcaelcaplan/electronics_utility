@@ -109,7 +109,7 @@ def review_one(path: str, by: str, model: str, effort: str, most_usd: float) -> 
     except ReviewFailed as e:
         out = {"status": "failed", "error": str(e)}
     except Exception as e:
-        out = {"status": "error", "error": f"{type(e).__name__}: {str(e)[:300]}", "stop": type(e).__name__ in ("AuthenticationError", "PermissionDeniedError", "TypeError", "NotSignedIn")}
+        out = {"status": "error", "error": f"{type(e).__name__}: {str(e)[:300]}", "stop": type(e).__name__ in ("AuthenticationError", "PermissionDeniedError", "TypeError", "NotSignedIn", "LimitReached")}
     return {**out, "seconds": round(time.time() - t0), "turns": run.turns, "usd": run.usd, "tokens": run.tokens, "served": dict(served), "steps": run.steps, "asked": getattr(ex, "log", [])}
 
 
