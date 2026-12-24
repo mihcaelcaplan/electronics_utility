@@ -1,0 +1,42 @@
+{
+ "slug": "piccante-obd-dongle",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "kicad_before": 1.2,
+  "advisor": 9.4,
+  "kicad_after": 1.2,
+  "torn": 0.4
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127312.270276,
+  "message": "3 proposed changes checked against the project's rules"
+ },
+ "check_s": 7.0,
+ "errors": [],
+ "findings": 5,
+ "main": 4,
+ "fixes": {
+  "passed": 1
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 3,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 21.9
+}

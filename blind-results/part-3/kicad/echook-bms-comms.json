@@ -1,0 +1,47 @@
+{
+ "slug": "echook-bms-comms",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "kicad_before": 9.1,
+  "advisor": 78.0,
+  "torn": 1.6,
+  "kicad_after": 7.3
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127361.8189096,
+  "message": "9 proposed changes checked against the project's rules"
+ },
+ "check_s": 43.6,
+ "errors": [],
+ "findings": 60,
+ "main": 32,
+ "fixes": {
+  "passed": 3
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 3,
+  "tracks": 0,
+  "zones": 3,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {
+  "error:unconnected": [
+   4,
+   3
+  ]
+ },
+ "seconds": 91.3
+}

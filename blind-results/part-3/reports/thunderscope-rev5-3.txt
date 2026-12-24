@@ -1,0 +1,167 @@
+Thunderscope_Rev5.3  6 layers  {'tracks': 9180, 'vias': 3741, 'footprints': 1022, 'pads': 2877, 'zones': 422, 'nets': 632}
+stackup: ok - Stackup has explicit thicknesses and materials.
+info: Not counted as return planes: VCM (146 mm², its role is not known). A gap reported over such a pour may not be one.
+    do: If a net listed here is a supply or ground, set its role in setup.
+cable connectors (assumed): J1002_3, J1002_2, J1002_4, J2, J1002_1, J1, J3_1, J3_4, J3_3, J4_2, J4_4, J4_3, J3_2, J4_1
+timings: {'load_s': 1.4, 'context_s': 0.122, 'check_isolation': 0.0, 'check_return_gap': 1.246, 'check_hot_loop': 0.324, 'check_return_via': 0.333, 'check_connector': 0.001, 'check_switch_node': 0.019, 'check_edge_decap': 0.674, 'check_io_ground': 0.701, 'check_stitching': 2.447, 'check_via_current': 2.165, 'check_slots': 0.0, 'plan_fixes': 6.219, 'usb_esd': 0.016, 'total_s': 15.671}
+!! check_return_gap: GEOSException: TopologyException: side location conflict at 165.776095 140.11506911191893. This can occur if the input geometry is invalid.
+Traceback (most recent call last):
+  File "/tmp/claude-0/s/389161799894/scratchpad/blind/repo/emc_advisor/analysis.py", line 507, in analyse
+    findings.extend(check(ctx))
+                    ^^^^^^^^^^
+  File "/tmp/claude-0/s/389161799894/scratchpad/blind/repo/emc_advisor/checks.py", line 163, in check_return_gap
+    clearings = {"antenna": under_line.antenna_clearing(ctx, net), "cleared": under_line.cleared_for(ctx, net)}
+                                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-0/s/389161799894/scratchpad/blind/repo/emc_advisor/under_line.py", line 131, in cleared_for
+    drawn = _polys(_no_pour_everywhere(ctx.board))
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-0/s/389161799894/scratchpad/blind/repo/emc_advisor/under_line.py", line 112, in _no_pour_everywhere
+    g = _no_pour_zones(board, layer)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+shapely.errors.GEOSException: TopologyException: side location conflict at 165.776095 140.11506911191893. This can occur if the input geometry is invalid.
+
+
+ 1. [edge_decap] score 0.364 (note: runs near an edge are rarely worth a change by themselves)  USRIO_10_P runs 7.6 mm within 2 mm of the board edge and 8.5 mm along the edge of its reference plane
+    length near an edge: 16.1 mm  sev 0.86 conf 0.95
+    USRIO_10_P runs 7.6 mm within 2 mm of the board edge and 8.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more. 3.1 mm of it has ground vias between it and the board edge. That is not counted as a cure: a measured benefit is only known for traces between two ground planes.
+    fix: Pull USRIO_10_P at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+ 2. [edge_decap] score 0.309 (note: runs near an edge are rarely worth a change by themselves)  USRIO_3_N runs 7.0 mm within 2 mm of the board edge and 4.5 mm along the edge of its reference plane
+    length near an edge: 11.4 mm  sev 0.73 conf 0.95
+    USRIO_3_N runs 7.0 mm within 2 mm of the board edge and 4.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more. 3.0 mm of it has ground vias between it and the board edge. That is not counted as a cure: a measured benefit is only known for traces between two ground planes.
+    fix: Pull USRIO_3_N at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+ 3. [return_via] score 0.281 (note: layer changes are rarely worth a board change by themselves)  PGA_SCLK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.91 mm  sev 0.39 conf 0.80
+    4 vias on PGA_SCLK move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (GND)). The nearest ground via that joins them is 1.91 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No automatic fix is offered: the best one found leaves the distance to nearest ground via at 1.92 mm (now 1.91 mm); no via fits within 2.5 mm without cutting into the +5V pour on In2.Cu and the +3V3_PGA pour on In3.Cu, and no cut was found that keeps the pour's connections and lets the via reach GND copper.
+
+ 4. [return_via] score 0.232 (note: layer changes are rarely worth a board change by themselves)  PGA_SDIO changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.94 mm  sev 0.39 conf 0.75
+    4 vias on PGA_SDIO move the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (GND)). The nearest ground via that joins them is 1.94 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No automatic fix is offered: the best one found leaves the distance to nearest ground via at 1.94 mm (now 1.94 mm).
+
+ 5. [edge_decap] score 0.217 (note: runs near an edge are rarely worth a change by themselves)  PCIe_REFCLK_P runs 4.8 mm within 2 mm of the board edge
+    length near an edge: 4.8 mm  sev 0.44 conf 0.90
+    PCIe_REFCLK_P runs 4.8 mm within 2 mm of the board edge. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more. 2.0 mm of it has ground vias between it and the board edge. That is not counted as a cure: a measured benefit is only known for traces between two ground planes.
+    fix: Pull PCIe_REFCLK_P at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+ 6. [return_via] score 0.194 (note: layer changes are rarely worth a board change by themselves)  VARIANT changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.66 mm  sev 0.27 conf 0.80
+    1 via on VARIANT moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (GND)). The nearest ground via that joins them is 1.66 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there)
+
+ 7. [return_via] score 0.190 (note: layer changes are rarely worth a board change by themselves)  USRIO_5_P changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.78 mm  sev 0.29 conf 0.95
+    1 via on USRIO_5_P moves the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (GND)). The nearest ground via that joins them is 1.78 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there)
+
+ 8. [return_via] score 0.183 (note: layer changes are rarely worth a board change by themselves)  SYNC_OUT_N changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.72 mm  sev 0.28 conf 0.95
+    1 via on SYNC_OUT_N moves the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (GND)). The nearest ground via that joins them is 1.72 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there)
+
+ 9. [return_via] score 0.181 (note: layer changes are rarely worth a board change by themselves)  USRIO_9_N changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.71 mm  sev 0.28 conf 0.95
+    1 via on USRIO_9_N moves the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (GND)). The nearest ground via that joins them is 1.71 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there)
+
+10. [return_via] score 0.169 (note: layer changes are rarely worth a board change by themselves)  D2B_N changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.6 mm  sev 0.26 conf 0.95
+    1 via on D2B_N moves the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (GND)). The nearest ground via that joins them is 1.60 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there)
+
+11. [return_via] score 0.129 (note: layer changes are rarely worth a board change by themselves)  QSPI_DQ2 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.5 mm  sev 0.24 conf 0.60
+    1 via on QSPI_DQ2 moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (GND)). The nearest ground via that joins them is 1.50 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that QSPI_DQ2 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+12. [connector] score 0.110 (note: not a line known to need protection or a filter on a cable)  CH1/BNC_IN leaves the board on J1002_1 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J1002_1 (BNC) carries a cable. CH1/BNC_IN reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that CH1/BNC_IN is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on CH1/BNC_IN, placed right at J1002_1.
+
+13. [connector] score 0.110 (note: not a line known to need protection or a filter on a cable)  CH4/BNC_IN leaves the board on J1002_4 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J1002_4 (BNC) carries a cable. CH4/BNC_IN reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that CH4/BNC_IN is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on CH4/BNC_IN, placed right at J1002_4.
+
+14. [connector] score 0.110 (note: not a line known to need protection or a filter on a cable)  CH2/BNC_IN leaves the board on J1002_2 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J1002_2 (BNC) carries a cable. CH2/BNC_IN reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that CH2/BNC_IN is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on CH2/BNC_IN, placed right at J1002_2.
+
+15. [connector] score 0.110 (note: not a line known to need protection or a filter on a cable)  CH3/BNC_IN leaves the board on J1002_3 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J1002_3 (BNC) carries a cable. CH3/BNC_IN reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that CH3/BNC_IN is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on CH3/BNC_IN, placed right at J1002_3.
+
+16. [edge_decap] score 0.097 (note: runs near an edge are rarely worth a change by themselves)  USRIO_7_P runs 6.1 mm along the edge of its reference plane
+    length near an edge: 6.1 mm  sev 0.23 conf 0.95
+    USRIO_7_P runs 6.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull USRIO_7_P at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+17. [edge_decap] score 0.095 (note: runs near an edge are rarely worth a change by themselves)  ADC_SCLK runs 5.3 mm along the edge of its reference plane
+    length near an edge: 5.3 mm  sev 0.20 conf 0.80
+    ADC_SCLK runs 5.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull ADC_SCLK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+18. [edge_decap] score 0.071 (note: runs near an edge are rarely worth a change by themselves)  USRIO_6_N runs 4.1 mm along the edge of its reference plane
+    length near an edge: 4.1 mm  sev 0.17 conf 0.95
+    USRIO_6_N runs 4.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull USRIO_6_N at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+19. [edge_decap] score 0.070 (note: runs near an edge are rarely worth a change by themselves)  DC_CPL_1 runs 5.1 mm along the edge of its reference plane
+    length near an edge: 5.1 mm  sev 0.20 conf 0.60
+    DC_CPL_1 runs 5.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull DC_CPL_1 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+20. [edge_decap] score 0.049 (note: runs near an edge are rarely worth a change by themselves)  FCLK_P runs 2.2 mm along the edge of its reference plane
+    length near an edge: 2.2 mm  sev 0.10 conf 0.90
+    FCLK_P runs 2.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull FCLK_P at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+21. [edge_decap] score 0.040 (note: runs near an edge are rarely worth a change by themselves)  M2_PET2_N runs 2.1 mm along the edge of its reference plane
+    length near an edge: 2.1 mm  sev 0.09 conf 0.95
+    M2_PET2_N runs 2.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull M2_PET2_N at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+22. [edge_decap] score 0.033 (note: runs near an edge are rarely worth a change by themselves)  ATTEN_1 runs 2.1 mm along the edge of its reference plane
+    length near an edge: 2.1 mm  sev 0.10 conf 0.60
+    ATTEN_1 runs 2.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull ATTEN_1 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+23. [edge_decap] score 0.261 (note: the same fault as "USRIO_10_P runs 7.6 mm within 2 mm of the board edge and 8.5 mm along the edge of its reference plane")  USRIO_10_N runs 6.7 mm within 2 mm of the board edge
+    length near an edge: 8.4 mm  sev 0.62 conf 0.95
+    USRIO_10_N runs 6.7 mm within 2 mm of the board edge. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more. 2.5 mm of it has ground vias between it and the board edge. That is not counted as a cure: a measured benefit is only known for traces between two ground planes.
+    fix: Pull USRIO_10_N at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+24. [edge_decap] score 0.278 (note: the same fault as "USRIO_3_N runs 7.0 mm within 2 mm of the board edge and 4.5 mm along the edge of its reference plane")  USRIO_3_P runs 6.2 mm within 2 mm of the board edge and 3.3 mm along the edge of its reference plane
+    length near an edge: 9.5 mm  sev 0.66 conf 0.95
+    USRIO_3_P runs 6.2 mm within 2 mm of the board edge and 3.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more. 2.5 mm of it has ground vias between it and the board edge. That is not counted as a cure: a measured benefit is only known for traces between two ground planes.
+    fix: Pull USRIO_3_P at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+25. [return_via] score 0.173 (note: the same fault as "USRIO_5_P changes layer with no ground via within 1.5 mm")  USRIO_5_N changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.63 mm  sev 0.26 conf 0.95
+    1 via on USRIO_5_N moves the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (GND)). The nearest ground via that joins them is 1.63 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there)
+
+26. [return_via] score 0.169 (note: the same fault as "USRIO_9_N changes layer with no ground via within 1.5 mm")  USRIO_9_P changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.6 mm  sev 0.26 conf 0.95
+    1 via on USRIO_9_P moves the signal from F.Cu to In3.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (GND)). The nearest ground via that joins them is 1.60 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there)
+
+27. [edge_decap] score 0.045 (note: the same fault as "FCLK_P runs 2.2 mm along the edge of its reference plane")  FCLK_N runs 2.0 mm along the edge of its reference plane
+    length near an edge: 2.0 mm  sev 0.09 conf 0.90
+    FCLK_N runs 2.0 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull FCLK_N at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+Nothing worth changing found by these checks.
+    not fully checked: plane gaps (failed): the check stopped with an error; some pours may or may not be return planes
+    not fully checked: return vias (partial): some pours may or may not be return planes
+    This is not an approval. The checks see the layout only: not the schematic's choices, the cables, the enclosure or the firmware.

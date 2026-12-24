@@ -1,0 +1,42 @@
+{
+ "slug": "switchbot-pdm",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 18.2,
+  "kicad_before": 2.4,
+  "torn": 1.2,
+  "kicad_after": 2.4
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127470.9403281,
+  "message": "8 proposed changes checked against the project's rules"
+ },
+ "check_s": 11.1,
+ "errors": [],
+ "findings": 18,
+ "main": 3,
+ "fixes": {
+  "passed": 1
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 8,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 24.2
+}

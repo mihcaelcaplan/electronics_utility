@@ -1,0 +1,2352 @@
+[
+ {
+  "slug": "raziz1-bt-speaker",
+  "problem": "RT6150 buck-boost has its only input capacitor 9 mm from VIN, through 11 mm of 0.3 mm trace",
+  "where": "U3 pin 5 (142.52,114.14) to C3 (151.21,110.96)",
+  "measured": "9.2 mm pin to cap pad; ~11 mm of 0.3 mm F.Cu track; loop ~24 mm",
+  "covered_by": "b09af6077af1",
+  "importance": "must-fix",
+  "part": 1,
+  "grader": "g1"
+ },
+ {
+  "slug": "raziz1-bt-speaker",
+  "problem": "Four GND layers with no stitching via at all: planes join only at through-hole pads (USB shell x4, J2/J3 pins, U6 thermal pads). Every F-to-B signal change (I2S BCLK/LRCLK/DIN, SD_MODE, USB D+/D-) and every SMD ground pad returns through the F.Cu pour only",
+  "where": "whole board; e.g. I2S vias near U5 (135-136, 99.7-104.2) and near U6 (138-140,125-127); U5 GND pads (137.19,108.70) and EP (145.8-148.0,101.8-104.0); U3 EP (141.52,112.92); C3.2 (152.94,110.96)",
+  "measured": "0 vias on net GND out of 23 vias; GND fills F 1302 mm2, In1 1573, In2 1522, B 1494; nearest plane-joining pad to U5 EP is U6 thermal pad ~20 mm away",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g1"
+ },
+ {
+  "slug": "adum3165-usb-isolator",
+  "problem": "High-speed downstream pair D4A+/- on B.Cu crosses the 1.0 mm VBUS2 spine routed in the In2 GND2 plane; for that stretch the pair has VBUS2, then two clearance gaps, under it instead of GND2. Otherwise none found: 8.8 mm clear isolation gap on all four layers, 0.12 mm pairs 0.1 mm over solid planes, 81 GND2 vias",
+  "where": "B.Cu D4A+/- between via (141.7-142.0,126.3-126.6) and J6 pads (144.0,127.4-127.6); In2 VBUS2 track x=143.05, y 121.1-134.7",
+  "measured": "2.8 mm of 4.9 (D4A+) and 5.3 mm (D4A-) on B.Cu not over GND2 fill on In2; nearest VBUS2-GND2 capacitor C22 at (144.5,122.8), about 4 mm",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g1"
+ },
+ {
+  "slug": "tobor-arm-v3",
+  "problem": "No serious fault found. Lesser point: the layer under the parts (In1, 0.1 mm below F.Cu) is the +3V3 plane, not ground, so the 12-24 V motor supply (+VDC, 418 mm of F.Cu track), the eight chopped motor phase tracks and the XL1509 switch node all sit 0.1 mm above the logic rail and couple into it; return current for the DRV8825 and buck loops has to drop through vias to In2/B",
+  "where": "DRV8825 U201 (157.5,190.4), U301 (157.5,176.7); phase tracks to J201/J301 x 140-155; buck U101 (189.2,180.1), switch-node pour Net-(D109-K) 25 mm2 at (192-198,179-186)",
+  "measured": "In1 = +3V3 fill 12621 mm2 over the whole board; switch-node pour 25 mm2 + L101 pad 17 mm2 over it gives about 16 pF to the 3V3 rail; XL1509 loop C110(189.53,184.06) - VIN(191.63,181.96) - SW - D109.K(196.62,186.20) - D109.A(192.62,186.20) - C110.2 about 22 mm round at 150 kHz",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g1"
+ },
+ {
+  "slug": "micromanipulator-control",
+  "problem": "none found",
+  "where": "2-layer board, all signals on F.Cu over an unbroken B.Cu GND pour, 129 GND vias; Pico, 3 TB6612 breakouts and the DC-DC converter are modules with their own decoupling; motor outputs are 2.0 mm tracks 10.7 mm long to the headers",
+  "measured": "B.Cu GND fill is one polygon of 3689 mm2; only a +12V strip on B.Cu at x 213-219",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g1"
+ },
+ {
+  "slug": "bedcooler",
+  "problem": "Q7/Q8 Peltier half-bridge: the three ceramics at Q7's +12V drain have no ground via; switching loop 65 mm round",
+  "where": "C19 (164.78,136.5), C28 (165.0,139.0), C60 (165.0,140.9) GND pads; loop Q7 (156.5,137.0) - Q8 (146.9,129.2) - R10 (140.5,122.0)",
+  "measured": "nearest GND via 5.1, 5.3, 6.1 mm from the three GND pads; other bridge ceramics C13/C58/C14/C17 have a via in the pad; R10.2 to C19.2 29.9 mm",
+  "covered_by": "dbb766624079",
+  "importance": "must-fix",
+  "part": 1,
+  "grader": "g1"
+ },
+ {
+  "slug": "bedcooler",
+  "problem": "High-speed USB pairs are routed on In2, whose near plane (0.1 mm) is the split power layer In3, not ground (In1 is 0.535 mm away). The 480 Mbit/s pair usb2+/- (GL823K U12 to CM5 pins 103/105) crosses the 0.50 mm split between +3.3V and +5V with no capacitor joining the two near it; the USB3 SuperSpeed pairs and usb3+/- of J9 run 25-30 mm over +5V and change from GND reference (F.Cu) to +5V reference at their vias",
+  "where": "usb2+/- on In2 y=83.06/83.4 from x=119 to 152; split crossing at (126.6-126.9,83.1-83.4); SS pairs on In2 between (147-155,63-66) and (172-175,72)",
+  "measured": "usb2+: 5.8 mm over +3.3V, 39 mm over +5V; gap 0.50 mm; nearest capacitor C93 at 7.0 mm is on another rail; SS pairs 100-120 sample points (25-30 mm) over +5V",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g1"
+ },
+ {
+  "slug": "bedcooler",
+  "problem": "All three TPS5433x/TPS54531 bucks have the catch-diode anode 7-13 mm from the input capacitor ground, loop about 31 mm round each",
+  "where": "U3: C35 (185.05,127.0), VIN (184.87,124.02), PH (183.59,118.48), D11 K (177.0,122.5), A (177.0,129.88). U5: C41 (95.21,77.87), VIN (97.29,79.65), PH (102.71,78.37), D10 K (107.21,77.09), A (107.21,81.47). U8: C81 (154.65,150.9), VIN (154.63,154.48), PH (155.91,159.9), D5 K (158.68,163.1), A (154.3,163.1)",
+  "measured": "diode anode to input-cap GND pad: U3 7.1 mm, U5 13.0 mm, U8 12.3 mm; loops about 32, 32, 31 mm; In1 GND 0.1 mm below throughout",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g1"
+ },
+ {
+  "slug": "pd-power-bank-30w",
+  "problem": "Power path is routed as signal copper and partly not connected: buck high-side FET drain fed by a 0.2 mm track; FET drain pads 6-8 and exposed pads carry no net and no copper; BMS FET pair common drain is unrouted",
+  "where": "Q1.5 (137.15,106.98) fed by 0.2 mm track (128.8,107.6)-(136.5,108.3)-(137.15,107.0); Q8.5 (168.1,84.3) and Q9.5 (162.0,84.3)",
+  "measured": "Net-(D3-K): 8.7 mm of 0.2 mm + 10 mm of 0.5 mm between D3/C8 and Q1 drain, for 3-5 A. SW node Net-(Q2-D): 0.5 mm tracks and single 0.6/0.3 vias to L1. Net-(Q8-D): 2 pads, zero tracks, zero filled zone; six no-net zones over the FET drains hold no fill in the file (raw file checked: Q9 pads 6,7,8,9 have no net).",
+  "covered_by": null,
+  "importance": "must-fix",
+  "part": 1,
+  "grader": "g2"
+ },
+ {
+  "slug": "pd-power-bank-30w",
+  "problem": "Both converters have their switching-loop capacitors far away on thin tracks",
+  "where": "SW3518 buck Q1/Q2 (131-137,103-113); IP2326 U3 (181,119.8), C29/C30 (174.7,101-109), L2 (179.8-189.6,100.3)",
+  "measured": "Buck: only 0.1uF C8 within 8.4 mm of Q1 drain; C17 10uF 13.7 mm, C26 100uF ~15 mm. IP2326: boost output caps C29/C30 on pins 19/20 through 17.4 mm of 0.2 mm track; LX switch node 22.6 mm of 0.5 mm on B.Cu to L2, 17.5 mm from the chip.",
+  "covered_by": "ffb8f00f1631 (buck loop only; IP2326 and track widths not covered)",
+  "importance": "must-fix",
+  "part": 1,
+  "grader": "g2"
+ },
+ {
+  "slug": "easercat-2000",
+  "problem": "Ethernet pairs are not routed as pairs",
+  "where": "U1 pins 52-63 (194.2,94.8-100.3) to magjacks IN1/OUT1 (214-217,86-113)",
+  "measured": "RXPA/RXNA more than 1 mm apart for 36 of 40 mm, max 8.5 mm; RXPB/RXNB 43 of 46 mm, max 4.6 mm; TX pairs 23/40 and 11/35 mm. Length difference (incl. termination stubs) RXB 10.9, TXA 5.7, TXB 4.4, RXA 2.7 mm. Each line changes F->B once or twice near U1.",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g2"
+ },
+ {
+  "slug": "sc8703-buck-boost",
+  "problem": "Both half-bridge hot loops are in-line (cap - sense resistor - high FET - low FET) with the ground return 12-14 mm back past the FETs, 5 mOhm 1206 inside the loop",
+  "where": "B.Cu, y=61-67: C6-C9/R7/Q1/Q3 (124-143) and Q4/Q2/R8/C11-C13 (147-162)",
+  "measured": "Buck side: Q3 source (143.1,61.7) to C9 GND (131.0,63.9) 12.3 mm, to C6 GND 14 mm. Boost side polygon 34.7 mm2 / 26.9 mm; Q4 source on a separate 58 mm2 B.Cu GND island.",
+  "covered_by": "ffb8f00f1631, e4a416d83071",
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g2"
+ },
+ {
+  "slug": "sync-buck-58w",
+  "problem": "No low-ESL input capacitor across the half-bridge: the only input cap is C15 100uF electrolytic in series with damping resistor R10 0.51 Ohm, so the whole switched current runs through the damper and a 20 mm axial shunt",
+  "where": "C15 (195/190,123), M1 (203.0,118.0), M2 (203.0,125.0), R32 10 mOhm (208.8->188.5,134.5), R10 (198.7->188.5,150.5)",
+  "measured": "/VIN_FILTERED has no capacitor to /GND at all (pads: C15, L1, M1 drain, J10, R1). Loop C15+ -> M1 -> M2 -> R32 -> GND -> R10 -> /DAMPING vias -> C15-: about 25 x 28 mm, several hundred mm2.",
+  "covered_by": null,
+  "importance": "must-fix",
+  "part": 1,
+  "grader": "g2"
+ },
+ {
+  "slug": "photon-power-zero",
+  "problem": "TPS613222A boost output loop is closed through two single vias and thin necks",
+  "where": "U5 (133.5,84.0), output cap C3 100uF 1210 (134.5-136.8,78.8), D2 (136.6,83.1-86.3)",
+  "measured": "Vout pin (134.44,82.61) to Cout+ 4.4 mm of 0.6 mm track; Cout GND pad to one via (133.22,78.77) by a 0.4 mm track; U5 GND pin to one via (132.87,84.27) by 0.9 mm of 0.25 mm track; return 5.5 mm on B.Cu. No top-side ground between cap and chip. Loop about 4 x 6 mm.",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g2"
+ },
+ {
+  "slug": "ac-dc-24v-5a",
+  "problem": "Primary-to-secondary copper spacing of 1.0 mm on a mains LLC supply",
+  "where": "GNDREF vs Torpak pours, both layers; T2 pin 10 (113.3,145), boundary x=119.3-121 y=100-157; B.Cu Torpak strip under F.Cu GNDREF x118-165 y145-166",
+  "measured": "1.00 mm F.Cu and B.Cu; under 3 mm along 57 mm; 57 mm2 inter-layer overlap. Also L/N to protective earth pour 2.0 mm at J1 (64-69,67-80).",
+  "covered_by": "6317e9efcf8a",
+  "importance": "must-fix",
+  "part": 1,
+  "grader": "g3"
+ },
+ {
+  "slug": "ac-dc-24v-5a",
+  "problem": "PFC boost switching loop and switch node are very large",
+  "where": "Q5 drain (194.3,96.2) - FET+ B.Cu track 58 mm round the board edge x=200 - D23 (179.35,59)->(166.65,59) - +400V track 37 mm - C33/C34 (141,99)/(134,98) - GNDREF - sense R14/R15/R19 (169-178,83.5) - Q5 source (188,93.9)",
+  "measured": "loop about 186 mm round, about 1090 mm2; FET+ switch node 58 mm x 2 mm along the board edge; only 1.47 uF on +400V on the board. Also, as netlisted, FET+ has only two pads (Q5.D and D23.A) while boost inductor L3 pins 4/5 are on Vrect and pins 1/2 on +400V, so the inductor does not reach the switch node: check the L3 footprint pin mapping before ordering (no schematic read).",
+  "covered_by": null,
+  "importance": "must-fix",
+  "part": 1,
+  "grader": "g3"
+ },
+ {
+  "slug": "ac-dc-24v-5a",
+  "problem": "LLC half-bridge decoupling capacitor 24 mm from the bridge",
+  "where": "C33 (141.25,99) to Q6.D (164.1,116.9), Q7.S (143.9,123.7)",
+  "measured": "about 230 mm2 loop",
+  "covered_by": "b4e9f2b21b9a",
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g3"
+ },
+ {
+  "slug": "torxhat",
+  "problem": "Buck U3 (LMR60440) input capacitors sit 4-7 mm from VIN/PGND, on the far side of the SW pour",
+  "where": "U3 VIN pin (98.14,73.78), PGND (99.06,73.58); C41 100nF pads (101.0,77.61)/(101.0,75.89); C39/C37 4.7uF at x=102.75/104.75,y=75.9-78",
+  "measured": "VIN pin to C41 VBUS pad 4.8 mm, C41 GND pad to PGND 3.0 mm; 4.7 uF caps 6.2-7.8 mm from VIN. U4 is better: C42 1.6 mm from VIN, 2.9 mm to PGND. 2-layer board, return plane 1.5 mm below.",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g3"
+ },
+ {
+  "slug": "dpf-monitor-esp32p4",
+  "problem": "USB-C D+/D- go to the SoC with no ESD protection (the only external port without it)",
+  "where": "J1 A6/A7/B6/B7 (125.44,124.6-126.1) via R26/R27 0R, 38 mm on B.Cu to U1",
+  "measured": "0 protection parts on 4 nets; otherwise no geometry fault found: In1/In4 solid GND, both bucks have input caps within 2-4 mm, DSI/USB/SD run over unbroken planes",
+  "covered_by": "2dc006811c3b",
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g3"
+ },
+ {
+  "slug": "silkscreen-ereader",
+  "problem": "No must-fix found. Weakest area: e-paper boost rectifier loop spread over two vias and a 0.25 mm track; ESP32-S3-WROOM antenna sits correctly in a board notch but with ground copper on both flanks",
+  "where": "Q4/D5/C14 at (82-90,114-126); notch x<50.8, y=93.2-112 with pours at y<93 and y>112",
+  "measured": "boost loop about 30 mm round; antenna 18 mm wide in a 19 mm notch, 0 mm side clearance to copper (module guideline 15 mm)",
+  "covered_by": "e6d373c1c0e5",
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g3"
+ },
+ {
+  "slug": "scan2000-ssr",
+  "problem": "none found",
+  "where": "whole board: In1 GND solid under the FPGA and the 40 relay-drive traces, In2 split +3V3/+5V/GND not crossed by anything fast, relay drives are static",
+  "measured": "only void is the J4 pin field (x 28-34, y 43-78)",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g3"
+ },
+ {
+  "slug": "battiny-guard-pmg001",
+  "problem": "none found (significant). Minor: first plane under the IP2312 hot loop / SW node is the In1 power split (BATTERY/BAT_OUT/3V3), solid GND is In2 0.26 mm down; In3 GND is cut up by routing but In2/In4 are solid.",
+  "where": "IC4 (153.7,101.4), U$91 (147.4,101.4)",
+  "measured": "IC4 pin8 5V to C36/C39 pads 1.7-2.2 mm; C36 GND pad to EP 2.6 mm; 16 GND vias in EP; SW pad-to-pad pour with no tracks or vias",
+  "covered_by": null,
+  "importance": null,
+  "part": 1,
+  "grader": "g4"
+ },
+ {
+  "slug": "steam-powerplant-dcdc3",
+  "problem": "Hot loop of each LM5145 stage is very large and necked: the only input capacitor (Cin 4.7 uF 1210) reaches the high-side FET drain through 0.25 mm track necks and returns from the low-side source through one 0.4 mm-drill via; no bulk input cap on the board; no plane under the loop.",
+  "where": "Channel 1: Cin-1 (66.6,134.3/137.3) -> M1-1 drain (68.67,126.67) -> SW -> M2-1 source (91.43,126.69) -> B.Cu pour -> via (66.4,138.6). Same on U2 (+40 mm x) and U3 (rotated).",
+  "measured": "loop polygon ~235 mm2, perimeter ~67 mm; Vin link Cin pad->1.0 mm track has 0.25 mm necks (66.6,134.32)-(68.03,132.9)-(69.08,132.9); Cin GND pad to B.Cu via ONE 0.8/0.4 via; only 26 vias on the whole board; TO-247-style FETs 5.45 mm pitch, 17.8 mm drain-to-source span between the two FETs",
+  "covered_by": null,
+  "importance": "must-fix",
+  "part": 1,
+  "grader": "g4"
+ },
+ {
+  "slug": "steam-powerplant-dcdc3",
+  "problem": "Switch-node and Vin pours are large and unshielded, and controller ground/gate returns hang on a single via: SW pour 215 mm2 per channel with 0 mm2 of B.Cu GND beneath; U1 EP/PGND/AGND join the B.Cu ground through one via on a 0.25 mm trace.",
+  "where": "SW pour F.Cu x 70-88.5, y 107-130 (ch1); GND via (73.2,135.1); LO/HO gate loops",
+  "measured": "SW pour 215 mm2, overlap with B.Cu GND 0; Vin pour 225 mm2 overlap 0; LO return loop ~86 mm2; HO runs 13.5 mm on B.Cu with SW return on F.Cu not beneath it",
+  "covered_by": "73c7806f6539 / 161fa81b4c4d / faef155491d2 (gate-return part only)",
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g4"
+ },
+ {
+  "slug": "vibecheck-mainboard",
+  "problem": "none found. (Minor only: USB-C shell is tied to GND only through 100k||100n on 23 mm of 0.2 mm track; In2 is split +5V/GND under B.Cu strobe traces but they are slow LED lines.)",
+  "where": "J301 shell (120.5-128.4, 110-119.5), R301/C301 (130.6-131.6,115.4-116.4)",
+  "measured": "4-layer, In1 solid GND 3524 mm2 of 3888; all linear regulation (AMS1117); USBLC6 5 mm from J301; U201 VDD pins 1.0-1.9 mm from a 100n, VCAP 2.5-3.0 mm; uncovered F.Cu signal length over In1 <= 3.3 mm per net (via antipads)",
+  "covered_by": null,
+  "importance": null,
+  "part": 1,
+  "grader": "g4"
+ },
+ {
+  "slug": "artix-dev-board",
+  "problem": "none found. (ADP5054 input caps C217/C219/C224/C226 sit 2-3 mm from PVIN pins with via arrays; TMDS pairs stay on F.Cu over solid In1 GND, PCIe pairs on B.Cu over In2 GND with <1 mm off-plane.)",
+  "where": "U201 (63.8,83.6); HDMI J101-J105; J401",
+  "measured": "In1 GND 6434 of 6966 mm2 in one island; TMDS nets 33-44 mm all F.Cu, 0 vias; PCIe B.Cu 30.9 mm with 30.5 over GND; JTAG bundle (4 nets ~70 mm) routed on In2 plane layer is the only notable plane cut",
+  "covered_by": null,
+  "importance": null,
+  "part": 1,
+  "grader": "g4"
+ },
+ {
+  "slug": "zynq-a9-mb",
+  "problem": "USB ESD array D22 sits at the PHY, not at the connector: an ESD strike on the USB-C pins travels the whole D+/D-/ID run before it is clamped.",
+  "where": "J14 USB-C pins at (51.0-51.5,96.2); D22 CDDFN10-0524P at (46.4,128.5); U14 USB3315 at (50.45,132.55)",
+  "measured": "USB_DP 44.6 mm / USB_DN 45.8 mm F.Cu, 0.15 mm wide, no vias; D22 is ~32 mm from J14 and ~4 mm from U14",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g4"
+ },
+ {
+  "slug": "zynq-a9-mb",
+  "problem": "In4 GND plane (reference for B.Cu and In3) is slotted by ~1 m of PL-IO routing between the Zynq and headers J5/J6; and the five TLV62130 input capacitors have their GND pad on the side away from PGND with one shared via.",
+  "where": "In4 routing bundle x 63-108, y 140-166; U1 C1/C6 (22.4,173.6/175.15) GND pads at x=20.8, PGND pins (25.6-26.1,173.5); same pattern U2-U5",
+  "measured": "In4 tracks 986 mm (390 segments), In4 GND 7940 of 9950 mm2 in 18 islands; B.Cu IO nets with 18-31 mm not over In4 copper (IO_N15 30.7 of 46.1); Cin Vin pad 2.0-3.7 mm from PVIN but Cin GND pad 3.8-6.9 mm from PGND, 0-1 GND via within 1.5 mm (In1 GND plane 0.1 mm below limits the damage)",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g4"
+ },
+ {
+  "slug": "firehat",
+  "problem": "FireWire cable shield reaches board ground only through 0603 ferrite bead FB3 and a long thin track, and all four layers are voided under the connector",
+  "where": "J2 shield pins (108.5-109.4, 51.6 and 63.3) -> 19.9 mm of 1.0 mm B.Cu track -> FB3 (108.7,67.3-68.8) -> GND; keepout x100-113.8, y49.6-68.3 on all layers",
+  "measured": "shield-to-GND path 20 mm + bead, no capacitor or direct bond; TPA/TPB pairs (0.10 mm wide) run 3.4 mm from pins at x=110.4 to plane edge x=113.8 with no reference plane, then over +3.3V (In2), not GND",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g5"
+ },
+ {
+  "slug": "sdr-trx",
+  "problem": "LO and clock tracks on B.Cu cross the 1 mm split in their reference plane (In2: +3.3V | VDDA) and then run over the analogue VDDA plane",
+  "where": "B.Cu, split at x=141.2-142.2: Net-(U2-S0) y=93.6, Net-(U2-S1) y=92.0, /Class E PA/OSC y=91.5 (also crosses VDDA|+5V at x=159.7,y=61-64.8); I2S /SCKI y=141.7, /BCK y=149.4",
+  "measured": "S0 31 mm, S1 30 mm, OSC 51 mm on B.Cu; SCKI 70 mm, BCK 88 mm of which ~35 mm lies over VDDA; In2 is 0.1 mm from B.Cu, In1 GND is 1.3 mm away; 4.8-8.6 mm of each net has no In2 copper under it",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g5"
+ },
+ {
+  "slug": "sdr-trx",
+  "problem": "TPS5430 buck input loop is wider than needed on an HF receiver board: catch diode D3 anode points away from the input capacitors",
+  "where": "C38 (131.0,75.9/77.8), U10 VIN pin 7 (128.9,75.96), PH pin 8 (128.9,74.69), D3 K (130.2,72.05), D3 A/GND (126.25,72.05)",
+  "measured": "C38 to VIN 2.1 mm; PH to D3.K 2.9 mm; D3 anode to C38 GND pad 7.5 mm, returning only via pour/In1; loop about 5 x 6 mm",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g5"
+ },
+ {
+  "slug": "overlord-cm5",
+  "problem": "Connector shields float and no cable-facing line has ESD protection",
+  "where": "USB-A J4 shell pads MH1-MH4 (72.6-78.0, 59.5-66.5) net 'unconnected'; RJ45 J7 shield tabs 23/24 (100.4,55.0),(84.3,55.0) and posts 21/22 have no net; CAN1 (160.9,59-61.5), Dynamixel J1/J3/J5 DATA pin 3 (162.0, 84/90/96) next to +BATT pin 2",
+  "measured": "no diode/TVS footprint on the board (21 C, 12 R, 6 U, 1 L, 1 Y only); CANH/CANL go 22 mm straight from U4 to the connector; DATA goes 26.8 mm straight to U6 pins 2/3; USB D+/D- 68.8 mm F.Cu to the CM5 with nothing at J4",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g5"
+ },
+ {
+  "slug": "zuluscsi-ultra-wide",
+  "problem": "MCU-side SCSI handshake lines and I2S on B.Cu cross the In2 split between +2V8 and +3V3 (their nearest plane); no finding was issued for this board",
+  "where": "B.Cu, split line near y=88 at x=88.8-92.8 (REQ 89.1,88.2; ACK 91.1,88.2; IO, ATN, C/D, MSG, BSY_OUT, RST_OUT) and the diagonal at (100.4-103.0, 96.0-98.9) for I2S_SD/WS/CK; TERM_EN and INITIATOR at y=112",
+  "measured": "14 nets cross; /~{MCU_REQ} 98 mm on B.Cu (66 over +2V8, 30 over +3V3), /~{MCU_ACK} 52 mm; In2 is 0.48 mm from B.Cu and In1 GND 0.96 mm by the file's stackup; buck U8 AP62250 checked and good (C18 100 nF 1.9 mm from VIN/GND pins)",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g5"
+ },
+ {
+  "slug": "azonenberg-common-ibc",
+  "problem": "none found",
+  "where": "-",
+  "measured": "In1 solid GND 0.1 mm under F.Cu; Murata MYC0409 module with C21 3 mm from VIN and C22/C23 on VOUT; only slow B.Cu lines (I2C, enables) cross the In2 power-plane splits",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g5"
+ },
+ {
+  "slug": "creapunk-cln17-v2-5",
+  "problem": "MAX22208 VM pins have no local ceramic; bulk 1210s 5.4-6.3 mm away through vias and inner pour",
+  "where": "U12 pins 22/23, 28/29, 16; C1, C5",
+  "measured": "5.4-6.3 mm pin to cap pad",
+  "covered_by": "23eeeaf16cbb",
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g6"
+ },
+ {
+  "slug": "creapunk-cln17-v2-5",
+  "problem": "48 V buck U9: catch diode D3 anode ground ~12 mm from input cap C12 ground, hot loop ~26 mm round",
+  "where": "U9 (22.1,43.6), D3 (20.8,38.8), C12 (27.8,45.6)",
+  "measured": "D3.A (20.8,37.4) to C12.1 (29.5,45.6) = 12 mm; C12 to VIN 3.4 mm",
+  "covered_by": "9c49d88afaa2",
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g6"
+ },
+ {
+  "slug": "nrf9151-feather",
+  "problem": "In1 ground plane is used as a routing layer (190 segments plus a VSYS strip), leaving long slots; SPI flash lines on F.Cu run almost entirely over the slots",
+  "where": "In1.Cu x 135-156, y 98-111; U4 flash at (144.3,101.5), RP2040 QSPI at U1",
+  "measured": "FLASH_MOSI 3.7 of 4.0 mm, FLASH_MISO 3.3 of 3.5 mm, FLASH_SCK 2.7 of 2.9 mm, U1 ~CS 6.4 of 17.6 mm on F.Cu over no In1 copper; VSYS strip on In1 from (134,102) to (152,103)",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g6"
+ },
+ {
+  "slug": "icepi-sbc",
+  "problem": "B.Cu signals referenced to the split In2 power layer cross plane boundaries with no stitching: WiFi SDIO clock crosses three islands, EPHY pairs cross +5V/+3V3_IO",
+  "where": "SDIO_CLK crossings at (133.7,116.5) +3V3_WIFI->+5V and (144.3,115.4) +5V->+3V3_IO; EPHY TX/RX 38-41 mm over +5V then 10-13 mm over +3V3_IO",
+  "measured": "SDIO_CLK on B.Cu: 17.8 mm over +3V3_IO, 11.0 mm over +5V, 3.6 mm over +3V3_WIFI; In1 GND is 1.36 mm away so In2 is the reference",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g6"
+ },
+ {
+  "slug": "icx453-ccd-board",
+  "problem": "LT3471 has no input capacitor at VIN / inductors",
+  "where": "U1 (243.2,91.9), L1, L2",
+  "measured": "nearest VCC cap C37 8.9 mm",
+  "covered_by": "4194b1ddfbe1",
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g6"
+ },
+ {
+  "slug": "icx453-ccd-board",
+  "problem": "CCD VDD (+15V_SW) has no bypass on its net",
+  "where": "ICX1.22 (195.88,80.88)",
+  "measured": "31 mm of 0.254 mm track, 0 capacitors on net",
+  "covered_by": "121876987bbb",
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g6"
+ },
+ {
+  "slug": "sync-buck-58w",
+  "problem": "Power stage has no input capacitor from VIN_FILTERED to GND. The only capacitor on the rail, C15 100u electrolytic, returns through damping resistor R10 0.51 ohm (C15.2 and R10.1 are net /DAMPING), so the whole switched current of M1/M2 runs through 0.51 ohm and a ~114 mm loop on a 2-layer THT board.",
+  "where": "C15 (195,123)/(190,123), M1 (203.0,118), M2 (203.0-205.6,125), R32 shunt (208.8,134.5)-(188.5,134.5), R10 (198.66,150.5)-(188.5,150.5)",
+  "measured": "loop perimeter ~114 mm: C15.1->M1.D 9.5, M1/M2 12, M2.S->R32 11, R32 20.3, R32.2->R10.2 19, R10 10.2, R10.1->C15.2 27.5, C15 5; 0.51 ohm + 10 mohm in series; raw file confirms pad nets",
+  "covered_by": null,
+  "importance": "must-fix",
+  "part": 1,
+  "grader": "g7"
+ },
+ {
+  "slug": "azonenberg-common-ibc",
+  "problem": "none found (solid In1 GND plane, module converters with caps at 2.5-5.6 mm: C21 4.7u 3.2-5.6 mm from U8 VIN, C22 3.6 mm from U8 VOUT, C18 2.5 mm from U7 VIN). Only remark: 12V0_SWIN at load switch U6 has no local cap behind ferrite FB2.",
+  "where": "U6 (61.3,64.95)",
+  "measured": "nearest 12V0_SWIN cap 35.5 mm",
+  "covered_by": "4b199c89a36e",
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g7"
+ },
+ {
+  "slug": "bedcooler",
+  "problem": "In2 signal layer is 0.1 mm from the split power layer In3 and 0.535 mm from GND In1, so its pairs reference power planes. The USB2 high-speed pair usb2+/- (hub U12) crosses the +3.3V/+5V split on In3; the USB3 SuperSpeed pairs run 25-30 mm on In2 over +5V with no +5V-to-GND capacitor within ~30 mm of either layer change.",
+  "where": "usb2+/- on In2 y=83.06/83.39, x=119.1->152.3, split at x~126-128; StdA_SSTX/SSrx on In2 around (148-175, 64-72)",
+  "measured": "usb2+: 6.8 mm over +3.3V, 1.06 mm over no In3 copper, then +5V; usb2-: 5.76 mm +3.3V, 2.1 mm gap, 25.3 mm +5V; nearest +5V cap to J9 is C103 at 31 mm",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g7"
+ },
+ {
+  "slug": "bedcooler",
+  "problem": "H-bridge half-bridges are bypassed at HF by a single 0.1 uF 0603 each (plus electrolytics); sense resistor return is 30 mm from that capacitor.",
+  "where": "Q7/Q8/R10/C19 (138.8-165.2, 118.4-137) and the three sister legs",
+  "measured": "65 mm loop perimeter, but 0.1 mm over In1 GND",
+  "covered_by": "dbb766624079",
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g7"
+ },
+ {
+  "slug": "bedcooler",
+  "problem": "Footprint C105 (1uF, +5V/GND) sits ~36 mm outside the board outline; it will appear in BOM/placement output.",
+  "where": "C105 at (106.78,13.03); outline y=49.5..181.9",
+  "measured": "36.5 mm above the top edge",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g7"
+ },
+ {
+  "slug": "steam-powerplant-dcdc3",
+  "problem": "Hot loop of all three LM5145 stages: the only ceramic input capacitor (4.7 uF 1210) is tied in with 0.25 mm tracks and one 0.8/0.4 mm via, and the loop through the two through-hole FETs is very large on a 2-layer board with no plane under it.",
+  "where": "Phase 1: Cin-1 (66.6,134.33/137.28), M1-1 drain (68.67,126.67), M1 source (74.12,126.67), M2-1 drain (85.98,126.69), M2 source (91.43,126.69), GND via (66.4,138.6); same in phases 2 and 3",
+  "measured": "Cin+ to drain: 2 mm of 0.25 mm track + 5.8 mm of 1.0 mm track; Cin- to B.Cu GND: 0.25 mm tracks to a single 0.4 mm-drill via; M1 source to M2 drain 11.9 mm; return on B.Cu ~34 mm; loop perimeter ~65 mm, area ~250 mm2; Vin pour stops at y=129.1 and never touches Cin",
+  "covered_by": null,
+  "importance": "must-fix",
+  "part": 1,
+  "grader": "g8"
+ },
+ {
+  "slug": "steam-powerplant-dcdc3",
+  "problem": "Power pours run to the board edge on both layers (project edge clearance set to 0).",
+  "where": "Vin F.Cu at x=60.0 (y 89.8-129.1); GND F+B and V12out F at y=60.0; GND B within 0.01 mm of y=140",
+  "measured": "0.00-0.01 mm copper-to-edge on 9 fills",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g8"
+ },
+ {
+  "slug": "icepi-sbc",
+  "problem": "B.Cu signals are referenced to the split power layer In2 (1.265 mm core away from GND In1) and cross the splits: SDIO bus to the Wi-Fi module, Ethernet pairs, BT UART.",
+  "where": "SDIO_CLK crosses +3V3_IO -> +5V at (144.24,115.44) and +5V -> +3V3_WIFI at (133.62,116.65); EPHY_TX/RX pairs cross +3V3_IO -> +5V near (144.3,109)",
+  "measured": "SDIO_CLK on B: 17.8 mm over +3V3_IO, 10.9 mm over +5V, 3.5 mm over +3V3_WIFI; EPHY pairs ~38-41 mm over +5V and 11-13 mm over +3V3_IO; no stitching capacitor identified at the crossings (not exhaustively checked)",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g8"
+ },
+ {
+  "slug": "torxhat",
+  "problem": "U3 (LMR60440) input capacitors are not at the VIN/PGND pins; SW pin sits between VIN pin and the capacitors. U4 is fine (C42 1.5 mm from VIN).",
+  "where": "U3 VIN (98.14,73.78), C41 100 nF VBUS pad (101.0,77.61) / GND pad (101.0,75.89), U3 PGND (99.06,73.58)",
+  "measured": "VIN to C41: 6.8 mm of 1.0 mm track (4.8 mm straight); C41 GND to PGND 3.0 mm on the same F.Cu island; B.Cu GND solid beneath (83% of the buck area)",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 1,
+  "grader": "g8"
+ },
+ {
+  "slug": "hvgene",
+  "problem": "Push-pull power stage has no capacitor at all on Vdc: the switched transformer primary current closes through the external supply leads",
+  "where": "J1 Vdc (127.63,107.90) -> 1.6 mm B.Cu track ~40 mm -> J3 centre tap (102.47,86.19); return from Q1/Q2 sources (95.35,92.36)/(110.58,92.36) through pour to J1 GND (127.63,102.82)",
+  "measured": "0 capacitors Vdc-GND on the board (C1/C2 10 nF are snubber caps Vdc to D1/D2 cathode); nearest capacitor to GND of any kind is on 5V. On-board part of the loop ~40 mm + 35 mm, the rest is cable.",
+  "covered_by": null,
+  "importance": "must-fix",
+  "part": 2,
+  "grader": "grader-1"
+ },
+ {
+  "slug": "hvgene",
+  "problem": "Q1/Q2 source pins join the GND pour only through thermal-relief spokes and the 0.6 mm snubber/drain stubs sit next to 1.6 mm power tracks; primary current capacity is set by the spokes",
+  "where": "Q1.3 (95.35,92.36), Q2.3 (110.58,92.36)",
+  "measured": "thermal spokes visible in F.Cu/B.Cu renders; Vdc and Transf tracks 1.6 mm",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "grader-1"
+ },
+ {
+  "slug": "rusty-probe",
+  "problem": "none found (In1.Cu is an unbroken GND plane under the whole 40 x 14 mm board, decoupling caps sit at the RP2040 and level shifters, USB pair is short)",
+  "where": "-",
+  "measured": "In1.Cu GND fill 463 mm2 of 560 mm2 board, only two short track detours",
+  "covered_by": null,
+  "importance": null,
+  "part": 2,
+  "grader": "grader-1"
+ },
+ {
+  "slug": "pdb-48v-5rail",
+  "problem": "Hot loop of the four non-synchronous bucks: catch-diode anode on the far side from the input capacitor",
+  "where": "U1/U2/U4/U5 cells, e.g. D1.2 (46.6,6.6) vs C102.2 (35.5,20.32)",
+  "measured": "17.6 mm anode to cap ground, 39.7 mm loop, 2-layer 1.6 mm board so plane is 1.5 mm away",
+  "covered_by": "1, 2, 3, 4",
+  "importance": "must-fix",
+  "part": 2,
+  "grader": "grader-1"
+ },
+ {
+  "slug": "pdb-48v-5rail",
+  "problem": "Second input capacitor of three converters has its ground pad on a small F.Cu island tied to the rest of ground by one 0.8/0.4 mm via; power ground returns generally rest on single small vias (49 ground vias on a ~250 W board)",
+  "where": "C101.2 (32.0,20.32) island 23 mm2, C201.2 (32.0,47.32) island 22 mm2, C501.2 (32.0,128.31) island 31 mm2; D1 anode via (45.5,4.1)",
+  "measured": "1 via per island, drill 0.4 mm; ripple current of a 5 A buck input cap is amps RMS",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "grader-1"
+ },
+ {
+  "slug": "rioctrl-controller",
+  "problem": "none found that must be fixed: In1.Cu is an unbroken ground plane 0.1 mm under F.Cu, both TPS54335 bucks have their 0.1 uF input cap 3.4 mm from VIN/GND pins (C4 at 63.1-64.7,95.9 vs pins at y 92.5), FPGA is decoupled under the BGA",
+  "where": "-",
+  "measured": "In1 GND fill 18274 mm2 of 19000 mm2",
+  "covered_by": null,
+  "importance": null,
+  "part": 2,
+  "grader": "grader-1"
+ },
+ {
+  "slug": "rioctrl-controller",
+  "problem": "Slot half of the board (x > 104) has no +3V3 capacitor at all; 18 SRV05-4 clamp arrays and five slot connectors hang on the bare plane, and the +5V/+24V slot feeders are 1 mm tracks cut 40 mm long into the +3V3 plane on In2",
+  "where": "In2.Cu tracks at x = 126.6, 151.45, 177.0, 201.8, 227.4, y 83-123; arrays U11-U29",
+  "measured": "nearest +3V3 cap to U22 97.6 mm; In2 slots 39-40 mm long",
+  "covered_by": "1, 2, 3, 6 (partly: the missing capacitors, with the wrong reason)",
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "grader-1"
+ },
+ {
+  "slug": "spinali-mcxn-t1-hub",
+  "problem": "none found: In1.Cu and In4.Cu are unbroken ground planes (1521 mm2 each, only via holes and the IMU cut-out), LM5160 has C11 100 nF/100 V 1.2 mm from VIN/PGND (pins at 101.75,81.15/81.65; C11 at 102.95,82.2), T1 pair is short with clamp and choke at the connector",
+  "where": "-",
+  "measured": "-",
+  "covered_by": null,
+  "importance": null,
+  "part": 2,
+  "grader": "grader-1"
+ },
+ {
+  "slug": "ribbit-frog-solar",
+  "problem": "none found",
+  "where": "-",
+  "measured": "6 layers; In1 and In4 GND fill 91-92% of the board; BQ25798 PMID/SYS 100n (C24, C32) 1.7 mm from their pins with GND vias 1.05 mm away; SW1/SW2 on In3 under the caps as in the TI reference; TPS631010 C28/C35 about 2 mm from the IC, vias 0.97 mm; RF tracks over In1 GND; USB has choke + USBLC6",
+  "covered_by": null,
+  "importance": null,
+  "part": 2,
+  "grader": "grader-2"
+ },
+ {
+  "slug": "smartled-4ch",
+  "problem": "Four OC5028B LED-buck hot loops are ~45 mm round on a 2-layer board: the sense resistor sits on the far side of the IC from the input cap and the ground return wraps around the IC; front GND pour is in >=9 islands tied to B.Cu by 13 vias in total",
+  "where": "U9/R22/C31/D11 (133-149, 57-69); same at U6/R20/C29, U8/R21/C30, U1/R9/C28",
+  "measured": "C31.2-D11-U9.SW-U9.CS-R22-C31.1 = 36.1 mm pad to pad, ~45 mm along copper; SW node also on a 2.5x3.2 mm B.Cu pad with 6 vias under each IC, cutting the B.Cu plane under the loop",
+  "covered_by": 4,
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "grader-2"
+ },
+ {
+  "slug": "smartled-4ch",
+  "problem": "All copper zones are saved unfilled (GND on F.Cu+B.Cu, VINP, VIN+, VIN-); ground connections that rely on the pour exist only after a refill, and any check run on the file as saved sees no planes",
+  "where": "whole board",
+  "measured": "0 filled_polygon in file; 8 zones; only 13 GND vias, none in x 158-193 / y 77-95 (RS-485 protection area)",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "grader-2"
+ },
+ {
+  "slug": "lm5116-buck-120w",
+  "problem": "Current sense is not Kelvin: CSG (U1.13) is tied to ground at the controller, and CS is one 0.254 mm trace taken from the Q3-source pour, not from the R5 pads; the 7 mOhm signal (70 mV at 10 A) then includes the ground drop between R5 and the IC",
+  "where": "CS via (115.5,89.3) -> B.Cu (118.7,89.3)-(120.3,87.8)-(120.3,80.5)-(116.1,76.3)-(116.1,69.2) -> U1.12 (118.27,68.07); U1.13 CSG (118.27,68.72) on local GND",
+  "measured": "CS trace 25.8 mm on B.Cu, running under the SW pour for y 76-87; no second trace from R5.2 (119.20,96.15)",
+  "covered_by": null,
+  "importance": "must-fix",
+  "part": 2,
+  "grader": "grader-2"
+ },
+ {
+  "slug": "lm5116-buck-120w",
+  "problem": "Switch-node pour far larger than the current needs and placed against the control section; compensation parts far from the IC; snubber at the wrong end",
+  "where": "SW zone F.Cu (108.4,75.3)-(144.3,87.1); C16/C17/R10 at x=141.5, y 63-72; R6/C8 at (106,70-74)",
+  "measured": "SW fill 417.8 mm2, extends 9 mm past the inductor pad (132.75,79.18); FB/COMP parts 17.5-18.6 mm from U1.8 FB (FB track 23.1 mm, COMP 32.5 mm); snubber 18.5 mm from Q3 drain",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "grader-2"
+ },
+ {
+  "slug": "my-bikes-got-led",
+  "problem": "IP5310 boost/charger power stage is routed like a signal: LX leaves five pins through a 0.25 mm neck and ONE 0.8/0.4 mm via, runs 12.1 mm on B.Cu as a 0.5 mm track and returns through one more via to L2; the exposed pad (power ground) has no vias and reaches -BATT only by two 0.25 mm tracks to pins 7 and 31; VOUT (5 V, amps) leaves on a 0.25 mm track",
+  "where": "U2 (122.04,62.23); LX vias (119.49,64.80) and (129.98,62.73); B.Cu LX track (120.32,65.53)-(127.40,65.53)-(129.98,62.95); -BATT vias (125.54,62.96) and (124.38,68.33); C22-C25 (121.9-123.1,66.5-70.4)",
+  "measured": "Switching loop C25 - VOUT pins - EP - pin 31 - via (125.54,62.96) - B.Cu - via (124.38,68.33) - C25 is about 26 mm, through two single vias and 0.25 mm copper, and the B.Cu return between the two vias is cut by the LX track at y=65.53 (the vias are 5.5 mm apart, the way round is about 14 mm). Output caps are 22 uF in 0402.",
+  "covered_by": null,
+  "importance": "must-fix",
+  "part": 2,
+  "grader": "grader-2"
+ },
+ {
+  "slug": "my-bikes-got-led",
+  "problem": "Two grounds (-BATT under the USB/charger half, GND under the ESP32 half) joined only at Q1/JP5; USB D+/D- cross the split, and a 46 mm2 piece of -BATT pour under USBC2 is cut off by B.Cu tracks",
+  "where": "split runs roughly (104,65)-(124,78)-(135,104) on B.Cu; Q1 (139.16,100.97), JP5 (137.32,104.38); island 132.4-144.3 x 49.4-59.0",
+  "measured": "D+ 22.2 mm over -BATT then 3.5 mm over GND, 13.2 mm of its F.Cu run over no copper; nearest join 25-30 mm from the crossing",
+  "covered_by": 2,
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "grader-2"
+ },
+ {
+  "slug": "shio88w",
+  "problem": "none found",
+  "where": "-",
+  "measured": "2 layers, GND pour both sides (F 3700 mm2, B 3564 mm2), one 3536 mm2 front piece; LMR51420: C12.1 (65.87,65.58) 2.4 mm from VIN pin, GND pin back to C12.2 about 5.8 mm through the pour between the cap pads, loop about 13 mm; ESP32-WROOM antenna overhangs the board edge (outline y=43.23, first pads y=47.27) with 7.8 of 57.9 mm2 copper in the strip under it; SM6T18A on +12V. Minor only: 31 GND vias on a 98x76 mm board, D11 GND pad 17.3 mm from the nearest.",
+  "covered_by": null,
+  "importance": null,
+  "part": 2,
+  "grader": "grader-2"
+ },
+ {
+  "slug": "powercore-v3-boost-module",
+  "problem": "Output switching loop C15-D1-U3-R9 is spread over about 13 x 12 mm (47 mm round); C15 ground end is 15 mm from the sense resistor ground",
+  "where": "x 59-76, y 38-53, F.Cu with return in In1",
+  "measured": "46.8 mm pad-centre loop; plane 0.1 mm below; about 1 A peak",
+  "covered_by": 2,
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "grader-3"
+ },
+ {
+  "slug": "powercore-v3-boost-module",
+  "problem": "Switch-node copper sits 0.1 mm above ground planes: the B.Cu BOOST_SWITCH_NET pour of 68.5 mm2 (66.6-75.0, 37.0-47.8) over In2 GND, plus the U3 tab, D1.A and L1.2 pads on F.Cu over In1. Roughly 30-45 pF added to a node that swings up to about 270 V at about 450 kHz (RT 49.3k), i.e. order 1 W of C*V^2*f and a common-mode current path into ground. The B.Cu pour is electrically redundant (D1.A, U3 tab and L1.2 already join on F.Cu); shrinking it or opening the inner planes under the node is cheap. Estimate, not measured on hardware.",
+  "where": "B.Cu 66.6-75.0 / 37.0-47.8 and F.Cu pads at (70.2,43.3), (72.4,39.6), (75.95,44.0)",
+  "measured": "68.5 mm2 pour, 0.1 mm prepreg, er 4.5 -> 27 pF for the pour alone",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "grader-3"
+ },
+ {
+  "slug": "rtb-c02-railcom-logger",
+  "problem": "Isolation barrier at U8 (track ground GNDD to external IO) is bridged by planes: GNDD/5V fills lie under the whole IO side, 0.20 mm from J4 pins and IO vias",
+  "where": "x 89-103, y 31-41, In1/In2/B.Cu",
+  "measured": "0.20 mm on In1, In2, B.Cu; 17.7 mm2 overlap F.Cu over In1",
+  "covered_by": 2,
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "grader-3"
+ },
+ {
+  "slug": "rtb-c02-railcom-logger",
+  "problem": "USB isolation barrier (U7 ISO7742 and U2 NME0505, PC ground to track ground) is reduced to 0.15-0.2 mm: the track-side LED nets HBT/DBG/ACK (D13-D15, R24-R26) are routed into the USB-side LED row and track-side copper runs next to FT230X nets; the plane slot between VCCIO/VUSB/GNDS and GNDD/5V is itself narrow",
+  "where": "B.Cu (63.09,34.89) /CPU/HBT to Net-(U6-CBUS1) 0.15 mm; F.Cu (64.91,34.82) GNDD to Net-(U6-CTS) 0.20 mm; In1/In2 (54.41,31.7) Net-(D13-A) via to VCCIO/VUSB plane 0.20 mm; overlap 9.2 mm2 VUSB In2 over track-side B.Cu",
+  "measured": "0.15 mm B.Cu, 0.20 mm F.Cu/In1/In2; U7 pad rows 4.0 mm apart",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "grader-3"
+ },
+ {
+  "slug": "uzab",
+  "problem": "SHIELD net (shells of USB-A J5, USB-C J12, RJ45 J4, mounting holes H1/H2) has no connection of any kind to GND: no resistor, capacitor, bead or via. The shells are joined to each other by a 1 mm track on In3 that runs 1 mm inside the right board edge for about 90 mm. On a bare board the shells float; ESD to a shell has no defined path, and the cable shields are not terminated to the board at RF.",
+  "where": "In3 track x=186.85, y 54.9-146.9; SHIELD fill on In3 167.4-177.2 / 95.3-103.5; pads J5.5, J12.S1, J4.SH, H1, H2",
+  "measured": "0 parts and 0 vias between SHIELD and GND",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "grader-3"
+ },
+ {
+  "slug": "uzab",
+  "problem": "5V feed to the 1V35 (DDR) buck U4 at (114.4,61.0) is a single 1 mm track on In3 about 150 mm long, 1 mm from the left board edge, with one 4.7 uF at the converter (next 5V capacitor 21 mm away). About 0.17 ohm and well over 100 nH in the input of a 2 A converter; the other four bucks sit together near the jack.",
+  "where": "In3 5V0 track (126.25,136.85)->(90.4,136.85)->(78.85,125.3)->(78.85,77.6)->...->(111.4,59.85)",
+  "measured": "149 mm of 1.0 mm track on 15 um copper; C24 4.7 uF 1.9 mm from VIN",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "grader-3"
+ },
+ {
+  "slug": "rt-stack-ecu",
+  "problem": "Twelve IFX007 half bridges have no DC-link capacitor at all: no +BATT-GND capacitor in the whole block, nearest is a 1 uF 0402 about 35 mm away, bulk electrolytics are 30-60 mm away and each in series with 5.1 ohm",
+  "where": "IC1-IC12, x 126-176, y 92-150, B.Cu; VS pins at y=96.0/115.04/134.1",
+  "measured": "IC7.VS (148.21,115.04) to C105 (140.6,150.1) 35.9 mm; 0 capacitors on +BATT inside the block",
+  "covered_by": 1,
+  "importance": "must-fix",
+  "part": 2,
+  "grader": "grader-3"
+ },
+ {
+  "slug": "rt-stack-ecu",
+  "problem": "Two-phase injector boost (L1/Q31/D50, L2/Q32/D49) has no ceramic output capacitor at the diodes: only 0.22 uF 0805 parts on 0.3 mm tracks and 330 uF electrolytics 29-38 mm of track away; loops 54-75 mm",
+  "where": "x 33-72, y 49-80, B.Cu/In4/F.Cu",
+  "measured": "D49.K to C80 12.4 mm; D49.K to C85 about 29 mm of 4 mm In4 track; Q32.S to nearest GND via 14.9 mm",
+  "covered_by": 2,
+  "importance": "must-fix",
+  "part": 2,
+  "grader": "grader-3"
+ },
+ {
+  "slug": "rt-stack-ecu",
+  "problem": "Ground stitching is very thin for a 150 x 150 mm power board: 55 GND vias and 26 through-hole GND pads in total. The sources/emitters of the power devices on B.Cu (boost FETs, 12 ignition IGBTs, injector FETs, half bridges) return through the B.Cu pour only; the nearest connection to the In1 GND plane is 11-31 mm away (Q26 31.1 mm, Q23 27.3, Q25 26.3, Q22 24.7, Q31 17.0, IC9 16.9). B.Cu is also 0.1 mm from the +BATT plane on In4 and 1.4 mm from In1 GND, so B.Cu signals and gate returns reference the battery plane, not ground. Logic on F.Cu references In1, so amps switched in the B.Cu pour appear as ground offset between the two.",
+  "where": "whole board; worst x 88-115, y 100-140 (ignition IGBT block) and x 40-60, y 60-70 (boost)",
+  "measured": "55 vias + 26 THT pads on 22486 mm2; distances as listed",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "grader-3"
+ },
+ {
+  "slug": "smart-motor-driver",
+  "problem": "Whole power path is 0.2 mm track: battery input, +BATT to the H-bridge FETs, motor outputs, ground. No pour anywhere.",
+  "where": "Net-(J2-Pin_2) XT60 J2.2 (156.5,69.8) to Q11 (139.4,122.0); +BATT; /Vmot1_CW, /Vmot1_CCW; Net-(M1-+)",
+  "measured": "all 1907 tracks 0.2 mm wide; battery input net 60.9 mm of 0.2 mm on B.Cu; +BATT 145 mm; GND 579 mm of 0.2 mm; FETs are 40 V 7.6 mOhm parts, shunts 1 mOhm",
+  "covered_by": null,
+  "importance": "must-fix",
+  "part": 2,
+  "grader": "grader-4"
+ },
+ {
+  "slug": "smart-motor-driver",
+  "problem": "Supply capacitors missing or ineffective: one +BATT-GND capacitor on the whole board; none at the H-bridges or at MC33883 VCC; C3, C4, C5 have both pads on +5V; buck bootstrap cap C2 30 mm from U1.",
+  "where": "C1 (148.9,121.6); C3 (149.0,116.1), C4 (146.1,86.7), C5 (149.0,118.8); C2 (149.1,113.4); U1 (151.0,83.8)",
+  "measured": "C1 to U1.IN 36.9 mm; SW net 38.4 mm; C3/C4/C5 pads 1 and 2 both net +5V; IC1/IC2 VCC pins have no local capacitor",
+  "covered_by": 3,
+  "importance": "must-fix",
+  "part": 2,
+  "grader": "grader-4"
+ },
+ {
+  "slug": "pen-oscilloscope",
+  "problem": "none found",
+  "where": "",
+  "measured": "MT3406 input cap C1 directly under VIN (0.1 mm offset, opposite side), SW track 1.8 mm; USB pair 17 mm on F.Cu with USBLC6 4 mm from the wire pads; 400 V tip track on In1 keeps 0.50 mm to GND fill",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "grader-4"
+ },
+ {
+  "slug": "tinkerforge-evse-v3",
+  "problem": "none found",
+  "where": "",
+  "measured": "mains nets (L, L', L'', Lsw0, Lsw1, N, N') to GND/3V3 copper: at least 4.66 mm on inner layers, 2.6 mm N' to PE on outer layers; only closer item is the R101 dropper chain (2.0 mm across one resistor)",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "grader-4"
+ },
+ {
+  "slug": "pico2-ice",
+  "problem": "In2 is used as split power plane and as a routing layer at once, and it is the reference of B.Cu (0.1 mm); the ground plane In1 is 1.27 mm away.",
+  "where": "whole board; worst under U3 and U6",
+  "measured": "899 mm of signal track in In2 (42 nets); 694 of 1136 mm of B.Cu track has no In2 fill underneath",
+  "covered_by": 5,
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "grader-4"
+ },
+ {
+  "slug": "pico2-ice",
+  "problem": "USB-C data and CC lines go to the RP2350 with no ESD part.",
+  "where": "J1 (72.4,130.9), R4/R5 (74.6-75.5,110.2)",
+  "measured": "no TVS on the board",
+  "covered_by": 4,
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "grader-4"
+ },
+ {
+  "slug": "kururugi-esc",
+  "problem": "No VBAT decoupling at the three half bridges. The only bulk ceramics sit at the board edge on a narrow track; the nearest capacitors are the buck's two 0402 parts behind one via.",
+  "where": "C1-C5 (82.6-84.2,30.8-41.1); high-side drains Q1/Q3/Q5 (63.3,27.4/34.9/42.4); C10/C11 (71.3-72.4,31.7)",
+  "measured": "C1-C5 VBAT pads have no via within 1.5 mm; fed by two 1.0 mm tracks at x=84.06/84.42, up to 13.2 mm long, from the J1 via field (41 vias); 19-21 mm from drains; C10/C11 through one 0.2 mm via at (72.38,31.18)",
+  "covered_by": 1,
+  "importance": "must-fix",
+  "part": 2,
+  "grader": "grader-4"
+ },
+ {
+  "slug": "llc-1200w-v4",
+  "problem": "400 V gaps of 0.50 mm around the high-side driver: To_Jum_H (driver output, rides on the switch node) to the GND_ISO planes, and G_P_H (high-side gate) to HVP1",
+  "where": "(148.4,136.4) on In1/In2/B.Cu; (131.7,148.2) F.Cu and In1, (131.7,149.4) B.Cu",
+  "measured": "0.50 mm each; IC11 itself gives 7.5 mm between pad rows",
+  "covered_by": null,
+  "importance": "must-fix",
+  "part": 2,
+  "grader": "grader-5"
+ },
+ {
+  "slug": "llc-1200w-v4",
+  "problem": "Main transformer T3: secondary copper on F.Cu (touching D_S_H, OUT1) lies over the primary spiral on In1.Cu (one connected shape, touches only Tr_In2) with one 0.1 mm prepreg between, per the stackup in the file. Thin primary-secondary insulation and roughly 0.9 nF across the barrier. Windings are netless footprint graphics, so net assignment is by touch; confirm before acting.",
+  "where": "T3 windings, 96-176 x 237-308",
+  "measured": "overlap about 2540 mm2 at 0.1 mm; in-plane primary to secondary elsewhere 3.87-4.0 mm (e.g. 156.17,341.55 at IC8)",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "grader-5"
+ },
+ {
+  "slug": "llc-1200w-v4",
+  "problem": "Half-bridge loop Q1 - shunt R40 - Q2 - C67 is long; the tool's 'longest loop' was the 52 kHz LM2575 instead",
+  "where": "Q1 (135.9,150.5), R40 (159.7,169.8), Q2 (190-195.4,151.2), C67 (148.5-176.0,158.8)",
+  "measured": "about 138 mm centre to centre",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "grader-5"
+ },
+ {
+  "slug": "spirit-cm5-carrier",
+  "problem": "Layout is unfinished: 78 of 138 footprints lie outside the outline (both boost converters, codec, USB mux), 30 of 107 multi-pad nets have any track. Both planes (In2, In4) are AGND; GND (140 pads) has no plane.",
+  "where": "whole board; parked parts at x 160-198 and y > 186",
+  "measured": "GND: 35.8 mm of track, 3 vias",
+  "covered_by": 5,
+  "importance": "must-fix",
+  "part": 2,
+  "grader": "grader-5"
+ },
+ {
+  "slug": "spirit-cm5-carrier",
+  "problem": "BQ25792 power path routed at 0.15 mm: SW1, SW2 (inductor current of L3), PMID and the GND pin, with single vias and hops on In1; PMID 0.1 uF is 6.7 mm from the pin",
+  "where": "U7 (71.5,159.15), L3 (66.9,168.0), C38 (70.5,150.7)",
+  "measured": "SW1 23.7 mm and SW2 20.5 mm at 0.15 mm; PMID 12.7 mm at 0.15 mm",
+  "covered_by": null,
+  "importance": "must-fix",
+  "part": 2,
+  "grader": "grader-5"
+ },
+ {
+  "slug": "powerline-usb-c",
+  "problem": "USB-C shell pads S1-S4 of J1 are unconnected; the connector shell floats",
+  "where": "J1 (78.07/81.93, 120.0/124.0)",
+  "measured": "4 pads, nets unconnected-(J1-Shield-...)",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "grader-5"
+ },
+ {
+  "slug": "qzsi-leg-board",
+  "problem": "No DC-link or snubber capacitor on the board and DC+/DC- pours side by side rather than stacked, so the SiC module's commutation loop closes off-board through screw terminals",
+  "where": "Q1 (158.8,102.3), J2 DC+ (158.8,70.6), J1 DC- (188.8,96.0)",
+  "measured": "DC+ over DC- overlap 0.0 mm2; 0 capacitors; DC+ to DC- gap 2.54 mm",
+  "covered_by": null,
+  "importance": "must-fix",
+  "part": 2,
+  "grader": "grader-5"
+ },
+ {
+  "slug": "qzsi-leg-board",
+  "problem": "DC- pour 0.76 mm from the module's plated mounting pads (heatsink screws) and from the NTC nets that leave on P1/P2",
+  "where": "(175.41,97.86) MH5, (122.41,100.31) MH6, (165.88,86.9) MH1, (219.95,109.78) NTC1",
+  "measured": "0.762 mm on F.Cu and B.Cu, 1200 V module",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "grader-5"
+ },
+ {
+  "slug": "imu-array-processing",
+  "problem": "none found",
+  "where": "",
+  "measured": "In1 GND 2070 of 2147 mm2, 815 GND vias, input capacitors 1.3-1.6 mm from both power modules; U10 is an on-ground antenna, so copper under it is intended",
+  "covered_by": null,
+  "importance": "",
+  "part": 2,
+  "grader": "grader-5"
+ },
+ {
+  "slug": "rpi-managed-switch",
+  "problem": "No isolation void on the cable side of the Ethernet magnetics: digital GND and 3V3 planes run under the line-side pairs, Bob Smith parts and RJ45s",
+  "where": "TR1-TR5 secondary side to J3-J6, y=106-135",
+  "measured": "433 of 467 mm of line-side track lies over In1 GND and 432 mm over In2 copper (0.1 mm prepreg to F.Cu); same-layer gap to GND pour 0.2 mm on F.Cu and B.Cu (R14.1); GND covers 92-95% of the J4 area on In1/In2/B. Bob Smith caps C39-C42 (1 nF, 0603) return to digital GND; RJ45 shields unconnected",
+  "covered_by": null,
+  "importance": "must-fix",
+  "part": 2,
+  "grader": "grader-6"
+ },
+ {
+  "slug": "rpi-managed-switch",
+  "problem": "RTL8367S under-decoupled on its west side",
+  "where": "U4 pins 82-128",
+  "measured": "3 caps on 3.3V and 4 on 1.1V for 23 supply pins; AVDDH pins 90/102/116 are 9.4/12.9/10.8 mm from a cap",
+  "covered_by": 1,
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "grader-6"
+ },
+ {
+  "slug": "f1tenth-powerboard",
+  "problem": "none found",
+  "where": "-",
+  "measured": "TPS51386 loop on one layer: C3 100n 3.3 mm, C2/C1 22u 5.3/7.3 mm from VIN, 9 GND vias within 3 mm; B.Cu GND one piece, 4043 of 4416 mm2; battery paths no neck under 15 mm",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "grader-6"
+ },
+ {
+  "slug": "adc-module-4ch",
+  "problem": "Hot loop of the LT3579 inverting converter is long: Schottky D3 (SMC) returns 12 mm from the switch ground",
+  "where": "U10 (194.1,-2.1), C73 (198-201,0.1), D3 anode (198.5,3.3), D3 GND pad (198.5,10.1)",
+  "measured": "SW pin to C73 2.2 mm, C73 to D3 3 mm, D3 body 6.8 mm, GND pad to U10 GND 12 mm with no direct F.Cu path; 3 GND vias within 5 mm of the D3 pad (nearest 2.7 mm); In1 GND solid underneath",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "grader-6"
+ },
+ {
+  "slug": "freeeeg32",
+  "problem": "Only one partial ground plane; In1 has no pour, so F.Cu and In1 signals have no adjacent reference",
+  "where": "whole board",
+  "measured": "In2 MCU_51_VSS 1579 mm2 of 4060 mm2, 60 holes; In1 1080 mm of tracks, no zone; 92 mm of fast F.Cu track over no plane on any layer",
+  "covered_by": 2,
+  "importance": "must-fix",
+  "part": 2,
+  "grader": "grader-6"
+ },
+ {
+  "slug": "foc8313",
+  "problem": "Isolator U10 logic-side supply has no bypass capacitor",
+  "where": "U10.8 (129.95,101.75)",
+  "measured": "nearest +3.3V cap C4 7.2 mm",
+  "covered_by": 1,
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "grader-6"
+ },
+ {
+  "slug": "foc8313",
+  "problem": "USB-C data lines unprotected and shell floating",
+  "where": "USB2 (145.4,86.1)",
+  "measured": "22R series only; shell pads 13/14 unconnected",
+  "covered_by": 5,
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "grader-6"
+ },
+ {
+  "slug": "kururugi-esc",
+  "problem": "Bridge bulk ceramics C1-C5 (5 x 2.2u) sit at the far board edge and their VBAT side is fed only by 1.0 mm F.Cu tracks from the J1 via field; no VBAT-GND ceramic at any half bridge",
+  "where": "C1-C5 VBAT pads x=84.1, y=30.8-41.1; tracks (84.06,27.94)-(84.06,41.12) and (84.42,28.36)-(84.42,40.75) F.Cu; Q1/Q3/Q5 drains x=61.7-66.7",
+  "measured": "C5 is 13 mm down a ~1.0-1.4 mm wide strip from the nearest VBAT via (all VBAT vias x>80 are at y<28.4); Q5 drain to J1 via field ~25 mm; nearest VBAT cap to the bridge is the buck's C10/C11 at ~10 mm behind one 0.2 mm via. Mitigated by VBAT In2 / GND In3 plane pair at 0.1 mm",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "second-1"
+ },
+ {
+  "slug": "kururugi-esc",
+  "problem": "LM5160 buck input capacitors are 4-5 mm from VIN/PGND and connect through one via, the In2 plane and two more vias",
+  "where": "C10/C11 (71.35/72.38,31.18-32.14) vs U2 VIN 76.34,30.14, PGND 75.84,30.14",
+  "measured": "4.0-5.0 mm pad to pin; single 0.2 mm via at 72.38,31.18 into In2, two 0.2 mm vias at 76.36,31.29 / 76.37,31.74 back up, 0.25 mm track to VIN",
+  "covered_by": 2,
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "second-1"
+ },
+ {
+  "slug": "f1tenth-powerboard",
+  "problem": "none found (buck U1 input loop: C3 100n 3.3 mm from VIN/PGND pins on F.Cu, C2/C1 5.3/7.3 mm, unbroken B.Cu ground; battery inputs carry only 100n and no TVS, which is a schematic matter)",
+  "where": "U1 159.7,77.1; C3 163.0,77.0",
+  "measured": "C3 to U1 pins 3.3 mm, loop about 3.3 x 1.9 mm",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "second-1"
+ },
+ {
+  "slug": "pen-oscilloscope",
+  "problem": "USB HS pair on F.Cu crosses and runs along the /USB_VBUS route cut into its In1 reference plane next to the wire pads; otherwise none found (MT3406 loop tight: C1/C2 directly under U3 on B.Cu, 3 VBUS + 5 GND vias)",
+  "where": "D+ (156.3,110.7-111.3)->(155.8,111.8); D- (156.95,111.45)->(156.2,112.2)->(156.2,113.6); In1 VBUS track 0.8 mm (154.7,109.9)->(157.6,112.8)",
+  "measured": "D+ 1.3 mm and D- 2.3 mm of 17 mm without In1 ground beneath; In2 ground solid 0.58 mm below",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "second-1"
+ },
+ {
+  "slug": "imu-array-processing",
+  "problem": "No must-fix problem found. Minor: the 4-pin JST-SH J2 brings USB D+/D- and +5V onto the board with no ESD clamp anywhere (only diodes on the board are LEDs and the CDHD201 input bridge D2).",
+  "where": "J2 (170.6,117.4); USBpico_DP/DN run 19.5 mm on F.Cu to R11/R12 at (152.6,113.3)",
+  "measured": "0 TVS parts on board; GND solid on In1 (2070 of ~2190 mm2) and B.Cu; power modules U6/U8 have caps 1.3-1.9 mm from VIN",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "second-2"
+ },
+ {
+  "slug": "rt-stack-ecu",
+  "problem": "Two-phase boost to VBUS has no ceramic output capacitor at the diodes: diode cathode -> 30 mm of In4 track -> THT electrolytic -> GND -> FET source, loop >50 mm.",
+  "where": "Q31/D50/C83/C79 and Q32/D49/C85/C80, x34-72 y50-82",
+  "measured": "D49.K tab (62.0,75.83) to C85 pin (53.55,54.8): about 30 mm of 4 mm In4 track; only ceramic C80 0.22uF on a 0.3 mm track, 17.9 mm from tab centre",
+  "covered_by": "2, 4",
+  "importance": "must-fix",
+  "part": 2,
+  "grader": "second-2"
+ },
+ {
+  "slug": "rt-stack-ecu",
+  "problem": "Twelve IFX007 half bridges have no VS-GND capacitor at all, and the only +BATT bulk (5 x 330 uF) returns to GND through 5.1 ohm resistors.",
+  "where": "IC1-IC12, x125-178 y95-148; C81/R173 (99.1,79.2)/(93.1,76.9), C86/R175",
+  "measured": "nearest +BATT cap to IC7.VS (148.21,115.04) is C105 1uF at 35.9 mm; +BATT plane In4 to GND plane In1 1.27 mm",
+  "covered_by": "1, 5 (IC7 and IC8 only; the other ten bridges and the 5.1 ohm in series with the bulk caps are not in any entry of this pack)",
+  "importance": "must-fix",
+  "part": 2,
+  "grader": "second-2"
+ },
+ {
+  "slug": "pdb-48v-5rail",
+  "problem": "Hot loops of the four diode-rectified 48 V bucks are about 40 mm: catch diode GND pad is 17.6 mm from the input capacitor GND pad, with the +48V stub between them on F.Cu and a single 0.4 mm via at each end to the B.Cu plane.",
+  "where": "U1/D1/C102 (x35-47,y6-21) and the same at U2, U4, U5",
+  "measured": "pad-centre loop 39.7 mm, 32 mm2 in plan (45 mm2 through the vias); vias (45.5,4.1) and (35.5,21.94)",
+  "covered_by": "1, 2, 3, 4",
+  "importance": "must-fix",
+  "part": 2,
+  "grader": "second-2"
+ },
+ {
+  "slug": "pdb-48v-5rail",
+  "problem": "First input capacitor of buck 1 (C101) has its GND pad on a 23 mm2 F.Cu island cut off by the +48V stub, the 0.6 mm +48V track to R101 and the EN track; it reaches ground only through one via.",
+  "where": "C101.2 (32.0,20.32), via (31.4,22.61)",
+  "measured": "island area 23.1 mm2, one 0.8/0.4 mm via; checked at buck 1 only",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 2,
+  "grader": "second-2"
+ },
+ {
+  "slug": "thinkbook-hub",
+  "problem": "No ESD protection on any of the five USB connectors (4 downstream user ports, upstream plug) of a clip-on hub",
+  "where": "USB1 (110,85), USB2 (110,110), USB4 (121.2,106.4), USB5 (121.2,96.8)",
+  "measured": "only diode on board is D1 (SOD-523 on upstream VBUS); 0 parts on D+/D-/SS lines besides 22R series and AC caps",
+  "covered_by": "thinkbook-hub/2, thinkbook-hub/5",
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader1"
+ },
+ {
+  "slug": "thinkbook-hub",
+  "problem": "Audio rail +3V3A: one 1u capacitor for the LDO output and five PCM2704 supply pins",
+  "where": "U7 (124,114), LDO1 (115.25,110.5), C55 (111.75,118)",
+  "measured": "C55 is 7.3-12.8 mm from U7 supply pads and ~10 mm from LDO1 VOUT; no other cap on the net",
+  "covered_by": "thinkbook-hub/3",
+  "importance": "must-fix",
+  "part": 3,
+  "grader": "grader1"
+ },
+ {
+  "slug": "thinkbook-hub",
+  "problem": "RTL8153B 1.0 V rail: two capacitors for seven pins, distributed by thin B.Cu trace",
+  "where": "U3 (124.05,59.75), C39/C40 near (120,64-66)",
+  "measured": "20.8 mm of 0.4 mm B.Cu trace, nearest cap 3.7-8.6 mm from pins, REG10OUT 8.5 mm",
+  "covered_by": "thinkbook-hub/7",
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader1"
+ },
+ {
+  "slug": "ikoka-pro",
+  "problem": "Both XC6206 LDOs (U6 for GPS, U7 for the I2C connector) have no output capacitor and no input capacitor nearby",
+  "where": "U6 (160,62.25), U7 (182,126)",
+  "measured": "Net-(U3-VCC) = {U6.2, U3.8}; Net-(J9-Pin_2) = {U7.2, J9.2}; V_SYS caps C2/C3 are 46 mm of 0.4 mm track from U6",
+  "covered_by": "ikoka-pro/3 (U6 output only; U7 and the input side are not covered)",
+  "importance": "must-fix",
+  "part": 3,
+  "grader": "grader1"
+ },
+ {
+  "slug": "ikoka-pro",
+  "problem": "USB-C data lines unprotected on a hand-held device",
+  "where": "J8 (164,121)",
+  "measured": "USBD+/- 0.16 mm direct to U5.29/31, no part",
+  "covered_by": "ikoka-pro/2",
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader1"
+ },
+ {
+  "slug": "piccante-obd-dongle",
+  "problem": "No decoupling capacitor at any of the three CAN transceivers",
+  "where": "U1 (131.3,84.3), U2 (131.3,73.7), U5 (131.1,96.0)",
+  "measured": "only +3.3V cap is C1 (10u) 19.5-26.7 mm away; planes 1.24 mm apart",
+  "covered_by": "piccante-obd-dongle/1, /2, /3",
+  "importance": "must-fix",
+  "part": 3,
+  "grader": "grader1"
+ },
+ {
+  "slug": "piccante-obd-dongle",
+  "problem": "Both inner planes are cut into three islands by the antipads of the two Pico through-hole pin rows",
+  "where": "rows at x~118.6 and x~136.4, y 60..108",
+  "measured": "In1 GND fill = 3 pieces (1040/632/370 mm2), In2 +3.3V = 2 large pieces; islands join only through thermal spokes of the GND pins (A1.3/8/13/18/23/28/38); CAN0/1/2 H/L (F.Cu, 17-24 mm) and CAN_LOW_PWR cross the right-hand slit",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader1"
+ },
+ {
+  "slug": "piccante-obd-dongle",
+  "problem": "Buck catch diode far from switch and input capacitor; input cap ground on thermal relief with no via",
+  "where": "U4 (104.27,104.23), D1 (108.97,95.6), C3 (103.89,109.73)",
+  "measured": "loop 38.6 mm; D1.A to C3.2 16.7 mm; nearest GND via to C3.2 6.55 mm",
+  "covered_by": "piccante-obd-dongle/4",
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader1"
+ },
+ {
+  "slug": "piccante-obd-dongle",
+  "problem": "No transient protection on the vehicle 12 V input or on the CAN lines leaving the board (netlist-level, seen from pads only)",
+  "where": "JPWR1 (103.64,112.71), JCAN0/1/2 (x~144)",
+  "measured": "VBATT net = JPWR1.2, U4.5, U4.7, C3.1, R15.1; CANxH/L nets hold only transceiver, header and 120R",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader1"
+ },
+ {
+  "slug": "rescue-robot-base",
+  "problem": "B.Cu ground is cut in two by the +5V and +BATT power tracks, so the motor driver's ground reaches the battery only through F.Cu pour and vias",
+  "where": "+5V B.Cu track J5.1 -> (102,100) -> y=95.5 -> J6.2/J7.2 and (102.5,132.7) -> A1.39; +BATT diagonal (127.6,125.3) -> (107.3,105)",
+  "measured": "B.Cu GND fill = 2 pieces (1339 and 586 mm2); +5V 108.5 mm at 0.7 mm on B.Cu, +BATT 39 mm at 0.7 mm",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader1"
+ },
+ {
+  "slug": "rescue-robot-base",
+  "problem": "DRV8833 motor supply pin is fed through a 0.3 mm neck",
+  "where": "C11.1 (~107.0,96.5) to U1.10 VM (107.4,92.1)",
+  "measured": "3.9 mm of 0.3 mm F.Cu track between the 10u bulk cap and VM, after 39 mm of 0.7 mm; both bridges' current",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader1"
+ },
+ {
+  "slug": "rescue-robot-base",
+  "problem": "Buck hot loop on 2 layers with partial plane under it",
+  "where": "U2 (119.6,126.8), D2, C1/C3",
+  "measured": "33.5 mm / 53 mm2 (27.4 mm / 37 mm2 via C3), B.Cu GND under 43%",
+  "covered_by": "rescue-robot-base/2",
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader1"
+ },
+ {
+  "slug": "nimrs-21pin-decoder",
+  "problem": "Unfiltered class-D speaker outputs run along the board edge to the loco connector",
+  "where": "/Speaker- B.Cu (148.2,112.25)->(139.7,112.25); /Speaker+ B.Cu y=111.75-112.15",
+  "measured": "Speaker- 8.5 mm at 0.30 mm copper-to-edge (edge y=112.75, mouse-bite side), Speaker+ 2.8 mm at 0.40 mm; 12-19 mm total, no ferrite on either net",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader1"
+ },
+ {
+  "slug": "am32-ai8051u-esc",
+  "problem": "MT3608 boost hot loop long, thin return through two vias, no copper underneath",
+  "where": "U7/D17/C27, x 98..108, y 55..62",
+  "measured": "~33 mm along copper; return 0.5-0.76 mm track, vias at (108.2,55.37) and (104.18,57.28); B.Cu bare below",
+  "covered_by": "am32-ai8051u-esc/5",
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader2"
+ },
+ {
+  "slug": "am32-ai8051u-esc",
+  "problem": "Logic GND (MCU, LDO, both USB-C, servo inputs) joins power ground only through one 1.27 mm B.Cu track to 0R R1 at the shunt; +6V is generated against GNDPWR but consumed against GND, so the LDO/MCU supply loop is ~46 mm long and open; PWM lines to the EG2181 cross the GND / bridge-GND split at y~61 with no adjacent return",
+  "where": "B.Cu track (94.84,60.33)->(108.08,73.56)->(108.08,100.97), R1 (109,101)",
+  "measured": "46.1 mm x 1.27 mm single tie; bridge commutation loop 55 mm (C16-18 at y 74-77, low-side sources at y 101.5)",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader2"
+ },
+ {
+  "slug": "pocketsdr-fe8ch-v4-1",
+  "problem": "USB3 SuperSpeed pairs on B.Cu cross cuts in their reference layer In2 made by USB2 D+/D- (and the FX3-side RX pair crosses the In2 +3.3V track); B.Cu pour is removed there, so no coplanar return either; SSTXN1 crosses while SSTXP1 stays on F.Cu (pair split across layers)",
+  "where": "under U16/J11: In2 USB2_DM/DP at x 176.3..177.25, y 73.8..77.2; SSRX1 pair crossing at y 75.85/76.29; SSTXN1 at (176.3..177.2, 74.4..75.3); Net-(U10-SSRXP/M) over +3.3V at (170.17/170.6, 73.8..74.3)",
+  "measured": "0.5-0.7 mm of each SS line over each 0.3 mm In2 track, ~1.1 mm cut in all; B.Cu void 6.8 x 5.8 mm",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader2"
+ },
+ {
+  "slug": "pocketsdr-fe8ch-v4-1",
+  "problem": "Power rails routed as tracks in the In2 ground layer; all eight B.Cu channel buses (ADC/PLL clocks, I/Q data) cross the +3.3V/VANT trunk",
+  "where": "In2 x 143..144.6, y 61..145",
+  "measured": "0.86 + 0.66 mm cuts per crossing, 85 mm long trunk",
+  "covered_by": "pocketsdr-fe8ch-v4-1/1",
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader2"
+ },
+ {
+  "slug": "dc-poe-injector",
+  "problem": "VCC feed to the 3.3 V LDO is routed as a 1.2 mm track inside the In1 ground plane, straight under the boost output stage: under the GND leg of the hot loop (C18/C19 GND to R16 GND) and under the GND side of bulk caps C20/C21",
+  "where": "In1 track (94.45,80.2)->(98.25,84.0)->(98.25,107.5)->(111.25,120.5)->(111.25,123.9)",
+  "measured": "47.8 mm of 1.2 mm track cutting In1; 6.5 mm of the F.Cu hot-loop ground leg at x=97.5, y 85.8..92.2 lies over it; In2 GND is solid but 1.3 mm away",
+  "covered_by": "dc-poe-injector/3",
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader2"
+ },
+ {
+  "slug": "dc-poe-injector",
+  "problem": "Boost switch-node copper is much larger than the current needs (0-54 V square wave over the In1 plane at 0.21 mm)",
+  "where": "F.Cu zone Net-(D3-A), x 81.8..90.0, y 69.5..92.2 (L1 pad to Q2/D3)",
+  "measured": "166 mm2, about 30 pF to In1; clearance to the Ethernet side is >10 mm so no direct victim",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader2"
+ },
+ {
+  "slug": "rukus-rc-car",
+  "problem": "AP62401 buck: nearest input capacitor is 6 mm from VIN and the IC's power ground reaches copper only through two hair tracks and vias, so the input hot loop is long and goes through the board four times",
+  "where": "U1 (41.86,39.18), C4 10uF (37.03,38.38/41.34)",
+  "measured": "C4+ -> 1.0 mm track 6.3 mm -> U1.3 VIN (42.81,40.58); U1.1 GND (40.91,40.58) -> 0.18 mm and 0.30 mm tracks 0.5 mm long -> vias (40.41,40.29),(41.09,41.04) -> B.Cu plane ~4 mm -> vias (37.03,37.63),(37.04,39.26) -> C4-; ~17 mm round; no 0.1 uF at the VIN/GND pins; F.Cu GND pour does not join the two",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader2"
+ },
+ {
+  "slug": "rukus-rc-car",
+  "problem": "USB-C data lines unprotected",
+  "where": "J1 to R15/R16",
+  "measured": "0 clamp parts on USB_D+/USB_D-",
+  "covered_by": "rukus-rc-car/2",
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader2"
+ },
+ {
+  "slug": "lab-ina-adc",
+  "problem": "none found (no entries in the pack; nothing I would hold the order for). Minor only: SPI:CNVST (17.5 mm) and Vref (28.4 mm) run on B.Cu, whose neighbour In2 is a split power layer (+5V / VD / +4.3V / -4.3V / -5V), so they cross plane splits; CNVST is one edge per conversion and Vref is DC with 10 uF + 100 pF at the ADC pin (C25 3.0 mm, C23 1.5 mm from IC1.1), so no demonstrable harm",
+  "where": "B.Cu, x 118..137, y 104..132; In2 splits at y~120 and x~113..120",
+  "measured": "In1 Earth plane solid (1814 of 2016 mm2 zone outline, only via/pin antipads); all three SPI lines on F.Cu directly over In1; no switching converter on board (LC input filters L1/L2 only)",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader2"
+ },
+ {
+  "slug": "bt-speaker-tpa3118",
+  "problem": "Module supply after the series Schottky has no local capacitor and the feed is a long perimeter track",
+  "where": "CSR_VBAT 0.5 mm track 245.7 mm long, bbox (76.9,34.6)-(198.75,92.4), from U1.3/C5-C7 at (121-123,35-45) round the board edge to D1 (193.8,72.65); Net-(D1-K) to U3.27 VBAT (166.05,63.8) and J3.3",
+  "measured": "246 mm x 0.5 mm, 35 um: about 0.24 ohm; C5/C6/C7 are all before D1, 0 capacitors on Net-(D1-K)",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader3"
+ },
+ {
+  "slug": "bt-speaker-tpa3118",
+  "problem": "USB-C receptacle has no ESD protection, shield pads floating, no VBUS capacitor",
+  "where": "J2 (192.78,90.9); shield pads S1 at (188.46,87.77),(197.1,87.77) etc. are no_connect",
+  "measured": "0 TVS parts on board; 4 shield pads unconnected; 0 caps on VBUS",
+  "covered_by": "bt-speaker-tpa3118/2",
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader3"
+ },
+ {
+  "slug": "arduino-mini-amp",
+  "problem": "Class-D PVDD pins bypassed only by aluminium electrolytics; single 0.1 uF ceramic serves one of four pins",
+  "where": "U5 YDA138 at (178.84,105.2); C36-C39 at (167.2/190.5, 103.2/108.4); C35 (189.8,112.45)",
+  "measured": "PVDD pin to electrolytic pad 3.9 mm; pin 7 to nearest ceramic 19 mm",
+  "covered_by": "arduino-mini-amp/4",
+  "importance": "must-fix",
+  "part": 3,
+  "grader": "grader3"
+ },
+ {
+  "slug": "arduino-mini-amp",
+  "problem": "Left audio input INL (Net-(C41-Pad1)) is routed on B.Cu in a 42 mm ring round the class-D chip and lies directly under the unfiltered switch-node tracks of both channels; the two minus outputs also run 32 and 40 mm before their inductors (plus outputs 12.6 mm)",
+  "where": "B.Cu track y=89.7, x=172.1..184.7 under F.Cu OUTMR track y=89.8 x=167.8..175.8 and OUTML track y=89.8 x=181.9..190.0; crossing again at (172.3,99.8-104.3)",
+  "measured": "copper overlap 1.14 mm2 (OUTMR) + 0.91 mm2 (OUTML) through 1.5 mm FR4, about 0.05 pF each; switch-node lengths Net-(L3-Pad1) 32.1 mm, Net-(L5-Pad1) 40.1 mm at 0.4 mm width",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader3"
+ },
+ {
+  "slug": "moco-rc1",
+  "problem": "File is an unrouted placement: no tracks, no zones; VM bypass/bulk capacitors C19, C20, C21, C22, C25 and 6 VM vias are parked outside the circular board outline. No layout exists to review; every geometric finding is an artefact.",
+  "where": "outline circle centre (150,100) r=17.5; parked parts at x=168.5..171, y=83..103; vias (165.0..165.8, 81.75..83.26)",
+  "measured": "0 segments, 0 zones, 7 '(via' tokens (6 vias); C22 at r=20.2 mm, C25 r=19.8 mm",
+  "covered_by": null,
+  "importance": "must-fix",
+  "part": 3,
+  "grader": "grader3"
+ },
+ {
+  "slug": "sbc-allwinner-v3s",
+  "problem": "Layout is unfinished: most nets unrouted and a quarter of the parts parked outside the board outline, among them every decoupling capacitor of the Wi-Fi module; no finding says so and the two findings measure parked parts",
+  "where": "outline x=110.5..176.5, y=84..126; parked groups at x=82..108 (U103, U5, D1, D8, R801.., J102), y=129..137 (C903-C907, R903-905, RN901, SW1, C79-C81), x=180..183",
+  "measured": "116 of 193 nets without any track; 409 segments, 286 mm, F.Cu only; 52 of 171 footprints outside the GND zone box; In2.Cu holds only a 71 mm2 VDD_CPU island",
+  "covered_by": null,
+  "importance": "must-fix",
+  "part": 3,
+  "grader": "grader3"
+ },
+ {
+  "slug": "sbc-allwinner-v3s",
+  "problem": "Board outline is not closed: right edge line stops short of the corner arc",
+  "where": "Edge.Cuts gr_line starts (176.5,122.9358), corner gr_arc starts (176.5,122.999994)",
+  "measured": "gap 0.064 mm; the parser returns no outline for this board",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader3"
+ },
+ {
+  "slug": "libredab-lv-bridge",
+  "problem": "Full bridge of four 100 V TOLL FETs (0.5 mOhm shunt, tens of amps) has one ceramic DC-link capacitor, C13 4.7 uF 1206, for both legs, and the commutation loop is a flat lateral loop: V_LV+, switch node and GND are drawn as the same shapes on all four layers, so V_LV+ never lies over GND and no layer returns the current under the loop",
+  "where": "C13 (103.28,106.17 V_LV+ / 103.28,109.35 GND); Q1 drain (94.16,102.5) source (94.74,109.8); Q2 drain (94.75,130.57) source GND (95.33,137.87); Q3 drain (120.04,103.07); Q4 source GND (120.62,137.87); LSW1 zone x=89.6..99.9 y=108.7..134.7, LSW2 zone x=115.1..125.1 y=109.3..134.8, identical on F/In1/In2/B",
+  "measured": "loop through pad centres: leg 1 78 mm round, 172 mm2; leg 2 88.5 mm round, 320 mm2; overlap of V_LV+ fill with GND fill on any other layer 0.0 mm2; overlap of LSW1/LSW2 fill with GND on any other layer 0.0 mm2; only other bus capacitor is C4 47 uF electrolytic, V_LV+ to V_LV- i.e. on the far side of shunt R5, 41 mm from Q1. Order 30-50 nH: 50 A in 15 ns gives roughly 100 V or more of overshoot on 100 V parts; one 1206 cannot carry the bridge ripple current",
+  "covered_by": null,
+  "importance": "must-fix",
+  "part": 3,
+  "grader": "grader3"
+ },
+ {
+  "slug": "libredab-lv-bridge",
+  "problem": "Half-bridge legs are stretched: high-side and low-side FET of each leg sit 28 mm apart with the switch node as a 10 x 26 mm slab on all four layers (4 x 230 mm2 of dv/dt copper per leg) and the output terminals J8/J7 in the middle",
+  "where": "Q1 (92.3,106.2) to Q2 (92.9,134.2); Q3 (118.2,106.7) to Q4 (118.2,134.2); J8 (96.1,119.3), J7 (121.9,118.9)",
+  "measured": "FET centre spacing 28.0 mm and 27.5 mm; LSW1 fill 230 mm2 per layer, LSW2 209 mm2 per layer",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader3"
+ },
+ {
+  "slug": "data-east-ps",
+  "problem": "LM5085 (U2) current-sense and VIN reference not Kelvin-connected to sense resistor R7; controller 16-20 mm from its FET with long thin sense/gate lines",
+  "where": "U2 (308.4,182.0), R7 (311,153.9-160), Q3 (310.25,165.6), bus tap (265.2,152.3)",
+  "measured": "U2.VIN->R7.1 routed 224 mm (0.3/0.5 mm track, joins the 3.5 mm +12VU bus ~100 mm upstream of R7, so bus IR/L drop of the load current adds to the 10 mOhm sense voltage); U2.ISEN->R7.2 41 mm; PGATE->Q3.G 41 mm of 0.2 mm track on B.Cu",
+  "covered_by": "data-east-ps/4 (only the missing VIN capacitor, not the sense reference)",
+  "importance": "must-fix",
+  "part": 3,
+  "grader": "grader4"
+ },
+ {
+  "slug": "data-east-ps",
+  "problem": "12 V buck (U2/Q3/D4) hot loop is long and its ground return necks through one small via and a 1 mm track; no hot_loop finding for it",
+  "where": "C26 (314.8-321.2,144.75) -> R7 -> Q3 -> D4 (318.5,171.25-178.05) -> via (312.9,176.6) -> B.Cu zone -> via (315.2,160.5; 1.0/0.6 mm) -> 1 mm F.Cu track 25.6 mm -> C26.2",
+  "measured": "loop perimeter ~95 mm; C26.2 to D4.A 33 mm straight; return 1.0 mm wide, single 0.6 mm drill via; only capacitor is a 33 uF polymer, no ceramic",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader4"
+ },
+ {
+  "slug": "data-east-ps",
+  "problem": "B.Cu ground under both converters is a hatch, not solid",
+  "where": "all B.Cu GND zones, e.g. 299.8-337.8 x 43-104.5 under the 5 V buck",
+  "measured": "hatch_thickness 1 mm, hatch_gap 2 mm (fill 1191 of 1943 mm2)",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader4"
+ },
+ {
+  "slug": "atverter-flyback-r10",
+  "problem": "AGND and PGND are two separate B.Cu planes with no connection on the board, yet PWM, +5Vcc and the sense signals cross between them",
+  "where": "split runs x~124-138 (stepped) and along y~61 / x~187; PWM F.Cu 0.4 mm ATmega.15 (121.9,72.6) -> GateDriver.2 (131.9,60.8); +5Vcc crossing at (130.7-146.7,114.3)",
+  "measured": "plane-to-plane gap 0.40 mm; no pad, via or footprint carries both nets; only possible join is an external wire between headers SignGNDs (98.5-106.1,61.0) and PowGNDs (151.9-159.5,97.7), ~60 mm apart. ATmega is on AGND, its 5 V regulator MAX6765 and the TC4426 driver on PGND; I_Sensor1 (AGND part) sits over PGND copper",
+  "covered_by": null,
+  "importance": "must-fix",
+  "part": 3,
+  "grader": "grader4"
+ },
+ {
+  "slug": "atverter-flyback-r10",
+  "problem": "Power-stage netlist in the board is inconsistent: no input capacitor across Vin(+)/PGND, transformer footprint unconnected",
+  "where": "Cin1-3 at (160-171,82.4-86.8); T1 at (153-171,66-79); MOSFET (140.04,72.1-77.2)",
+  "measured": "Cin1/2/3 pad 2 on Net-(D1-A) = MOSFET.D; T1 pads carry 'unconnected-(ATmega1-AREF/PB0/PC4)' nets with 16 mm2 copper strips; header Xfm(-) sits on the gate net Net-(MOSFET1-G); refs lack numbers vs. net names (ATmega vs ATmega1), i.e. board not in sync with a schematic",
+  "covered_by": "atverter-flyback-r10/3 (touches the missing Vin capacitor only)",
+  "importance": "must-fix",
+  "part": 3,
+  "grader": "grader4"
+ },
+ {
+  "slug": "orbweaver",
+  "problem": "USB-C data lines have no ESD clamp",
+  "where": "J1 A6/A7/B6/B7 (109.5-111.0,67.42) to R26/R27 (y=69.75)",
+  "measured": "nets hold connector pads and a 33 ohm resistor only; 47 pF after the resistor; TPD6E004 is fitted on JTAG but not on USB",
+  "covered_by": "orbweaver/1",
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader4"
+ },
+ {
+  "slug": "tesla-smps",
+  "problem": "Primary switching loop closes through bulk capacitors far from the transformer; only 2.2 nF nearby",
+  "where": "C15-C17 series string x=84-126, y=132.08; Tr1.3 (137.36,107.77), Tr1.4 (147.36,107.77), T1 drain (145.68,117.46), source (140.23,124.46), R16 (133.99,124.46-129.54), C18 2n2/2kV (123.97,118.89)-(127.51,122.43)",
+  "measured": "C15.1 (HV+) to Tr1.3 59 mm straight; loop via C18 about 67 mm round (17.4+10+9.8+9+6.2+5.1+9.6); bus marked 1,160 V",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader4"
+ },
+ {
+  "slug": "tesla-smps",
+  "problem": "Primary-to-secondary copper spacing is only the optocoupler pad gap; thin for a supply specified to 820 V AC input",
+  "where": "U1 (172.72-175.26, 88.9/96.52), U2 (180.34-182.88, 88.9/96.52)",
+  "measured": "smallest primary-secondary copper distance 5.22 mm (DIP-4 long pads 2.4 mm on 7.62 mm row spacing), both layers; next 6.2-6.5 mm to tracks; plane-to-plane gap GNDPWR (y<=88.4) to GNDREF (y>=96.8) 8.4 mm. Footprints F_INSULATOR2 at (174.24,92.46)/(181.61,92.46) suggest slots under the optos, which helps creepage but not the part's own rating; not verified against a standard",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader4"
+ },
+ {
+  "slug": "thunderscope-rev5-3",
+  "problem": "none found",
+  "where": "whole board (6 layers: F GND pour / In1 GND / In2 power / In3 GND+power / In4 GND / B GND pour)",
+  "measured": "5 switchers (TPS62A02 x4, TPS61023): input capacitor 1.0-1.3 mm from VIN, SW to inductor 2.5-3.9 mm; signals only on F.Cu, B.Cu, In3.Cu (4294/4013/2569 mm), each 0.10-0.11 mm from a GND plane; no signal net runs more than 5 mm off its adjacent GND plane and those that do are the deliberate front-end cut-outs (ATTEN_50X, TERM_50Z, BNC_IN) and supply stubs; In1/In4 GND each one main piece, largest hole 30 mm2 at a connector",
+  "covered_by": null,
+  "importance": null,
+  "part": 3,
+  "grader": "grader4"
+ },
+ {
+  "slug": "defocuser-lite",
+  "problem": "Boost (MT3608) hot loop is board-sized: diode D1 21 mm from U2, switch node 36 mm of 0.5 mm track, output cap C2 29 mm of track from the cathode",
+  "where": "U2 (159.5,103.6), D1 (143.8,118.6), L1 (153.2,117.3), C2 (160.8,98.3)",
+  "measured": "SW net 36.3 mm; D1.K->C2 29 mm of 0.5 mm track; loop perimeter ~65-70 mm",
+  "covered_by": "defocuser-lite/4 (and /1)",
+  "importance": "must-fix",
+  "part": 3,
+  "grader": "grader5"
+ },
+ {
+  "slug": "defocuser-lite",
+  "problem": "Boost power path in 0.5 mm tracks (input, SW, output) for an inductor current that can reach 1.5-2 A peak; +5V to L1 is 8.4 mm of 0.5 mm, +12V 29 mm of 0.5 mm",
+  "where": "+5V (158.73,108.71)-(158.73,117.11); +12V (153.42,107.7)-(145.29,107.7)",
+  "measured": "track width 0.5 mm, 35 um assumed",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader5"
+ },
+ {
+  "slug": "echook-bms-comms",
+  "problem": "No ground plane inside the board: stackup is F (signals + GND pour) / In1 +5V,+12V / In2 +3.3V / B (GND pour) with a 1.24 mm core; signal tracks are routed in the In1 power plane (449 mm of track) and open a 5.8 mm x ~55 mm void under the Teensy-to-driver bus; logic lines lie 0.1 mm above analog MULTISENSE tracks",
+  "where": "In1.Cu void x 163-227, y 96.6-102.4; F.Cu GND pour 17 pieces, B.Cu 21 pieces",
+  "measured": "void 5.8 mm wide at x=185; F GND pour 4140 mm2 of 10104 mm2 board",
+  "covered_by": "echook-bms-comms/1,2,5 (the void only; the stackup itself and the logic-over-analog coupling are not stated)",
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader5"
+ },
+ {
+  "slug": "echook-bms-comms",
+  "problem": "ESD clamps at external connectors grounded through thin pour tongues with no via to the other ground pour",
+  "where": "D46 (247.85,123.41) at J5",
+  "measured": "pour neck <0.6 mm, ~8 mm long; nearest GND via 6.6 mm",
+  "covered_by": "echook-bms-comms/3",
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader5"
+ },
+ {
+  "slug": "switchbot-pdm",
+  "problem": "TLV62569 (U3, 1.5 MHz buck 5 V -> 3.3 V) has its only input capacitor C12 far from VIN: hot loop through 11 mm of track",
+  "where": "U3 VIN pin 4 (35.06,57.25), GND pin 2 (37.34,58.20); C12 (28.32/31.28,57.6)",
+  "measured": "C12.1 -> (28.32,55.3) -> (35.06,55.3) -> pin 4: 11.0 mm of 0.85/0.6 mm track, 6.7 mm straight; return 6 mm via F pour / In1 plane (GND vias at (32.13,57.37) and (38.30,58.20)); no other capacitor on V_5V_OR",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader5"
+ },
+ {
+  "slug": "switchbot-pdm",
+  "problem": "LMR36520 VCC bypass C7 reached through 9.25 mm of 0.2 mm track and two vias",
+  "where": "U2.6 (36.27,47.43), C7 (32.0,42.35)",
+  "measured": "9.25 mm routed, 5.1 mm straight",
+  "covered_by": "switchbot-pdm/1",
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader5"
+ },
+ {
+  "slug": "ethernet4pizero-poe",
+  "problem": "PoE supply pair routed inside the In1 GND plane cuts a 3.7 mm wide, 28-54 mm long slot straight across the SPI bus (SCK, SI, SO) between the Pi header and the ENC28J60; the conductors in the slot go to the Ethernet cable",
+  "where": "In1.Cu, (117,54) to (97.4,72.6)/(92.5,79.9)/(92.5,98.0); crossings at about (101-102,69-70)",
+  "measured": "slot 3.71 mm along each SPI trace; In1 track length 103 mm",
+  "covered_by": "ethernet4pizero-poe/1 (SCK only; SI/SO and the cable coupling are not stated)",
+  "importance": "must-fix",
+  "part": 3,
+  "grader": "grader5"
+ },
+ {
+  "slug": "ethernet4pizero-poe",
+  "problem": "PoE front end is not isolated: TPS2375 RTN (pin 5) is board GND, the power module has GND on both sides, and GND is also the RJ45 shield (J4 SH pads) and the Pi/USB-C ground; PoE-side copper keeps 0.2 mm to GND on F.Cu, 0.5 mm on inner layers. Architectural (802.3 asks 1500 V isolation to accessible conductors), not fixable in layout alone",
+  "where": "U3 (104.0,96.9), LSI-U1 pads 1/4 GND, J4 SH (123.8,51.5)/(123.8,67.0)",
+  "measured": "POE net to GND clearance 0.2 mm F.Cu, 0.508 mm In1/In2",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader5"
+ },
+ {
+  "slug": "hardware3driver",
+  "problem": "Exposed pads of all three TMC2209 (X1, Y1, Z1) have no net and are isolated copper islands on all four layers: no ground and no thermal path into the planes",
+  "where": "X1 (62.1,47.3), Y1 (53.4,47.3), Z1 (44.6,47.3), pad 29 (3.25x3.25 mm F.Cu and B.Cu plus 9 thermal vias each)",
+  "measured": "pad 29 carries no (net ...) in the raw file for SMD and thru-hole parts; GND fills keep 0.27 mm (F.Cu) and 0.15 mm (In1, In2, B.Cu) away, overlap 0.00 mm2, no track or via joins it. Trinamic: die pad must go to the GND plane, it is the heat path and the power ground of the bridge",
+  "covered_by": null,
+  "importance": "must-fix",
+  "part": 3,
+  "grader": "grader6"
+ },
+ {
+  "slug": "hardware3driver",
+  "problem": "XL1509 buck (36 V in) has no input capacitor at VIN and the catch diode sits beyond the inductor: large switching loop",
+  "where": "U5 (55.6,56.1), C15 (61.6,57.6), D2 (43.8,57.0), L1 (49.6,56.4)",
+  "measured": "nearest 36V-GND cap C15.2 (60.1,57.6) is 7.8 mm from U5.1 VIN (53.1,54.19) and reaches it only through vias and the In1 36V fill; U5.2 OUT to D2.K (45.8,57.0) 7.5 mm; D2.A (41.8,57.0) back to C15.1 GND (63.05,57.6) 21.3 mm. Loop about 40 mm round, 150 kHz, up to 36 V",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader6"
+ },
+ {
+  "slug": "hexberry-v",
+  "problem": "Layer assignment: the only continuous plane is In2 (GND); In1, 0.21 mm under the component side, is a routing layer with a VCC island, so F.Cu and In1 signals are 1.28 / 1.07 mm from their real return plane and broadside-coupled to each other at 0.21 mm",
+  "where": "whole board; worst around the FPGA U7 (203.6,128.9) fan-out to headers J13, J8, J10, J11",
+  "measured": "In1: 1031 mm of tracks, GND fill 1294 of 2571 mm2, VCC 273 mm2. In2: GND fill 2034-2064 of 2571 mm2, no tracks. F.Cu 1113 mm of tracks, B.Cu 527 mm. Stackup 0.2104 / 1.065 / 0.2104 mm. The four return_gap entries each see a symptom of this but describe it as plane gaps with detours, which is not what the copper shows",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader6"
+ },
+ {
+  "slug": "hexberry-v",
+  "problem": "50 MHz oscillator output runs 14 mm on F.Cu to a series resistor placed at the FPGA end, crossing five In1 tracks that leave on the headers",
+  "where": "X1.3 (214.1,140.1) -> R36.2 (202.6,139.9), mostly along y=141.4",
+  "measured": "14.0 mm, 0.152 mm wide; 4.78 mm has no In1 copper below; crosses In1 nets VCCIO3A (206.2,141.4), GPIOL_73 (207.5,141.4), GPIOL_72 (209.5,141.4), GPIOL_67 (212.9,141.4), GPIOL_46 (214.1,141.1), 1.3-1.4 mm parallel with GPIOL_72/_75; R36 (100R) is 14 mm from the source instead of at X1",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader6"
+ },
+ {
+  "slug": "mystat",
+  "problem": "BUF634A output buffer U11 (250 mA, wide-band) has no bypass capacitor on V+ and only a shared one on V-",
+  "where": "U11 (99.1,90.0): pin 7 +13.4V, pin 4 -13.4V",
+  "measured": "pin 7 to nearest +13.4V capacitor C34: 13.7 mm (C34 is U16's bypass at 84.2,83.5); pin 4 to nearest -13.4V capacitor C26: 5.6 mm (U10's bypass). Rails are 0.5 mm tracks, no planes. The buffer drives the cell through the range relays; TI asks for local bypass at both pins for stability. My pack has U12 pin 4 (9.8 mm) and U2.G3 (5.4 mm) but no entry for U11 pin 7, which is farther and matters more",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader6"
+ },
+ {
+  "slug": "murphysdr",
+  "problem": "USB 3.0 connector shell is tied to ground only through one 0402 ferrite bead in parallel with one 100 nF 0201, at a single point",
+  "where": "J2 (146.4,189.5) shell pads (145.3,183.7) and (145.3,195.3); FB2 (144.6,189.0) and C48 (144.4,190.0) on B.Cu",
+  "measured": "net Net-(J2-SHIELD) has 4 pads only: the two shell tabs, FB2.1 and C48.1, linked by 12.7 mm of 1.0 mm B.Cu track; no via, no direct ground. For a 5 Gbit/s port the cable shield has no low-impedance path to the board ground above a few tens of MHz. Design choice that is debated, but it can be shown from the copper and nothing in my pack mentions it",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader6"
+ },
+ {
+  "slug": "thinkbook-hub",
+  "problem": "No ESD protection on any user-accessible USB port (2x USB-A 3.0, 2x USB-C 2.0, upstream plug); only D1 on VBUS input",
+  "where": "USB1 (110,85), USB2 (110,110), USB4 (121.2,106.4), USB5 (121.2,96.8), U1 (136.8,58)",
+  "measured": "data nets carry connector pad + hub pin (+22R) only; 45.6 mm F.Cu from USB2 D+ to U2",
+  "covered_by": "thinkbook-hub/2, thinkbook-hub/5 (USB2 and USB5 only; USB1, USB4, U1 and the SS pairs appear only as 'shown together with')",
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader7"
+ },
+ {
+  "slug": "thinkbook-hub",
+  "problem": "Sparse supply decoupling: RTL8153B 1.0 V core on two caps via 0.3 mm B.Cu tracks, PCM2704 five supply pins on one 1u cap",
+  "where": "U3 (124,59.8) +1V0; U7 (124,114) +3V3A",
+  "measured": "REG10OUT to nearest cap 9.2 mm; PCM2704 VDD to C55 14.0 mm",
+  "covered_by": "thinkbook-hub/7, thinkbook-hub/3",
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader7"
+ },
+ {
+  "slug": "pocketsdr-fe8ch-v4-1",
+  "problem": "Supply rails routed as a track tree on the In2 ground layer (trunk ~90 mm at x=143-147) under all eight B.Cu channel buses; In1 also used for 425 mm of clock/data routing",
+  "where": "In2.Cu x=143-147, y=58-150; In1.Cu x=146-164, y=60-100",
+  "measured": "+3.3V 364.8 mm, VANT 146.1 mm, +1.2V 125.4 mm on In2; gap per crossing 0.7-0.9 mm; GND vias 2.0-2.3 mm either side",
+  "covered_by": "pocketsdr-fe8ch-v4-1/1",
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader7"
+ },
+ {
+  "slug": "pocketsdr-fe8ch-v4-1",
+  "problem": "No ESD protection part on the USB-C connector J11 (no diode or TVS array on the board at all; only polyfuses F1/F2 on the antenna feed)",
+  "where": "J11 (182.0,73.8), mux U16 (173.2,73.8)",
+  "measured": "footprint list has no D/TVS reference; USB2_DM net = J11.A7, J11.B7, U10.A10 only",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader7"
+ },
+ {
+  "slug": "moco-rc1",
+  "problem": "Board is an unrouted placement draft: no tracks, no zones, DC-link capacitors parked outside the outline",
+  "where": "whole board; C19, C20, C21, C22, C25 at x=169.0-170.05 (edge at 167.5)",
+  "measured": "0 segments, 0 zones, 6 stray VM vias; 5 footprints outside Edge.Cuts",
+  "covered_by": null,
+  "importance": "must-fix",
+  "part": 3,
+  "grader": "grader7"
+ },
+ {
+  "slug": "tesla-smps",
+  "problem": "Clearance/creepage too small for the stated voltages: 1160 V DC bus and MOSFET drain to primary ground copper, and primary to secondary across the barrier",
+  "where": "HV+ (TP2 '1,160 Volts') to GNDREF pour at (118.4,121.9) B.Cu and (124.5,119.5) F.Cu; drain T1.2 to GNDREF at (145.7,119.7); primary to secondary at optocouplers U1/U2 (175.3-180.3,95.3)",
+  "measured": "HV+ to GNDREF 3.23 mm (B) / 3.40 mm (F); drain to GNDREF 3.45 mm; primary to secondary 5.22 mm on both layers, for a supply rated 100-820 V AC in (silk slots 'F_INSULATOR2' have no copper, could not confirm milled slots)",
+  "covered_by": null,
+  "importance": "must-fix",
+  "part": 3,
+  "grader": "grader7"
+ },
+ {
+  "slug": "tesla-smps",
+  "problem": "Primary switching loop is large and closed only by a 2.2 nF disc near the switch; bulk capacitors 40-65 mm to the left",
+  "where": "Tr1.3 (137.36,107.77) - Tr1.4 - T1 drain (145.68,117.46) - T1 source (140.23,124.46) - R16 - GNDREF - C18 (123.97,118.89)/(127.51,122.43); bulk C15-C17 at x=84-126, y=132",
+  "measured": "about 72 mm round via C18, about 180 mm via C15-C17 (pad centres); output loop via D1/C3 54 mm",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader7"
+ },
+ {
+  "slug": "echook-bms-comms",
+  "problem": "No ground plane in the stack: In1 is a +5V plane and In2 a +3.3V plane, ground exists only as outer-layer pours broken up by routing; In1 additionally carries 449 mm of signal tracks that slot the +5V plane under the F.Cu bus",
+  "where": "whole board; In1 routing channel x=165-235, y=99-105",
+  "measured": "In1 +5V fill 4431 mm2, In2 +3.3V 4473 mm2, F.Cu GND pour in 17 pieces, B.Cu GND in 21; signal vias 8-14 mm from the nearest GND via at (241.99,108.83), (213.94,98.60), (250.81,97.39)",
+  "covered_by": "echook-bms-comms/1, /2, /5 show symptoms (slots under slow lines); none names the stack as the cause",
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader7"
+ },
+ {
+  "slug": "echook-bms-comms",
+  "problem": "Protection diodes on external connectors return through thin outer-layer ground strips with no via",
+  "where": "D46 (247.85,123.41), D48 (151.70,78.99)",
+  "measured": "6.56 mm and 9.15 mm to nearest GND via",
+  "covered_by": "echook-bms-comms/3, echook-bms-comms/4",
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader7"
+ },
+ {
+  "slug": "hexberry-v",
+  "problem": "In1.Cu is used as a signal layer (1031 mm of track, plus a VCC island) so its ground fill is in 41 pieces; F.Cu and In1 signals have no continuous plane within 0.21 mm and return on In2, 1.07-1.28 mm away",
+  "where": "In1.Cu, whole board, densest around U7 (190-216, 116-140)",
+  "measured": "In1 GND fill 1294 mm2 in 41 pieces vs In2 2064 mm2 in 9; track on In1 1031 mm vs F.Cu 1113 mm",
+  "covered_by": "hexberry-v/1 to /4 report individual nets as 'gap crossings'; none names the layer use as the cause",
+  "importance": "worth-fixing",
+  "part": 3,
+  "grader": "grader7"
+ },
+ {
+  "slug": "sovelar-buck",
+  "problem": "No ceramic capacitor across the half bridge: commutation loop closes through THT electrolytics",
+  "where": "Q1.D (165.9,120.55) to Q2.S (184.85,120.55); C8 (155.5,122.95), C5/C6 (149.8,134.75/152.3)",
+  "measured": "nearest ceramic on input net C14 2.2uF at 23.6 mm; FET D-S span 19 mm",
+  "covered_by": "sovelar-buck#2",
+  "importance": "must-fix",
+  "part": 4,
+  "grader": "g1"
+ },
+ {
+  "slug": "sovelar-buck",
+  "problem": "Switch node poured on both layers from FETs to inductor",
+  "where": "167.4-205 x 93-121.7, F.Cu and B.Cu",
+  "measured": "about 580 mm2 per side, Q1.S to L1.1 33 mm",
+  "covered_by": "sovelar-buck#1",
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g1"
+ },
+ {
+  "slug": "sata-backplane-3port",
+  "problem": "SATA pairs are far from 100 ohm on this 2-layer stack (estimate, not field-solved)",
+  "where": "all six pairs on F.Cu, e.g. 1A+/1A- P2.S2 (77.65,46.47) to P1.S2 (153.42,37.65)",
+  "measured": "w 0.20, pair gap 0.25, coplanar GND gap 0.25, plane 1.5 mm below, length 78-93 mm; my CPW estimate 150-180 ohm differential. B.Cu GND is continuous under them (80.1 of 81.6 mm)",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g1"
+ },
+ {
+  "slug": "sata-backplane-3port",
+  "problem": "Bootstrap/SW link of U1 runs on B.Cu between the IC ground via and the input-cap ground via",
+  "where": "B.Cu (157.8,97.6)-(161.3,97.9), under U1 (161.07,98.12)",
+  "measured": "4 mm slot in B.Cu GND; detour about 1 mm, input caps C1/C14 1.3 mm from VIN",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g1"
+ },
+ {
+  "slug": "fan32",
+  "problem": "Switch node of the 3V3 buck U102 is routed as an island in the In1 ground plane, under the input capacitors",
+  "where": "In1.Cu island about 119.5-132.5 x 52.5-58, from 4 vias at (121,54.3) to L101.1 (131.3,54.5)",
+  "measured": "about 13 x 3 mm L-shape cut out of GND directly below the VBUS pour and C103/C104/C105; roughly 7 pF SW to VBUS",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g1"
+ },
+ {
+  "slug": "fan32",
+  "problem": "SEPIC hot loops of both fan converters",
+  "where": "U301/C304/D301/C305 (94-103 x 78-88) and the same at U201",
+  "measured": "about 28 mm round, solid GND 0.21 mm below",
+  "covered_by": "fan32#1",
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g1"
+ },
+ {
+  "slug": "brainsmoke-usb2-hub",
+  "problem": "USB pairs are much wider than the stackup in the file allows for 90 ohm",
+  "where": "all five pairs on F.Cu, 27-63 mm long",
+  "measured": "w 0.40, gap 0.20 over 0.10 mm prepreg (er 4.5) to In1 GND: my estimate about 55 ohm differential. If the board was really made on a 0.21 mm prepreg stack it is about 80 ohm and fine",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g1"
+ },
+ {
+  "slug": "mr-core",
+  "problem": "Three more DRV8220 on B.Cu have no VM capacitor near at all",
+  "where": "U10.VM (146.8,47.35), U28.VM (132.25,47.25), U24.VM (117.8,47.25)",
+  "measured": "nearest +13V8 cap: C200 47u THT at 10.3 and 10.9 mm, C154 330n at 8.5 mm",
+  "covered_by": null,
+  "importance": "must-fix",
+  "part": 4,
+  "grader": "g1"
+ },
+ {
+  "slug": "mr-core",
+  "problem": "DRV8220 U22/U27/U23 bypassed by aluminium electrolytics only",
+  "where": "U22/U27/U23 VM at (104.45, 100.25/89.0/78.0)",
+  "measured": "150u aluminium at 5.0-5.3 mm, no ceramic",
+  "covered_by": "mr-core#2, #10, #13",
+  "importance": "must-fix",
+  "part": 4,
+  "grader": "g1"
+ },
+ {
+  "slug": "mr-core",
+  "problem": "USB mini-B J23: ground and shell have no via to the plane, data lines have no ESD part",
+  "where": "J23 (179.7,37.3)",
+  "measured": "nearest GND via 8.6-14.5 mm; D+/D- go straight to STM32 PA11/PA12",
+  "covered_by": "mr-core#1, #6, #9, #12, #7",
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g1"
+ },
+ {
+  "slug": "mr-core",
+  "problem": "Power rails routed as tracks in the In2 plane, with B.Cu signals along and across them",
+  "where": "+1V8 0.349 mm track x=109.5, y 57-101.5 (146 mm in total on In2); +1V8/+1V0 1.0 mm feeds from FPGA (140,98) to (165,111)/(165,122)",
+  "measured": "DAC control bus runs 22-34 mm along the x=109.5 track; FPGA_CLK+ and the FT601 bus cross the feeds",
+  "covered_by": "mr-core#4, #11 (described as voids)",
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g1"
+ },
+ {
+  "slug": "qsic",
+  "problem": "FPGA/DDR supply rails are not connected to their regulators: /1V0, /1V8 and /1V5 are each three separate copper islands (regulator output pour; a lone bulk cap with a via; the BGA balls with a small In4 island). No track or zone joins them.",
+  "where": "/1V0: U304 pour (143-147,134-140) | C304 via (136.5,107.2) | In4 island (134-139,90-99). /1V8: U302 pour (130-134,134-140) | C303 via (133.0,107.2) | In4 island (132-136,91-99). /1V5: U303 pour (117-120,134-140) | U502.1 stub (101.6-103.2,131.3) | In4 island (112-132,100-124)",
+  "measured": "connectivity by copper overlap on every layer; raw file has only the F.Cu regulator pour and one In4 island per rail; In2/In3 hold no zone; regulator to FPGA is ~40 mm",
+  "covered_by": null,
+  "importance": "must-fix",
+  "part": 4,
+  "grader": "g2"
+ },
+ {
+  "slug": "qsic",
+  "problem": "Artix-7 has almost no high-frequency decoupling: no component on B.Cu at all, so nothing under the BGA; VCCINT/VCCBRAM island has no capacitor, VCCAUX island none; 3V3 VCCO has only 22uF 0603 parts around the outside and one 100 nF 19 mm away.",
+  "where": "U1 (133.5,94.7); C304 (136.5,109.0), C303 (133.0,109.0), C101-C107/C509 22uF at 9-15 mm from the ball field",
+  "measured": "C304 pad to nearest VCCINT ball 9.3 mm, C304 GND pad to GND via 4.1 mm; 0 footprints on B side",
+  "covered_by": "qsic#1",
+  "importance": "must-fix",
+  "part": 4,
+  "grader": "g2"
+ },
+ {
+  "slug": "qsic",
+  "problem": "USB-A J203: shield holes have no annular ring (pad 2.3 mm = drill 2.3 mm) so the shell cannot be soldered or reliably grounded; GND pin and VBUS run on 0.254 mm tracks.",
+  "where": "J203.5 at (83.34,106.93) and (83.34,120.07); J203.4 (86.92,117.0) to via (92.93,117.0); VBUS track from (86.92,110.0)",
+  "measured": "ring 0 mm; GND pin to via 6.0 mm of 0.254 mm track; VBUS 0.254 mm wide on a TPS2561-limited port",
+  "covered_by": "qsic#10",
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g2"
+ },
+ {
+  "slug": "eload-slave-module",
+  "problem": "Spacing between drain copper (net names say up to 525 V, 600 V FETs) and low-voltage copper is 2.3-2.7 mm on the outer layers.",
+  "where": "B.Cu Net-(Q2-D) to PWR_out at (129.6,106.7) 2.27 mm; F.Cu Net-(Q4-D) to iso_GND at (205.8,105.2) 2.27 mm; F.Cu Net-(Q9-D) to SWD2_SWCLK at (216.3,53.2) 2.57 mm; inner layers 2.4-2.8 mm",
+  "measured": "minimum copper-to-copper distance per layer between I+/Qn-D and every other net; IPC-2221B uncoated external at 525 V asks 2.63 mm, coated 0.88 mm; safety standards ask more. Functional insulation (iso_GND is tied to I- by JP1), so a check rather than a certain fault.",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g2"
+ },
+ {
+  "slug": "catalina-mini",
+  "problem": "none found",
+  "where": "-",
+  "measured": "8 layers F/GND/3V3/sig/GND/sig/GND/B, 0.1 mm prepreg; In1/In4/In6 GND solid (742 of 840 mm2), 37 caps on +3.3V each with vias mostly <0.5 mm, VCAP caps under their balls (0.1-0.8 mm). Minor only: VDDA caps C30/C31 GND vias 2.3-2.95 mm away; single-via GND islands on F.Cu up to 5 mm2.",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g2"
+ },
+ {
+  "slug": "classe-d-v2",
+  "problem": "Audio input track runs beside the high-side gate track: INPUT SIGNAL lies within 0.2 mm copper gap of H10 for 41 mm (and within 3 mm of the switch node Vs10 for 37 mm), on the way from the header to the pot, with no ground between.",
+  "where": "B.Cu x=85.1/86.31 from y=33 to 54, then y=55.29/56.65 from x=75 to 84; header pins INPUT (80.79,28.66) and H10 (80.79,31.20) are neighbours",
+  "measured": "parallel length within 1.5 mm: 41.0 mm; minimum gap 0.20 mm; INPUT SIGNAL total 115 mm into a 10k pot",
+  "covered_by": null,
+  "importance": "must-fix",
+  "part": 4,
+  "grader": "g2"
+ },
+ {
+  "slug": "classe-d-v2",
+  "problem": "No ground plane; gate-drive nets leave on long single tracks to an off-board power stage; U4 gate-drive supply has no close ceramic.",
+  "where": "H10 74 mm, Vs10 62 mm, L10 48 mm of 1.0 mm track on B.Cu; U4.3 VCC (56.47,42.63)",
+  "measured": "U4 VCC pin to nearest VCC ceramic 8.15 mm (U8: 3.2 mm to a 10 uF electrolytic, ceramic 8.0 mm); bootstrap caps 3.2 / 4.2 mm (fine)",
+  "covered_by": "classe-d-v2#2",
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g2"
+ },
+ {
+  "slug": "sisyphus-soundboard",
+  "problem": "None found that I would call must-fix. Buck U3 (C19 1.8 mm from VIN, GND via 0.65 mm from cap), charger U4 (PMID cap C23 1.3 mm, GND via 0.67 mm, EP thermal vias) and class-D U7 (C25/C24 1.5-2.2 mm) all have tight loops; B.Cu ground is one piece (1687 mm2) apart from one 27 mm2 island.",
+  "where": "U3 118.6,82.4; U4 112.2,88.3; U7 108.4,97.8",
+  "measured": "see problem",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g3"
+ },
+ {
+  "slug": "sisyphus-soundboard",
+  "problem": "Class-D outputs SPK+/SPK- go straight from MAX98357A to the speaker header J10 with no ferrite/capacitor footprints (nets hold only U7 and J10). With speaker leads of more than a few cm the filterless output edges radiate from the cable. Also USB VBUS has no capacitor or TVS at J4 (VBUS net: J4, J6, D2 only).",
+  "where": "U7 pads 9/10 (109.16,96.35 / 108.66,96.35) to J10 (111.2,93.75 / 108.66,93.75)",
+  "measured": "SPK+ 3.4 mm, SPK- 2.6 mm of track, no series or shunt part on either net",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g3"
+ },
+ {
+  "slug": "pocketpd",
+  "problem": "none found. No converter on board; USB-C ESD array D1 sits 2.5 mm from J1 with GND vias 1.5-1.8 mm away; VBUS TVS D3 at the connector; VBUS pins land in the VBUS pour; B.Cu GND is one 2008 mm2 piece; power path is pours. (Only cosmetic: J1 GND pins A12/B1 leave on a 0.4 mm track 1.25 mm long, shell pins carry the rest.)",
+  "where": "-",
+  "measured": "see problem",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g3"
+ },
+ {
+  "slug": "internal-usb-hub",
+  "problem": "SuperSpeed pair /USB-C1/USB3_IN.TX1+/- (U1 USB7206 to U3 HD3SS3220, 5 Gbit/s) changes F.Cu<->B.Cu twice (reference In1 GND <-> In4 GND) with no ground via near either transition, so the return current has no local path between the two ground planes.",
+  "where": "vias at (112.35,58.48)/(112.67,58.80) and (119.91,50.62)/(120.36,50.62)",
+  "measured": "nearest GND via 7.2-7.7 mm from the first pair, 4.8-5.1 mm from the second; median over all 52 SS-net vias on this board is 0.8 mm, only these 4 exceed 2 mm. 25.8 mm on F.Cu + 11.3 mm on B.Cu.",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g3"
+ },
+ {
+  "slug": "internal-usb-hub",
+  "problem": "Both HD3SS3220 muxes have no bypass capacitor on VCC33 (fed by >20 mm of thin track).",
+  "where": "U26 pad 8 (121.42,94.80); U3 pad 8 (120.74,47.61)",
+  "measured": "nearest +3V3 cap 17.7 mm and 11.3 mm",
+  "covered_by": "internal-usb-hub#2, internal-usb-hub#5",
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g3"
+ },
+ {
+  "slug": "internal-usb-hub",
+  "problem": "Otherwise none found: In1/In4 are whole GND planes (9001 mm2 each), all SS routing is on F/B directly over them, TPS25762 (C39/C40 at the IN/PGND strips), MP8795 and MIC23201 (C115 1.0 mm) loops are tight, ESD arrays sit 5-10 mm from every USB connector. Manufacturing note: 124 vias are 0.25/0.15 mm and all 756 have a 0.05 mm annular ring on a 1.56 mm board; inside some fabs' advanced limits only.",
+  "where": "-",
+  "measured": "see problem",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g3"
+ },
+ {
+  "slug": "pic0rick-adc",
+  "problem": "The 65 Msps ADC (IC1 ADC10065) has no decoupling near any supply or reference pin; all its capacitors are 1206 parts 6.5-13 mm away on 0.45-0.5 mm tracks with no vias to the planes at the pins.",
+  "where": "IC1 (172.75,112.21): VDDIO pad 22 (169.81,112.54); VDDA pads 2/9/10 (175.69,110.6-115.8); VREFT/VREFB pads 7/8",
+  "measured": "VDDIO: nearest caps C8 100nF / C7 4.7uF at 9.6-9.8 mm straight, 15.5 mm of 0.5 mm track. VDDA: C3/C4 7.7 mm (pad 10) to 12.9 mm (pad 2), 12.5 mm of track from R1. VREFT C15 7.3 mm, VREFB C16 6.5 mm, VREF C14 8.3 mm, VCOM C13 8.9 mm. Ten outputs toggling at up to 65 MHz draw their edge current through ~15 nH.",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g3"
+ },
+ {
+  "slug": "pic0rick-adc",
+  "problem": "In2.Cu, the reference layer for all B.Cu signals (0.1 mm away), is used for 1.0 mm power tracks (+5V 178 mm, +3.3V 104 mm, 5VVGA 39 mm) that slice its GND fill; long B.Cu GPIO lines (GPIO11/12 43 mm, GPIO18-21 19-36 mm) run over it.",
+  "where": "In2.Cu, whole board",
+  "measured": "each crossing opens a ~2 mm gap; lines are slow GPIO/SPI, In1 is an unbroken GND plane",
+  "covered_by": "pic0rick-adc#2 (only the +3.3V track and SCLK/MOSI)",
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g3"
+ },
+ {
+  "slug": "ha-voice-pe",
+  "problem": "F.Cu, the main signal layer (3019 mm of signal track), has as its adjacent reference In1.Cu, which is not a ground plane: it carries a ring-shaped +5V pour (385 + 203 mm2), VDD and +3V3 pours and 366 mm of tracks. 502 mm of F.Cu signal track runs over power pours and 329 mm over no In1 copper. Continuous clocks cross the GND/+5V boundary with almost no bridging capacitors.",
+  "where": "In1.Cu whole board; e.g. I2S_MCLK and I2S_BCLK between (184,55) and (232,62)",
+  "measured": "I2S_MCLK 62.0 mm over GND, 26.9 mm over +5V, 7.6 mm over nothing; I2S_BCLK 62.7 / 24.9 / 6.6 mm; 10 capacitors join +5V and GND on the whole board",
+  "covered_by": "ha-voice-pe#5",
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g3"
+ },
+ {
+  "slug": "ha-voice-pe",
+  "problem": "ESP32-S3 flash SPI bus is routed on In1.Cu (the plane layer) and F.Cu although flash and ESP32 are both on B.Cu over solid In2 GND; on In1 it has no F.Cu copper above for most of its length.",
+  "where": "In1.Cu y=69.85-70.76, x=178-190 (SPI_CLK, SPI_D, SPI_HD; also SPI_WP, SPI_Q, CS0)",
+  "measured": "SPI_CLK 39 mm total (F 21.2, In1 11.8, B 5.8) for chips ~20 mm apart; 8.2 of 11.8 mm on In1 with no F.Cu ground above (voids 5.8 and 2.1 mm); layer-change vias 2.3-3.3 mm from the nearest GND via",
+  "covered_by": "ha-voice-pe#7 (names only the 2.1 mm void under WS2812_5V/LED11.DO, not the 5.8 mm one, and not the reroute)",
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g3"
+ },
+ {
+  "slug": "the-tick",
+  "problem": "Buck input loop: the only input capacitor of the TPS54202 is 5 mm from the VIN pin and reached by a 0.5 mm trace that wraps under the IC",
+  "where": "U1 pin 3 (147.77,96.78), C5 (153.49,94.0)/(151.42,94.0)",
+  "measured": "VIN copper path about 8.3 mm, ground return about 3.3 mm, about 12 mm round; no 100 nF at the pin",
+  "covered_by": "the-tick#1",
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g4"
+ },
+ {
+  "slug": "lc-rfe-reva2",
+  "problem": "none found",
+  "where": "-",
+  "measured": "4 layers with solid In1 ground and In2 ground carrying a few supply tracks, 2201 stitching vias, TPSM63604 modules laid out symmetrically with 4x10u input capacitors 4-9 mm from the VIN pads, shield cans over the LNAs, ESD arrays on USB and the external control lines",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g4"
+ },
+ {
+  "slug": "llc-battery-charger",
+  "problem": "Mains-side copper is within 0.5-1 mm of secondary copper in several places although the board isolates with a transformer and an optocoupler",
+  "where": "PGND1-SGND B.Cu (116.39,112.06); ISNS1 to opto LED-side net (172.13,78.01); PGND1 to BluePill pads (127.15-129.69,106.3); +20V to C2.2 F.Cu (99.99,112.14)",
+  "measured": "0.51 mm, 0.72 mm, 0.73 mm, 1.01 mm; needs about 6 mm",
+  "covered_by": "llc-battery-charger#1",
+  "importance": "must-fix",
+  "part": 4,
+  "grader": "g4"
+ },
+ {
+  "slug": "llc-battery-charger",
+  "problem": "No bus capacitor near the 400 V half bridge",
+  "where": "Q3.D (113.67,49.99), Q4.S (143.01,49.59); nearest V_BUS-PGND1 capacitor C2 (99.99,95.03)",
+  "measured": "47 mm straight from Q3 drain to C2; series path C47+C49 starts 44 mm away",
+  "covered_by": "llc-battery-charger#5",
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g4"
+ },
+ {
+  "slug": "llc-battery-charger",
+  "problem": "Secondary 3.3 V buck (LMR51430 U25) is laid out loosely: input capacitor far from VIN, switch node long and through three vias",
+  "where": "U25 (92.77,120.69-122.59), C112 (87.16,120.63/122.71), L12.2 (92.98,115.87), C113 (90.45,124.65)",
+  "measured": "VIN pin to C112 5.6 mm, GND pin to C112 5.6 mm; SW node about 21 mm over two layers",
+  "covered_by": "llc-battery-charger#3 (in part: it names the SW trace and the missing pour, not the input loop)",
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g4"
+ },
+ {
+  "slug": "bike-dynamo-rectifier",
+  "problem": "Boost LED driver PAM2803: switch, inductor, diode and output capacitor are spread over the whole board",
+  "where": "U2.SW (75.69,37.32), L2 (69.0,44.7), D5 (60.1,52.7), C9 (57.8,46.4)",
+  "measured": "SW to D5 30.8 mm of track incl. 0.127 mm segments, SW to L2 17.6 mm, D5 to C9 17.5 mm",
+  "covered_by": "bike-dynamo-rectifier#1",
+  "importance": "must-fix",
+  "part": 4,
+  "grader": "g4"
+ },
+ {
+  "slug": "bike-dynamo-rectifier",
+  "problem": "TPS63070 buck-boost has no input or output capacitor at its pins and its inductor is reached through vias and 0.127 mm track",
+  "where": "U1 Vin (57.35,35.5), Vout (60.15,35.5), L1 (58.9,39.0)",
+  "measured": "copper path Vin to C1 14.9 mm, to C3 17.7 mm, to C10 25.5 mm; Vout to C8 17.5 mm; L1 pin to inductor 12.0 mm, L2 pin 10.0 mm, all with 0.127 mm segments",
+  "covered_by": "bike-dynamo-rectifier#2 (output side only; input side and inductor connection not covered)",
+  "importance": "must-fix",
+  "part": 4,
+  "grader": "g4"
+ },
+ {
+  "slug": "3-phase-energy-monitor",
+  "problem": "The low-voltage GND planes are poured across the whole board, under the isolated metering circuit and around the mains terminals and dividers, so the isolators and the isolated converter are bypassed",
+  "where": "J7 pins 2-4 (91.19-98.19,176.37), F3-F5, R28-R57; ISO area y=72-121; U5 pads 9/10 (98.05-98.55,102.45)",
+  "measured": "0.50 mm from mains through-hole pads to GND on F.Cu, In1, In2; 0.20 mm GND to ISO nets on B.Cu at (98.93,104.53); In2 GND overlaps 2128 mm2 of ISO_GND and 1828 mm2 of P_GND through 0.1 mm prepreg",
+  "covered_by": "3-phase-energy-monitor#4 (GND against the isolated circuit; the mains terminals are not named)",
+  "importance": "must-fix",
+  "part": 4,
+  "grader": "g4"
+ },
+ {
+  "slug": "pico-console-v2",
+  "problem": "BQ25619 charger (U10) has no capacitor on PMID, the input node of its buck stage; the pin goes only to test point TP38. The switching loop has no input capacitor.",
+  "where": "U10 pin 23 at (140.91,40.52), TP38 at (137.54,40.51), B.Cu",
+  "measured": "net Net-(U10-PMID): 2 pads, 3.38 mm of 0.152 mm track, no capacitor; nearest input-side cap is C42 1 uF on VUSB at (139.7,39.3), behind the blocking FET",
+  "covered_by": "pico-console-v2#6",
+  "importance": "must-fix",
+  "part": 4,
+  "grader": "g5"
+ },
+ {
+  "slug": "soleil-solar-pi",
+  "problem": "none found",
+  "where": "MP3423 boost U6 (126.8,89.8): output caps C15/C14 22 uF pads at (125.65/127.55, 86.6/84.3), 2.2 mm from OUT pin 4 (126.05,88.8) and PGND pin 1 (127.55,88.8); C24 1 uF at 1.4 mm; solid GND on In1 0.138 mm under F.Cu, +3V3 plane on In2, GND on B.Cu; TVS on solar, battery and VBUS inputs",
+  "measured": "In1 GND fill 1688 of 1942 mm2 in one piece; 79 short track segments on In2",
+  "covered_by": null,
+  "importance": null,
+  "part": 4,
+  "grader": "g5"
+ },
+ {
+  "slug": "am32-esc-natsumi",
+  "problem": "The motor-current ground return from the low-side FET sources (Q2/Q4/Q6, F.Cu GND island y=73.4-77.4) back to the bulk capacitors C18-C23 and the battery negative pad (y<57.5) has no plane. In1 under the bridge is the three phase pours, In2 'GND' is cut into four islands by 236 signal track segments, B.Cu GND is 13 islands between the parts. The same strips are the return half of the commutation loop.",
+  "where": "between y=58 and y=73 across the full board width (x 139-161), layers In2.Cu and B.Cu",
+  "measured": "GND copper crossing a horizontal cut: In2 2.9 mm at y=68, 1.0 mm at y=69, 0.5 mm at y=70, 1.8 mm at y=71; B.Cu 8-12 mm in up to 7 separate strips (left strip x 140.1-142.5, right strip x 157.7-160.8). 30 of the 44 vias in the low-side island land on a 20 mm2 In2 island. Grid solve (0.15 mm cells, 35 um copper, 20 um via plating): about 7.5-8.1 mOhm from each low-side source to the C18-C23 ground pads, against 0.13 mOhm for the VM side from the same capacitors to the high-side drains. Loop length about 19 mm each way with the return 1.3-1.5 mm below the VM pour.",
+  "covered_by": null,
+  "importance": "must-fix",
+  "part": 4,
+  "grader": "g5"
+ },
+ {
+  "slug": "cheetah-mx4-mini",
+  "problem": "The source (ground) pin of the TO-252 heater/bed switch Q5 returns the whole load current through one 0.8 mm track and one via; the drain side has two 100 mm2 pours and 19 vias. Same pattern on Q7.",
+  "where": "Q5 pad 3 at (209.47,99.33) -> 1.4 mm of 0.8 mm F.Cu track -> single via (210.9,99.5) d0.8/0.4 to In1 GND. Q7 pad 3 at (207.8,106.65) -> 1.5 mm track -> single via (209.3,106.9).",
+  "measured": "1 via, 0.4 mm drill, for a load fed from 5.08 mm screw terminals J35/J36 and a blade fuse; no GND copper on F.Cu or B.Cu around the pad",
+  "covered_by": null,
+  "importance": "must-fix",
+  "part": 4,
+  "grader": "g5"
+ },
+ {
+  "slug": "cheetah-mx4-mini",
+  "problem": "In2 is a +3.3V plane cut into 20 pieces by the 3 mm VIN trunk to the four stepper sockets, and it is the reference for all B.Cu routing (484 segments), including the 44 mm USB pair and the SPI buses.",
+  "where": "In2.Cu, VIN trunk from (215,82) up the right side and along y about 27 and y about 76",
+  "measured": "+3.3V fill 3886 of 7263 mm2 in 20 polygons; VIN 190 mm of 3 mm track on In2",
+  "covered_by": "cheetah-mx4-mini#1",
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g5"
+ },
+ {
+  "slug": "driverino",
+  "problem": "Power ground (GNDPWR) and signal ground (GND) of the MCT8316Z meet only through R26, an 0402 0R at the board edge, 14 mm from the IC. The IC's power-ground pins 12/15/18 are GNDPWR and its thermal pad and GND_BK pin 4 are GND, so the internal buck's input loop (C20/C18 between HT and GNDPWR, return on GND) and the reference between the two grounds of the IC run out to R26 and back.",
+  "where": "R26 at (157.0,87.3); U3 at (140.5,89.0), pins 12/15/18 at (142.9,86.25),(141.25,85.6),(139.75,85.6), GND_BK pin 4 at (142.9,90.25); C20 at (146.5,85.0)",
+  "measured": "only one part has both nets (R26); pin 4 to R26 14.3 mm, R26 to C20 10.7 mm; B.Cu GND plane lies under the GNDPWR pour but is not joined to it anywhere else",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g5"
+ },
+ {
+  "slug": "tv070wxm-hat",
+  "problem": "TPS92380 boost output loop is long: catch diode D1 (SMA) sits 11.1 mm from the SW pin with output cap C9 between them",
+  "where": "U3.18 SW (145.03,100.05), D1 (146.6,88.95), C9 (145.75,94.2), SW pour 41.8 mm2",
+  "measured": "loop through pad centres 27.8 mm; In1 GND under 97% of it at 0.21 mm",
+  "covered_by": "tv070wxm-hat#1",
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g6"
+ },
+ {
+  "slug": "glider-mainboard",
+  "problem": "e-ink bias boosts U23/U24 (LGS6302B5) close their switching loop through the In2 GND plane: no GND copper on F.Cu, one via at the IC and one at the output cap, 12.3 mm apart",
+  "where": "U23.2 (92.11,43.2) via (92.8,47.0); C167.1 (92.3,34.8) via (91.4,34.8); U24 via (87.64,46.96), C44 via (85.6,34.6)",
+  "measured": "loop about 30 mm from pad centres (SW -> D15 -> C167 -> via -> 12.3 mm in In2 0.75 mm below -> via -> GND pin)",
+  "covered_by": "glider-mainboard#3",
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g6"
+ },
+ {
+  "slug": "glider-mainboard",
+  "problem": "F.Cu signals are referenced to a split power layer (In1: +3V3, +1V35, +1V2_FPGA, +VBUS) that is also used for power tracks; a 1.5 mm +5V track on In1 slots the +3V3 plane for 22 mm under all seven LVDS pairs, and DDR3 address lines run along / across the +1V35 boundary",
+  "where": "+5V In1 track (114.3,65.0)-(113.4,86.8); LVDS crossing x 112-115, y 72-80; DRAM_ADDR10 segment (81.4,77.9)-(88.5,77.9) on the +1V35/+3V3 boundary",
+  "measured": "LVDS pairs 1.7-2.6 mm each off the plane fill at the slot; DRAM_ADDR10 4.54 mm in the gap and 6.33 mm over +3V3; 127 mm of +3V3_DCDC tracks also on In1",
+  "covered_by": "glider-mainboard#1",
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g6"
+ },
+ {
+  "slug": "twinusb",
+  "problem": "USBLC6 ESD clamps have no ground via at their GND pin: the pin returns through thin B.Cu track chained through decoupling-cap pads to the connector's GND pin; B.Cu has no GND pour although In2 GND is 0.1 mm away",
+  "where": "U10.2 (133.375,110.0), U14.2 (106.625,110.0), U6.2 (148.775,110.94), U8.2 (140.725,110.94), U4.2 (156.6,110.0)",
+  "measured": "track length to the first via / through-hole GND: U10 5.8 mm, U14 5.7 mm, U6 6.6 mm, U8 6.3 mm, U4 2.8 mm, track 0.3-0.4 mm wide",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g6"
+ },
+ {
+  "slug": "blackpants",
+  "problem": "The In2 GND plane is cut by two 1.25 mm power tracks routed in it, +5V (171 mm) and +BATT (218 mm); every USB pair on B.Cu crosses one of these slots, and the +5V track runs directly under the AOZ1280 buck's hot loop",
+  "where": "+5V In2 track e.g. (100,45)-(100,85), y 84.5 from x 77 to 105, x 95.4-96.7 from y 85 to 112; crossings: USB.D+/- at (110.7,60.0) and (108.6,107.1), /USB/D+/- (98.5,63.0), USBUP (83,86.4), USB2 (56.5,104), USB3 (95.7,103)",
+  "measured": "each crossing 1.65 mm with no GND under the pair (480 Mbit/s lines, USB.D+/- 74.8 mm long crosses twice); under U7 loop void x 94.93-97.33, 9.7 mm2, GND under 68% of the loop path",
+  "covered_by": "blackpants#2",
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g6"
+ },
+ {
+  "slug": "blackpants",
+  "problem": "USB-A port power: no capacitor on either switched VBUS net and none at the MIC2026 input; J4 VBUS runs 55 mm at 0.3 mm width, 45 mm of it on 17.5 um F.Cu",
+  "where": "U4 (64.2,94.8), Net-(J4-VBUS) to J4.1 (107.35,94.8), Net-(J5-VBUS) to J5.1 (42.6,101.8)",
+  "measured": "nearest +5V cap to U4.IN 16.5 mm (C30 1uF); VBUS trace about 0.18 ohm (90 mV at 0.5 A); 0 uF at the ports",
+  "covered_by": "blackpants#5",
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g6"
+ },
+ {
+  "slug": "librevna",
+  "problem": "MAX2871 supply branches VCC_CP/VCC_PLL have a single 100 nF at the ferrite, 7-10 mm and two via pairs from the pins; on the source synthesizer the same line continues 36 mm unbypassed to both filter-bank RF switches",
+  "where": "C57 (160.22,79.85) -> IC10.6/.10 -> IC11.3 (139.52,92.35) -> IC12.3 (137.68,100.75); C86 (171.38,121.45) -> IC21.6/.10",
+  "measured": "8.2-10.2 mm (IC10), 6.8-8.9 mm (IC21), 24.2 and 30.7 mm (IC11, IC12) centre to centre",
+  "covered_by": "librevna#1",
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g6"
+ },
+ {
+  "slug": "librevna",
+  "problem": "MIC2253 6 V boost output loop is long: output caps C12/C13 sit beyond the SMB diode, their GND pads 6.7 mm from PGND with the diode body in the way",
+  "where": "IC1 SW pins 7/8 (187.0,60.13), D1 (190.3,62.85), C13 (193.7,62.85), PGND pins 5/6 (186.9,62.98)",
+  "measured": "about 24 mm through pad centres (not traced through copper); In1 GND 0.21 mm below",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g6"
+ },
+ {
+  "slug": "librevna",
+  "problem": "USB-C data lines have no ESD clamp: USB_DP/USB_DN go from J4 through 20 ohm resistors only",
+  "where": "J4 A6/A7/B6/B7 (150.65-152.15,49.93), R118/R119 (150.1-151.4,53.74)",
+  "measured": "no TVS/ESD footprint on the board on these nets (a parts omission more than a layout fault; seen from net membership only)",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g6"
+ },
+ {
+  "slug": "classe-d-v2",
+  "problem": "Copper clearance 0.05 mm between VCC track and L11 via on B.Cu (below any fab minimum; likely short of 12 V rail to a low-side gate output)",
+  "where": "B.Cu (77.0-77.6, 31.8)",
+  "measured": "VCC track x=77.03 w=1.0 (edge 77.53) vs L11 via at (78.58,31.78) dia 2.0 (edge 77.58): 0.05 mm",
+  "covered_by": null,
+  "importance": "must-fix",
+  "part": 4,
+  "grader": "g7"
+ },
+ {
+  "slug": "classe-d-v2",
+  "problem": "No ground pour at all; ground is a trace network on a single-sided-style layout",
+  "where": "whole board",
+  "measured": "0 zones, GND 368 mm of trace",
+  "covered_by": "classe-d-v2#2",
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g7"
+ },
+ {
+  "slug": "classe-d-v2",
+  "problem": "IR2110 U4 VCC (gate-drive supply) has no close decoupling",
+  "where": "U4.3 (56.47,42.63)",
+  "measured": "nearest VCC cap 104 at (62.81,50.17): 9.8 mm; 10 uF at (64.56,54.76): 14.6 mm",
+  "covered_by": null,
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g7"
+ },
+ {
+  "slug": "llc-battery-charger",
+  "problem": "Primary to secondary copper 0.5-0.7 mm apart in three places; secondary controller placed inside the primary area",
+  "where": "B.Cu (112.6,112.1); (172.1,78.0); U10 row y=106.3 x=124-137",
+  "measured": "PGND1-SGND 0.51 mm; ISNS1-TL431 K 0.72 mm; PGND1-U10 pads 0.73 mm",
+  "covered_by": "llc-battery-charger#1",
+  "importance": "must-fix",
+  "part": 4,
+  "grader": "g7"
+ },
+ {
+  "slug": "llc-battery-charger",
+  "problem": "Mains neutral to protective earth copper 0.46 mm (and 0.54 mm on F.Cu); L to N 0.8 mm at the varistor",
+  "where": "AC-N track vs EARTH track B.Cu (76.8,76.6); ACN vs EARTH F.Cu (71.8,69.4); AC-L track vs RV1.2 B.Cu (71.4,52.4)",
+  "measured": "0.46 / 0.54 / 0.80 mm; basic insulation mains to PE needs about 2.5-3 mm",
+  "covered_by": null,
+  "importance": "must-fix",
+  "part": 4,
+  "grader": "g7"
+ },
+ {
+  "slug": "llc-battery-charger",
+  "problem": "400 V functional clearances of 0.2-0.5 mm on the primary",
+  "where": "ISNS1-PGND1 B.Cu (143.1,94.1); V_BUS-HSA B.Cu (123.0,43.9); V_BUS (Q3.2 pad)-PGND1 track F.Cu (113.7,51.0); V_BUS-U2 HV net (98.0,73.2)",
+  "measured": "0.22 / 0.39 / 0.48 / 0.35 mm",
+  "covered_by": null,
+  "importance": "must-fix",
+  "part": 4,
+  "grader": "g7"
+ },
+ {
+  "slug": "llc-battery-charger",
+  "problem": "Half-bridge has no bus capacitor within 44 mm",
+  "where": "Q3.D (113.7,50.0) to C2 (100,95)",
+  "measured": "47 mm to C2, 68 mm to C13",
+  "covered_by": "llc-battery-charger#5",
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g7"
+ },
+ {
+  "slug": "am32-esc-natsumi",
+  "problem": "Bridge ground return is throttled: low-side sources (Q2/Q4/Q6, y=75.7) reach battery negative and the bulk capacitors (y<57.5) only through In2 and B.Cu, both cut up by signal routing. No GND copper on F.Cu or In1 between y=58 and y=74",
+  "where": "In2.Cu and B.Cu, x 139-161, y 58-74; In2 GND width 1-3 mm at y=68-71; B.Cu through-paths pinch to 0.76 mm at (140.1-140.8,62.2) and 0.72 mm at (160.1-160.8,59.2); 9 GND vias in the band",
+  "measured": "Resistive solve on a 0.1 mm grid, 0.5 mOhm/sq on every layer, vias 0.5 mOhm per layer step: source pads to battery-negative pour 7.6 mOhm (15 squares) as drawn against 0.59 mOhm with In2 solid. About 12 W at 40 A, 3 W at 20 A, mostly in B.Cu. Same path is the HF return of every half bridge.",
+  "covered_by": null,
+  "importance": "must-fix",
+  "part": 4,
+  "grader": "g7"
+ },
+ {
+  "slug": "am32-esc-natsumi",
+  "problem": "Buck U2 input capacitors and U2 ground each on their own B.Cu island with one 0.2 mm via",
+  "where": "(147.50,66.78) and (153.25,64.6)",
+  "measured": "islands 7.9 and 8.3 mm2, 1 via each",
+  "covered_by": "am32-esc-natsumi#1",
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g7"
+ },
+ {
+  "slug": "internal-usb-hub",
+  "problem": "none found before reading the findings (checked: GND planes In1/In4 9040 of 10153 mm2, SuperSpeed and USB2 pairs 76-100% over the adjacent GND plane, input capacitors of U24 2.2 mm, U25 0.6 mm, U9 1.8 mm, copper clearance >= 0.085 mm on all layers). The missing 3V3 capacitor at both HD3SS3220 muxes was shown to me by the tool",
+  "where": "-",
+  "measured": "-",
+  "covered_by": "internal-usb-hub#2",
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g7"
+ },
+ {
+  "slug": "glider-mainboard",
+  "problem": "All LVDS pairs (PTN3460 to FPGA) cross a slot in their In1 reference pour made by a +5V track on In1",
+  "where": "In1.Cu void x=113.4-115.2, y=72-80.5; pairs on F.Cu",
+  "measured": "slot 1.7-2.4 mm wide; pair lengths over it 1.7-2.6 mm; 10 pairs",
+  "covered_by": "glider-mainboard#2",
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g7"
+ },
+ {
+  "slug": "glider-mainboard",
+  "problem": "F.Cu signals are referenced to a split power layer (In1: +3V3, +1V35, +1V2, +VBUS) 0.127 mm below, GND is In2 0.74 mm below; DDR address lines run along or across the +1V35/+3V3 boundary",
+  "where": "(86.2,77.9), +1V35 pour edge y=78",
+  "measured": "DRAM_ADDR10 4.5 mm with no In1 copper; ADDR13 changes reference",
+  "covered_by": "glider-mainboard#1",
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g7"
+ },
+ {
+  "slug": "mr-core",
+  "problem": "B.Cu signals are referenced to In2, a power layer cut by core-rail feeds and channels; the 120 MHz FPGA clock and a long SPI clock run over those cuts",
+  "where": "(140.4,100.9) and (109.6,87.8) on B.Cu over In2",
+  "measured": "3.0 mm and 19.4 mm with no In2 copper; 44 B.Cu nets change In2 reference or pass a void, nearly all slow",
+  "covered_by": "mr-core#11",
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g7"
+ },
+ {
+  "slug": "mr-core",
+  "problem": "Not found by me before reading: three DRV8220 gradient drivers with only electrolytic capacitors at VM",
+  "where": "U27 (104.45,89.0), U23 (104.45,78.0), U22 (104.45,100.25)",
+  "measured": "nearest ceramic none / 13.0 mm / 8.8 mm",
+  "covered_by": "mr-core#10",
+  "importance": "worth-fixing",
+  "part": 4,
+  "grader": "g7"
+ }
+]

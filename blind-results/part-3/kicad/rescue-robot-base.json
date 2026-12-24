@@ -1,0 +1,48 @@
+{
+ "slug": "rescue-robot-base",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 8.8,
+  "kicad_before": 1.8,
+  "torn": 0.2,
+  "kicad_after": 1.5
+ },
+ "project_files": [
+  ".kicad_pro",
+  ".kicad_dru"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127543.5494194,
+  "message": "43 proposed changes checked against the project's rules"
+ },
+ "check_s": 6.0,
+ "errors": [],
+ "findings": 19,
+ "main": 2,
+ "fixes": {
+  "passed": 4
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 43,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {
+  "warning:hole_to_hole": [
+   0,
+   2
+  ]
+ },
+ "seconds": 12.4
+}

@@ -1,0 +1,64 @@
+orbweaver  4 layers  {'tracks': 515, 'vias': 214, 'footprints': 89, 'pads': 330, 'zones': 10, 'nets': 108}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+warning: The board outline (Edge.Cuts) is missing or does not close, so distances to the board edge were not checked.
+    do: Close the outline in KiCad; its design rule check shows where it is open.
+warning: L1 looks like part of a switching converter or filter, but no switch node was recognised there, so its loop and copper area were not checked.
+    do: Set the role of the net between the inductor and the switch in setup.
+cable connectors (assumed): J2, J1
+timings: {'load_s': 0.14, 'context_s': 0.017, 'check_isolation': 0.0, 'check_return_gap': 0.112, 'check_hot_loop': 0.009, 'check_return_via': 0.003, 'check_connector': 0.001, 'check_switch_node': 0.0, 'check_edge_decap': 0.029, 'check_io_ground': 0.004, 'check_stitching': 0.144, 'check_via_current': 0.042, 'check_slots': 0.003, 'plan_fixes': 0.111, 'usb_esd': 0.207, 'total_s': 0.824}
+
+ 1. [edge_decap] score 0.087  Is DCDC_SW a supply? U1.DCDC_SW is drawn as a power input and has no capacitor
+    pin to decoupling cap: 99.0 mm  sev 0.30 conf 0.50
+    The symbol of U1 types DCDC_SW as a power input, and L1 (6.8uH) leads to U1.VDDR. Nothing else says that DCDC_SW is a supply: it has no supply's name and no capacitor to ground. A reference, a calibration or a sense pin is drawn like this too, and needs no capacitor here; a supply pin does.
+    fix: Say first whether DCDC_SW is a supply. The fix is shown after that.
+
+ 2. [connector] score 0.289  J1.DN1 leaves the board on J1 with no protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    J1 (TYPE-C16PIN) carries a cable. J1.DN1 reaches it only through R27. A series part does not stop a static discharge, and no protection part was found on either side of it.
+    fix: Add a low-capacitance ESD part made for this interface on J1.DN1, right at J1. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+ 3. [connector] score 0.289 (note: the same fault as "J1.DN1 leaves the board on J1 with no protection part")  J1.DP1 leaves the board on J1 with no protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    J1 (TYPE-C16PIN) carries a cable. J1.DP1 reaches it only through R26. A series part does not stop a static discharge, and no protection part was found on either side of it.
+    fix: Add a low-capacitance ESD part made for this interface on J1.DP1, right at J1. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+ 4. [return_gap] score 0.373 (note: its longest opening is 2.7 mm; under 3 mm none was worth a change so far)  J1.DP1 crosses a gap in its reference plane
+    length over a gap: 3.105 mm  sev 0.54 conf 0.75
+    3.10 mm of J1.DP1 run over no ground or power copper on the reference layer (In1.Cu (GND)), in 2 places (the longest 2.70 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 5. [edge_decap] score 0.327 (note: a small serial memory, rarely accessed)  Nearest decoupling cap for U7.VCC is 28.2 mm away
+    pin to decoupling cap: 28.2 mm  sev 1.00 conf 0.70
+    The closest capacitor on VDD to U7.VCC is C25 (0.1uF), 28.2 mm away (warning above 5 mm, error above 8 mm). C25 sits closer to IC1: leave it there. This is a small serial memory, rarely accessed: a capacitor close by is good practice, but little depends on it.
+    fix: Place a 100 nF capacitor within a few mm of U7.VCC, with short vias to ground.
+
+ 6. [return_gap] score 0.194 (note: its longest opening is 1.1 mm; under 3 mm none was worth a change so far)  X24M_P crosses a gap in its reference plane
+    length over a gap: 1.074 mm  sev 0.24 conf 0.75
+    1.07 mm of X24M_P run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 7. [stitching] score 0.188 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 3 layers, with 803 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 14.05 mm  sev 0.75 conf 0.95
+    GND is poured on F.Cu, In1.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 803 mm² of the overlap is more than 5 mm from any GND via (up to 14.0 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one. No automatic fix is offered: the vias that fit would mend only 6 of the 803 mm² more than 5 mm from one, too little to be worth them. a via at (112.0, 112.0) would mend 78 mm², but none fits here without cutting into the VDD pour on In2.Cu; a via at (94.5, 67.0) would mend 77 mm², but none fits here without cutting into the VDD pour on In2.Cu; a via at (94.5, 113.0) would mend 77 mm², but none fits here without cutting into the VDD pour on In2.Cu
+
+ 8. [return_gap] score 0.151 (note: 10% of this data line's 11 mm lie over gaps, and it is neither a clock nor a line to a cable)  MOSI_1 crosses a gap in its reference plane
+    length over a gap: 1.089 mm  sev 0.24 conf 0.60
+    1.09 mm of MOSI_1 run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that MOSI_1 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 9. [edge_decap] score 0.059 (note: runs near an edge are rarely worth a change by themselves)  X24M_N runs 3.0 mm along the edge of its reference plane
+    length near an edge: 3.0 mm  sev 0.13 conf 0.75
+    X24M_N runs 3.0 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull X24M_N at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+10. [edge_decap] score 0.048 (note: runs near an edge are rarely worth a change by themselves)  MISO_1 runs 3.2 mm along the edge of its reference plane
+    length near an edge: 3.2 mm  sev 0.14 conf 0.60
+    MISO_1 runs 3.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull MISO_1 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+11. [edge_decap] score 0.051 (note: the same fault as "X24M_N runs 3.0 mm along the edge of its reference plane")  X24M_P runs 2.5 mm along the edge of its reference plane
+    length near an edge: 2.5 mm  sev 0.11 conf 0.75
+    X24M_P runs 2.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull X24M_P at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.

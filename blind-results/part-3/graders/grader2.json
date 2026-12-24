@@ -1,0 +1,167 @@
+[
+ {
+  "slug": "am32-ai8051u-esc",
+  "item": "am32-ai8051u-esc/1",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "hidden_fix_verdict": null,
+  "confidence": 0.6,
+  "note": "Path is the real commutation loop: C18 (VBAT 65.21,77.25 / bridge GND 65.21,74.13) -> Q5 drain (61.1,85-87) -> Q5 source (60.5,90.5) -> Q6 drain (61.1,96-98) -> Q6 source (60.5,101.5) -> back to C18 GND only through vias and the B.Cu bridge-GND pour (F.Cu is blocked by VBAT and C_OUT copper). I get ~27 mm down + ~27 mm back = ~55 mm, as stated. The B.Cu return under Q5/Q6 is slit lengthways by three B.Cu gate/phase traces (x=57.3..61, y=65..97), parallel to the current, so not a block. 6x 1 mOhm FETs, caps 8 mm above the high-side drain and 27 mm from the low-side source: a real aggressor and the dominant loop of an ESC; worth a look (designer already added SS54 across every FET). Pad polarity names in the text (C18.- on GND side written first) are muddled but harmless. The fix shown is only a question; asking is appropriate."
+ },
+ {
+  "slug": "am32-ai8051u-esc",
+  "item": "am32-ai8051u-esc/2",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "hidden_fix_verdict": null,
+  "confidence": 0.75,
+  "note": "Numbers reproduce: Net-(D8-K) runs 34.0 mm on B.Cu (74.36,65.79)->(74.36,89.03)->(81.98,96.65); above it on F.Cu: VBAT 10.08 mm, bridge GND 1.86, +10V 1.31, B_OUT (switch node) 8.33, nothing ~12 mm. But on this 2-layer board the trace is cut into the B.Cu bridge-GND pour and has that pour on both sides along its whole length; that pour is the gate loop's true return (Q4 source -> U3 COM). F.Cu VBAT is not its reference, so no return 'jumps planes', and a VBAT-GND stitching cap within 3 mm does nothing (C11-C13 already sit 8.5 mm away). Low-side gate drive through 10R, not a fast aggressor. The only thing of note, 8.3 mm under the B_OUT switch node, is not mentioned (0.38 mm x 8.3 mm at 1.5 mm = <0.1 pF, harmless)."
+ },
+ {
+  "slug": "am32-ai8051u-esc",
+  "item": "am32-ai8051u-esc/3",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "hidden_fix_verdict": null,
+  "confidence": 0.75,
+  "note": "Same geometry as item 2 one phase to the left (U4.LO, Net-(D13-K), B.Cu x=57.4, y=65.8..89 then diagonal to 65.0,96.65). Trace is embedded in the B.Cu bridge-GND pour (coplanar return both sides); F.Cu VBAT strip overhead (10.08 mm) is not its reference. Slow 10R gate drive. Stitching cap between VBAT and GND would change nothing; C16-C18 already there."
+ },
+ {
+  "slug": "am32-ai8051u-esc",
+  "item": "am32-ai8051u-esc/4",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "hidden_fix_verdict": null,
+  "confidence": 0.75,
+  "note": "U2.LO, Net-(D3-K): B.Cu (91.31,67.69)->(91.31,89.03)->(98.93,96.65), 32.1 mm; F.Cu above: VBAT 10.08, +10V 1.31, A_OUT 8.33 mm (measured, matches). Same error as items 2-3: the reference of a B.Cu trace inside the B.Cu GND pour is that pour, not the F.Cu VBAT/+10V shapes; the 'VBAT -> +10V' change is an artefact of a 1.3 mm crossing under a +10V feed. Two extra capacitors to ground would have no effect on a 10R low-side gate drive."
+ },
+ {
+  "slug": "am32-ai8051u-esc",
+  "item": "am32-ai8051u-esc/5",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "hidden_fix_verdict": null,
+  "confidence": 0.65,
+  "note": "MT3608 boost (1.2 MHz) loop is right: U7.SW (104.21,55.49) -> D17.A (98.22,61.47) 8.5 mm -> D17.K (103.22,61.47) -> C27 +10V (106.11,60.51) -> C27 GNDPWR (106.11,62.23) -> 0.76 mm track to (108.2,60.13)->(108.2,55.37) via -> B.Cu 0.5 mm track to via at (104.18,57.28) -> F.Cu to U7.GND (105.16,55.49). Following copper I get ~33 mm (tool 26 mm through pad centres); return is a thin track through two vias and B.Cu under U7/L2/D17 is bare (seen in plot), so no plane closes it. Text calls the GND pad 'C27.+' (pad naming) - cosmetic. Fix text is honest that a capacitor alone gains <1/5 and that the 8 mm SW-D17 stretch dominates, which points at moving D17/C27 to U7. Load is only the gate-driver supply, so moderate importance."
+ },
+ {
+  "slug": "pocketsdr-fe8ch-v4-1",
+  "item": "pocketsdr-fe8ch-v4-1/1",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "hidden_fix_verdict": null,
+  "confidence": 0.65,
+  "note": "Geometry is real: +3.3V (0.61 mm) and VANT (0.41 mm) run side by side on In2 at x=143.4 and 144.3 for the full board height (y 61..145) and every B.Cu channel bus crosses them, e.g. PLL_CLK_A at (143.97..144.63, 63.35), PLL_CLK_H and ADC_CLK_H at (142.97..144.63, 143.05/142.55): two cuts of 0.86 and 0.66 mm, ~1.5 mm of trace over no In2 copper per crossing. In2 is 0.21 mm under B.Cu so it is the reference and its return cannot cross. But each crossing is only 1.5 mm, perpendicular, and In1 (solid GND, 1.27 mm away) plus 1377 GND vias close it; for 24 MHz CMOS clocks that is a ~2 mm2 loop. The headline '330 mm slot' is the total +3.3V track length on In2 (I get 365 mm of +3.3V track there), not one slot, and 'round its end up to 5 mm away' does not fit an 85 mm trunk. Fix (move all three rails to F.Cu/B.Cu) is not practical: an 85 mm trunk on B.Cu would block all eight horizontal B.Cu buses; gain negligible."
+ },
+ {
+  "slug": "pocketsdr-fe8ch-v4-1",
+  "item": "pocketsdr-fe8ch-v4-1/2",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "hidden_fix_verdict": null,
+  "confidence": 0.7,
+  "note": "PLL_CLK_D is 17.4 mm on In1 (146.6, 81.1..95.65), 1.7 mm F.Cu, 4.4 mm B.Cu. The 'gap' is F.Cu above the In1 run: 13.7 mm of centre line has no F.Cu pour over it (tool 14.46 incl. B.Cu part), because F.Cu carries other tracks there. But the trace is cut into the In1 GND pour (GND fill is 10.3 of 16.3 mm2 within 0.6 mm either side) and In2 is solid under it (0.71 mm uncovered); return follows the In1 pour edges and In2 with no detour. Treating F.Cu as 'the reference' of an inner-layer track and discounting In2 to 16% ignores the same-layer pour. What is actually above it is its sibling PLL_CLK_C on F.Cu for 9.4 mm (same 24 MHz signal from the same 74AVC9112 buffer U11) - harmless. Also 2.2 mm on B.Cu over the In2 +3.3V/VANT cuts at x 143..144.6, y 96.35 (true, tiny). 'Fill the void' on F.Cu is impossible where tracks are."
+ },
+ {
+  "slug": "pocketsdr-fe8ch-v4-1",
+  "item": "pocketsdr-fe8ch-v4-1/3",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "wrong",
+  "hidden_fix_verdict": null,
+  "confidence": 0.6,
+  "note": "USB2_DM runs 7.77 mm on In2 (176.56, 73.84..77.2 etc.); B.Cu has a drawn no-pour area (173.9..180.7 x 71.0..76.8) so 7.2 mm centre-line (tool 4.68) has no B.Cu copper; In1 is solid above (1.4 mm uncovered). The track is cut into the In2 GND pour with a narrow gap, so its return is coplanar on In2 plus In1; 5-7 mm of USB2 is harmless. So the stated mechanism (return must detour) is wrong. The place does hold a real issue the text does not state: the B.Cu SuperSpeed pairs in that void (SSRXP1/SSRXN1 at y 75.85/76.29, SSTXN1 diagonally at 176.3..177.2, 74.4..75.3) use In2 as reference and cross the In2 cuts made by USB2_DM/USB2_DP (0.5-0.7 mm each, x 176.3..177.25). Moving USB2_DM/DP off In2, which is what the fix amounts to, would cure that, so the fix helps by accident; the caution about the deliberate keepout is good."
+ },
+ {
+  "slug": "pocketsdr-fe8ch-v4-1",
+  "item": "pocketsdr-fe8ch-v4-1/4",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "hidden_fix_verdict": null,
+  "confidence": 0.75,
+  "note": "SCLK is the MAX2771 configuration SPI clock (297 mm: F 82, In1 25, B 190): active only while registers are written, not a continuous clock. Of the counted gap length most is the In1 run with no F.Cu pour above (21.8 mm, longest 10.15 mm at y=72.5, x 151.9..162.0 under the FX3 fan-out), where the track sits inside the In1 GND pour with In2 solid below (2.7 mm uncovered) - not a return gap. The B.Cu part does cross the In2 +3.3V/VANT/+1.2V cuts 8 times (0.86+0.66+0.56 mm each, e.g. x 142.97..144.63 at y 71, 82, 93, 106.7, 117.7, 128.7, 139.7), 20.9 mm in all over 190 mm. Real geometry, harmless net; 'clock' role is over-read from the pin name."
+ },
+ {
+  "slug": "pocketsdr-fe8ch-v4-1",
+  "item": "pocketsdr-fe8ch-v4-1/5",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "hidden_fix_verdict": null,
+  "confidence": 0.55,
+  "note": "ADC_CLK_D (FCT3807 U15 pin 9 -> U4 pin 5, 49.5 mm) has a length-matching meander on F.Cu at x 148.2..149.7, y 87.6..100.2. Under it In1 is not ground but other tracks: 13.8 mm centre-line (19.8 mm by full width; tool 14.9) has no In1 pour, longest 7.5 mm at x=149.2, y 87.6..95.1, where In1 carries CLKOUT_A (6.8 mm directly below, 0.21 mm away) and PCLK (5.35 mm). In2 is solid below that. So the reference under a 3.3 V CMOS clock really is broken for 7.5 mm and it couples broadside to the buffer's own input (CLKOUT_A) and PCLK. All three are the same clock, so the effect is small edge distortion, not a foreign aggressor; plus 2.7 mm on B.Cu over the In2 rail cuts (x 143..144.6, y 95.85). Moving the meander off the In1 clock tracks would be right but I would not hold the order for it."
+ },
+ {
+  "slug": "dc-poe-injector",
+  "item": "dc-poe-injector/1",
+  "kind": "finding",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "hidden_fix_verdict": null,
+  "confidence": 0.75,
+  "note": "EthIN_12_N runs only from J3 pin 2 (58.44,133.62) to T1 pin 3 (57.05,117.17), 26.3 mm on F.Cu: it is the cable side of the Ethernet transformer SM51625EL with no on-board driver or receiver at all (the board is a passive mid-span; data passes T1 to J2). 'Filter parts on net: 0' is literally true, but the premise fails: nothing on the board drives this net, the magnetics are the common-mode barrier, and Bob-Smith terminations exist (T1 centre taps -> C8..C11 10n -> R9..R12 75R -> C13 1n/2kV -> GND). An ESD array to GND here protects nothing on this board and would bypass the transformer isolation (inner GND planes are already kept 0.8 mm off the J3 pins). Rule failed: 'connector net without filter part' applied to a magnetics line-side pair. It also arrives as 8 near-identical findings."
+ },
+ {
+  "slug": "dc-poe-injector",
+  "item": "dc-poe-injector/2",
+  "kind": "finding",
+  "verdict": "FALSE",
+  "fix_verdict": "harmful",
+  "explanation_ok": "wrong",
+  "hidden_fix_verdict": null,
+  "confidence": 0.75,
+  "note": "POE_Eth_45_N runs J2 pin 5 (56.66,87.63) -> T1 pin 16 (64.67,102.33), 19.1 mm on B.Cu. The pair's centre tap T1.18 is POE_45, the 54 V boost output, so this line sits at ~54 V DC above GND; common-mode surges are already clamped at the centre taps by D1 SMBJ58A (POE_45/POE_78, 85.5,109) and C3. A 'low-capacitance ESD part made for this interface' (Ethernet arrays work at 3.3-5 V) from this line to GND would conduct continuously on a PoE port. Premise (unprotected signal net that carries board noise out) is wrong for the PSE side of PoE magnetics; advice would damage the port. 8 duplicates as well."
+ },
+ {
+  "slug": "dc-poe-injector",
+  "item": "dc-poe-injector/3",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "hidden_fix_verdict": null,
+  "confidence": 0.55,
+  "note": "Path is the real LM5155 boost commutation loop: C18 POE_45 (94.60,89.00) -> D3.K (92.92,89.5) -> D3.A (88.28,89.5) -> Q2 drain (86.6..87.8,84.2) -> Q2 source (89.6,84.5) -> R16 15 mOhm 2512 (91.84 -> 97.76, 85.25) -> C18 GND (97.55,89.00). I get ~29 mm (tool 28.5). Placement is already about as tight as these packages allow (C18 0.5 mm from D3.K), so length alone is not worth asking. What makes it worth a look is the '73% over In1' figure: the missing quarter is a 1.2 mm VCC track routed in the In1 ground layer at x=98.25 from y=84.0 to 107.5 (then on to U3), which lies directly under the loop's ground leg, the 0.5 mm F.Cu GND track at x=97.5, y 85.8..92.2 joining C18/C19 GND to R16 GND (6.5 mm of it over the cut). Moving that LDO feed off In1 is a 5-minute change. The text gives the percentage but does not name the cause; the question itself is right."
+ },
+ {
+  "slug": "rukus-rc-car",
+  "item": "rukus-rc-car/1",
+  "kind": "esd_place",
+  "verdict": "USABLE-WITH-REWORK",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "hidden_fix_verdict": null,
+  "confidence": 0.6,
+  "note": "Square 62.56..64.16 x 31.13..32.73 on F.Cu, same side as J1; right edge 0.50 mm from the J1 data pads (pad copper starts x=64.67) - measured, as stated. It sits on the pair: USB_D+ at y=31.88 and USB_D- at y=32.38 (0.3 mm tracks, 0.5 mm pitch) run straight through it, so no detour, and it is on the connector side of R15/R16 (x=56.1). Free of other copper, but the slot is tight: R11.1/CC2 track 0.15-0.26 mm above (y 30.87/30.98), R8.1 (CC1) pad 0.15 mm below (y 32.88), the D- A7/B7 tie at x=64.33 is 0.02 mm from the square's edge. A SOT-883/DFN1006-3 cannot be 'flown through' by two tracks 0.2 mm apart (its ground pad would land on them), so both tracks must be re-laid to end on the pads and leave around pad 3 inside a ~1.9 mm high corridor; feasible, and the tool says honestly that the re-lay was not checked. Ground: no F.Cu GND fill touches the square, but an existing GND via at (62.15,31.21) is 0.11 mm from its corner, so the proposed new via at (62.48,33.24) is unnecessary; that via would sit 0.22 mm from R8.1 (CC1), 0.29 mm from the +3V3 via at (61.62,33.47) and 0.25 mm from the existing GND via (62.70,34.06): it fits at 0.2 mm rules but crowds for no gain (B.Cu GND under it: 71%)."
+ },
+ {
+  "slug": "rukus-rc-car",
+  "item": "rukus-rc-car/2",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "hidden_fix_verdict": null,
+  "confidence": 0.55,
+  "note": "Confirmed: USB_D- goes J1 A7/B7 (65.39,32.38 / 33.38) -> 9.2 mm F.Cu track at y=32.38 -> R16 27R (56.08,32.50) -> RP2040; USB_D+ likewise through R15; no other part on either net. USB-C on an RC car is a user-touched port wired almost straight to the MCU, and there is room for a clamp (item 1). Cheap to add before ordering. Counter-weight: the RP2040 reference design ships the same way and this board works, so some would call it optional; USB is full speed only, so 'fast differential pair' is overstated but the no-ferrite/no-capacitor advice is still right."
+ }
+]

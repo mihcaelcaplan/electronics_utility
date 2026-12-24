@@ -1,0 +1,31 @@
+{
+ "slug": "thunderscope-rev5-3",
+ "state": "nothing to write",
+ "why": "",
+ "steps_s": {
+  "advisor": 20.4,
+  "kicad_before": 0.0
+ },
+ "project_files": [
+  ".kicad_pro",
+  ".kicad_dru"
+ ],
+ "check": {
+  "state": "done",
+  "message": ""
+ },
+ "check_s": 20.1,
+ "errors": [
+  {
+   "check": "check_return_gap",
+   "error": "GEOSException: TopologyException: side location conflict at 165.776095 140.11506911191893. This can occur if the input geometry is invalid.",
+   "trace": "Traceback (most recent call last):\n  File \"/tmp/claude-0/s/389161799894/scratchpad/blind/repo/emc_advisor/analysis.py\", line 507, in analyse\n    findings.extend(check(ctx))\n                    ^^^^^^^^^^\n  File \"/tmp/claude-0/s/389161799894/scratchpad/blind/repo/emc_advisor/checks.py\", line 163, in check_return_gap\n    clearings = {\"antenna\": under_line.antenna_clearing(ctx, net), \"cleared\": under_line.cleared_for(ctx, net)}\n                                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/claude-0/s/389161799894/scratchpad/blind/repo/emc_advisor/under_line.py\", line 131, in cleared_for\n    drawn = _polys(_no_pour_everywhere(ctx.board))\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/claude-0/s/389161799894/scratchpad/blind/repo/emc_advisor/under_line.py\", line 112, in _no_pour_everywhere\n    g = _no_pour_zones(board, layer)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nshapely.errors.GEOSException: TopologyException: side location conflict at 165.776095 140.11506911191893. This can occur if the input geometry is invalid.\n"
+  }
+ ],
+ "findings": 27,
+ "main": 0,
+ "fixes": {},
+ "not_passed": [],
+ "left_out": [],
+ "seconds": 20.4
+}

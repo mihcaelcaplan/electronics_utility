@@ -1,0 +1,270 @@
+skibidi-thinkbook-14-hub  4 layers  {'tracks': 1231, 'vias': 266, 'footprints': 121, 'pads': 467, 'zones': 522, 'nets': 133}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+cable connectors (assumed): USB4, USB5, USB1, U1, USB2
+timings: {'load_s': 0.263, 'context_s': 0.019, 'check_isolation': 0.0, 'check_return_gap': 0.245, 'check_hot_loop': 0.019, 'check_return_via': 0.013, 'check_connector': 0.005, 'check_switch_node': 0.002, 'check_edge_decap': 0.122, 'check_io_ground': 0.004, 'check_stitching': 0.123, 'check_via_current': 0.091, 'check_slots': 0.003, 'plan_fixes': 9.815, 'usb_esd': 11.544, 'total_s': 22.272}
+
+ 1. [edge_decap] score 0.310  Nearest decoupling cap for U7.VDD is 12.8 mm away
+    pin to decoupling cap: 12.8 mm  sev 0.95 conf 0.70
+    The closest capacitor on +3V3A to U7.VDD is C55 (1u), 12.8 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U7.VDD, with short vias to ground.
+
+ 2. [edge_decap] score 0.250  Nearest decoupling cap for U2.VDD33 is 8.3 mm away
+    pin to decoupling cap: 8.3 mm  sev 0.76 conf 0.70
+    The closest capacitor on +3V3 to U2.VDD33 is C15 (100n), 8.3 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U2.VDD33, with short vias to ground.
+
+ 3. [edge_decap] score 0.249  Nearest decoupling cap for U3.DVDD10 is 8.2 mm away
+    pin to decoupling cap: 8.2 mm  sev 0.76 conf 0.70
+    The closest capacitor on +1V0 to U3.DVDD10 is C40 (100n), 8.2 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U3.DVDD10, with short vias to ground.
+
+ 4. [connector] score 0.307  4_D+ leaves the board on USB5 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    USB5 (TYPE-C 14PLC-H10.0) carries a cable. 4_D+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on 4_D+, right at USB5. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+ 5. [connector] score 0.307  USB A 3.0 Receptable 2/D+ leaves the board on USB2 with no protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    USB2 (HC-ST-003-01-J) carries a cable. USB A 3.0 Receptable 2/D+ reaches it only through R16. A series part does not stop a static discharge, and no protection part was found on either side of it.
+    fix: Add a low-capacitance ESD part made for this interface on USB A 3.0 Receptable 2/D+, right at USB2. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+ 6. [connector] score 0.307 (note: the same fault as "4_D+ leaves the board on USB5 with no filter or protection part")  4_D- leaves the board on USB5 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    USB5 (TYPE-C 14PLC-H10.0) carries a cable. 4_D- reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on 4_D-, right at USB5. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+ 7. [connector] score 0.307 (note: the same fault as "USB A 3.0 Receptable 2/D+ leaves the board on USB2 with no protection part")  USB A 3.0 Receptable 2/SSTX- leaves the board on USB2 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    USB2 (HC-ST-003-01-J) carries a cable. USB A 3.0 Receptable 2/SSTX- reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on USB A 3.0 Receptable 2/SSTX-, right at USB2. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+ 8. [connector] score 0.307 (note: the same fault as "USB A 3.0 Receptable 2/D+ leaves the board on USB2 with no protection part")  USB A 3.0 Receptable 2/SSRX- leaves the board on USB2 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    USB2 (HC-ST-003-01-J) carries a cable. USB A 3.0 Receptable 2/SSRX- reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on USB A 3.0 Receptable 2/SSRX-, right at USB2. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+ 9. [connector] score 0.307 (note: the same fault as "USB A 3.0 Receptable 2/D+ leaves the board on USB2 with no protection part")  USB A 3.0 Receptable 2/SSRX+ leaves the board on USB2 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    USB2 (HC-ST-003-01-J) carries a cable. USB A 3.0 Receptable 2/SSRX+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on USB A 3.0 Receptable 2/SSRX+, right at USB2. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+10. [connector] score 0.307 (note: the same fault as "USB A 3.0 Receptable 2/D+ leaves the board on USB2 with no protection part")  USB A 3.0 Receptable 2/SSTX+ leaves the board on USB2 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    USB2 (HC-ST-003-01-J) carries a cable. USB A 3.0 Receptable 2/SSTX+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on USB A 3.0 Receptable 2/SSTX+, right at USB2. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+11. [connector] score 0.307 (note: the same fault as "USB A 3.0 Receptable 2/D+ leaves the board on USB2 with no protection part")  USB A 3.0 Receptable 2/D- leaves the board on USB2 with no protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    USB2 (HC-ST-003-01-J) carries a cable. USB A 3.0 Receptable 2/D- reaches it only through R13. A series part does not stop a static discharge, and no protection part was found on either side of it.
+    fix: Add a low-capacitance ESD part made for this interface on USB A 3.0 Receptable 2/D-, right at USB2. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+12. [connector] score 0.307 (note: a USB or Ethernet line without a protection part; 5 others rank higher)  USB A 3.0 Receptable 1/SSTX- leaves the board on USB1 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    USB1 (HC-ST-003-01-J) carries a cable. USB A 3.0 Receptable 1/SSTX- reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on USB A 3.0 Receptable 1/SSTX-, right at USB1. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+13. [connector] score 0.307 (note: a USB or Ethernet line without a protection part; 5 others rank higher)  USB_UP_D+ leaves the board on U1 with no protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    U1 (HC-USB3.0-C26) carries a cable. USB_UP_D+ reaches it only through R11. A series part does not stop a static discharge, and no protection part was found on either side of it.
+    fix: Add a low-capacitance ESD part made for this interface on USB_UP_D+, right at U1. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+14. [connector] score 0.307 (note: a USB or Ethernet line without a protection part; 5 others rank higher)  3_D- leaves the board on USB4 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    USB4 (TYPE-C 14PLC-H10.0) carries a cable. 3_D- reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on 3_D-, right at USB4. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+15. [return_gap] score 0.472 (note: its longest opening is 2.3 mm; under 3 mm none was worth a change so far)  MDI1- crosses a gap in its reference plane
+    length over a gap: 3.791 mm  sev 0.61 conf 0.95
+    3.79 mm of MDI1- run over no ground or power copper on the reference layer (In1.Cu (GND)), in 2 places (the longest 2.27 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+16. [return_via] score 0.402 (note: layer changes are rarely worth a board change by themselves)  USB A 3.0 Receptable 1/D- changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 4.81 mm  sev 0.61 conf 0.95
+    1 via on USB A 3.0 Receptable 1/D- moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 4.81 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+17. [return_via] score 0.353 (note: layer changes are rarely worth a board change by themselves)  USB_UP_D+ changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.17 mm  sev 0.54 conf 0.95
+    2 vias on USB_UP_D+ move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 3.17 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+18. [return_via] score 0.270 (note: layer changes are rarely worth a board change by themselves)  3_D+ changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.27 mm  sev 0.41 conf 0.95
+    2 vias on 3_D+ move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 2.27 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+19. [return_via] score 0.256 (note: layer changes are rarely worth a board change by themselves)  EEDI/SPISDI/ENSWREG changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.69 mm  sev 0.48 conf 0.60
+    2 vias on EEDI/SPISDI/ENSWREG move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 2.69 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that EEDI/SPISDI/ENSWREG is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+20. [switch_node] score 0.212 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node SW: 30 mm²
+    switch-node copper area: 29.8 mm²  sev 0.34 conf 0.90
+    SW has 30 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep BST close to it, without ground between: it returns through this switch node. No automatic fix is offered: nearly all of the pour is needed to keep the ways between its pads and vias as wide as they are today.
+
+21. [return_gap] score 0.205 (note: its longest opening is 0.8 mm; under 3 mm none was worth a change so far)  Ethernet/XO crosses a gap in its reference plane
+    length over a gap: 1.15 mm  sev 0.25 conf 0.75
+    1.15 mm of Ethernet/XO run over no ground or power copper on the reference layer (In1.Cu (GND)), in 2 places (the longest 0.82 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+22. [return_via] score 0.198 (note: layer changes are rarely worth a board change by themselves)  Audio/D- changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.86 mm  sev 0.30 conf 0.95
+    1 via on Audio/D- moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 1.86 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+23. [return_via] score 0.179 (note: layer changes are rarely worth a board change by themselves)  4_D- changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.69 mm  sev 0.27 conf 0.95
+    1 via on 4_D- moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 1.69 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+24. [stitching] score 0.167 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 3 layers, with 376 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 11.94 mm  sev 0.67 conf 0.95
+    GND is poured on F.Cu, In1.Cu, In2.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 376 mm² of the overlap is more than 5 mm from any GND via (up to 11.9 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one. No fix is offered automatically: left out: the place marked for a protection part at USB2 is there; a via at (103.3, 60.3) would mend 62 mm², but none fits here without cutting into the VBUS pour on B.Cu and the +3V3 pour on F.Cu; a via at (101.3, 108.3) would mend 48 mm², but none fits here without cutting into the VBUS pour on B.Cu and the +3V3 pour on F.Cu
+
+25. [return_gap] score 0.105 (note: its longest opening is 0.6 mm; under 3 mm none was worth a change so far)  USB A 3.0 Receptable 2/SSRX- crosses a gap in its reference plane
+    length over a gap: 0.586 mm  sev 0.14 conf 0.95
+    0.59 mm of USB A 3.0 Receptable 2/SSRX- run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+26. [edge_decap] score 0.089 (note: runs near an edge are rarely worth a change by themselves)  MDI1- runs 5.5 mm along the edge of its reference plane
+    length near an edge: 5.5 mm  sev 0.21 conf 0.95
+    MDI1- runs 5.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull MDI1- at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+27. [edge_decap] score 0.086 (note: runs near an edge are rarely worth a change by themselves)  USB A 3.0 Receptable 2/SSRX+ runs 5.2 mm along the edge of its reference plane
+    length near an edge: 5.2 mm  sev 0.20 conf 0.95
+    USB A 3.0 Receptable 2/SSRX+ runs 5.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull USB A 3.0 Receptable 2/SSRX+ at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+28. [edge_decap] score 0.084 (note: runs near an edge are rarely worth a change by themselves)  USB A 3.0 Receptable 2/D- runs 5.0 mm along the edge of its reference plane
+    length near an edge: 5.0 mm  sev 0.20 conf 0.95
+    USB A 3.0 Receptable 2/D- runs 5.0 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull USB A 3.0 Receptable 2/D- at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+29. [return_gap] score 0.072 (note: its longest opening is 0.4 mm; under 3 mm none was worth a change so far)  USB A 3.0 Receptable 2/SSTX+ crosses a gap in its reference plane
+    length over a gap: 0.391 mm  sev 0.09 conf 0.95
+    0.39 mm of USB A 3.0 Receptable 2/SSTX+ run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+30. [edge_decap] score 0.066 (note: runs near an edge are rarely worth a change by themselves)  Ethernet/XO runs 2.3 mm along the edge of its reference plane
+    length near an edge: 2.6 mm  sev 0.14 conf 0.75
+    Ethernet/XO runs 2.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull Ethernet/XO at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+31. [edge_decap] score 0.042 (note: runs near an edge are rarely worth a change by themselves)  MDI0+ runs 2.2 mm along the edge of its reference plane
+    length near an edge: 2.2 mm  sev 0.10 conf 0.95
+    MDI0+ runs 2.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull MDI0+ at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+32. [edge_decap] score 0.042 (note: runs near an edge are rarely worth a change by themselves)  MDI3+ runs 2.2 mm along the edge of its reference plane
+    length near an edge: 2.2 mm  sev 0.10 conf 0.95
+    MDI3+ runs 2.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull MDI3+ at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+33. [connector] score 0.307 (note: the same fault as "USB A 3.0 Receptable 1/SSTX- leaves the board on USB1 with no filter or protection part")  USB A 3.0 Receptable 1/SSRX+ leaves the board on USB1 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    USB1 (HC-ST-003-01-J) carries a cable. USB A 3.0 Receptable 1/SSRX+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on USB A 3.0 Receptable 1/SSRX+, right at USB1. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+34. [connector] score 0.307 (note: the same fault as "USB A 3.0 Receptable 1/SSTX- leaves the board on USB1 with no filter or protection part")  USB A 3.0 Receptable 1/D- leaves the board on USB1 with no protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    USB1 (HC-ST-003-01-J) carries a cable. USB A 3.0 Receptable 1/D- reaches it only through R10. A series part does not stop a static discharge, and no protection part was found on either side of it.
+    fix: Add a low-capacitance ESD part made for this interface on USB A 3.0 Receptable 1/D-, right at USB1. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+35. [connector] score 0.307 (note: the same fault as "USB A 3.0 Receptable 1/SSTX- leaves the board on USB1 with no filter or protection part")  USB A 3.0 Receptable 1/SSTX+ leaves the board on USB1 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    USB1 (HC-ST-003-01-J) carries a cable. USB A 3.0 Receptable 1/SSTX+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on USB A 3.0 Receptable 1/SSTX+, right at USB1. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+36. [connector] score 0.307 (note: the same fault as "USB A 3.0 Receptable 1/SSTX- leaves the board on USB1 with no filter or protection part")  USB A 3.0 Receptable 1/SSRX- leaves the board on USB1 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    USB1 (HC-ST-003-01-J) carries a cable. USB A 3.0 Receptable 1/SSRX- reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on USB A 3.0 Receptable 1/SSRX-, right at USB1. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+37. [connector] score 0.307 (note: the same fault as "USB A 3.0 Receptable 1/SSTX- leaves the board on USB1 with no filter or protection part")  USB A 3.0 Receptable 1/D+ leaves the board on USB1 with no protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    USB1 (HC-ST-003-01-J) carries a cable. USB A 3.0 Receptable 1/D+ reaches it only through R12. A series part does not stop a static discharge, and no protection part was found on either side of it.
+    fix: Add a low-capacitance ESD part made for this interface on USB A 3.0 Receptable 1/D+, right at USB1. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+38. [connector] score 0.307 (note: the same fault as "USB_UP_D+ leaves the board on U1 with no protection part")  USB_UP_SSRX- leaves the board on U1 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    U1 (HC-USB3.0-C26) carries a cable. USB_UP_SSRX- reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on USB_UP_SSRX-, right at U1. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+39. [connector] score 0.307 (note: the same fault as "USB_UP_D+ leaves the board on U1 with no protection part")  USB_UP_SSRX+ leaves the board on U1 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    U1 (HC-USB3.0-C26) carries a cable. USB_UP_SSRX+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on USB_UP_SSRX+, right at U1. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+40. [connector] score 0.307 (note: the same fault as "USB_UP_D+ leaves the board on U1 with no protection part")  USB_UP_D- leaves the board on U1 with no protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    U1 (HC-USB3.0-C26) carries a cable. USB_UP_D- reaches it only through R9. A series part does not stop a static discharge, and no protection part was found on either side of it.
+    fix: Add a low-capacitance ESD part made for this interface on USB_UP_D-, right at U1. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+41. [connector] score 0.307 (note: the same fault as "USB_UP_D+ leaves the board on U1 with no protection part")  USB_UP_SSTX+ leaves the board on U1 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    U1 (HC-USB3.0-C26) carries a cable. USB_UP_SSTX+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on USB_UP_SSTX+, right at U1. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+42. [connector] score 0.307 (note: the same fault as "USB_UP_D+ leaves the board on U1 with no protection part")  USB_UP_SSTX- leaves the board on U1 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    U1 (HC-USB3.0-C26) carries a cable. USB_UP_SSTX- reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on USB_UP_SSTX-, right at U1. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+43. [connector] score 0.307 (note: the same fault as "3_D- leaves the board on USB4 with no filter or protection part")  3_D+ leaves the board on USB4 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    USB4 (TYPE-C 14PLC-H10.0) carries a cable. 3_D+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on 3_D+, right at USB4. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+44. [return_via] score 0.394 (note: the same fault as "USB A 3.0 Receptable 1/D- changes layer with no ground via within 1.5 mm")  USB A 3.0 Receptable 1/D+ changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 4.61 mm  sev 0.60 conf 0.95
+    1 via on USB A 3.0 Receptable 1/D+ moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 4.61 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+45. [return_via] score 0.354 (note: the same fault as "USB A 3.0 Receptable 1/D- changes layer with no ground via within 1.5 mm")  USB A 3.0 Receptable 2/D- changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.81 mm  sev 0.54 conf 0.95
+    1 via on USB A 3.0 Receptable 2/D- moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 3.81 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+46. [return_via] score 0.354 (note: the same fault as "USB A 3.0 Receptable 1/D- changes layer with no ground via within 1.5 mm")  USB A 3.0 Receptable 2/D+ changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.81 mm  sev 0.54 conf 0.95
+    1 via on USB A 3.0 Receptable 2/D+ moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 3.81 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+47. [return_via] score 0.316 (note: the same fault as "USB_UP_D+ changes layer with no ground via within 1.5 mm")  USB_UP_D- changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.74 mm  sev 0.48 conf 0.95
+    2 vias on USB_UP_D- move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 2.74 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+48. [return_via] score 0.242 (note: the same fault as "3_D+ changes layer with no ground via within 1.5 mm")  3_D- changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.02 mm  sev 0.37 conf 0.95
+    2 vias on 3_D- move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 2.02 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+49. [return_gap] score 0.091 (note: the same fault as "Audio/D- changes layer with no ground via within 1.5 mm")  Audio/D+ crosses a gap in its reference plane
+    length over a gap: 0.5 mm  sev 0.12 conf 0.95
+    0.50 mm of Audio/D+ run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+50. [return_via] score 0.157 (note: the same fault as "4_D- changes layer with no ground via within 1.5 mm")  4_D+ changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.5 mm  sev 0.24 conf 0.95
+    1 via on 4_D+ moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 1.50 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no via is proposed: the +3V3 pour would keep a way less than 0.75 mm wide there (now 0.75 mm or more), together with the other cuts planned there
+
+51. [edge_decap] score 0.069 (note: the same fault as "USB A 3.0 Receptable 2/SSRX+ runs 5.2 mm along the edge of its reference plane")  USB A 3.0 Receptable 1/SSRX- runs 3.9 mm along the edge of its reference plane
+    length near an edge: 3.9 mm  sev 0.16 conf 0.95
+    USB A 3.0 Receptable 1/SSRX- runs 3.9 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull USB A 3.0 Receptable 1/SSRX- at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+52. [edge_decap] score 0.065 (note: the same fault as "USB A 3.0 Receptable 2/SSRX+ runs 5.2 mm along the edge of its reference plane")  USB A 3.0 Receptable 2/SSRX- runs 3.7 mm along the edge of its reference plane
+    length near an edge: 3.7 mm  sev 0.15 conf 0.95
+    USB A 3.0 Receptable 2/SSRX- runs 3.7 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull USB A 3.0 Receptable 2/SSRX- at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+53. [edge_decap] score 0.050 (note: the same fault as "USB A 3.0 Receptable 2/SSRX+ runs 5.2 mm along the edge of its reference plane")  USB A 3.0 Receptable 1/SSRX+ runs 2.7 mm along the edge of its reference plane
+    length near an edge: 2.7 mm  sev 0.12 conf 0.95
+    USB A 3.0 Receptable 1/SSRX+ runs 2.7 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull USB A 3.0 Receptable 1/SSRX+ at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.

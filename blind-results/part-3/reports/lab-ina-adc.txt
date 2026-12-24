@@ -1,0 +1,45 @@
+Instrumentation_Input  4 layers  {'tracks': 313, 'vias': 75, 'footprints': 77, 'pads': 199, 'zones': 8, 'nets': 38}
+stackup: placeholder - The stackup looks untouched: 3 dielectrics of 1.51 mm each with Er 4.5. Real outer prepregs are usually 0.1 to 0.2 mm, so distances to the reference plane are probably more than twice too large. A trace between two planes is checked against both together, because it is unknown which is nearer: a slot in only one of them is not reported until the stackup is set.
+info: Not counted as return planes: -4.3V (459 mm², its role is not known), VD (221 mm², its role is not known). A gap reported over such a pour may not be one.
+    do: If a net listed here is a supply or ground, set its role in setup.
+cable connectors (assumed): J2
+timings: {'load_s': 0.054, 'context_s': 0.011, 'check_isolation': 0.0, 'check_return_gap': 0.04, 'check_hot_loop': 0.003, 'check_return_via': 0.002, 'check_connector': 0.0, 'check_switch_node': 0.0, 'check_edge_decap': 0.003, 'check_io_ground': 0.0, 'check_stitching': 0.0, 'check_via_current': 0.0, 'check_slots': 0.002, 'plan_fixes': 0.0, 'usb_esd': 0.018, 'total_s': 0.135}
+
+ 1. [return_gap] score 0.378 (note: its longest opening is 2.4 mm; under 3 mm none was worth a change so far)  SPI:CNVST crosses a gap in its reference plane
+    length over a gap: 3.648 mm  sev 0.60 conf 0.60
+    3.65 mm of SPI:CNVST run over no ground or power copper on the reference layer (In2.Cu (+4.3V)), in 3 places (the longest 2.37 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that SPI:CNVST is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 2. [return_gap] score 0.325 (note: its longest opening is 1.5 mm; under 3 mm none was worth a change so far)  SPI:CLK crosses a gap in its reference plane
+    length over a gap: 1.938 mm  sev 0.38 conf 0.80
+    1.94 mm of SPI:CLK run over no ground or power copper on the reference layer (In1.Cu (Earth)), in 2 places (the longest 1.46 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 3. [return_gap] score 0.089 (note: a question about a pour, not a fault)  Fast traces run over VD, a pour that may not be a return plane
+    length over an unidentified pour: 3.691 mm  sev 0.15 conf 0.50
+    The copper next to SPI:CNVST is a pour of VD (3.7 mm; its role is not known). If that net is a ground, or a supply with capacitors to ground, the return current is fine there; if it is a signal, it is not.
+    fix: Set the role of VD in setup.
+
+ 4. [return_gap] score 0.061 (note: 100 nF to ground (C26): this line is not fast, whatever its pin or name says)  SPI:SDI crosses a gap in its reference plane
+    length over a gap: 1.94 mm  sev 0.10 conf 0.60
+    1.94 mm of SPI:SDI run over no ground or power copper on the reference layer (In1.Cu (Earth)), in 2 places (the longest 1.47 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. On SPI:SDI: 100 nF to ground (C26): this line is not fast, whatever its pin or name says.
+    fix: Confirm first that SPI:SDI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 5. [return_gap] score 0.060 (note: 100 nF to ground (C26): this line is not fast, whatever its pin or name says)  SPI:SDO crosses a gap in its reference plane
+    length over a gap: 1.926 mm  sev 0.10 conf 0.60
+    1.93 mm of SPI:SDO run over no ground or power copper on the reference layer (In1.Cu (Earth)), in 2 places (the longest 1.47 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. On SPI:SDO: 100 nF to ground (C26): this line is not fast, whatever its pin or name says.
+    fix: Confirm first that SPI:SDO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 6. [return_via] score 0.221 (note: the same fault as "SPI:CNVST crosses a gap in its reference plane")  SPI:CNVST changes layer between the Earth and +4.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.82 mm  sev 0.41 conf 0.60
+    1 via on SPI:CNVST moves the signal from F.Cu to B.Cu, from over Earth to over +4.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C34, the nearest capacitor between them, is 4.82 mm away.
+    fix: Confirm first that SPI:CNVST is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between Earth and +4.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+Nothing worth changing found by these checks.
+    not fully checked: plane gaps (partial): some pours may or may not be return planes
+    not fully checked: return vias (partial): some pours may or may not be return planes
+    This is not an approval. The checks see the layout only: not the schematic's choices, the cables, the enclosure or the firmware.

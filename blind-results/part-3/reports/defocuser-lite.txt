@@ -1,0 +1,89 @@
+DeFocuserLiteSMD  2 layers  {'tracks': 235, 'vias': 112, 'footprints': 24, 'pads': 113, 'zones': 1, 'nets': 32}
+stackup: missing - The board has no stackup; heights to reference planes are KiCad-default guesses and every height-scaled number is unreliable.
+cable connectors (assumed): Motor, I2C
+timings: {'load_s': 0.034, 'context_s': 0.007, 'check_isolation': 0.0, 'check_return_gap': 0.04, 'check_hot_loop': 0.041, 'check_return_via': 0.0, 'check_connector': 0.0, 'check_switch_node': 0.005, 'check_edge_decap': 0.002, 'check_io_ground': 0.0, 'check_stitching': 0.02, 'check_via_current': 0.012, 'check_slots': 0.012, 'plan_fixes': 0.034, 'usb_esd': 0.002, 'total_s': 0.212}
+
+ 1. [hot_loop] score 0.437  This is your longest switching loop: U2, C8, 58 mm. Is this the path?
+    hot-loop length: 57.5 mm  sev 0.50 conf 0.90
+    The current that U2 switches runs C8.1 to D1.K to D1.A to U2.SW to U2.GND to C8.2 and back: 57.5 mm round, 48.9 mm of it outside the parts. The GND copper on B.Cu lies under 86% of it; how far away is not known until the stackup is confirmed. C8 (100n) closes it, 3.6 mm from D1.K.
+    fix: Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.
+
+ 2. [switch_node] score 0.370  Switch node U2.SW: 28 mm², inductor 17 mm away, near FB
+    switch-node copper area: 28.4 mm²  sev 0.60 conf 0.90
+    U2.SW has 28 mm² of copper (warning above 25 mm²). Sensitive nets close to it: FB. Its inductor is 17 mm from U2, which switches it, so this copper has to span that distance. Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Move the inductor and U2 closer together. Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground.
+
+ 3. [hot_loop] score 0.311  U3 switching loop encloses about 28 mm²
+    hot-loop area: 28.1 mm²  sev 0.38 conf 0.80
+    The current that U3 switches on and off runs C7.1 to U3.VS to U3.BRA to R3.2 to R3.1 to C7.2 and back, around about 28 mm² and 24 mm long. It is judged by its area alone, because the height to the plane is not known (the stackup is a default). The longer this loop and the higher above its plane, the more strongly it radiates. This loop is the tool's reading. Please confirm or correct it.
+    fix: A capacitor at U3.VS from +12V to GND shortens this loop by less than a fifth: 24 mm today, at best 22 mm. 11 mm of it do not depend on the capacitor. Longest stretch: 8 mm, between U3.BRA and R3.2. C7 also serves U3, so leave it where it is.
+
+ 4. [via_current] score 0.252  BRB: 2 single 0.3 mm vias in a row between U3 and R4
+    vias that share this current: 1   sev 0.40 conf 0.80
+    Between U3 and R4 the copper of BRB changes layer through 2 single vias one after the other (0.3 mm holes), at (143.52, 108.20); (140.72, 111.00). No other copper joins the two parts, so the switched current of U3's loop on its supply side passes there in full. The via at (143.52, 108.20) joins copper with a 0.3 mm track on F.Cu; the via at (140.72, 111.00) joins copper with a 0.3 mm track on F.Cu. The smallest of these barrels has about 0.020 mm² of copper, the widest track into them 0.011 mm², which is no more. R4 is a shunt of .22 of the stage's own: it was built for more current than a chip switches alone. Vias side by side share the current and the inductance they add to the loop; fewer of them carry all of it and run warmer than the copper around them. The tool does not know the current: this says where the copper is tight, not that a via is overloaded.
+    fix: Put another via of this size beside each of them, joined to the same copper on both layers. Or bring U3 and R4 onto one layer, so that this current need not change layer at all.
+
+ 5. [return_gap] score 0.900 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  B+ crosses a gap in its reference plane
+    length over a gap: 34.495 mm  sev 1.00 conf 0.80
+    34.49 mm of B+ run over no ground or power copper on the reference layer (F.Cu (GND); B.Cu (GND)), in 9 places (the longest 11.04 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 6. [return_gap] score 0.900 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  A+ crosses a gap in its reference plane
+    length over a gap: 31.508 mm  sev 1.00 conf 0.80
+    31.51 mm of A+ run over no ground or power copper on the reference layer (F.Cu (GND); B.Cu (GND)), in 9 places (the longest 9.02 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 7. [connector] score 0.371 (note: not a line known to need protection or a filter on a cable)  B- leaves the board on Motor with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.65
+    Motor (MTR) carries a cable. B- reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable. That is normal for a motor phase.
+    fix: None: a motor phase takes no ferrite and no capacitor to ground. Keep the phase wires short and together.
+
+ 8. [return_gap] score 0.297 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  U2.SW crosses a gap in its reference plane
+    length over a gap: 1.501 mm  sev 0.31 conf 0.90
+    1.50 mm of U2.SW run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 9. [switch_node] score 0.256 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node A+: 41 mm²
+    switch-node copper area: 41.4 mm²  sev 0.44 conf 0.80
+    A+ has 41 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground.
+
+10. [switch_node] score 0.223 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node B+: 34 mm²
+    switch-node copper area: 34.3 mm²  sev 0.38 conf 0.80
+    B+ has 34 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground.
+
+11. [stitching] score 0.165 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 2 layers, with 236 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 12.67 mm  sev 0.66 conf 0.95
+    GND is poured on F.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 236 mm² of the overlap is more than 5 mm from any GND via (up to 12.7 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.
+
+12. [return_gap] score 0.895 (note: the same fault as "B+ crosses a gap in its reference plane")  B- crosses a gap in its reference plane
+    length over a gap: 20.777 mm  sev 0.99 conf 0.80
+    20.78 mm of B- run over no ground or power copper on the reference layer (F.Cu (GND); B.Cu (GND)), in 4 places (the longest 8.06 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+13. [return_gap] score 0.898 (note: the same fault as "A+ crosses a gap in its reference plane")  A- crosses a gap in its reference plane
+    length over a gap: 25.131 mm  sev 1.00 conf 0.80
+    25.13 mm of A- run over no ground or power copper on the reference layer (F.Cu (GND); B.Cu (GND)), in 3 places (the longest 15.79 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+14. [connector] score 0.371 (note: the same fault as "B- leaves the board on Motor with no filter or protection part")  B+ leaves the board on Motor with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.65
+    Motor (MTR) carries a cable. B+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable. That is normal for a motor phase.
+    fix: None: a motor phase takes no ferrite and no capacitor to ground. Keep the phase wires short and together.
+
+15. [connector] score 0.371 (note: the same fault as "B- leaves the board on Motor with no filter or protection part")  A+ leaves the board on Motor with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.65
+    Motor (MTR) carries a cable. A+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable. That is normal for a motor phase.
+    fix: None: a motor phase takes no ferrite and no capacitor to ground. Keep the phase wires short and together.
+
+16. [connector] score 0.371 (note: the same fault as "B- leaves the board on Motor with no filter or protection part")  A- leaves the board on Motor with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.65
+    Motor (MTR) carries a cable. A- reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable. That is normal for a motor phase.
+    fix: None: a motor phase takes no ferrite and no capacitor to ground. Keep the phase wires short and together.
+
+17. [switch_node] score 0.351 (note: the same fault as "Switch node B+: 34 mm²")  Switch node B-: 19 mm², near FB
+    switch-node copper area: 19.3 mm²  sev 0.60 conf 0.80
+    B- has 19 mm² of copper (warning above 25 mm²). Sensitive nets close to it: FB. Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground.

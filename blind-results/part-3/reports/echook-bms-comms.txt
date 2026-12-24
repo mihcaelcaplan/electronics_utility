@@ -1,0 +1,336 @@
+BMS  4 layers  {'tracks': 1194, 'vias': 575, 'footprints': 229, 'pads': 736, 'zones': 674, 'nets': 167}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+info: Left out of the switching loops check: U1: loop not known, pick it: it is a finished converter module: its switched loop runs inside, and hardly any switched current flows outside it.
+    do: Look at these by eye.
+info: Not counted as return planes: +12V_INPUT (227 mm², a supply with no capacitor to ground), 12V_Out_Bank2 (150 mm², a supply with no capacitor to ground), D1.K (145 mm², a supply with no capacitor to ground) and 1 more. A gap reported over such a pour may not be one.
+    do: If a net listed here is a supply or ground, set its role in setup.
+warning: Possible isolation between High Side Drivers/Driver_Gnd / GND and GND_ISO and 12V_Output_Protection/Driver_Gnd (U16, D30, U6, U21 and 3 more sit across it). Automatic fixes near it are withheld; please confirm.
+    do: Treat every suggestion near this gap with care: add no copper, via or capacitor across it unless you know the circuits may be joined.
+cable connectors (assumed): J6, J4, J3, J5, J7, J2, J1
+timings: {'load_s': 0.48, 'context_s': 0.036, 'check_isolation': 1.092, 'check_return_gap': 1.873, 'check_hot_loop': 0.02, 'check_return_via': 0.046, 'check_connector': 0.002, 'check_switch_node': 0.0, 'check_edge_decap': 0.363, 'check_io_ground': 0.03, 'check_stitching': 0.15, 'check_via_current': 0.074, 'check_slots': 0.173, 'plan_fixes': 1.678, 'usb_esd': 0.015, 'total_s': 6.036}
+
+ 1. [return_gap] score 0.846  OUT3_HSD_LOGIC crosses a gap in its reference plane
+    length over a gap: 30.699 mm  sev 1.00 conf 0.80
+    30.70 mm of OUT3_HSD_LOGIC run over no ground or power copper on the reference layer (In1.Cu (+12V, +5V)), in 2 places (the longest 22.01 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 2. [return_gap] score 0.620  TX_2_logic crosses a gap in its reference plane
+    length over a gap: 15.945 mm  sev 0.98 conf 0.60
+    15.95 mm of TX_2_logic run over no ground or power copper on the reference layer (In2.Cu (+3.3V); In1.Cu (+5V)), in 2 places (the longest 14.15 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that TX_2_logic is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 3. [return_gap] score 0.592  HSD_SEn_A crosses a gap in its reference plane and changes reference (+3.3V → GND)
+    length over a gap, plus 2 mm counted for the reference change: 38.573 mm  sev 1.00 conf 0.50
+    36.57 mm of HSD_SEn_A run over no ground or power copper on the reference layer (In2.Cu (+3.3V); In1.Cu (+12V, +5V); F.Cu (GND)), in 4 places (the longest 28.65 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 26.15 mm of that, but at 1.24 mm against 0.10 mm it carries only about 7% of the return current. HSD_SEn_A changes reference: about 26.07 mm over +3.3V and 10.60 mm over GND. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges +3.3V and GND within 3 mm of where it changes (the nearest, C3, is 10.3 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 36.57 mm: 38.57 mm in all.
+    fix: Confirm first that HSD_SEn_A is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Reroute the trace over solid copper and leave the opening as it is: the opening is part of the gap between circuits that may be isolated; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between +3.3V and GND within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+ 4. [io_ground] score 0.353  D48 (TVS/ESD part) ground pad 9.1 mm from a ground via
+    ground pad to nearest ground via: 9.15 mm  sev 0.95 conf 0.95
+    1 ground pad(s) of D48 reach the ground plane only through 9.1 mm or more of copper. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad. No fix is offered automatically: no via fits within 1 mm of D48.1 without cutting into the +12V pour on B.Cu and the +12V pour on In1.Cu and the +12V pour on In2.Cu
+
+ 5. [io_ground] score 0.330  D46 (TVS/ESD part) ground pad 6.6 mm from a ground via
+    ground pad to nearest ground via: 6.56 mm  sev 0.89 conf 0.95
+    1 ground pad(s) of D46 reach the ground plane only through 6.6 mm or more of copper. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad. No fix is offered automatically: a via within 1 mm of D46.3 would have to cut another net's pour, and that is not done here: the fast line RX_2_Ext runs beside or over the place; the fast line TX_2_Ext runs beside or over the place
+
+ 6. [io_ground] score 0.263 (note: it stands with a more important one at J5; alone it would be a note: the ground via is close enough that moving it is rarely worth it)  D49 (TVS/ESD part) ground pad 3.6 mm from a ground via
+    ground pad to nearest ground via: 3.64 mm  sev 0.71 conf 0.95
+    1 ground pad(s) of D49 reach the ground plane only through 3.6 mm or more of copper. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad.
+
+ 7. [connector] score 0.110 (note: it stands with a more important one at J5; alone it would be a note: not a line known to need protection or a filter on a cable)  In_2_Ext leaves the board on J5 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J5 (Conn_02x05_Top_Bottom) carries a cable. In_2_Ext reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that In_2_Ext is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on In_2_Ext, placed right at J5.
+
+ 8. [return_gap] score 0.846 (note: the same fault as "OUT3_HSD_LOGIC crosses a gap in its reference plane")  OUT4_HSD_LOGIC crosses a gap in its reference plane
+    length over a gap: 29.876 mm  sev 1.00 conf 0.80
+    29.88 mm of OUT4_HSD_LOGIC run over no ground or power copper on the reference layer (In2.Cu (+3.3V); In1.Cu (+12V, +5V)), in 5 places (the longest 23.52 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 9. [return_gap] score 0.818 (note: the same fault as "OUT3_HSD_LOGIC crosses a gap in its reference plane")  OUT6_LSD_LOGIC crosses a gap in its reference plane
+    length over a gap: 13.648 mm  sev 0.97 conf 0.80
+    13.65 mm of OUT6_LSD_LOGIC run over no ground or power copper on the reference layer (In2.Cu (+3.3V); In1.Cu (+5V)), in 3 places (the longest 11.08 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+10. [return_gap] score 0.809 (note: the same fault as "OUT3_HSD_LOGIC crosses a gap in its reference plane")  CAN1_RX crosses a gap in its reference plane
+    length over a gap: 12.566 mm  sev 0.96 conf 0.80
+    12.57 mm of CAN1_RX run over no ground or power copper on the reference layer (In1.Cu (+5V)), in 5 places (the longest 5.64 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+11. [return_via] score 0.702 (note: the same fault as "OUT3_HSD_LOGIC crosses a gap in its reference plane")  OUT4_HSD_LOGIC changes layer between the +5V and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 78.49 mm  sev 0.98 conf 0.80
+    3 vias on OUT4_HSD_LOGIC move the signal from F.Cu to B.Cu, from over +5V to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor from each to GND, and JP1, a direct tie between them, is 78.49 mm away.
+    fix: Keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +5V and one from +3.3V to GND, both within 3 mm of each via (dashed circle). One capacitor straight between +5V and +3.3V also lets the noise of one supply into the other: only if you choose that.
+
+12. [return_via] score 0.702 (note: the same fault as "OUT3_HSD_LOGIC crosses a gap in its reference plane")  CAN1_RX changes layer between the +5V and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 53.62 mm  sev 0.98 conf 0.80
+    3 vias on CAN1_RX move the signal from F.Cu to B.Cu, from over +5V to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor from each to GND, and JP1, a direct tie between them, is 53.62 mm away.
+    fix: Keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +5V and one from +3.3V to GND, both within 3 mm of each via (dashed circle). One capacitor straight between +5V and +3.3V also lets the noise of one supply into the other: only if you choose that.
+
+13. [return_via] score 0.632 (note: the same fault as "OUT3_HSD_LOGIC crosses a gap in its reference plane")  OUT6_LSD_LOGIC changes layer between the +5V and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 63.47 mm  sev 0.88 conf 0.80
+    2 vias on OUT6_LSD_LOGIC move the signal from F.Cu to B.Cu, from over +5V to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor from each to GND, and JP1, a direct tie between them, is 63.47 mm away.
+    fix: Keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +5V and one from +3.3V to GND, both within 3 mm of each via (dashed circle). One capacitor straight between +5V and +3.3V also lets the noise of one supply into the other: only if you choose that.
+
+14. [return_gap] score 0.592 (note: the same fault as "OUT3_HSD_LOGIC crosses a gap in its reference plane")  OUT1_HSD_LOGIC crosses a gap in its reference plane
+    length over a gap: 28.899 mm  sev 1.00 conf 0.50
+    28.90 mm of OUT1_HSD_LOGIC run over no ground or power copper on the reference layer (In2.Cu (+3.3V); In1.Cu (+12V, +5V)), in 3 places (the longest 27.23 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that OUT1_HSD_LOGIC is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace): Reroute the trace over solid copper and leave the opening as it is: the opening is part of the gap between circuits that may be isolated. Never cut a moat to fix it.
+
+15. [return_via] score 0.562 (note: the same fault as "OUT3_HSD_LOGIC crosses a gap in its reference plane")  OUT3_HSD_LOGIC changes layer between the +12V and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 99.0 mm  sev 0.78 conf 0.80
+    1 via on OUT3_HSD_LOGIC moves the signal from F.Cu to B.Cu, from over +12V to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor from each to GND, and nothing on the board does.
+    fix: Keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +12V and one from +3.3V to GND, both within 3 mm of each via (dashed circle). One capacitor straight between +12V and +3.3V also lets the noise of one supply into the other: only if you choose that.
+
+16. [return_via] score 0.562 (note: the same fault as "OUT3_HSD_LOGIC crosses a gap in its reference plane")  OUT4_HSD_LOGIC changes layer between the +12V and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 99.0 mm  sev 0.78 conf 0.80
+    1 via on OUT4_HSD_LOGIC moves the signal from F.Cu to B.Cu, from over +12V to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor from each to GND, and nothing on the board does.
+    fix: Keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +12V and one from +3.3V to GND, both within 3 mm of each via (dashed circle). One capacitor straight between +12V and +3.3V also lets the noise of one supply into the other: only if you choose that.
+
+17. [return_via] score 0.549 (note: the same fault as "OUT3_HSD_LOGIC crosses a gap in its reference plane")  OUT3_HSD_LOGIC changes layer between the +5V and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 16.59 mm  sev 0.76 conf 0.80
+    1 via on OUT3_HSD_LOGIC moves the signal from F.Cu to B.Cu, from over +5V to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor from each to GND, and JP1, a direct tie between them, is 16.59 mm away.
+    fix: Keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +5V and one from +3.3V to GND, both within 3 mm of each via (dashed circle). One capacitor straight between +5V and +3.3V also lets the noise of one supply into the other: only if you choose that.
+
+18. [return_gap] score 0.529 (note: the same fault as "OUT3_HSD_LOGIC crosses a gap in its reference plane")  OUT2_HSD_LOGIC crosses a gap in its reference plane
+    length over a gap: 8.951 mm  sev 0.89 conf 0.50
+    8.95 mm of OUT2_HSD_LOGIC run over no ground or power copper on the reference layer (In2.Cu (+3.3V); In1.Cu (+12V, +5V)), in 5 places (the longest 5.64 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that OUT2_HSD_LOGIC is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+19. [return_via] score 0.492 (note: the same fault as "OUT3_HSD_LOGIC crosses a gap in its reference plane")  OUT2_HSD_LOGIC changes layer between the +5V and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 87.89 mm  sev 0.98 conf 0.50
+    5 vias on OUT2_HSD_LOGIC move the signal from F.Cu to B.Cu, from over +5V to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor from each to GND, and JP1, a direct tie between them, is 87.89 mm away.
+    fix: Confirm first that OUT2_HSD_LOGIC is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +5V and one from +3.3V to GND, both within 3 mm of each via (dashed circle). One capacitor straight between +5V and +3.3V also lets the noise of one supply into the other: only if you choose that.
+
+20. [return_via] score 0.492 (note: the same fault as "OUT3_HSD_LOGIC crosses a gap in its reference plane")  OUT1_HSD_LOGIC changes layer between the +5V and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 82.61 mm  sev 0.98 conf 0.50
+    3 vias on OUT1_HSD_LOGIC move the signal from F.Cu to B.Cu, from over +5V to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor from each to GND, and JP1, a direct tie between them, is 82.61 mm away.
+    fix: Confirm first that OUT1_HSD_LOGIC is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +5V and one from +3.3V to GND, both within 3 mm of each via (dashed circle). One capacitor straight between +5V and +3.3V also lets the noise of one supply into the other: only if you choose that.
+
+21. [return_via] score 0.394 (note: the same fault as "OUT3_HSD_LOGIC crosses a gap in its reference plane")  OUT1_HSD_LOGIC changes layer between the +12V and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 99.0 mm  sev 0.78 conf 0.50
+    1 via on OUT1_HSD_LOGIC moves the signal from F.Cu to B.Cu, from over +12V to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor from each to GND, and nothing on the board does.
+    fix: Confirm first that OUT1_HSD_LOGIC is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +12V and one from +3.3V to GND, both within 3 mm of each via (dashed circle). One capacitor straight between +12V and +3.3V also lets the noise of one supply into the other: only if you choose that.
+
+22. [return_gap] score 0.618 (note: the same fault as "TX_2_logic crosses a gap in its reference plane")  RX_3_logic crosses a gap in its reference plane
+    length over a gap: 15.349 mm  sev 0.98 conf 0.60
+    15.35 mm of RX_3_logic run over no ground or power copper on the reference layer (In2.Cu (+3.3V); In1.Cu (+5V)), in 4 places (the longest 14.07 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that RX_3_logic is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+23. [return_via] score 0.472 (note: the same fault as "TX_2_logic crosses a gap in its reference plane")  RX_3_logic changes layer between the +5V and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 23.46 mm  sev 0.88 conf 0.60
+    2 vias on RX_3_logic move the signal from F.Cu to B.Cu, from over +5V to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor from each to GND, and JP1, a direct tie between them, is 23.46 mm away.
+    fix: Confirm first that RX_3_logic is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +5V and one from +3.3V to GND, both within 3 mm of each via (dashed circle). One capacitor straight between +5V and +3.3V also lets the noise of one supply into the other: only if you choose that.
+
+24. [return_via] score 0.471 (note: the same fault as "TX_2_logic crosses a gap in its reference plane")  TX_3_logic changes layer between the +5V and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 19.58 mm  sev 0.88 conf 0.60
+    2 vias on TX_3_logic move the signal from F.Cu to B.Cu, from over +5V to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor from each to GND, and JP1, a direct tie between them, is 19.58 mm away.
+    fix: Confirm first that TX_3_logic is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +5V and one from +3.3V to GND, both within 3 mm of each via (dashed circle). One capacitor straight between +5V and +3.3V also lets the noise of one supply into the other: only if you choose that.
+
+25. [return_via] score 0.448 (note: the same fault as "TX_2_logic crosses a gap in its reference plane")  TX_2_logic changes layer between the +5V and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 14.24 mm  sev 0.83 conf 0.60
+    2 vias on TX_2_logic move the signal from F.Cu to B.Cu, from over +5V to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor from each to GND, and JP1, a direct tie between them, is 14.24 mm away.
+    fix: Confirm first that TX_2_logic is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +5V and one from +3.3V to GND, both within 3 mm of each via (dashed circle). One capacitor straight between +5V and +3.3V also lets the noise of one supply into the other: only if you choose that.
+
+26. [return_gap] score 0.272 (note: the same fault as "TX_2_logic crosses a gap in its reference plane")  TX_3_logic crosses a gap in its reference plane
+    length over a gap: 2.246 mm  sev 0.43 conf 0.60
+    2.25 mm of TX_3_logic run over no ground or power copper on the reference layer (In2.Cu (+3.3V); In1.Cu (+5V)), in 4 places (the longest 0.86 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that TX_3_logic is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+27. [return_via] score 0.394 (note: the same fault as "HSD_SEn_A crosses a gap in its reference plane and changes reference (+3.3V → GND)")  HSD_SEn_A changes layer between the +5V and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 42.37 mm  sev 0.78 conf 0.50
+    1 via on HSD_SEn_A moves the signal from F.Cu to B.Cu, from over +5V to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor from each to GND, and JP1, a direct tie between them, is 42.37 mm away.
+    fix: Confirm first that HSD_SEn_A is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +5V and one from +3.3V to GND, both within 3 mm of each via (dashed circle). One capacitor straight between +5V and +3.3V also lets the noise of one supply into the other: only if you choose that.
+
+28. [return_via] score 0.394 (note: the same fault as "HSD_SEn_A crosses a gap in its reference plane and changes reference (+3.3V → GND)")  HSD_SEn_A changes layer between the +12V and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 99.0 mm  sev 0.78 conf 0.50
+    1 via on HSD_SEn_A moves the signal from F.Cu to B.Cu, from over +12V to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor from each to GND, and nothing on the board does.
+    fix: Confirm first that HSD_SEn_A is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +12V and one from +3.3V to GND, both within 3 mm of each via (dashed circle). One capacitor straight between +12V and +3.3V also lets the noise of one supply into the other: only if you choose that.
+
+29. [return_via] score 0.335 (note: the same fault as "HSD_SEn_A crosses a gap in its reference plane and changes reference (+3.3V → GND)")  HSD_SEn_A changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 10.1 mm  sev 0.66 conf 0.50
+    1 via on HSD_SEn_A moves the signal from In1.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C7, the nearest capacitor between them, is 10.10 mm away.
+    fix: Confirm first that HSD_SEn_A is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+30. [connector] score 0.110 (note: the same fault as "In_2_Ext leaves the board on J5 with no filter or protection part")  In_3_Ext leaves the board on J5 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J5 (Conn_02x05_Top_Bottom) carries a cable. In_3_Ext reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that In_3_Ext is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on In_3_Ext, placed right at J5.
+
+31. [connector] score 0.110 (note: the same fault as "In_2_Ext leaves the board on J5 with no filter or protection part")  In_1_Ext leaves the board on J5 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J5 (Conn_02x05_Top_Bottom) carries a cable. In_1_Ext reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that In_1_Ext is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on In_1_Ext, placed right at J5.
+
+32. [connector] score 0.110 (note: the same fault as "In_2_Ext leaves the board on J5 with no filter or protection part")  In_4_Ext leaves the board on J5 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J5 (Conn_02x05_Top_Bottom) carries a cable. In_4_Ext reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that In_4_Ext is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on In_4_Ext, placed right at J5.
+
+33. [return_via] score 0.562 (note: layer changes are rarely worth a board change by themselves)  ERROR_LED changes layer between the +5V and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 47.32 mm  sev 0.78 conf 0.80
+    1 via on ERROR_LED moves the signal from F.Cu to B.Cu, from over +5V to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor from each to GND, and JP1, a direct tie between them, is 47.32 mm away.
+    fix: Keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +5V and one from +3.3V to GND, both within 3 mm of each via (dashed circle). One capacitor straight between +5V and +3.3V also lets the noise of one supply into the other: only if you choose that.
+
+34. [return_via] score 0.525 (note: layer changes are rarely worth a board change by themselves)  RX_2_logic changes layer between the +5V and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 33.94 mm  sev 0.98 conf 0.60
+    3 vias on RX_2_logic move the signal from F.Cu to B.Cu, from over +5V to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor from each to GND, and JP1, a direct tie between them, is 33.94 mm away.
+    fix: Confirm first that RX_2_logic is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +5V and one from +3.3V to GND, both within 3 mm of each via (dashed circle). One capacitor straight between +5V and +3.3V also lets the noise of one supply into the other: only if you choose that.
+
+35. [return_gap] score 0.424 (note: 7% of this data line's 72 mm lie over gaps, and it is neither a clock nor a line to a cable)  HSD_SEn_B crosses a gap in its reference plane
+    length over a gap: 5.146 mm  sev 0.72 conf 0.50
+    5.15 mm of HSD_SEn_B run over no ground or power copper on the reference layer (In2.Cu (+3.3V); In1.Cu (+5V); F.Cu (GND)), in 5 places (the longest 2.10 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 1.65 mm of that, but at 1.24 mm against 0.10 mm it carries only about 7% of the return current.
+    fix: Confirm first that HSD_SEn_B is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+36. [io_ground] score 0.221 (note: the ground via is close enough that moving it is rarely worth it)  D50 (TVS/ESD part) ground pad 2.6 mm from a ground via
+    ground pad to nearest ground via: 2.64 mm  sev 0.60 conf 0.95
+    1 ground pad(s) of D50 reach the ground plane only through 2.6 mm or more of copper. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad.
+
+37. [connector] score 0.110 (note: not a line known to need protection or a filter on a cable)  Current_Sense_In_Low leaves the board on J2 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J2 (Conn_02x02_Counter_Clockwise) carries a cable. Current_Sense_In_Low reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that Current_Sense_In_Low is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on Current_Sense_In_Low, placed right at J2.
+
+38. [io_ground] score 0.204 (note: the ground via is close enough that moving it is rarely worth it)  D51 (TVS/ESD part) ground pad 2.3 mm from a ground via
+    ground pad to nearest ground via: 2.33 mm  sev 0.55 conf 0.95
+    1 ground pad(s) of D51 reach the ground plane only through 2.3 mm or more of copper. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad.
+
+39. [stitching] score 0.196 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 2 layers, with 742 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 15.49 mm  sev 0.78 conf 0.95
+    GND is poured on F.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 742 mm² of the overlap is more than 5 mm from any GND via (up to 15.5 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one. No fix is offered automatically: a via at (252.7, 105.8) would mend 58 mm², but none fits here without cutting into the +3.3V pour on In2.Cu and the +5V pour on In1.Cu; a via at (237.7, 70.8) would mend 47 mm², but none fits here without cutting into the +3.3V pour on In2.Cu and the +5V pour on In1.Cu; a via at (254.7, 81.8) would mend 47 mm², but none fits here without cutting into the +3.3V pour on In2.Cu and the +5V pour on In1.Cu
+
+40. [isolation] score 0.190 (note: the copper keeps about the distance of the part that separates the circuits)  U6, U2, U21 and 1 more separate two circuits whose copper comes within 3.00 mm
+    copper between two separated circuits: 3.0 mm  sev 0.20 conf 0.90
+    The circuit of GND and that of GND_ISO meet at U6 (digital isolator), U2 (isolated converter), U21 (digital isolator) and 1 more, made to separate two circuits. No conducting path was found between them. On F.Cu, near (209.0, 116.3), +3.3V and +5V_ISO are 3.00 mm apart. That is the gap between the pads of U6, which bridges the two circuits; leaving out the pads of U6, the smallest distance is 3.14 mm, on F.Cu near (190.7, 116.4). Smallest distance per layer: F.Cu 3.00 mm, In1.Cu 3.14 mm, In2.Cu 3.14 mm, B.Cu 3.14 mm. Whether that matters depends on what the isolation is for, which the board file does not say.
+    fix: Must these circuits stay isolated? If they must, check this distance and the rest of the gap against the spacing your standard asks for. Until you answer, the tool adds no copper, via or capacitor across or near the gap. Possible isolation here: no automatic fix is offered, and nothing should be added across the gap until you have confirmed it.
+
+41. [edge_decap] score 0.186 (note: runs near an edge are rarely worth a change by themselves)  CAN1_RX runs 16.1 mm along the edge of its reference plane
+    length near an edge: 16.1 mm  sev 0.40 conf 0.80
+    CAN1_RX runs 16.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull CAN1_RX at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+42. [edge_decap] score 0.159 (note: runs near an edge are rarely worth a change by themselves)  HSD_SEn_B runs 36.5 mm along the edge of its reference plane
+    length near an edge: 36.5 mm  sev 0.49 conf 0.50
+    HSD_SEn_B runs 36.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull HSD_SEn_B at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+43. [edge_decap] score 0.155 (note: runs near an edge are rarely worth a change by themselves)  OUT2_HSD_LOGIC runs 30.5 mm along the edge of its reference plane
+    length near an edge: 30.5 mm  sev 0.48 conf 0.50
+    OUT2_HSD_LOGIC runs 30.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull OUT2_HSD_LOGIC at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+44. [edge_decap] score 0.144 (note: runs near an edge are rarely worth a change by themselves)  RX_2_logic runs 17.6 mm along the edge of its reference plane
+    length near an edge: 17.6 mm  sev 0.41 conf 0.60
+    RX_2_logic runs 17.6 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull RX_2_logic at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+45. [edge_decap] score 0.135 (note: runs near an edge are rarely worth a change by themselves)  TX_3_logic runs 15.0 mm along the edge of its reference plane
+    length near an edge: 15.0 mm  sev 0.39 conf 0.60
+    TX_3_logic runs 15.0 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull TX_3_logic at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+46. [edge_decap] score 0.117 (note: runs near an edge are rarely worth a change by themselves)  OUT3_HSD_LOGIC runs 7.0 mm along the edge of its reference plane
+    length near an edge: 7.0 mm  sev 0.25 conf 0.80
+    OUT3_HSD_LOGIC runs 7.0 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull OUT3_HSD_LOGIC at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+47. [edge_decap] score 0.112 (note: runs near an edge are rarely worth a change by themselves)  OUT4_HSD_LOGIC runs 6.5 mm along the edge of its reference plane
+    length near an edge: 6.5 mm  sev 0.24 conf 0.80
+    OUT4_HSD_LOGIC runs 6.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull OUT4_HSD_LOGIC at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+48. [stitching] score 0.105 (note: more stitching is good practice, but was never worth a change by itself so far)  GND_ISO pours overlap on 2 layers, with 85 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 7.89 mm  sev 0.42 conf 0.95
+    GND_ISO is poured on F.Cu, In1.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 85 mm² of the overlap is more than 5 mm from any GND_ISO via (up to 7.9 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND_ISO stitching vias so no point of the overlap is more than 5 mm from one. No fix is offered automatically: a via at (198.0, 129.9) would mend 37 mm², but none fits here without cutting into the +5V_ISO pour on B.Cu and the +5V_ISO pour on In2.Cu; a via at (189.5, 128.9) would mend 36 mm², but none fits here without cutting into the +5V_ISO pour on B.Cu and the +5V_ISO pour on In2.Cu; a via at (184.5, 127.9) would mend 5 mm², but none fits here without cutting into the +5V_ISO pour on B.Cu and the +5V_ISO pour on In2.Cu
+
+49. [edge_decap] score 0.098 (note: runs near an edge are rarely worth a change by themselves)  ERROR_LED runs 5.5 mm along the edge of its reference plane
+    length near an edge: 5.5 mm  sev 0.21 conf 0.80
+    ERROR_LED runs 5.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull ERROR_LED at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+50. [edge_decap] score 0.081 (note: runs near an edge are rarely worth a change by themselves)  RX_3_logic runs 6.2 mm along the edge of its reference plane
+    length near an edge: 6.2 mm  sev 0.23 conf 0.60
+    RX_3_logic runs 6.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull RX_3_logic at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+51. [edge_decap] score 0.079 (note: runs near an edge are rarely worth a change by themselves)  HSD_SEn_A runs 6.6 mm along the edge of its reference plane
+    length near an edge: 6.6 mm  sev 0.24 conf 0.50
+    HSD_SEn_A runs 6.6 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull HSD_SEn_A at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+52. [edge_decap] score 0.074 (note: runs near an edge are rarely worth a change by themselves)  OUT1_HSD_LOGIC runs 6.1 mm along the edge of its reference plane
+    length near an edge: 6.1 mm  sev 0.23 conf 0.50
+    OUT1_HSD_LOGIC runs 6.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull OUT1_HSD_LOGIC at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+53. [edge_decap] score 0.074 (note: runs near an edge are rarely worth a change by themselves)  OUT6_LSD_LOGIC runs 3.8 mm along the edge of its reference plane
+    length near an edge: 3.8 mm  sev 0.16 conf 0.80
+    OUT6_LSD_LOGIC runs 3.8 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull OUT6_LSD_LOGIC at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+54. [edge_decap] score 0.047 (note: runs near an edge are rarely worth a change by themselves)  RX_2_Ext runs 3.2 mm along the edge of its reference plane
+    length near an edge: 3.2 mm  sev 0.14 conf 0.60
+    RX_2_Ext runs 3.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull RX_2_Ext at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+55. [edge_decap] score 0.037 (note: runs near an edge are rarely worth a change by themselves)  TX_2_logic runs 2.4 mm along the edge of its reference plane
+    length near an edge: 2.4 mm  sev 0.11 conf 0.60
+    TX_2_logic runs 2.4 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull TX_2_logic at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+56. [return_gap] score 0.433 (note: the same fault as "ERROR_LED changes layer between the +5V and +3.3V planes with no stitching cap within 3 mm")  ERROR_LED crosses a gap in its reference plane
+    length over a gap: 2.871 mm  sev 0.51 conf 0.80
+    2.87 mm of ERROR_LED run over no ground or power copper on the reference layer (In2.Cu (+3.3V)), in 2 places (the longest 1.96 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+57. [return_gap] score 0.340 (note: the same fault as "RX_2_logic changes layer between the +5V and +3.3V planes with no stitching cap within 3 mm")  RX_2_logic crosses a gap in its reference plane
+    length over a gap: 3.094 mm  sev 0.54 conf 0.60
+    3.09 mm of RX_2_logic run over no ground or power copper on the reference layer (In2.Cu (+3.3V)), in 2 places (the longest 1.89 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that RX_2_logic is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+58. [return_via] score 0.394 (note: the same fault as "HSD_SEn_B crosses a gap in its reference plane")  HSD_SEn_B changes layer between the +5V and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 86.06 mm  sev 0.78 conf 0.50
+    1 via on HSD_SEn_B moves the signal from F.Cu to B.Cu, from over +5V to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor from each to GND, and JP1, a direct tie between them, is 86.06 mm away.
+    fix: Confirm first that HSD_SEn_B is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from +5V and one from +3.3V to GND, both within 3 mm of each via (dashed circle). One capacitor straight between +5V and +3.3V also lets the noise of one supply into the other: only if you choose that.
+
+59. [return_via] score 0.345 (note: the same fault as "HSD_SEn_B crosses a gap in its reference plane")  HSD_SEn_B changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 10.93 mm  sev 0.69 conf 0.50
+    1 via on HSD_SEn_B moves the signal from In1.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C5, the nearest capacitor between them, is 10.93 mm away.
+    fix: Confirm first that HSD_SEn_B is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+60. [connector] score 0.110 (note: the same fault as "Current_Sense_In_Low leaves the board on J2 with no filter or protection part")  Current_Sense_In_High leaves the board on J2 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J2 (Conn_02x02_Counter_Clockwise) carries a cable. Current_Sense_In_High reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that Current_Sense_In_High is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on Current_Sense_In_High, placed right at J2.

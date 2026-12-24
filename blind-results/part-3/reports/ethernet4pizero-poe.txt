@@ -1,0 +1,46 @@
+ice4pi  4 layers  {'tracks': 293, 'vias': 57, 'footprints': 41, 'pads': 201, 'zones': 4, 'nets': 70}
+stackup: placeholder - The stackup looks untouched: 3 dielectrics of 0.48 mm each with Er 4.5. Real outer prepregs are usually 0.1 to 0.2 mm, so distances to the reference plane are probably more than twice too large. A trace between two planes is checked against both together, because it is unknown which is nearer: a slot in only one of them is not reported until the stackup is set.
+cable connectors (assumed): J3, J4
+timings: {'load_s': 0.073, 'context_s': 0.011, 'check_isolation': 0.0, 'check_return_gap': 0.046, 'check_hot_loop': 0.004, 'check_return_via': 0.003, 'check_connector': 0.0, 'check_switch_node': 0.0, 'check_edge_decap': 0.005, 'check_io_ground': 0.001, 'check_stitching': 0.118, 'check_via_current': 0.0, 'check_slots': 0.004, 'plan_fixes': 0.166, 'usb_esd': 0.015, 'total_s': 0.446}
+
+ 1. [return_gap] score 0.512  SCK crosses a gap in its reference plane
+    length over a gap: 3.714 mm  sev 0.60 conf 0.80
+    3.71 mm of SCK run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 2. [return_via] score 0.632 (note: the same fault as "SCK crosses a gap in its reference plane")  SCK changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 25.5 mm  sev 0.88 conf 0.80
+    2 vias on SCK move the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C8, the nearest capacitor between them, is 25.50 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 3. [return_via] score 0.502 (note: layer changes are rarely worth a board change by themselves)  CLKOUT changes layer between the GND and +3.3V planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 14.14 mm  sev 0.74 conf 0.70
+    1 via on CLKOUT moves the signal from F.Cu to B.Cu, from over GND to over +3.3V. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C8, the nearest capacitor between them, is 14.14 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between GND and +3.3V within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 4. [return_gap] score 0.382 (note: 8% of this data line's 49 mm lie over gaps, and it is neither a clock nor a line to a cable)  SO crosses a gap in its reference plane
+    length over a gap: 3.714 mm  sev 0.60 conf 0.60
+    3.71 mm of SO run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that SO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 5. [return_gap] score 0.382 (note: 7% of this data line's 52 mm lie over gaps, and it is neither a clock nor a line to a cable)  SI crosses a gap in its reference plane
+    length over a gap: 3.714 mm  sev 0.60 conf 0.60
+    3.71 mm of SI run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that SI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 6. [stitching] score 0.231 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 2 layers, with 2648 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 25.76 mm  sev 0.92 conf 0.95
+    GND is poured on F.Cu, In1.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 2648 mm² of the overlap is more than 5 mm from any GND via (up to 25.8 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one. No fix is offered automatically: a via at (54.0, 59.0) would mend 81 mm², but none fits here without cutting into the +3.3V pour on In2.Cu and the +3.3V pour on B.Cu; a via at (75.0, 59.0) would mend 81 mm², but none fits here without cutting into the +3.3V pour on In2.Cu and the +3.3V pour on B.Cu; a via at (64.0, 62.0) would mend 81 mm², but none fits here without cutting into the +3.3V pour on In2.Cu and the +3.3V pour on B.Cu
+
+ 7. [edge_decap] score 0.166 (note: runs near an edge are rarely worth a change by themselves)  CLKOUT runs 3.8 mm within 2 mm of the board edge
+    length near an edge: 3.8 mm  sev 0.38 conf 0.70
+    CLKOUT runs 3.8 mm within 2 mm of the board edge. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull CLKOUT at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+ 8. [return_gap] score 0.129 (note: its longest opening is 0.7 mm; under 3 mm none was worth a change so far)  CLKOUT crosses a gap in its reference plane
+    length over a gap: 0.66 mm  sev 0.15 conf 0.80
+    0.66 mm of CLKOUT run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.

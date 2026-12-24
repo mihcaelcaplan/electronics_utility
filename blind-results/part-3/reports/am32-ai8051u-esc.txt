@@ -1,0 +1,150 @@
+Am32stc8051u  2 layers  {'tracks': 522, 'vias': 292, 'footprints': 110, 'pads': 394, 'zones': 380, 'nets': 102}
+stackup: two_layer_default - 2-layer board on KiCad defaults. That is roughly right for a standard 1.6 mm board, so the analysis concentrates on copper continuity and loop size.
+cable connectors (assumed): J6, J1
+timings: {'load_s': 0.136, 'context_s': 0.02, 'check_isolation': 0.0, 'check_return_gap': 0.183, 'check_hot_loop': 0.124, 'check_return_via': 0.0, 'check_connector': 0.001, 'check_switch_node': 0.022, 'check_edge_decap': 0.072, 'check_io_ground': 0.005, 'check_stitching': 0.013, 'check_via_current': 0.018, 'check_slots': 0.02, 'plan_fixes': 0.449, 'usb_esd': 0.708, 'total_s': 1.813}
+
+ 1. [hot_loop] score 0.255  This is your longest switching loop: Q5, C18, 55 mm. Is this the path?
+    hot-loop length: 55.4 mm  sev 0.30 conf 0.85
+    The current that Q5 switches runs C18.- to Q5.D to Q5.S to Q6.D to Q6.S to C18.+ and back: 55.4 mm round, 40.7 mm of it outside the parts. The closest plane, GND on B.Cu, 1.5 mm away, lies under 82% of it. C18 (C) closes it, 6.5 mm from Q5.D. Loops of the same kind on this supply: Q1 (55 mm), Q3 (55 mm).
+    fix: Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.
+
+ 2. [return_gap] score 0.558  U2.LO crosses a gap in its reference plane and changes reference (VBAT → +10V)
+    length over a gap, plus 2 mm counted for the reference change: 23.172 mm  sev 1.00 conf 0.75
+    21.17 mm of U2.LO run over no ground or power copper on the reference layer (F.Cu (+10V, VBAT); B.Cu (GND)), in 5 places (the longest 10.92 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. U2.LO changes reference: about 10.08 mm over VBAT and 1.31 mm over +10V. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to the same ground (GND or GNDPWR). Nothing bridges VBAT and +10V within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 21.17 mm: 23.17 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep the signal over one plane, or add two capacitors (10–100 nF, 0402 or smaller, short vias, each rated for its supply), one from VBAT and one from +10V to the same ground (GND or GNDPWR), both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between VBAT and +10V also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.
+
+ 3. [return_gap] score 0.558  U3.LO crosses a gap in its reference plane and changes reference (VBAT → GND)
+    length over a gap, plus 2 mm counted for the reference change: 22.122 mm  sev 1.00 conf 0.75
+    20.12 mm of U3.LO run over no ground or power copper on the reference layer (F.Cu (+10V, GND, VBAT); B.Cu (GND)), in 4 places (the longest 10.92 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. U3.LO changes reference: about 10.08 mm over VBAT and 1.86 mm over GND. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges VBAT and GND within 3 mm of where it changes (the nearest, C17, is 8.5 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 20.12 mm: 22.12 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between VBAT and GND within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+ 4. [return_gap] score 0.558  U4.LO crosses a gap in its reference plane and changes reference (VBAT → GND)
+    length over a gap, plus 2 mm counted for the reference change: 21.973 mm  sev 1.00 conf 0.75
+    19.97 mm of U4.LO run over no ground or power copper on the reference layer (F.Cu (+10V, GND, VBAT); B.Cu (GND)), in 4 places (the longest 10.92 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. U4.LO changes reference: about 10.08 mm over VBAT and 2.01 mm over GND. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges VBAT and GND within 3 mm of where it changes (the nearest, C18, is 10.6 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 19.97 mm: 21.97 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between VBAT and GND within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+ 5. [hot_loop] score 0.342  U7 switching loop encloses about 30 mm²
+    hot-loop area: 29.9 mm²  sev 0.39 conf 0.90
+    The current that U7 switches on and off runs C27.- to D17.K to D17.A to U7.SW to U7.GND to C27.+ and back, around about 30 mm² and 26 mm long. It is judged by its area alone, because no single piece of plane covers 90% of the loop (the largest covers 1%). Its ground ends are not joined on one layer, and C27.+ has no via within 1.5 mm. The longer this loop and the higher above its plane, the more strongly it radiates. This loop is the tool's reading. Please confirm or correct it.
+    fix: A capacitor at D17.K from +10V to GNDPWR shortens this loop by less than a fifth: 26 mm today, at best 22 mm. 14 mm of it do not depend on the capacitor. Longest stretch: 8 mm, between D17.A and U7.SW.
+
+ 6. [connector] score 0.289 (note: a USB or Ethernet line without a protection part; 5 others rank higher)  CH_D+ leaves the board on J6 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    J6 (USB_C_Receptacle_USB2.0_16P) carries a cable. CH_D+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on CH_D+, right at J6. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+ 7. [connector] score 0.289 (note: a USB or Ethernet line without a protection part; 5 others rank higher)  D- leaves the board on J1 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    J1 (USB_C_Receptacle_USB2.0_16P) carries a cable. D- reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on D-, right at J1. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+ 8. [hot_loop] score 0.172 (note: a switching loop the tool guessed; confirm it; 5 others rank higher)  U5 switching loop is 21 mm long, 1.5 mm above its plane (to be confirmed)
+    hot-loop length: 20.7 mm  sev 0.20 conf 0.90
+    The current that U5 switches on and off runs C20.- to U5.VIN to U5.PH to D16.K to D16.A to C20.+ and back, around about 15 mm² and 21 mm long. It lies 1.5 mm from the GNDPWR plane on B.Cu; at that height a loop of this shape is reported from 15 mm. Its ground ends are not joined on one layer, and C20.+ has no via within 1.5 mm. The longer this loop and the higher above its plane, the more strongly it radiates. This loop is the tool's reading, and it is not sure: if U5 has its own low-side switch, the loop closes in the chip and not through D16. Please confirm or correct it.
+    fix: Confirm or correct this loop first. No change is proposed for a loop the tool is not sure about.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: changes nothing on the board): Confirm or correct this loop first. No change is proposed for a loop the tool is not sure about.
+
+ 9. [return_gap] score 0.925 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  A_OUT crosses a gap in its reference plane and changes reference (VBAT → GND)
+    length over a gap, plus 2 mm counted for the reference change: 36.872 mm  sev 1.00 conf 0.85
+    34.87 mm of A_OUT run over no ground or power copper on the reference layer (F.Cu (+5V, GND, GND); B.Cu (GND)), in 12 places (the longest 7.09 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. A_OUT changes reference: about 11.13 mm over VBAT and 3.95 mm over GND. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges VBAT and GND within 3 mm of where it changes (the nearest, C12, is 10.4 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 34.87 mm: 36.87 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between VBAT and GND within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+10. [return_gap] score 0.921 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  C_OUT crosses a gap in its reference plane and changes reference (VBAT → GND)
+    length over a gap, plus 2 mm counted for the reference change: 22.155 mm  sev 1.00 conf 0.85
+    20.16 mm of C_OUT run over no ground or power copper on the reference layer (F.Cu (GND, GND, VBAT); B.Cu (GND)), in 7 places (the longest 7.09 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. C_OUT changes reference: about 11.13 mm over VBAT and 7.02 mm over GND. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges VBAT and GND within 3 mm of where it changes (the nearest, C18, is 9.5 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 20.16 mm: 22.16 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between VBAT and GND within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+11. [return_gap] score 0.921 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  B_OUT crosses a gap in its reference plane and changes reference (VBAT → GND)
+    length over a gap, plus 2 mm counted for the reference change: 22.119 mm  sev 1.00 conf 0.85
+    20.12 mm of B_OUT run over no ground or power copper on the reference layer (F.Cu (GND, GND, VBAT); B.Cu (GND)), in 8 places (the longest 7.09 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. B_OUT changes reference: about 11.13 mm over VBAT and 6.11 mm over GND. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges VBAT and GND within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 20.12 mm: 22.12 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep it over one plane. Never cut a moat to fix it.
+
+12. [return_gap] score 0.853 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  U7.SW crosses a gap in its reference plane
+    length over a gap: 9.136 mm  sev 0.90 conf 0.90
+    9.14 mm of U7.SW run over no ground or power copper on the reference layer (B.Cu (GND, GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+13. [return_gap] score 0.624 (note: every opening it makes is under 3 mm)  +5V cuts a 47 mm slot in the ground on B.Cu, and D+ crosses it
+    slot length: 46.659 mm  sev 0.90 conf 0.75
+    +5V runs 46.7 mm on B.Cu with ground on both sides, so it parts the ground there. D+ crosses it on the next layer. The return current on B.Cu cannot follow across the slot. It has to go round its end, up to 3 mm away, or through another plane, and the loop grows by that much. The cause is this one track, so it is reported once instead of per crossing net.
+    fix: Route +5V on F.Cu, so that the ground on B.Cu stays whole under D+. If it has to stay on B.Cu, keep that stretch short and away from where they cross.
+
+14. [return_gap] score 0.510 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  U5.PH crosses a gap in its reference plane
+    length over a gap: 3.079 mm  sev 0.54 conf 0.90
+    3.08 mm of U5.PH run over no ground or power copper on the reference layer (B.Cu (GNDPWR)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+15. [switch_node] score 0.501 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node A_OUT: 133 mm², near U2.LO
+    switch-node copper area: 132.8 mm²  sev 0.83 conf 0.85
+    A_OUT has 133 mm² of copper (warning above 25 mm²). Sensitive nets close to it: U2.LO. Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep D2.A and U2.HO and U2.VB close to it, without ground between: they return through this switch node. No automatic fix is offered: nearly all of the pour is needed to keep the ways between its pads and vias as wide as they are today.
+
+16. [switch_node] score 0.497 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node B_OUT: 130 mm², near U3.LO
+    switch-node copper area: 129.7 mm²  sev 0.83 conf 0.85
+    B_OUT has 130 mm² of copper (warning above 25 mm²). Sensitive nets close to it: U3.LO. Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep D7.A and U3.HO and U3.VB close to it, without ground between: they return through this switch node. No automatic fix is offered: nearly all of the pour is needed to keep the ways between its pads and vias as wide as they are today.
+
+17. [switch_node] score 0.493 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node C_OUT: 127 mm², near U4.LO
+    switch-node copper area: 126.6 mm²  sev 0.82 conf 0.85
+    C_OUT has 127 mm² of copper (warning above 25 mm²). Sensitive nets close to it: U4.LO. Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep D12.A and U4.HO and U4.VB close to it, without ground between: they return through this switch node. No automatic fix is offered: nearly all of the pour is needed to keep the ways between its pads and vias as wide as they are today.
+
+18. [return_gap] score 0.330 (note: its longest opening is 2.6 mm; under 3 mm none was worth a change so far)  CH_D- crosses a gap in its reference plane
+    length over a gap: 2.594 mm  sev 0.48 conf 0.75
+    2.59 mm of CH_D- run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+19. [switch_node] score 0.229 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node U5.PH: 33 mm²
+    switch-node copper area: 33.1 mm²  sev 0.37 conf 0.90
+    U5.PH has 33 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep U5.BOOT close to it, without ground between: it returns through this switch node. No automatic fix is offered: nearly all of the pour is needed to keep the ways between its pads and vias as wide as they are today.
+
+20. [switch_node] score 0.188 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node U7.SW: 25 mm²
+    switch-node copper area: 25.4 mm²  sev 0.30 conf 0.90
+    U7.SW has 25 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. No automatic fix is offered: nearly all of the pour is needed to keep the ways between its pads and vias as wide as they are today.
+
+21. [edge_decap] score 0.145 (note: runs near an edge are rarely worth a change by themselves)  D+ runs 14.5 mm along the edge of its reference plane
+    length near an edge: 14.5 mm  sev 0.38 conf 0.75
+    D+ runs 14.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull D+ at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+22. [edge_decap] score 0.123 (note: runs near an edge are rarely worth a change by themselves)  CH_D+ runs 10.4 mm along the edge of its reference plane
+    length near an edge: 10.4 mm  sev 0.32 conf 0.75
+    CH_D+ runs 10.4 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull CH_D+ at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+23. [connector] score 0.289 (note: the same fault as "CH_D+ leaves the board on J6 with no filter or protection part")  CH_D- leaves the board on J6 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    J6 (USB_C_Receptacle_USB2.0_16P) carries a cable. CH_D- reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on CH_D-, right at J6. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+24. [connector] score 0.289 (note: the same fault as "D- leaves the board on J1 with no filter or protection part")  D+ leaves the board on J1 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    J1 (USB_C_Receptacle_USB2.0_16P) carries a cable. D+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on D+, right at J1. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+25. [return_gap] score 0.393 (note: the same fault as "+5V cuts a 47 mm slot in the ground on B.Cu, and D+ crosses it")  D- crosses a gap in its reference plane
+    length over a gap: 3.357 mm  sev 0.57 conf 0.75
+    3.36 mm of D- run over no ground or power copper on the reference layer (B.Cu (GND)), in 2 places (the longest 2.77 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+26. [return_gap] score 0.189 (note: the same fault as "+5V cuts a 47 mm slot in the ground on B.Cu, and D+ crosses it")  D+ crosses a gap in its reference plane
+    length over a gap: 1.275 mm  sev 0.27 conf 0.75
+    1.28 mm of D+ run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+27. [return_gap] score 0.202 (note: the same fault as "CH_D- crosses a gap in its reference plane")  CH_D+ crosses a gap in its reference plane
+    length over a gap: 1.382 mm  sev 0.29 conf 0.75
+    1.38 mm of CH_D+ run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+28. [edge_decap] score 0.139 (note: the same fault as "D+ runs 14.5 mm along the edge of its reference plane")  D- runs 13.1 mm along the edge of its reference plane
+    length near an edge: 13.1 mm  sev 0.37 conf 0.75
+    D- runs 13.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull D- at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+29. [edge_decap] score 0.098 (note: the same fault as "CH_D+ runs 10.4 mm along the edge of its reference plane")  CH_D- runs 7.2 mm along the edge of its reference plane
+    length near an edge: 7.2 mm  sev 0.26 conf 0.75
+    CH_D- runs 7.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull CH_D- at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.

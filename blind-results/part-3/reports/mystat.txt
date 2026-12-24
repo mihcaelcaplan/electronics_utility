@@ -1,0 +1,21 @@
+mystat  4 layers  {'tracks': 853, 'vias': 98, 'footprints': 92, 'pads': 332, 'zones': 8, 'nets': 59}
+stackup: missing - The board has no stackup; heights to reference planes are KiCad-default guesses and every height-scaled number is unreliable. A trace between two planes is checked against both together, because it is unknown which is nearer: a slot in only one of them is not reported until the stackup is set.
+warning: 140 of 140 IC pins have no pin name in this file. Converters, supply pins and clocks are then recognised from net names only, so switching loops, switch nodes and decoupling may be missed.
+    do: Update the PCB from the schematic in KiCad to bring the pin names in, or set the roles in setup.
+cable connectors (assumed): none
+timings: {'load_s': 0.113, 'context_s': 0.012, 'check_isolation': 0.0, 'check_return_gap': 0.067, 'check_hot_loop': 0.006, 'check_return_via': 0.0, 'check_connector': 0.0, 'check_switch_node': 0.0, 'check_edge_decap': 0.012, 'check_io_ground': 0.0, 'check_stitching': 0.297, 'check_via_current': 0.0, 'check_slots': 0.0, 'plan_fixes': 0.126, 'usb_esd': 0.018, 'total_s': 0.654}
+
+ 1. [edge_decap] score 0.281  Nearest decoupling cap for U12.4 is 9.8 mm away
+    pin to decoupling cap: 9.8 mm  sev 0.86 conf 0.70
+    The closest capacitor on +13.4V to U12.4 is C34 (0.1 µF), 9.8 mm away (warning above 5 mm, error above 8 mm). C34 sits closer to U14: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U12.4, with short vias to ground.
+
+ 2. [edge_decap] score 0.127  Nearest decoupling cap for U2.G3 is 5.4 mm away
+    pin to decoupling cap: 5.4 mm  sev 0.39 conf 0.70
+    The closest capacitor on +15V to U2.G3 is C4 (4.7 μF), 5.4 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U2.G3, with short vias to ground.
+
+ 3. [stitching] score 0.185 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 4 layers, with 1812 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 13.4 mm  sev 0.74 conf 0.95
+    GND is poured on F.Cu, In1.Cu, In2.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 1812 mm² of the overlap is more than 5 mm from any GND via (up to 13.4 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.

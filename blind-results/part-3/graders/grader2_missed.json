@@ -1,0 +1,74 @@
+[
+ {
+  "slug": "am32-ai8051u-esc",
+  "problem": "MT3608 boost hot loop long, thin return through two vias, no copper underneath",
+  "where": "U7/D17/C27, x 98..108, y 55..62",
+  "measured": "~33 mm along copper; return 0.5-0.76 mm track, vias at (108.2,55.37) and (104.18,57.28); B.Cu bare below",
+  "covered_by": "am32-ai8051u-esc/5",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "am32-ai8051u-esc",
+  "problem": "Logic GND (MCU, LDO, both USB-C, servo inputs) joins power ground only through one 1.27 mm B.Cu track to 0R R1 at the shunt; +6V is generated against GNDPWR but consumed against GND, so the LDO/MCU supply loop is ~46 mm long and open; PWM lines to the EG2181 cross the GND / bridge-GND split at y~61 with no adjacent return",
+  "where": "B.Cu track (94.84,60.33)->(108.08,73.56)->(108.08,100.97), R1 (109,101)",
+  "measured": "46.1 mm x 1.27 mm single tie; bridge commutation loop 55 mm (C16-18 at y 74-77, low-side sources at y 101.5)",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "pocketsdr-fe8ch-v4-1",
+  "problem": "USB3 SuperSpeed pairs on B.Cu cross cuts in their reference layer In2 made by USB2 D+/D- (and the FX3-side RX pair crosses the In2 +3.3V track); B.Cu pour is removed there, so no coplanar return either; SSTXN1 crosses while SSTXP1 stays on F.Cu (pair split across layers)",
+  "where": "under U16/J11: In2 USB2_DM/DP at x 176.3..177.25, y 73.8..77.2; SSRX1 pair crossing at y 75.85/76.29; SSTXN1 at (176.3..177.2, 74.4..75.3); Net-(U10-SSRXP/M) over +3.3V at (170.17/170.6, 73.8..74.3)",
+  "measured": "0.5-0.7 mm of each SS line over each 0.3 mm In2 track, ~1.1 mm cut in all; B.Cu void 6.8 x 5.8 mm",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "pocketsdr-fe8ch-v4-1",
+  "problem": "Power rails routed as tracks in the In2 ground layer; all eight B.Cu channel buses (ADC/PLL clocks, I/Q data) cross the +3.3V/VANT trunk",
+  "where": "In2 x 143..144.6, y 61..145",
+  "measured": "0.86 + 0.66 mm cuts per crossing, 85 mm long trunk",
+  "covered_by": "pocketsdr-fe8ch-v4-1/1",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "dc-poe-injector",
+  "problem": "VCC feed to the 3.3 V LDO is routed as a 1.2 mm track inside the In1 ground plane, straight under the boost output stage: under the GND leg of the hot loop (C18/C19 GND to R16 GND) and under the GND side of bulk caps C20/C21",
+  "where": "In1 track (94.45,80.2)->(98.25,84.0)->(98.25,107.5)->(111.25,120.5)->(111.25,123.9)",
+  "measured": "47.8 mm of 1.2 mm track cutting In1; 6.5 mm of the F.Cu hot-loop ground leg at x=97.5, y 85.8..92.2 lies over it; In2 GND is solid but 1.3 mm away",
+  "covered_by": "dc-poe-injector/3",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "dc-poe-injector",
+  "problem": "Boost switch-node copper is much larger than the current needs (0-54 V square wave over the In1 plane at 0.21 mm)",
+  "where": "F.Cu zone Net-(D3-A), x 81.8..90.0, y 69.5..92.2 (L1 pad to Q2/D3)",
+  "measured": "166 mm2, about 30 pF to In1; clearance to the Ethernet side is >10 mm so no direct victim",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "rukus-rc-car",
+  "problem": "AP62401 buck: nearest input capacitor is 6 mm from VIN and the IC's power ground reaches copper only through two hair tracks and vias, so the input hot loop is long and goes through the board four times",
+  "where": "U1 (41.86,39.18), C4 10uF (37.03,38.38/41.34)",
+  "measured": "C4+ -> 1.0 mm track 6.3 mm -> U1.3 VIN (42.81,40.58); U1.1 GND (40.91,40.58) -> 0.18 mm and 0.30 mm tracks 0.5 mm long -> vias (40.41,40.29),(41.09,41.04) -> B.Cu plane ~4 mm -> vias (37.03,37.63),(37.04,39.26) -> C4-; ~17 mm round; no 0.1 uF at the VIN/GND pins; F.Cu GND pour does not join the two",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "rukus-rc-car",
+  "problem": "USB-C data lines unprotected",
+  "where": "J1 to R15/R16",
+  "measured": "0 clamp parts on USB_D+/USB_D-",
+  "covered_by": "rukus-rc-car/2",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "lab-ina-adc",
+  "problem": "none found (no entries in the pack; nothing I would hold the order for). Minor only: SPI:CNVST (17.5 mm) and Vref (28.4 mm) run on B.Cu, whose neighbour In2 is a split power layer (+5V / VD / +4.3V / -4.3V / -5V), so they cross plane splits; CNVST is one edge per conversion and Vref is DC with 10 uF + 100 pF at the ADC pin (C25 3.0 mm, C23 1.5 mm from IC1.1), so no demonstrable harm",
+  "where": "B.Cu, x 118..137, y 104..132; In2 splits at y~120 and x~113..120",
+  "measured": "In1 Earth plane solid (1814 of 2016 mm2 zone outline, only via/pin antipads); all three SPI lines on F.Cu directly over In1; no switching converter on board (LC input filters L1/L2 only)",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ }
+]

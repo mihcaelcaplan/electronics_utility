@@ -1,0 +1,538 @@
+{
+ "grader": "grader3",
+ "boards": [
+  {
+   "slug": "bt-speaker-tpa3118",
+   "board_file": "boards/bt-speaker-tpa3118/Speaker_w_mic.kicad_pcb",
+   "source_url": "https://github.com/koko69420/Bluetooth-Speaker-Mic",
+   "what_it_is": "class-D audio: 2x TPA3118 class-D amps with output inductors, MP1584 buck, CSR8635 Bluetooth module",
+   "layers": "2",
+   "built": "unknown",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "hot_loop",
+     "check_title": "Switching loop larger than it needs to be",
+     "title": "U1 switches with no input capacitor nearby (to be confirmed)",
+     "explanation": "U1 draws its switched current at U1.VIN (+21V) and has no capacitor of 100 nF or more within 10 mm that leads from there to GND: there is none farther away either. The switched current then flows through the supply copper across the board, and that large loop radiates. This loop is the tool's reading, and it is not sure: if U1 steps the voltage up, the loop is the one at its output VOUT. Please confirm or correct it.",
+     "measured": "pin to input capacitor: 99.0 mm",
+     "assumptions": [
+      "severity is held at 0.5 until you confirm this loop",
+      "10 mm and 100 nF are our own choice, not cited limits",
+      "a ceramic capacitor closer to another chip's pin on the same net is counted as that chip's"
+     ],
+     "nets": [
+      "+21V"
+     ],
+     "parts": [
+      "U1"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      97.7,
+      31.25,
+      102.4,
+      33.55
+     ],
+     "fix_shown_to_user": "Confirm or correct this loop first: the tool is not sure of it. The fix is shown after that.",
+     "fix_HIDDEN_from_user_until_confirmed": "Confirm this loop first; then add the capacitor.",
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "bt-speaker-tpa3118/1"
+    },
+    {
+     "kind": "finding",
+     "check": "connector",
+     "check_title": "Connector and I/O placement",
+     "title": "D+ leaves the board on J2 with no filter or protection part",
+     "explanation": "J2 (USB_C_Receptacle_USB2.0_16P) carries a cable. D+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.",
+     "measured": "filter parts on net: 0",
+     "assumptions": [
+      "J2 assumed to carry a cable from its footprint name; mark it in setup"
+     ],
+     "nets": [
+      "D+"
+     ],
+     "parts": [
+      "J2"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      188.58,
+      80.83,
+      192.68,
+      87.58
+     ],
+     "fix_shown_to_user": "Add a low-capacitance ESD part made for this interface on D+, right at J2. No ferrite or capacitor to ground: they would spoil a fast differential pair.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [
+      "D- leaves the board on J2 with no filter or protection part"
+     ],
+     "item": "bt-speaker-tpa3118/2"
+    },
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "check_title": "Edge proximity and decoupling",
+     "title": "U3.VBUS has no decoupling cap at all",
+     "explanation": "No capacitor on the board joins VBUS, the supply of U3.VBUS, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+     "measured": "pin to decoupling cap: 99.0 mm",
+     "assumptions": [
+      "5 and 8 mm are project defaults, not cited limits",
+      "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+     ],
+     "nets": [
+      "VBUS"
+     ],
+     "parts": [
+      "U3"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      165.05,
+      66.0,
+      167.05,
+      66.8
+     ],
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U3.VBUS, with short vias to ground.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "bt-speaker-tpa3118/3"
+    },
+    {
+     "kind": "finding",
+     "check": "return_gap",
+     "check_title": "Fast trace over a gap in its reference plane",
+     "title": "F.Cu has almost no ground or power plane next to it",
+     "explanation": "200 mm of 200 mm of fast traces on F.Cu have no ground or power copper on the next layer: D+ (88 mm), D- (60 mm), SPI_PCM (21 mm), U3.CLK (10 mm) and 2 more. Without it the return current has no path close by, and the loop is as large as the board allows. This is one property of the board, so it is reported once instead of per net.",
+     "measured": "fast track with no plane next to it: 199.66 mm",
+     "assumptions": [
+      "a layer counts as having no plane when more than 50% of its fast track has none next to it and that copper covers less than 25% of the board (own choices)"
+     ],
+     "nets": [
+      "D+",
+      "D-",
+      "SPI_PCM",
+      "Net-(J4-Pin_6)",
+      "Net-(J4-Pin_8)",
+      "Net-(J4-Pin_5)"
+     ],
+     "parts": [],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      141.213,
+      66.4,
+      193.85,
+      88.48
+     ],
+     "fix_shown_to_user": "Pour ground on the layer next to these traces, as unbroken as the routing allows, and tie it to the ground net with vias; or move the fastest nets to a layer that has a plane next to it.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "bt-speaker-tpa3118/4"
+    },
+    {
+     "kind": "esd_place",
+     "for_finding": "D+ leaves the board on J2 with no filter or protection part",
+     "part_proposed": "low-capacitance ESD protection for USB data lines",
+     "status": "found",
+     "connector": "J2",
+     "lines": [
+      "D+",
+      "D-"
+     ],
+     "text": "Room for a low-capacitance ESD protection part for USB data lines at J2: a 2.8 mm square on F.Cu, 2.5 mm from its data pads. No ground via is marked.",
+     "notes": [
+      "One part for both lines: D+, D-.",
+      "Lead the lines over the part's pads, not to it on a branch. Their tracks inside the square have to move for that. Checked is only that the part fits once they are gone, not that there is room to lay them again.",
+      "Its ground pad lies in or right beside the filled area of GND: join it there without thermal relief.",
+      "No ground via: there is no filled GND area on another layer it could lead to.",
+      "Size of the square: for a part up to about SOT-553 or SOT-563.",
+      "No ferrite and no capacitor on these lines.",
+      "The distances used here are this tool's own defaults, not limits from a standard."
+     ],
+     "square": {
+      "at": [
+       189.98,
+       82.23
+      ],
+      "size_mm": 2.8,
+      "side": "F",
+      "layer": "F.Cu",
+      "corners": [
+       [
+        188.58,
+        80.83
+       ],
+       [
+        191.38,
+        80.83
+       ],
+       [
+        191.38,
+        83.63
+       ],
+       [
+        188.58,
+        83.63
+       ]
+      ]
+     },
+     "ground_via": null,
+     "ground_via_reason": "there is no filled GND area on another layer it could lead to",
+     "item": "bt-speaker-tpa3118/5"
+    }
+   ]
+  },
+  {
+   "slug": "arduino-mini-amp",
+   "board_file": "boards/arduino-mini-amp/pc-amplifier.kicad_pcb",
+   "source_url": "https://github.com/dilshan/arduino-mini-amp",
+   "what_it_is": "class-D audio: YDA138 class-D amplifier with output filters, TDA8425 tone control, NE5532 stages",
+   "layers": "2",
+   "built": "yes (README: PCBWay sponsored; OSHWA listed)",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "check_title": "Edge proximity and decoupling",
+     "title": "Nearest decoupling cap for U2.V+ is 5.6 mm away",
+     "explanation": "The closest capacitor on +12V to U2.V+ is C30 (0.1MFD), 5.6 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+     "measured": "pin to decoupling cap: 5.6 mm",
+     "assumptions": [
+      "5 and 8 mm are project defaults, not cited limits",
+      "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+     ],
+     "nets": [
+      "+12V"
+     ],
+     "parts": [
+      "U2",
+      "C30"
+     ],
+     "layers": [
+      "B.Cu"
+     ],
+     "where_bbox_mm": [
+      161.4,
+      85.625,
+      164.301,
+      93.289
+     ],
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U2.V+, with short vias to ground.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "arduino-mini-amp/1"
+    },
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "check_title": "Edge proximity and decoupling",
+     "title": "Is DS1 pad 15 a supply? DS1.LED(+) is drawn as a power input and has no capacitor",
+     "explanation": "The symbol of DS1 types LED(+) as a power input, and R30 (330R) leads to +5V. Nothing else says that DS1 pad 15 is a supply: it has no supply's name and no capacitor to ground. A reference, a calibration or a sense pin is drawn like this too, and needs no capacitor here; a supply pin does.",
+     "measured": "pin to decoupling cap: 99.0 mm",
+     "assumptions": [
+      "a pin typed as a power input under a name that says no supply was not taken for a supply pin"
+     ],
+     "nets": [
+      "Net-(DS1-Pad15)"
+     ],
+     "parts": [
+      "DS1"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      119.61,
+      73.513,
+      121.41,
+      76.112
+     ],
+     "fix_shown_to_user": "Say first whether DS1 pad 15 is a supply. The fix is shown after that.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "arduino-mini-amp/2"
+    },
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "check_title": "Edge proximity and decoupling",
+     "title": "Nearest decoupling cap for U5.DVDD is 13.6 mm away",
+     "explanation": "The closest capacitor on +5VD to U5.DVDD is C34 (10MFD), 13.6 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+     "measured": "pin to decoupling cap: 13.6 mm",
+     "assumptions": [
+      "5 and 8 mm are project defaults, not cited limits",
+      "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+     ],
+     "nets": [
+      "+5VD"
+     ],
+     "parts": [
+      "U5",
+      "C34"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      184.165,
+      101.924,
+      197.878,
+      113.429
+     ],
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U5.DVDD, between +5VD and GNDD, the return of that supply, not to the board's ground.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "arduino-mini-amp/3"
+    },
+    {
+     "kind": "finding",
+     "check": "hot_loop",
+     "check_title": "Switching loop larger than it needs to be",
+     "title": "U5 has only an electrolytic input capacitor nearby",
+     "explanation": "U5 draws its switched current at U5.PVDDPR (+12VA), and C37 (4.7MFD), an electrolytic capacitor, and C33, C35, C36, C38, C39 are the only ones of 100 nF or more within 10 mm that lead from there to GNDA. The nearest one from +12VA to GNDA that is not of such a type is 17.7 mm away. C37 is an electrolytic capacitor, which is too slow for the edges, and their current then looks for a longer way. This loop is the tool's reading. Please confirm or correct it.",
+     "measured": "pin to ceramic input capacitor: 17.7 mm",
+     "assumptions": [
+      "electrolytic and tantalum capacitors are recognised by their footprint and value",
+      "10 mm and 100 nF are our own choice, not cited limits"
+     ],
+     "nets": [
+      "+12VA"
+     ],
+     "parts": [
+      "U5",
+      "C37"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      164.132,
+      101.779,
+      184.79,
+      103.972
+     ],
+     "fix_shown_to_user": "Add a ceramic input capacitor right at U5.PVDDPR, and keep C37. It takes several \u00b5F. No larger ceramic one is near, so take the value from the data sheet of U5. There are 12 V between +12VA and GNDA. Pick a part that is rated clearly above that, for 15 V or more.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "arduino-mini-amp/4"
+    }
+   ]
+  },
+  {
+   "slug": "moco-rc1",
+   "board_file": "boards/moco-rc1/moco-rc1.kicad_pcb",
+   "source_url": "https://github.com/ziteh/moco",
+   "what_it_is": "motor driver: STSPIN32F0A with 3 dual-FET half bridges, CAN FD (TCAN4550)",
+   "layers": "4",
+   "built": "unknown (sibling boards photographed in README)",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "hot_loop",
+     "check_title": "Switching loop larger than it needs to be",
+     "title": "Q1, Q3 switch with no input capacitor nearby",
+     "explanation": "Q3 draws its switched current at Q3.D1 (VM) and has no capacitor of 100 nF or more within 10 mm that leads from there to GND: the nearest one, C25 (220nF/50V), is 12 mm away. The switched current then flows through the supply copper across the board, and that large loop radiates. Through C25 the loop is 40 mm round, measured straight from pad centre to pad centre; the traces usually make it longer. Its ground ends are not joined on one layer, so the real way is longer still.",
+     "measured": "pin to input capacitor: 11.5 mm",
+     "assumptions": [
+      "10 mm and 100 nF are our own choice, not cited limits",
+      "a ceramic capacitor closer to another chip's pin on the same net is counted as that chip's"
+     ],
+     "nets": [
+      "VM"
+     ],
+     "parts": [
+      "Q1",
+      "Q3"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      155.78,
+      91.15,
+      169.02,
+      104.81
+     ],
+     "fix_shown_to_user": "Add an input capacitor right at Q3.D1 and at each of the others, on the same side as Q3, with its other pad next to the low side's ground. Leave the capacitors that serve other chips where they are. It takes several \u00b5F. No larger ceramic one is near, so take the value from the data sheet of the part that drives the transistors. The voltage between VM and GND is not known here. Check it, and pick a part that is rated clearly above it.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "moco-rc1/1"
+    },
+    {
+     "kind": "finding",
+     "check": "io_ground",
+     "check_title": "I/O ground pad far from a ground via",
+     "title": "D3 (TVS/ESD part) ground pad on GND, which has no ground via at all",
+     "explanation": "No via and no plated pad takes GND to another layer, so D3's ground has no way into a plane and there is no distance to give. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.",
+     "measured": "ground pad to nearest ground via: 99.0 mm",
+     "assumptions": [
+      "1 mm is a rule of thumb, not a cited limit",
+      "TVS/ESD parts recognised by value or library name"
+     ],
+     "nets": [
+      "GND"
+     ],
+     "parts": [
+      "D3"
+     ],
+     "layers": [
+      "B.Cu"
+     ],
+     "where_bbox_mm": [
+      142.999,
+      108.983,
+      144.206,
+      110.189
+     ],
+     "fix_shown_to_user": "A via alone does not help: no other layer has a GND pour it could lead to. That ground needs an area of its own first. No fix is offered automatically: no other layer has a GND pour that a via at D3.2 could lead to",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "moco-rc1/2"
+    },
+    {
+     "kind": "finding",
+     "check": "hot_loop",
+     "check_title": "Switching loop larger than it needs to be",
+     "title": "This is your longest switching loop: Q2, C22, 34 mm. Is this the path?",
+     "explanation": "The current that Q2 switches runs C22.1 to Q2.D1 to Q2.G1R to Q2.S2 to RS2.1 to RS2.2 to C22.2 and back: 34.0 mm round, 21.4 mm of it outside the parts. No plane was found under it. C22 (220nF/50V) closes it, 7.8 mm from Q2.D1. Loops of the same kind on this supply: Q2 (33 mm). The tool is not sure: it is not certain that this net switches.",
+     "measured": "hot-loop length: 34.0 mm",
+     "assumptions": [
+      "asked from 20 mm on, our own choice",
+      "drawn through pad centres (half-bridge of separate transistors); trace routing is not followed"
+     ],
+     "nets": [
+      "/Power Stage/QO_V",
+      "/Power Stage/QS_V",
+      "GND",
+      "VM"
+     ],
+     "parts": [
+      "Q2",
+      "C22",
+      "RS2"
+     ],
+     "layers": [
+      "B.Cu",
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      157.86,
+      96.25,
+      170.78,
+      103.75
+     ],
+     "fix_shown_to_user": "Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [
+      "Q2 switching loop encloses about 34 mm\u00b2"
+     ],
+     "item": "moco-rc1/3"
+    }
+   ]
+  },
+  {
+   "slug": "sbc-allwinner-v3s",
+   "board_file": "boards/sbc-allwinner-v3s/module.kicad_pcb",
+   "source_url": "https://github.com/vd-rd/sbc_allwinner_v3s",
+   "what_it_is": "SoC: Allwinner V3s (DDR in package), AXP209 PMIC, 2x AP61100 buck, RTL8723BS Wi-Fi",
+   "layers": "4",
+   "built": "unknown",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "check_title": "Edge proximity and decoupling",
+     "title": "Nearest decoupling cap for U901.VBAT is 8.3 mm away",
+     "explanation": "The closest capacitor on +3V3 to U901.VBAT is C903 (4.7uF), 8.3 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+     "measured": "pin to decoupling cap: 8.3 mm",
+     "assumptions": [
+      "5 and 8 mm are project defaults, not cited limits",
+      "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+     ],
+     "nets": [
+      "+3V3"
+     ],
+     "parts": [
+      "U901",
+      "C903"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      138.95,
+      122.25,
+      140.4,
+      132.965
+     ],
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U901.VBAT, with short vias to ground.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "sbc-allwinner-v3s/1"
+    },
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "check_title": "Edge proximity and decoupling",
+     "title": "Nearest decoupling cap for U103.VDD-BUS is 12.4 mm away",
+     "explanation": "The closest capacitor on +3V3 to U103.VDD-BUS is C106 (1uF), 12.4 mm away (warning above 5 mm, error above 8 mm). C106 sits closer to U5: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+     "measured": "pin to decoupling cap: 12.4 mm",
+     "assumptions": [
+      "5 and 8 mm are project defaults, not cited limits",
+      "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+     ],
+     "nets": [
+      "+3V3"
+     ],
+     "parts": [
+      "U103",
+      "C106"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      87.662,
+      105.69,
+      97.3,
+      115.7
+     ],
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U103.VDD-BUS, with short vias to ground.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "sbc-allwinner-v3s/2"
+    }
+   ]
+  },
+  {
+   "slug": "libredab-lv-bridge",
+   "board_file": "boards/libredab-lv-bridge/LibreDAB.kicad_pcb",
+   "source_url": "https://github.com/Stevie-Fairflow-Energy/LibreDAB",
+   "what_it_is": "isolated converter: low-voltage full bridge of a dual active bridge: 4 FETs with 2x UCC27211 drivers",
+   "layers": "4",
+   "built": "no (README: prototype module ready for review)",
+   "entries": []
+  }
+ ]
+}

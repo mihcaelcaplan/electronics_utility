@@ -1,0 +1,99 @@
+PCBA_Board  2 layers  {'tracks': 171, 'vias': 45, 'footprints': 33, 'pads': 173, 'zones': 9, 'nets': 54}
+stackup: two_layer_default - 2-layer board on KiCad defaults. That is roughly right for a standard 1.6 mm board, so the analysis concentrates on copper continuity and loop size.
+cable connectors (assumed): J3, J2, J1, J4
+timings: {'load_s': 0.041, 'context_s': 0.01, 'check_isolation': 0.0, 'check_return_gap': 0.025, 'check_hot_loop': 0.037, 'check_return_via': 0.0, 'check_connector': 0.0, 'check_switch_node': 0.004, 'check_edge_decap': 0.057, 'check_io_ground': 0.002, 'check_stitching': 0.041, 'check_via_current': 0.007, 'check_slots': 0.006, 'plan_fixes': 0.073, 'usb_esd': 0.002, 'total_s': 0.31}
+
+ 1. [hot_loop] score 0.437  This is your longest switching loop: U2, C1, 34 mm. Is this the path?
+    hot-loop length: 33.5 mm  sev 0.50 conf 0.90
+    The current that U2 switches runs C1.1 to U2.Vin to U2.PH to D2.K to D2.A to C1.2 and back: 33.5 mm round, 21.0 mm of it outside the parts. The closest plane, GND on B.Cu, 1.5 mm away, lies under 39% of it. C1 (4.7uF) closes it, 3.2 mm from U2.Vin. The tool is not sure: if U2 has its own low-side switch, the loop closes in the chip and not through D2.
+    fix: Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.
+
+ 2. [edge_decap] score 0.327  Nearest decoupling cap for A1.VSYS is 33.5 mm away
+    pin to decoupling cap: 33.5 mm  sev 1.00 conf 0.70
+    The closest capacitor on +5V to A1.VSYS is C8 (47u), 33.5 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of A1.VSYS, with short vias to ground.
+
+ 3. [return_gap] score 0.460 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  AOUT2 crosses a gap in its reference plane
+    length over a gap: 2.866 mm  sev 0.51 conf 0.80
+    2.87 mm of AOUT2 run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 4. [connector] score 0.371 (note: not a line known to need protection or a filter on a cable)  BOUT1 leaves the board on J4 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.65
+    J4 (MotorB) carries a cable. BOUT1 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable. That is normal for a motor phase.
+    fix: None: a motor phase takes no ferrite and no capacitor to ground. Keep the phase wires short and together.
+
+ 5. [io_ground] score 0.202 (note: the ground via is close enough that moving it is rarely worth it)  J4 (cable connector) ground pad 2.7 mm from a ground via
+    ground pad to nearest ground via: 2.72 mm  sev 0.61 conf 0.76
+    1 ground pad(s) of J4 reach the ground plane only through 2.7 mm or more of copper. Whatever this cable connector passes to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad.
+
+ 6. [connector] score 0.371 (note: not a line known to need protection or a filter on a cable)  AOUT1 leaves the board on J3 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.65
+    J3 (MotorA) carries a cable. AOUT1 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable. That is normal for a motor phase.
+    fix: None: a motor phase takes no ferrite and no capacitor to ground. Keep the phase wires short and together.
+
+ 7. [io_ground] score 0.326 (note: the ground via is close enough that moving it is rarely worth it)  J3 (cable connector) ground pad 11.1 mm from a ground via
+    ground pad to nearest ground via: 11.12 mm  sev 0.98 conf 0.76
+    1 ground pad(s) of J3 reach the ground plane only through 11.1 mm or more of copper. Whatever this cable connector passes to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad.
+
+ 8. [return_gap] score 0.358 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  BOUT2 crosses a gap in its reference plane
+    length over a gap: 2.028 mm  sev 0.40 conf 0.80
+    2.03 mm of BOUT2 run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 9. [switch_node] score 0.351 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node AOUT1: 12 mm², near AIN1
+    switch-node copper area: 12.5 mm²  sev 0.60 conf 0.80
+    AOUT1 has 12 mm² of copper (warning above 25 mm²). Sensitive nets close to it: AIN1. Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground.
+
+10. [switch_node] score 0.260 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node U2.PH: 39 mm²
+    switch-node copper area: 39.2 mm²  sev 0.42 conf 0.90
+    U2.PH has 39 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep BOOT close to it, without ground between: it returns through this switch node. No automatic fix is offered: nearly all of the pour is needed to keep the ways between its pads and vias as wide as they are today.
+
+11. [io_ground] score 0.245 (note: the ground via is close enough that moving it is rarely worth it)  J2 (cable connector) ground pad 3.9 mm from a ground via
+    ground pad to nearest ground via: 3.88 mm  sev 0.73 conf 0.76
+    1 ground pad(s) of J2 reach the ground plane only through 3.9 mm or more of copper. Whatever this cable connector passes to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad.
+
+12. [stitching] score 0.221 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 2 layers, with 733 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 21.93 mm  sev 0.88 conf 0.95
+    GND is poured on F.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 733 mm² of the overlap is more than 5 mm from any GND via (up to 21.9 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.
+
+13. [edge_decap] score 0.112 (note: runs near an edge are rarely worth a change by themselves)  MISO runs 1.3 mm within 2 mm of the board edge and 4.1 mm along the edge of its reference plane
+    length near an edge: 5.4 mm  sev 0.32 conf 0.60
+    MISO runs 1.3 mm within 2 mm of the board edge and 4.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull MISO at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+14. [edge_decap] score 0.056 (note: runs near an edge are rarely worth a change by themselves)  SCK runs 2.9 mm along the edge of its reference plane
+    length near an edge: 2.9 mm  sev 0.13 conf 0.70
+    SCK runs 2.9 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SCK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+15. [edge_decap] score 0.044 (note: runs near an edge are rarely worth a change by themselves)  MOSI runs 2.9 mm along the edge of its reference plane
+    length near an edge: 2.9 mm  sev 0.13 conf 0.60
+    MOSI runs 2.9 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull MOSI at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+16. [return_gap] score 0.460 (note: the same fault as "AOUT2 crosses a gap in its reference plane")  AOUT1 crosses a gap in its reference plane
+    length over a gap: 2.866 mm  sev 0.51 conf 0.80
+    2.87 mm of AOUT1 run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+17. [connector] score 0.371 (note: the same fault as "BOUT1 leaves the board on J4 with no filter or protection part")  BOUT2 leaves the board on J4 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.65
+    J4 (MotorB) carries a cable. BOUT2 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable. That is normal for a motor phase.
+    fix: None: a motor phase takes no ferrite and no capacitor to ground. Keep the phase wires short and together.
+
+18. [connector] score 0.371 (note: the same fault as "AOUT1 leaves the board on J3 with no filter or protection part")  AOUT2 leaves the board on J3 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.65
+    J3 (MotorA) carries a cable. AOUT2 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable. That is normal for a motor phase.
+    fix: None: a motor phase takes no ferrite and no capacitor to ground. Keep the phase wires short and together.
+
+19. [return_gap] score 0.346 (note: the same fault as "BOUT2 crosses a gap in its reference plane")  BOUT1 crosses a gap in its reference plane
+    length over a gap: 1.941 mm  sev 0.38 conf 0.80
+    1.94 mm of BOUT1 run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.

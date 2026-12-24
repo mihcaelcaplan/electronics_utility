@@ -1,0 +1,74 @@
+[
+ {
+  "slug": "bt-speaker-tpa3118",
+  "problem": "Module supply after the series Schottky has no local capacitor and the feed is a long perimeter track",
+  "where": "CSR_VBAT 0.5 mm track 245.7 mm long, bbox (76.9,34.6)-(198.75,92.4), from U1.3/C5-C7 at (121-123,35-45) round the board edge to D1 (193.8,72.65); Net-(D1-K) to U3.27 VBAT (166.05,63.8) and J3.3",
+  "measured": "246 mm x 0.5 mm, 35 um: about 0.24 ohm; C5/C6/C7 are all before D1, 0 capacitors on Net-(D1-K)",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "bt-speaker-tpa3118",
+  "problem": "USB-C receptacle has no ESD protection, shield pads floating, no VBUS capacitor",
+  "where": "J2 (192.78,90.9); shield pads S1 at (188.46,87.77),(197.1,87.77) etc. are no_connect",
+  "measured": "0 TVS parts on board; 4 shield pads unconnected; 0 caps on VBUS",
+  "covered_by": "bt-speaker-tpa3118/2",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "arduino-mini-amp",
+  "problem": "Class-D PVDD pins bypassed only by aluminium electrolytics; single 0.1 uF ceramic serves one of four pins",
+  "where": "U5 YDA138 at (178.84,105.2); C36-C39 at (167.2/190.5, 103.2/108.4); C35 (189.8,112.45)",
+  "measured": "PVDD pin to electrolytic pad 3.9 mm; pin 7 to nearest ceramic 19 mm",
+  "covered_by": "arduino-mini-amp/4",
+  "importance": "must-fix"
+ },
+ {
+  "slug": "arduino-mini-amp",
+  "problem": "Left audio input INL (Net-(C41-Pad1)) is routed on B.Cu in a 42 mm ring round the class-D chip and lies directly under the unfiltered switch-node tracks of both channels; the two minus outputs also run 32 and 40 mm before their inductors (plus outputs 12.6 mm)",
+  "where": "B.Cu track y=89.7, x=172.1..184.7 under F.Cu OUTMR track y=89.8 x=167.8..175.8 and OUTML track y=89.8 x=181.9..190.0; crossing again at (172.3,99.8-104.3)",
+  "measured": "copper overlap 1.14 mm2 (OUTMR) + 0.91 mm2 (OUTML) through 1.5 mm FR4, about 0.05 pF each; switch-node lengths Net-(L3-Pad1) 32.1 mm, Net-(L5-Pad1) 40.1 mm at 0.4 mm width",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "moco-rc1",
+  "problem": "File is an unrouted placement: no tracks, no zones; VM bypass/bulk capacitors C19, C20, C21, C22, C25 and 6 VM vias are parked outside the circular board outline. No layout exists to review; every geometric finding is an artefact.",
+  "where": "outline circle centre (150,100) r=17.5; parked parts at x=168.5..171, y=83..103; vias (165.0..165.8, 81.75..83.26)",
+  "measured": "0 segments, 0 zones, 7 '(via' tokens (6 vias); C22 at r=20.2 mm, C25 r=19.8 mm",
+  "covered_by": null,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "sbc-allwinner-v3s",
+  "problem": "Layout is unfinished: most nets unrouted and a quarter of the parts parked outside the board outline, among them every decoupling capacitor of the Wi-Fi module; no finding says so and the two findings measure parked parts",
+  "where": "outline x=110.5..176.5, y=84..126; parked groups at x=82..108 (U103, U5, D1, D8, R801.., J102), y=129..137 (C903-C907, R903-905, RN901, SW1, C79-C81), x=180..183",
+  "measured": "116 of 193 nets without any track; 409 segments, 286 mm, F.Cu only; 52 of 171 footprints outside the GND zone box; In2.Cu holds only a 71 mm2 VDD_CPU island",
+  "covered_by": null,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "sbc-allwinner-v3s",
+  "problem": "Board outline is not closed: right edge line stops short of the corner arc",
+  "where": "Edge.Cuts gr_line starts (176.5,122.9358), corner gr_arc starts (176.5,122.999994)",
+  "measured": "gap 0.064 mm; the parser returns no outline for this board",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "libredab-lv-bridge",
+  "problem": "Full bridge of four 100 V TOLL FETs (0.5 mOhm shunt, tens of amps) has one ceramic DC-link capacitor, C13 4.7 uF 1206, for both legs, and the commutation loop is a flat lateral loop: V_LV+, switch node and GND are drawn as the same shapes on all four layers, so V_LV+ never lies over GND and no layer returns the current under the loop",
+  "where": "C13 (103.28,106.17 V_LV+ / 103.28,109.35 GND); Q1 drain (94.16,102.5) source (94.74,109.8); Q2 drain (94.75,130.57) source GND (95.33,137.87); Q3 drain (120.04,103.07); Q4 source GND (120.62,137.87); LSW1 zone x=89.6..99.9 y=108.7..134.7, LSW2 zone x=115.1..125.1 y=109.3..134.8, identical on F/In1/In2/B",
+  "measured": "loop through pad centres: leg 1 78 mm round, 172 mm2; leg 2 88.5 mm round, 320 mm2; overlap of V_LV+ fill with GND fill on any other layer 0.0 mm2; overlap of LSW1/LSW2 fill with GND on any other layer 0.0 mm2; only other bus capacitor is C4 47 uF electrolytic, V_LV+ to V_LV- i.e. on the far side of shunt R5, 41 mm from Q1. Order 30-50 nH: 50 A in 15 ns gives roughly 100 V or more of overshoot on 100 V parts; one 1206 cannot carry the bridge ripple current",
+  "covered_by": null,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "libredab-lv-bridge",
+  "problem": "Half-bridge legs are stretched: high-side and low-side FET of each leg sit 28 mm apart with the switch node as a 10 x 26 mm slab on all four layers (4 x 230 mm2 of dv/dt copper per leg) and the output terminals J8/J7 in the middle",
+  "where": "Q1 (92.3,106.2) to Q2 (92.9,134.2); Q3 (118.2,106.7) to Q4 (118.2,134.2); J8 (96.1,119.3), J7 (121.9,118.9)",
+  "measured": "FET centre spacing 28.0 mm and 27.5 mm; LSW1 fill 230 mm2 per layer, LSW2 209 mm2 per layer",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ }
+]

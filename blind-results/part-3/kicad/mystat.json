@@ -1,0 +1,42 @@
+{
+ "slug": "mystat",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 13.2,
+  "kicad_before": 1.2,
+  "torn": 0.7,
+  "kicad_after": 1.4
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127450.419876,
+  "message": "75 proposed changes checked against the project's rules"
+ },
+ "check_s": 9.1,
+ "errors": [],
+ "findings": 3,
+ "main": 2,
+ "fixes": {
+  "passed": 1
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 75,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 16.5
+}

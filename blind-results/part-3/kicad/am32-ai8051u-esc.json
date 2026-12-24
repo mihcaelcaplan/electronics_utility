@@ -1,0 +1,24 @@
+{
+ "slug": "am32-ai8051u-esc",
+ "state": "nothing to write",
+ "why": "",
+ "steps_s": {
+  "advisor": 5.2,
+  "kicad_before": 0.0
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "message": ""
+ },
+ "check_s": 5.0,
+ "errors": [],
+ "findings": 29,
+ "main": 5,
+ "fixes": {},
+ "not_passed": [],
+ "left_out": [],
+ "seconds": 5.2
+}

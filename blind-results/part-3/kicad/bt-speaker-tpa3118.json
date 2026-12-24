@@ -1,0 +1,24 @@
+{
+ "slug": "bt-speaker-tpa3118",
+ "state": "nothing to write",
+ "why": "",
+ "steps_s": {
+  "advisor": 8.2,
+  "kicad_before": 0.0
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "message": ""
+ },
+ "check_s": 8.0,
+ "errors": [],
+ "findings": 8,
+ "main": 6,
+ "fixes": {},
+ "not_passed": [],
+ "left_out": [],
+ "seconds": 8.2
+}

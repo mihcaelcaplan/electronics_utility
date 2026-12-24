@@ -1,0 +1,42 @@
+{
+ "slug": "defocuser-lite",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 6.4,
+  "kicad_before": 1.0,
+  "torn": 0.3,
+  "kicad_after": 0.9
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127334.3378222,
+  "message": "20 proposed changes checked against the project's rules"
+ },
+ "check_s": 5.0,
+ "errors": [],
+ "findings": 17,
+ "main": 4,
+ "fixes": {
+  "passed": 1
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 20,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 8.6
+}

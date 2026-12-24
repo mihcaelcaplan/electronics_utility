@@ -1,0 +1,609 @@
+{
+ "grader": "grader2",
+ "boards": [
+  {
+   "slug": "am32-ai8051u-esc",
+   "board_file": "boards/am32-ai8051u-esc/Am32stc8051u.kicad_pcb",
+   "source_url": "https://github.com/Icey7122/AM32_AI8051U",
+   "what_it_is": "ESC: 3-phase bridge 6x TPH1R005PL with 3x EG2181 drivers, TPS5450 buck, MT3608 boost",
+   "layers": "2",
+   "built": "yes (README: test videos)",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "hot_loop",
+     "check_title": "Switching loop larger than it needs to be",
+     "title": "This is your longest switching loop: Q5, C18, 55 mm. Is this the path?",
+     "explanation": "The current that Q5 switches runs C18.- to Q5.D to Q5.S to Q6.D to Q6.S to C18.+ and back: 55.4 mm round, 40.7 mm of it outside the parts. The closest plane, GND on B.Cu, 1.5 mm away, lies under 82% of it. C18 (C) closes it, 6.5 mm from Q5.D. Loops of the same kind on this supply: Q1 (55 mm), Q3 (55 mm).",
+     "measured": "hot-loop length: 55.4 mm",
+     "assumptions": [
+      "asked from 20 mm on, our own choice",
+      "drawn through pad centres (half-bridge of separate transistors); trace routing is not followed"
+     ],
+     "nets": [
+      "/Half_Bridge_A/GND",
+      "C_OUT",
+      "VBAT"
+     ],
+     "parts": [
+      "Q5",
+      "C18",
+      "Q6"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      61.422,
+      73.467,
+      66.107,
+      101.902
+     ],
+     "fix_shown_to_user": "Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "am32-ai8051u-esc/1"
+    },
+    {
+     "kind": "finding",
+     "check": "return_gap",
+     "check_title": "Fast trace over a gap in its reference plane",
+     "title": "U3.LO crosses a gap in its reference plane and changes reference (VBAT \u2192 GND)",
+     "explanation": "20.12 mm of U3.LO run over no ground or power copper on the reference layer (F.Cu (+10V, GND, VBAT); B.Cu (GND)), in 4 places (the longest 10.92 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. U3.LO changes reference: about 10.08 mm over VBAT and 1.86 mm over GND. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges VBAT and GND within 3 mm of where it changes (the nearest, C17, is 8.5 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 20.12 mm: 22.12 mm in all.",
+     "measured": "length over a gap, plus 2 mm counted for the reference change: 22.122 mm",
+     "assumptions": [
+      "role 'gate_drive' inferred: gate driver output U3.LO"
+     ],
+     "nets": [
+      "Net-(D8-K)"
+     ],
+     "parts": [],
+     "layers": [
+      "B.Cu",
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      74.359,
+      64.345,
+      82.811,
+      99.613
+     ],
+     "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10\u2013100 nF, 0402 or smaller, short fat vias to both planes) between VBAT and GND within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "am32-ai8051u-esc/2"
+    },
+    {
+     "kind": "finding",
+     "check": "return_gap",
+     "check_title": "Fast trace over a gap in its reference plane",
+     "title": "U4.LO crosses a gap in its reference plane and changes reference (VBAT \u2192 GND)",
+     "explanation": "19.97 mm of U4.LO run over no ground or power copper on the reference layer (F.Cu (+10V, GND, VBAT); B.Cu (GND)), in 4 places (the longest 10.92 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. U4.LO changes reference: about 10.08 mm over VBAT and 2.01 mm over GND. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges VBAT and GND within 3 mm of where it changes (the nearest, C18, is 10.6 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 19.97 mm: 21.97 mm in all.",
+     "measured": "length over a gap, plus 2 mm counted for the reference change: 21.973 mm",
+     "assumptions": [
+      "role 'gate_drive' inferred: gate driver output U4.LO"
+     ],
+     "nets": [
+      "Net-(D13-K)"
+     ],
+     "parts": [],
+     "layers": [
+      "B.Cu",
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      57.404,
+      64.345,
+      65.856,
+      99.613
+     ],
+     "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10\u2013100 nF, 0402 or smaller, short fat vias to both planes) between VBAT and GND within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "am32-ai8051u-esc/3"
+    },
+    {
+     "kind": "finding",
+     "check": "return_gap",
+     "check_title": "Fast trace over a gap in its reference plane",
+     "title": "U2.LO crosses a gap in its reference plane and changes reference (VBAT \u2192 +10V)",
+     "explanation": "21.17 mm of U2.LO run over no ground or power copper on the reference layer (F.Cu (+10V, VBAT); B.Cu (GND)), in 5 places (the longest 10.92 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. U2.LO changes reference: about 10.08 mm over VBAT and 1.31 mm over +10V. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor from each to the same ground (GND or GNDPWR). Nothing bridges VBAT and +10V within 3 mm of where it changes. To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 21.17 mm: 23.17 mm in all.",
+     "measured": "length over a gap, plus 2 mm counted for the reference change: 23.172 mm",
+     "assumptions": [
+      "role 'gate_drive' inferred: gate driver output U2.LO"
+     ],
+     "nets": [
+      "Net-(D3-K)"
+     ],
+     "parts": [],
+     "layers": [
+      "B.Cu",
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      91.313,
+      64.345,
+      99.765,
+      99.613
+     ],
+     "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper; keep the signal over one plane, or add two capacitors (10\u2013100 nF, 0402 or smaller, short vias, each rated for its supply), one from VBAT and one from +10V to the same ground (GND or GNDPWR), both within 3 mm of where it changes reference (the dashed circle). One capacitor straight between VBAT and +10V also lets the noise of one supply into the other: only if you choose that. Never cut a moat to fix it.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "am32-ai8051u-esc/4"
+    },
+    {
+     "kind": "finding",
+     "check": "hot_loop",
+     "check_title": "Switching loop larger than it needs to be",
+     "title": "U7 switching loop encloses about 30 mm\u00b2",
+     "explanation": "The current that U7 switches on and off runs C27.- to D17.K to D17.A to U7.SW to U7.GND to C27.+ and back, around about 30 mm\u00b2 and 26 mm long. It is judged by its area alone, because no single piece of plane covers 90% of the loop (the largest covers 1%). Its ground ends are not joined on one layer, and C27.+ has no via within 1.5 mm. The longer this loop and the higher above its plane, the more strongly it radiates. This loop is the tool's reading. Please confirm or correct it.",
+     "measured": "hot-loop area: 29.9 mm\u00b2",
+     "assumptions": [
+      "severity is held at 0.5 or less, because no single piece of plane covers 90% of the loop",
+      "drawn through pad centres (boost); trace routing is not followed",
+      "25 and 100 mm\u00b2 are project defaults, not physics",
+      "the path crosses itself, so its area is that of its outer hull"
+     ],
+     "nets": [
+      "+10V",
+      "GNDPWR",
+      "Net-(D17-A)"
+     ],
+     "parts": [
+      "U7",
+      "C27",
+      "D17"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      96.471,
+      54.831,
+      106.581,
+      62.768
+     ],
+     "fix_shown_to_user": "A capacitor at D17.K from +10V to GNDPWR shortens this loop by less than a fifth: 26 mm today, at best 22 mm. 14 mm of it do not depend on the capacitor. Longest stretch: 8 mm, between D17.A and U7.SW.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "am32-ai8051u-esc/5"
+    }
+   ]
+  },
+  {
+   "slug": "pocketsdr-fe8ch-v4-1",
+   "board_file": "boards/pocketsdr-fe8ch-v4-1/v4.1.kicad_pcb",
+   "source_url": "https://github.com/tomojitakasu/PocketSDR",
+   "what_it_is": "radio: 8x MAX2771 GNSS RF front ends, FX3 USB 3.0",
+   "layers": "4",
+   "built": "likely (project hardware, 28 images)",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "return_gap",
+     "check_title": "Fast trace over a gap in its reference plane",
+     "title": "+3.3V, VANT and +1.2V cut a 330 mm slot in the ground on In2.Cu, and PLL_CLK_A, ADC_CLK_A, CLKOUT_A, PLL_CLK_H and 3 more cross it",
+     "explanation": "+3.3V runs 329.9 mm on In2.Cu with ground on both sides, so it parts the ground there, and VANT and +1.2V cut it beside +3.3V, where the nets cross; VBUS runs in the same slot. PLL_CLK_A, ADC_CLK_A, CLKOUT_A, PLL_CLK_H and 3 more cross it on the next layer. The return current on In2.Cu cannot follow across the slot. It has to go round its end, up to 5 mm away, or through another plane, and the loop grows by that much. The cause is these tracks together, so it is reported once instead of per crossing net.",
+     "measured": "slot length: 329.903 mm",
+     "assumptions": [
+      "a slot counts from 10 mm, with ground within 2 mm on both sides of the track, crossed more than 3 mm from its end (own choices)"
+     ],
+     "nets": [
+      "+3.3V",
+      "/PLL_CLK_A",
+      "/ADC_CLK_A",
+      "/CLKOUT_A",
+      "/PLL_CLK_H",
+      "/ADC_CLK_H",
+      "Net-(U10-XTALOUT)",
+      "Net-(U10-XTALIN)"
+     ],
+     "parts": [],
+     "layers": [
+      "In2.Cu"
+     ],
+     "where_bbox_mm": [
+      134.096,
+      60.96,
+      177.501,
+      145.44
+     ],
+     "fix_shown_to_user": "Route +3.3V, VANT and +1.2V on F.Cu or B.Cu, so that the ground on In2.Cu stays whole under PLL_CLK_A, ADC_CLK_A, CLKOUT_A and 4 more, not on In1.Cu: that would only cut the plane there. Move all of them: one that stays leaves the slot. If they have to stay on In2.Cu, keep that stretch short and away from where they cross.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [
+      "PCLK crosses a gap in its reference plane",
+      "CLKOUT_A crosses a gap in its reference plane",
+      "ADC_CLK_A crosses a gap in its reference plane",
+      "CLKOUT_A changes layer with no ground via within 1.5 mm",
+      "ADC_CLK_A changes layer with no ground via within 1.5 mm",
+      "ADC_CLK_H changes layer with no ground via within 1.5 mm",
+      "XTALIN crosses a gap in its reference plane",
+      "XTALOUT crosses a gap in its reference plane",
+      "PLL_CLK_H crosses a gap in its reference plane",
+      "ADC_CLK_H crosses a gap in its reference plane",
+      "PLL_CLK_A crosses a gap in its reference plane",
+      "XTALIN changes layer with no ground via within 1.5 mm",
+      "PLL_CLK_A changes layer with no ground via within 1.5 mm"
+     ],
+     "item": "pocketsdr-fe8ch-v4-1/1"
+    },
+    {
+     "kind": "finding",
+     "check": "return_gap",
+     "check_title": "Fast trace over a gap in its reference plane",
+     "title": "PLL_CLK_D crosses a gap in its reference plane",
+     "explanation": "14.46 mm of PLL_CLK_D run over no ground or power copper on the reference layer (In2.Cu (GND); In1.Cu (GND); F.Cu (GND)), in 6 places (the longest 9.27 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 12.55 mm of that, but at 1.06 mm against 0.21 mm it carries only about 16% of the return current.",
+     "measured": "length over a gap: 14.462 mm",
+     "assumptions": [
+      "role 'clock' inferred: IC pin function 'Y1'",
+      "the nearer plane alone is the reference when it carries at least 67% of the return current (far height / sum of heights); this weighting is our own choice, not a cited limit"
+     ],
+     "nets": [
+      "/PLL_CLK_D"
+     ],
+     "parts": [],
+     "layers": [
+      "B.Cu",
+      "F.Cu",
+      "In1.Cu"
+     ],
+     "where_bbox_mm": [
+      140.896,
+      80.35,
+      148.651,
+      96.35
+     ],
+     "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "pocketsdr-fe8ch-v4-1/2"
+    },
+    {
+     "kind": "finding",
+     "check": "return_gap",
+     "check_title": "Fast trace over a gap in its reference plane",
+     "title": "USB2_DM crosses a gap in its reference plane",
+     "explanation": "4.68 mm of USB2_DM run over no ground or power copper on the reference layer (B.Cu (GND)), in 2 places (the longest 3.39 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In1.Cu has copper behind 4.68 mm of that, but at 1.06 mm against 0.21 mm it carries only about 16% of the return current.",
+     "measured": "length over a gap: 4.677 mm",
+     "assumptions": [
+      "role 'fast_digital' inferred: USB data pin J11.DN1",
+      "the nearer plane alone is the reference when it carries at least 67% of the return current (far height / sum of heights); this weighting is our own choice, not a cited limit"
+     ],
+     "nets": [
+      "/USB2_DM"
+     ],
+     "parts": [],
+     "layers": [
+      "In2.Cu"
+     ],
+     "where_bbox_mm": [
+      167.701,
+      73.369,
+      179.951,
+      77.6
+     ],
+     "fix_shown_to_user": "Reroute the trace over solid copper: a drawn keepout leaves the void there on purpose, so check why before filling it. Never cut a moat to fix it.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [
+      "USB2_DP crosses a gap in its reference plane",
+      "USB2_DM changes layer with no ground via within 1.5 mm"
+     ],
+     "item": "pocketsdr-fe8ch-v4-1/3"
+    },
+    {
+     "kind": "finding",
+     "check": "return_gap",
+     "check_title": "Fast trace over a gap in its reference plane",
+     "title": "SCLK crosses a gap in its reference plane",
+     "explanation": "36.44 mm of SCLK run over no ground or power copper on the reference layer (In2.Cu (GND); In1.Cu (GND); F.Cu (GND)), in 22 places (the longest 12.19 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 18.00 mm of that, but at 1.06 mm against 0.21 mm it carries only about 16% of the return current.",
+     "measured": "length over a gap: 36.439 mm",
+     "assumptions": [
+      "role 'clock' inferred: IC pin function 'SCLK'",
+      "the nearer plane alone is the reference when it carries at least 67% of the return current (far height / sum of heights); this weighting is our own choice, not a cited limit"
+     ],
+     "nets": [
+      "/SCLK"
+     ],
+     "parts": [],
+     "layers": [
+      "B.Cu",
+      "F.Cu",
+      "In1.Cu"
+     ],
+     "where_bbox_mm": [
+      137.496,
+      59.822,
+      163.304,
+      144.05
+     ],
+     "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [
+      "SCLK changes layer with no ground via within 1.5 mm"
+     ],
+     "item": "pocketsdr-fe8ch-v4-1/4"
+    },
+    {
+     "kind": "finding",
+     "check": "return_gap",
+     "check_title": "Fast trace over a gap in its reference plane",
+     "title": "ADC_CLK_D crosses a gap in its reference plane",
+     "explanation": "14.91 mm of ADC_CLK_D run over no ground or power copper on the reference layer (In2.Cu (GND); In1.Cu (GND)), in 8 places (the longest 7.88 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.",
+     "measured": "length over a gap: 14.914 mm",
+     "assumptions": [
+      "role 'clock' inferred: IC pin function 'ADC_CLKIN'"
+     ],
+     "nets": [
+      "/ADC_CLK_D"
+     ],
+     "parts": [],
+     "layers": [
+      "B.Cu",
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      138.399,
+      87.4,
+      149.751,
+      100.25
+     ],
+     "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [
+      "PLL_CLK_C crosses a gap in its reference plane",
+      "ADC_CLK_D changes layer with no ground via within 1.5 mm"
+     ],
+     "item": "pocketsdr-fe8ch-v4-1/5"
+    }
+   ]
+  },
+  {
+   "slug": "dc-poe-injector",
+   "board_file": "boards/dc-poe-injector/DC_PoE_Injector.kicad_pcb",
+   "source_url": "https://github.com/jwpleow/DC_PoE_Injector",
+   "what_it_is": "power converter / Ethernet: LM5155 boost controller with external FET, TPS23861 PoE PSE, gigabit PoE magnetics",
+   "layers": "4",
+   "built": "yes (README: assembled by JLCPCB, in use)",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "connector",
+     "check_title": "Connector and I/O placement",
+     "title": "EthIN_12_N leaves the board on J3 with no filter or protection part",
+     "explanation": "J3 (R-RJ45R08P-C000) carries a cable. EthIN_12_N reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.",
+     "measured": "filter parts on net: 0",
+     "assumptions": [
+      "J3 assumed to carry a cable from its footprint name; mark it in setup"
+     ],
+     "nets": [
+      "/Connectors/EthIN_12_N"
+     ],
+     "parts": [
+      "J3"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      57.717,
+      132.897,
+      59.163,
+      134.343
+     ],
+     "fix_shown_to_user": "Add a low-capacitance ESD part made for this interface on EthIN_12_N, right at J3. No ferrite or capacitor to ground: they would spoil a fast differential pair.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [
+      "EthIN_78_N leaves the board on J3 with no filter or protection part",
+      "EthIN_45_N leaves the board on J3 with no filter or protection part",
+      "EthIN_45_P leaves the board on J3 with no filter or protection part",
+      "EthIN_78_P leaves the board on J3 with no filter or protection part",
+      "EthIN_36_N leaves the board on J3 with no filter or protection part",
+      "EthIN_12_P leaves the board on J3 with no filter or protection part",
+      "EthIN_36_P leaves the board on J3 with no filter or protection part"
+     ],
+     "item": "dc-poe-injector/1"
+    },
+    {
+     "kind": "finding",
+     "check": "connector",
+     "check_title": "Connector and I/O placement",
+     "title": "POE_Eth_45_N leaves the board on J2 with no filter or protection part",
+     "explanation": "J2 (R-RJ45R08P-C000) carries a cable. POE_Eth_45_N reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.",
+     "measured": "filter parts on net: 0",
+     "assumptions": [
+      "J2 assumed to carry a cable from its footprint name; mark it in setup"
+     ],
+     "nets": [
+      "/Connectors/POE_Eth_45_N"
+     ],
+     "parts": [
+      "J2"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      55.937,
+      86.907,
+      57.383,
+      88.353
+     ],
+     "fix_shown_to_user": "Add a low-capacitance ESD part made for this interface on POE_Eth_45_N, right at J2. No ferrite or capacitor to ground: they would spoil a fast differential pair.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [
+      "POE_Eth_78_N leaves the board on J2 with no filter or protection part",
+      "POE_Eth_36_P leaves the board on J2 with no filter or protection part",
+      "POE_Eth_78_P leaves the board on J2 with no filter or protection part",
+      "POE_Eth_45_P leaves the board on J2 with no filter or protection part",
+      "POE_Eth_36_N leaves the board on J2 with no filter or protection part",
+      "POE_Eth_12_N leaves the board on J2 with no filter or protection part",
+      "POE_Eth_12_P leaves the board on J2 with no filter or protection part"
+     ],
+     "item": "dc-poe-injector/2"
+    },
+    {
+     "kind": "finding",
+     "check": "hot_loop",
+     "check_title": "Switching loop larger than it needs to be",
+     "title": "This is your longest switching loop: Q2, C18, 29 mm. Is this the path?",
+     "explanation": "The current that Q2 switches runs C18.1 to D3.K to D3.A to Q2.D to Q2.S to R16.1 to R16.2 to C18.2 and back: 28.5 mm round, 13.2 mm of it outside the parts. It lies 1.3 mm from the GND plane on In2.Cu. Closer to it, GND on In1.Cu, 0.21 mm away, lies under 73% of the path. C18 (4u7 100V) closes it, 0.5 mm from D3.K.",
+     "measured": "hot-loop length: 28.5 mm",
+     "assumptions": [
+      "asked from 20 mm on, our own choice",
+      "drawn through pad centres (boost); trace routing is not followed"
+     ],
+     "nets": [
+      "GND",
+      "Net-(D3-A)",
+      "Net-(Q2-S)",
+      "POE_45"
+     ],
+     "parts": [
+      "Q2",
+      "C18",
+      "D3",
+      "R16"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      86.825,
+      83.0,
+      98.375,
+      90.535
+     ],
+     "fix_shown_to_user": "Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "dc-poe-injector/3"
+    }
+   ]
+  },
+  {
+   "slug": "rukus-rc-car",
+   "board_file": "boards/rukus-rc-car/RC Car Module.kicad_pcb",
+   "source_url": "https://github.com/Hung-Chi970104/rukus",
+   "what_it_is": "motor driver: TB6612FNG dual H-bridge, AP62401 buck, RT6150 buck-boost, RP2040",
+   "layers": "2",
+   "built": "yes (README: working in an RC car)",
+   "entries": [
+    {
+     "kind": "esd_place",
+     "for_finding": "USB_D- leaves the board on J1 with no protection part",
+     "part_proposed": "low-capacitance ESD protection for USB data lines",
+     "status": "found",
+     "connector": "J1",
+     "lines": [
+      "USB_D+",
+      "USB_D-"
+     ],
+     "text": "Room for a low-capacitance ESD protection part for USB data lines at J1: a 1.6 mm square on F.Cu, 0.5 mm from its data pads. A ground via fits beside it.",
+     "notes": [
+      "One part for both lines: USB_D+, USB_D-.",
+      "The lines cross it beside its middle: shift them, or the part, a little.",
+      "Lead the lines over the part's pads, not to it on a branch. Their tracks inside the square have to move for that. Checked is only that the part fits once they are gone, not that there is room to lay them again.",
+      "R15 and R16 belong behind it, on the side of the chip.",
+      "Size of the square: for a part up to about DFN1006-3 or SOT-883.",
+      "No ferrite and no capacitor on these lines.",
+      "The distances used here are this tool's own defaults, not limits from a standard."
+     ],
+     "square": {
+      "at": [
+       63.36,
+       31.932
+      ],
+      "size_mm": 1.6,
+      "side": "F",
+      "layer": "F.Cu",
+      "corners": [
+       [
+        62.56,
+        31.132
+       ],
+       [
+        64.16,
+        31.132
+       ],
+       [
+        64.16,
+        32.732
+       ],
+       [
+        62.56,
+        32.732
+       ]
+      ]
+     },
+     "ground_via": {
+      "at": [
+       62.48,
+       33.24
+      ],
+      "size": 0.6,
+      "drill": 0.3,
+      "net": "GND",
+      "new": true
+     },
+     "ground_via_reason": "",
+     "item": "rukus-rc-car/1"
+    },
+    {
+     "kind": "finding",
+     "check": "connector",
+     "check_title": "Connector and I/O placement",
+     "title": "USB_D- leaves the board on J1 with no protection part",
+     "explanation": "J1 (USB_C_Receptacle_USB2.0_14P) carries a cable. USB_D- reaches it only through R16. A series part does not stop a static discharge, and no protection part was found on either side of it.",
+     "measured": "filter parts on net: 0",
+     "assumptions": [
+      "J1 assumed to carry a cable from its footprint name; mark it in setup"
+     ],
+     "nets": [
+      "USB_D-"
+     ],
+     "parts": [
+      "J1"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      62.48,
+      31.132,
+      66.11,
+      33.24
+     ],
+     "fix_shown_to_user": "Add a low-capacitance ESD part made for this interface on USB_D-, right at J1. No ferrite or capacitor to ground: they would spoil a fast differential pair.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [
+      "USB_D+ leaves the board on J1 with no protection part"
+     ],
+     "item": "rukus-rc-car/2"
+    }
+   ]
+  },
+  {
+   "slug": "lab-ina-adc",
+   "board_file": "boards/lab-ina-adc/Instrumentation_Input.kicad_pcb",
+   "source_url": "https://github.com/drmcnelson/Laboratory-Instrumentation-Amplifier-with-16bit-1MSPS-ADC",
+   "what_it_is": "measurement front end: ADA4510 instrumentation amplifier, LT1994 driver, MCP33131D 16-bit 1 Msps ADC",
+   "layers": "4",
+   "built": "yes (README: build notes, PCBWay sponsored)",
+   "entries": []
+  }
+ ]
+}

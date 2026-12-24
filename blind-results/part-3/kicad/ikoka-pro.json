@@ -1,0 +1,42 @@
+{
+ "slug": "ikoka-pro",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 16.5,
+  "kicad_before": 2.0,
+  "torn": 0.5,
+  "kicad_after": 1.6
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127514.820479,
+  "message": "80 proposed changes checked against the project's rules"
+ },
+ "check_s": 10.2,
+ "errors": [],
+ "findings": 17,
+ "main": 10,
+ "fixes": {
+  "passed": 1
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 80,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 20.5
+}

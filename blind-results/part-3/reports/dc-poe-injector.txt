@@ -1,0 +1,231 @@
+DC_PoE_Injector  4 layers  {'tracks': 554, 'vias': 186, 'footprints': 71, 'pads': 243, 'zones': 36, 'nets': 74}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+info: Not counted as return planes: POE_78 (145 mm², its role is not known). A gap reported over such a pour may not be one.
+    do: If a net listed here is a supply or ground, set its role in setup.
+cable connectors (assumed): J4, J2, J3, J1
+timings: {'load_s': 0.069, 'context_s': 0.011, 'check_isolation': 0.0, 'check_return_gap': 0.113, 'check_hot_loop': 0.062, 'check_return_via': 0.006, 'check_connector': 0.002, 'check_switch_node': 0.001, 'check_edge_decap': 0.022, 'check_io_ground': 0.005, 'check_stitching': 0.152, 'check_via_current': 0.011, 'check_slots': 0.008, 'plan_fixes': 0.216, 'usb_esd': 0.002, 'total_s': 0.685}
+
+ 1. [hot_loop] score 0.589  This is your longest switching loop: Q2, C18, 29 mm. Is this the path?
+    hot-loop length: 28.5 mm  sev 0.71 conf 0.80
+    The current that Q2 switches runs C18.1 to D3.K to D3.A to Q2.D to Q2.S to R16.1 to R16.2 to C18.2 and back: 28.5 mm round, 13.2 mm of it outside the parts. It lies 1.3 mm from the GND plane on In2.Cu. Closer to it, GND on In1.Cu, 0.21 mm away, lies under 73% of the path. C18 (4u7 100V) closes it, 0.5 mm from D3.K.
+    fix: Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.
+
+ 2. [connector] score 0.307  POE_Eth_45_N leaves the board on J2 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    J2 (R-RJ45R08P-C000) carries a cable. POE_Eth_45_N reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on POE_Eth_45_N, right at J2. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+ 3. [connector] score 0.307  EthIN_12_N leaves the board on J3 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    J3 (R-RJ45R08P-C000) carries a cable. EthIN_12_N reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on EthIN_12_N, right at J3. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+ 4. [connector] score 0.307 (note: the same fault as "POE_Eth_45_N leaves the board on J2 with no filter or protection part")  POE_Eth_78_N leaves the board on J2 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    J2 (R-RJ45R08P-C000) carries a cable. POE_Eth_78_N reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on POE_Eth_78_N, right at J2. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+ 5. [connector] score 0.307 (note: the same fault as "POE_Eth_45_N leaves the board on J2 with no filter or protection part")  POE_Eth_36_P leaves the board on J2 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    J2 (R-RJ45R08P-C000) carries a cable. POE_Eth_36_P reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on POE_Eth_36_P, right at J2. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+ 6. [connector] score 0.307 (note: the same fault as "POE_Eth_45_N leaves the board on J2 with no filter or protection part")  POE_Eth_78_P leaves the board on J2 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    J2 (R-RJ45R08P-C000) carries a cable. POE_Eth_78_P reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on POE_Eth_78_P, right at J2. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+ 7. [connector] score 0.307 (note: the same fault as "POE_Eth_45_N leaves the board on J2 with no filter or protection part")  POE_Eth_45_P leaves the board on J2 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    J2 (R-RJ45R08P-C000) carries a cable. POE_Eth_45_P reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on POE_Eth_45_P, right at J2. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+ 8. [connector] score 0.307 (note: the same fault as "POE_Eth_45_N leaves the board on J2 with no filter or protection part")  POE_Eth_36_N leaves the board on J2 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    J2 (R-RJ45R08P-C000) carries a cable. POE_Eth_36_N reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on POE_Eth_36_N, right at J2. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+ 9. [connector] score 0.307 (note: the same fault as "POE_Eth_45_N leaves the board on J2 with no filter or protection part")  POE_Eth_12_N leaves the board on J2 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    J2 (R-RJ45R08P-C000) carries a cable. POE_Eth_12_N reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on POE_Eth_12_N, right at J2. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+10. [connector] score 0.307 (note: the same fault as "POE_Eth_45_N leaves the board on J2 with no filter or protection part")  POE_Eth_12_P leaves the board on J2 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    J2 (R-RJ45R08P-C000) carries a cable. POE_Eth_12_P reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on POE_Eth_12_P, right at J2. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+11. [connector] score 0.307 (note: the same fault as "EthIN_12_N leaves the board on J3 with no filter or protection part")  EthIN_78_N leaves the board on J3 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    J3 (R-RJ45R08P-C000) carries a cable. EthIN_78_N reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on EthIN_78_N, right at J3. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+12. [connector] score 0.307 (note: the same fault as "EthIN_12_N leaves the board on J3 with no filter or protection part")  EthIN_45_N leaves the board on J3 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    J3 (R-RJ45R08P-C000) carries a cable. EthIN_45_N reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on EthIN_45_N, right at J3. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+13. [connector] score 0.307 (note: the same fault as "EthIN_12_N leaves the board on J3 with no filter or protection part")  EthIN_45_P leaves the board on J3 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    J3 (R-RJ45R08P-C000) carries a cable. EthIN_45_P reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on EthIN_45_P, right at J3. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+14. [connector] score 0.307 (note: the same fault as "EthIN_12_N leaves the board on J3 with no filter or protection part")  EthIN_78_P leaves the board on J3 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    J3 (R-RJ45R08P-C000) carries a cable. EthIN_78_P reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on EthIN_78_P, right at J3. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+15. [connector] score 0.307 (note: the same fault as "EthIN_12_N leaves the board on J3 with no filter or protection part")  EthIN_36_N leaves the board on J3 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    J3 (R-RJ45R08P-C000) carries a cable. EthIN_36_N reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on EthIN_36_N, right at J3. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+16. [connector] score 0.307 (note: the same fault as "EthIN_12_N leaves the board on J3 with no filter or protection part")  EthIN_12_P leaves the board on J3 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    J3 (R-RJ45R08P-C000) carries a cable. EthIN_12_P reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on EthIN_12_P, right at J3. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+17. [connector] score 0.307 (note: the same fault as "EthIN_12_N leaves the board on J3 with no filter or protection part")  EthIN_36_P leaves the board on J3 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    J3 (R-RJ45R08P-C000) carries a cable. EthIN_36_P reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on EthIN_36_P, right at J3. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+18. [switch_node] score 0.523 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node D3.A: 166 mm²
+    switch-node copper area: 166.3 mm²  sev 0.89 conf 0.80
+    D3.A has 166 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. No automatic fix is offered: nearly all of the pour is needed to keep the ways between its pads and vias as wide as they are today.
+
+19. [return_gap] score 0.499 (note: its longest opening is 1.5 mm; under 3 mm none was worth a change so far)  POE_Eth_45_P crosses a gap in its reference plane
+    length over a gap: 4.171 mm  sev 0.65 conf 0.95
+    4.17 mm of POE_Eth_45_P run over no ground or power copper on the reference layer (In2.Cu (GND); In1.Cu (GND)), in 5 places (the longest 1.54 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Check first which clearance POE_Eth_45_P needs: it is on T1, and copper is often kept away from a transformer's nets for their voltage. Only if it is a low-voltage signal: close the opening under the trace, or move the trace over solid copper. Never cut a moat to fix it.
+
+20. [return_gap] score 0.353 (note: its longest opening is 1.7 mm; under 3 mm none was worth a change so far)  EthIN_45_P crosses a gap in its reference plane
+    length over a gap: 2.45 mm  sev 0.46 conf 0.95
+    2.45 mm of EthIN_45_P run over no ground or power copper on the reference layer (In2.Cu (GND); In1.Cu (GND)), in 3 places (the longest 1.75 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Check first which clearance EthIN_45_P needs: it is on T1, and copper is often kept away from a transformer's nets for their voltage. Only if it is a low-voltage signal: close the opening under the trace, or move the trace over solid copper. Never cut a moat to fix it.
+
+21. [return_gap] score 0.329 (note: its longest opening is 2.2 mm; under 3 mm none was worth a change so far)  POE_Eth_36_P crosses a gap in its reference plane
+    length over a gap: 2.232 mm  sev 0.43 conf 0.95
+    2.23 mm of POE_Eth_36_P run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Check first which clearance POE_Eth_36_P needs: it is on T1, and copper is often kept away from a transformer's nets for their voltage. Only if it is a low-voltage signal: close the opening under the trace, or move the trace over solid copper. Never cut a moat to fix it.
+
+22. [io_ground] score 0.279 (note: the ground via is close enough that moving it is rarely worth it)  D2 (TVS/ESD part) ground pads 4.1 mm from a ground via
+    ground pad to nearest ground via: 4.13 mm  sev 0.75 conf 0.95
+    4 ground pad(s) of D2 reach the ground plane only through 4.1 mm or more of copper. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad.
+
+23. [return_gap] score 0.273 (note: its longest opening is 1.7 mm; under 3 mm none was worth a change so far)  EthIN_12_N crosses a gap in its reference plane
+    length over a gap: 1.747 mm  sev 0.35 conf 0.95
+    1.75 mm of EthIN_12_N run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Check first which clearance EthIN_12_N needs: it is on T1, and copper is often kept away from a transformer's nets for their voltage. Only if it is a low-voltage signal: close the opening under the trace, or move the trace over solid copper. Never cut a moat to fix it.
+
+24. [return_gap] score 0.273 (note: its longest opening is 1.7 mm; under 3 mm none was worth a change so far)  EthIN_78_N crosses a gap in its reference plane
+    length over a gap: 1.747 mm  sev 0.35 conf 0.95
+    1.75 mm of EthIN_78_N run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Check first which clearance EthIN_78_N needs: it is on T1, and copper is often kept away from a transformer's nets for their voltage. Only if it is a low-voltage signal: close the opening under the trace, or move the trace over solid copper. Never cut a moat to fix it.
+
+25. [stitching] score 0.235 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 4 layers, with 3597 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 28.24 mm  sev 0.94 conf 0.95
+    GND is poured on F.Cu, In1.Cu, In2.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 3597 mm² of the overlap is more than 5 mm from any GND via (up to 28.2 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.
+
+26. [return_gap] score 0.190 (note: its longest opening is 0.6 mm; under 3 mm none was worth a change so far)  U2.GATE crosses a gap in its reference plane
+    length over a gap: 1.654 mm  sev 0.34 conf 0.75
+    1.65 mm of U2.GATE run over no ground or power copper on the reference layer (In2.Cu (GND); In1.Cu (GND)), in 4 places (the longest 0.60 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+27. [edge_decap] score 0.091 (note: runs near an edge are rarely worth a change by themselves)  POE_Eth_45_N runs 5.6 mm along the edge of its reference plane
+    length near an edge: 5.6 mm  sev 0.22 conf 0.95
+    POE_Eth_45_N runs 5.6 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull POE_Eth_45_N at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+28. [edge_decap] score 0.068 (note: runs near an edge are rarely worth a change by themselves)  EthIN_36_P runs 3.9 mm along the edge of its reference plane
+    length near an edge: 3.9 mm  sev 0.16 conf 0.95
+    EthIN_36_P runs 3.9 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull EthIN_36_P at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+29. [edge_decap] score 0.061 (note: runs near an edge are rarely worth a change by themselves)  POE_Eth_36_N runs 3.4 mm along the edge of its reference plane
+    length near an edge: 3.4 mm  sev 0.14 conf 0.95
+    POE_Eth_36_N runs 3.4 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull POE_Eth_36_N at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+30. [edge_decap] score 0.047 (note: runs near an edge are rarely worth a change by themselves)  EthIN_78_P runs 2.5 mm along the edge of its reference plane
+    length near an edge: 2.5 mm  sev 0.11 conf 0.95
+    EthIN_78_P runs 2.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull EthIN_78_P at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+31. [edge_decap] score 0.045 (note: runs near an edge are rarely worth a change by themselves)  EthIN_45_P runs 2.4 mm along the edge of its reference plane
+    length near an edge: 2.4 mm  sev 0.11 conf 0.95
+    EthIN_45_P runs 2.4 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull EthIN_45_P at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+32. [return_gap] score 0.353 (note: the same fault as "POE_Eth_45_P crosses a gap in its reference plane")  POE_Eth_45_N crosses a gap in its reference plane
+    length over a gap: 2.45 mm  sev 0.46 conf 0.95
+    2.45 mm of POE_Eth_45_N run over no ground or power copper on the reference layer (In2.Cu (GND); In1.Cu (GND)), in 3 places (the longest 1.75 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Check first which clearance POE_Eth_45_N needs: it is on T1, and copper is often kept away from a transformer's nets for their voltage. Only if it is a low-voltage signal: close the opening under the trace, or move the trace over solid copper. Never cut a moat to fix it.
+
+33. [return_gap] score 0.185 (note: the same fault as "EthIN_45_P crosses a gap in its reference plane")  EthIN_45_N crosses a gap in its reference plane
+    length over a gap: 1.1 mm  sev 0.24 conf 0.95
+    1.10 mm of EthIN_45_N run over no ground or power copper on the reference layer (In2.Cu (GND); In1.Cu (GND)), in 3 places (the longest 0.40 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Check first which clearance EthIN_45_N needs: it is on T1, and copper is often kept away from a transformer's nets for their voltage. Only if it is a low-voltage signal: close the opening under the trace, or move the trace over solid copper. Never cut a moat to fix it.
+
+34. [return_gap] score 0.273 (note: the same fault as "POE_Eth_36_P crosses a gap in its reference plane")  POE_Eth_78_P crosses a gap in its reference plane
+    length over a gap: 1.747 mm  sev 0.35 conf 0.95
+    1.75 mm of POE_Eth_78_P run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Check first which clearance POE_Eth_78_P needs: it is on T1, and copper is often kept away from a transformer's nets for their voltage. Only if it is a low-voltage signal: close the opening under the trace, or move the trace over solid copper. Never cut a moat to fix it.
+
+35. [return_gap] score 0.273 (note: the same fault as "POE_Eth_36_P crosses a gap in its reference plane")  POE_Eth_12_P crosses a gap in its reference plane
+    length over a gap: 1.747 mm  sev 0.35 conf 0.95
+    1.75 mm of POE_Eth_12_P run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Check first which clearance POE_Eth_12_P needs: it is on T1, and copper is often kept away from a transformer's nets for their voltage. Only if it is a low-voltage signal: close the opening under the trace, or move the trace over solid copper. Never cut a moat to fix it.
+
+36. [return_gap] score 0.146 (note: the same fault as "POE_Eth_36_P crosses a gap in its reference plane")  POE_Eth_36_N crosses a gap in its reference plane
+    length over a gap: 0.842 mm  sev 0.19 conf 0.95
+    0.84 mm of POE_Eth_36_N run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Check first which clearance POE_Eth_36_N needs: it is on T1, and copper is often kept away from a transformer's nets for their voltage. Only if it is a low-voltage signal: close the opening under the trace, or move the trace over solid copper. Never cut a moat to fix it.
+
+37. [return_gap] score 0.073 (note: the same fault as "POE_Eth_36_P crosses a gap in its reference plane")  POE_Eth_78_N crosses a gap in its reference plane
+    length over a gap: 0.396 mm  sev 0.09 conf 0.95
+    0.40 mm of POE_Eth_78_N run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Check first which clearance POE_Eth_78_N needs: it is on T1, and copper is often kept away from a transformer's nets for their voltage. Only if it is a low-voltage signal: close the opening under the trace, or move the trace over solid copper. Never cut a moat to fix it.
+
+38. [return_gap] score 0.062 (note: the same fault as "POE_Eth_36_P crosses a gap in its reference plane")  POE_Eth_12_N crosses a gap in its reference plane
+    length over a gap: 0.334 mm  sev 0.08 conf 0.95
+    0.33 mm of POE_Eth_12_N run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Check first which clearance POE_Eth_12_N needs: it is on T1, and copper is often kept away from a transformer's nets for their voltage. Only if it is a low-voltage signal: close the opening under the trace, or move the trace over solid copper. Never cut a moat to fix it.
+
+39. [return_gap] score 0.270 (note: the same fault as "EthIN_12_N crosses a gap in its reference plane")  EthIN_36_N crosses a gap in its reference plane
+    length over a gap: 1.722 mm  sev 0.35 conf 0.95
+    1.72 mm of EthIN_36_N run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Check first which clearance EthIN_36_N needs: it is on T1, and copper is often kept away from a transformer's nets for their voltage. Only if it is a low-voltage signal: close the opening under the trace, or move the trace over solid copper. Never cut a moat to fix it.
+
+40. [return_gap] score 0.146 (note: the same fault as "EthIN_12_N crosses a gap in its reference plane")  EthIN_36_P crosses a gap in its reference plane
+    length over a gap: 0.842 mm  sev 0.19 conf 0.95
+    0.84 mm of EthIN_36_P run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Check first which clearance EthIN_36_P needs: it is on T1, and copper is often kept away from a transformer's nets for their voltage. Only if it is a low-voltage signal: close the opening under the trace, or move the trace over solid copper. Never cut a moat to fix it.
+
+41. [return_gap] score 0.073 (note: the same fault as "EthIN_12_N crosses a gap in its reference plane")  EthIN_12_P crosses a gap in its reference plane
+    length over a gap: 0.396 mm  sev 0.09 conf 0.95
+    0.40 mm of EthIN_12_P run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Check first which clearance EthIN_12_P needs: it is on T1, and copper is often kept away from a transformer's nets for their voltage. Only if it is a low-voltage signal: close the opening under the trace, or move the trace over solid copper. Never cut a moat to fix it.
+
+42. [return_gap] score 0.073 (note: the same fault as "EthIN_78_N crosses a gap in its reference plane")  EthIN_78_P crosses a gap in its reference plane
+    length over a gap: 0.396 mm  sev 0.09 conf 0.95
+    0.40 mm of EthIN_78_P run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Check first which clearance EthIN_78_P needs: it is on T1, and copper is often kept away from a transformer's nets for their voltage. Only if it is a low-voltage signal: close the opening under the trace, or move the trace over solid copper. Never cut a moat to fix it.
+
+43. [edge_decap] score 0.043 (note: the same fault as "POE_Eth_45_N runs 5.6 mm along the edge of its reference plane")  POE_Eth_45_P runs 2.3 mm along the edge of its reference plane
+    length near an edge: 2.3 mm  sev 0.10 conf 0.95
+    POE_Eth_45_P runs 2.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull POE_Eth_45_P at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+44. [edge_decap] score 0.066 (note: the same fault as "EthIN_36_P runs 3.9 mm along the edge of its reference plane")  EthIN_36_N runs 3.7 mm along the edge of its reference plane
+    length near an edge: 3.7 mm  sev 0.16 conf 0.95
+    EthIN_36_N runs 3.7 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull EthIN_36_N at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+45. [edge_decap] score 0.042 (note: the same fault as "EthIN_78_P runs 2.5 mm along the edge of its reference plane")  EthIN_78_N runs 2.2 mm along the edge of its reference plane
+    length near an edge: 2.2 mm  sev 0.10 conf 0.95
+    EthIN_78_N runs 2.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull EthIN_78_N at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.

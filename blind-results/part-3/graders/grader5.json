@@ -1,0 +1,145 @@
+[
+ {
+  "slug": "defocuser-lite",
+  "item": "defocuser-lite/1",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.85,
+  "hidden_fix_verdict": null,
+  "note": "MT3608 boost (1.2 MHz, 5->12 V). Net-(D1-A) is 36.3 mm of 0.5 mm track on F.Cu: U2.SW (160.46,102.49) -> (161.21,117.69) -> L1.2 (148.08,117.35) = 30.3 mm, then 5.9 mm on to D1.A (143.76,121.52). Copper ~18 mm2 track + L1/D1 pads ~ 28-30 mm2, agrees. L1 pad to U2.SW 19.4 mm straight (tool says 17 mm between parts; centre-centre 15.1 mm), same conclusion. FB track (159.88,100.61)-(158.56,101.93) passes 0.81 mm from the SW pad corner (160.16,101.83): true but partly dictated by SOT-23-6 pinout. Real aggressor, real geometry; moving L1 (and D1) to U2 is the right change."
+ },
+ {
+  "slug": "defocuser-lite",
+  "item": "defocuser-lite/2",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "hidden_fix_verdict": null,
+  "note": "TMC2209 bridge loop C7(142.24,109.79/111.69) - VS pin 22 (141.02,106.17) - BRA pin 23 - R3.2 (136.14,112.08) - R3.1 GND (136.14,115.0) is a real chopper loop; BRA track is 8.3 mm of 0.3 mm, VS pin 22 is fed over 7 mm incl. a B.Cu hop. 28 mm2 / 24 mm on a 2-layer board with B.Cu pour is ordinary for a TMC2209 with slope-limited outputs. The tool itself says a capacitor gains <1/5 and C7 should stay: no actionable change is offered (the lever would be moving R3/R4 nearer, only hinted). Low value next to the boost loop on the same board."
+ },
+ {
+  "slug": "defocuser-lite",
+  "item": "defocuser-lite/3",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "hidden_fix_verdict": null,
+  "note": "Geometry confirmed: BRB runs U3.27 (143.52,106.17) F 0.3 mm -> via (143.52,108.20) 0.6/0.3 -> B.Cu 0.3 mm 4.7 mm -> via (140.72,111.00) -> F 0.3 mm -> R4.2 (139.45,112.08); 8.45 mm total. With 0.22 ohm sense the driver peaks at ~1.4 A (about 1 A rms): a 0.3 mm via and a 0.3 mm/35 um track carry that. The tool says itself that the 0.3 mm track (0.0105 mm2) is no more copper than the barrel (0.019 mm2), so a second via beside each changes nothing while the tracks stay 0.3 mm; the real cost is ~14 mOhm of track in series with a 220 mOhm shunt (6 % current error), which the finding does not mention. 'Bring onto one layer' would help."
+ },
+ {
+  "slug": "defocuser-lite",
+  "item": "defocuser-lite/4",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.8,
+  "hidden_fix_verdict": null,
+  "note": "Path is a real boost hot loop: output cap -> D1 -> SW -> U2 switch -> GND -> cap. D1 (143.76,118.62) sits 21 mm from U2 (159.51,103.63): SW->D1.A 36 mm routed, D1.K (143.76,115.72) -> C8.1 (144.53,109.79) 8.4 mm routed (3.6 mm pad edge to edge, as stated), return C8.2 -> U2.GND (159.51,102.49) ~15 mm through pour. Pad-centre 57.5 mm is if anything low (routed ~65 mm). C8 (100 nF at the TMC2209 VS) is the nearest +12V cap to the cathode, so it is the right closer for the HF part; the 22 uF C2 is a further 29 mm of 0.5 mm track from D1.K. This is the board's main EMC fault and well worth the question. Shown 'fix' is only a confirmation request; no concrete change yet (D1 and an output cap must move next to U2 pins 1/2)."
+ },
+ {
+  "slug": "echook-bms-comms",
+  "item": "echook-bms-comms/1",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.7,
+  "hidden_fix_verdict": null,
+  "note": "Geometry is real: at x=185 the In1.Cu +5V plane has a void from y=96.62 to 102.42 (5.8 mm wide, ~55 mm long, x 163-227) because eight signal tracks (HSD_SEL_x, HSD_SEn_A, MULTISENSE_A/B) are routed in the plane with no fill between them; OUT3_HSD_LOGIC on F.Cu runs (194.1,101.3)->(175.4,101.3), 18.6 mm inside that void, plus 4.0 mm on the diagonal (196.9,98.5)-(194.1,101.3) and 5.4 mm at (165.5-174.4,100.8). I get 30-39 mm depending on how via antipads are counted; tool 30.7 mm. But the premise fails: role 'clock' was read from the Teensy pad name '20_A6_TX5_LRCLK1'; the net is the on/off (at most slow PWM) input of a VND7050 high-side switch through R16, 116 mm long. Not a clock, no repetitive fast content, so the 'radiating loop' consequence does not follow, and unlike item 2 the fix is shown without asking the user to confirm the role. 'Fill the void' cannot be done without moving the eight In1 tracks. What the geometry does matter for (not said): logic lines lie 0.1 mm above the analog MULTISENSE tracks (OUT6 at y=100.05 over MULTISENSE_A at y=100.15)."
+ },
+ {
+  "slug": "echook-bms-comms",
+  "item": "echook-bms-comms/2",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "hidden_fix_verdict": "no effect",
+  "note": "Geometry confirmed: HSD_SEn_A is itself one of the tracks in the In1 void: In1.Cu (210.9,101.0)->(171.8,101.0) 39.0 mm, of which only 10.0 mm has F.Cu GND pour above it (29 mm under the F.Cu signal bus); F.Cu (164.1-171.4,99.1) 7.3 mm over no In1 copper; B.Cu hops at x=171.4 and x=211.1. Tool's 36.6 mm is of the right size. It is the SEn (sense enable) pin of the VND7050 (Teensy pin 26 via R19): a static select line; 'fast_digital' from '26_A12_MOSI1' is wrong, but the tool says it is not sure and asks first, which is the right behaviour (the question is the 'fix shown', hence helps). Hidden fix if a user wrongly confirmed: reroute plus a +3.3V/GND stitching cap = wasted work on a static line, no EMC effect, not harmful. Its sentence that the opening 'is part of the gap between circuits that may be isolated' is wrong: this void is at y 97-102 in the +5V plane; the isolation barrier is the keepout at y>113 (x 174-230), 3.0 mm clear on all layers."
+ },
+ {
+  "slug": "echook-bms-comms",
+  "item": "echook-bms-comms/3",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.65,
+  "hidden_fix_verdict": null,
+  "note": "D46 (PESD1CAN, clamps RX_2_Ext/TX_2_Ext of connector J5) GND pad 3 at (247.85,123.41) lies between the two protected tracks (x=246.9 and x=248.8). The F.Cu GND pour reaches it only as a tongue: within 3 mm of the pad the connected pour piece is 4.2 mm2 and after eroding the pour by 0.3 mm (i.e. requiring >=0.6 mm width) the pad is cut off from the rest; the tongue then runs on between J5 pin 3 (248.8,129.09) and the RX track for ~8 mm before it meets wide pour. No GND via within 6.6 mm (confirmed, none within 5 mm). On this board F.Cu/B.Cu pours are the only ground (In1=+5V, In2=+3.3V); B.Cu GND under the pad is the 3989 mm2 main island, so one via in the wedge at about (247.9,125) gives the clamp a real return. ESD at an external connector is a real aggressor. Tool's remark that a via 'would have to cut another net's pour' is over-cautious (antipads in +5V/+3.3V planes are harmless), but the fix stated is right."
+ },
+ {
+  "slug": "echook-bms-comms",
+  "item": "echook-bms-comms/4",
+  "kind": "finding",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.55,
+  "hidden_fix_verdict": null,
+  "note": "Number is right (no GND via within 6 mm of D48.1 at (151.70,78.99)), but the rule's premise is not: it assumes the ground plane is on another layer and the pad needs a via to reach it. Here In1.Cu, In2.Cu and B.Cu are all +12V under the part (islands 918/1305/1214 mm2); the F.Cu pour the pad already sits in is the only ground there, joined through >=1.0 mm wide copper to a 60+ mm2 piece and on to the main 3989 mm2 pour. A via has nothing to land on, as the tool half-admits ('no via fits ... without cutting the +12V pour'). D48 is a TVS on the 5 V output rail /5V_Out_J4 (U11 TPS2051 -> J4 pin 1, with C37/C41 on the rail), where a few nH matter little. The real weakness, not stated, is that the F.Cu ground between D48 and the J4 GND pins (161.06,71.84)/(165.26,71.84) is cut up by the output pours (x 154-162, y 74-85)."
+ },
+ {
+  "slug": "echook-bms-comms",
+  "item": "echook-bms-comms/5",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "hidden_fix_verdict": "no effect",
+  "note": "Geometry confirmed: TX_2_logic on F.Cu (215.4,100.2)->(227.1,100.2) 11.67 mm plus 2.5 mm of approach runs over the In1 void (at x=220 the +5V plane is open y=99.60-101.17, holding MULTISENSE_A at y=100.15 and MULTISENSE_B at y=100.67); B.Cu legs lose ~3 mm at via antipads. 14.2 mm contiguous vs tool 14.15 mm. Net is Teensy pin 29 (TX7) -> R75 -> isolator U17: a UART line, slow by EMC standards, with +5V copper 0.7 mm either side of the void. Asking the user to confirm 'fast' first is right. Hidden fix (fill or reroute) would do no harm and little good for emissions; moving the trace off the analog MULTISENSE tracks 0.1 mm below it would be the actual benefit, which the finding does not mention."
+ },
+ {
+  "slug": "switchbot-pdm",
+  "item": "switchbot-pdm/1",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "hidden_fix_verdict": null,
+  "note": "U2 is the LMR36520 buck; pin 6 (36.27,47.43) is VCC, the internal-LDO bypass that feeds the gate drivers. C7 (1 uF) pad 1 at (32.00,42.35): 5.1 mm straight (confirmed), but routed 9.25 mm of 0.2 mm track through two vias: F (36.27,47.44)->via (37.69,47.44)->B.Cu 6.0 mm->via (33.42,43.09)->F 1.7 mm->C7. C7 GND pad (32.0,40.45) has a GND via at (33.02,40.87). Roughly 8-10 nH in the driver supply of a 2 A, 400 kHz+ converter; the datasheet asks for this capacitor directly at the pin. Cheap to fix before ordering. Fix as worded (add 100 nF at the pin) helps the HF part, but the better instruction is to move the 1 uF C7 itself to pin 6 on F.Cu: the tool does not know the pin is an LDO output (no pin names in the board)."
+ },
+ {
+  "slug": "switchbot-pdm",
+  "item": "switchbot-pdm/2",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "hidden_fix_verdict": null,
+  "note": "U15 CD74HC4051 analog mux, VDD pin 16 at (62.48,41.55) with a +3V3 via at (61.88,40.96) into the In2 plane; nearest +3V3 capacitor C35 at (54.2,50.77), 11.0 mm away (confirmed; the other capacitors within 9 mm are 10 nF input filters to GND on AIN nets, V_3V3_BIAS or clamp nets). True, but the part only switches three select lines at a slow scan rate over a solid In1 GND plane and a +3V3 plane; supply transients are tiny. A 100 nF at pin 16 is ordinary good practice, low EMC value."
+ },
+ {
+  "slug": "switchbot-pdm",
+  "item": "switchbot-pdm/3",
+  "kind": "finding",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.9,
+  "hidden_fix_verdict": null,
+  "note": "VBATT_SENSE is not a supply: it is the battery-voltage divider tap (R8 (12.22,34.2) from V_12V_LOGIC, R9, filter C22 (10.62,38.6), clamp D16) routed 121 mm of 0.2 mm track to ESP32-S3 module pad 39 (90.24,56.75), a GPIO/ADC input. Failed input: the net was classed as a supply rail (name contains VBATT) and, with no pin names, 'any pin on a supply net counted as a supply pin'. There is no supply current at U1.39 to decouple; 80.6 mm is just the length of a DC sense line. Following the fix adds a harmless capacitor on an ADC input."
+ },
+ {
+  "slug": "ethernet4pizero-poe",
+  "item": "ethernet4pizero-poe/1",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.75,
+  "hidden_fix_verdict": null,
+  "note": "Confirmed. The PoE pair is routed as 1.0 mm tracks inside the In1.Cu GND plane: POE_V- (116.8,53.2)->(97.4,72.6) 27.5 mm and POE_V+ (117.6,54.8)->(92.5,79.9)->(92.5,98.0) 53.6 mm, 1.7 mm apart, so their clearances merge into one slot. SCK on F.Cu (86.3,53.8)->(105.0,72.5) crosses it at right angles from (100.54,68.04) to (103.16,70.66): 3.71 mm with no In1 copper, exactly the tool's number. In-plane the return has to go ~22 mm to the RJ45 end or ~40 mm round the V+ track; In2 (+3.3V) is solid under the crossing but 0.96 mm from F.Cu against 0.48 mm. SCK is a real SPI clock (Pi GPIO11 -> ENC28J60 pin 8, up to 20 MHz). It matters more than the text says: the conductors lying in the slot are the PoE lines, which leave through the RJ45 centre taps, so clock return current is coupled straight onto the cable. SI (98.01,70.56)-(100.63,73.19) and SO (99.29,69.29)-(101.91,71.91) cross the same slot, 3.71 mm each. Fix is right in substance: take POE_V+/V- out of the ground plane (route them on B.Cu/F.Cu along the board edge) so In1 is whole."
+ }
+]

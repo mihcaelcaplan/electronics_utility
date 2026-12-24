@@ -1,0 +1,211 @@
+[
+ {
+  "slug": "thinkbook-hub",
+  "item": "thinkbook-hub/1",
+  "kind": "esd_place",
+  "verdict": "POOR",
+  "fix_verdict": null,
+  "explanation_ok": null,
+  "hidden_fix_verdict": null,
+  "confidence": 0.4,
+  "note": "No place is actually given (square null, via null); the text defers to 'a more important fix offered here' but no finding in my pack plans a change (tool_plans_a_change false on all). Nothing to act on. The side note is plausible: 4_D+/4_D- do reach USB5 pads A6/A7/B6/B7 on B.Cu from vias near (121.3-121.6, 94.2-94.6), and USB5 is a THT vertical Type-C on F, so B side is the right side. Graded POOR only because no location is offered."
+ },
+ {
+  "slug": "thinkbook-hub",
+  "item": "thinkbook-hub/2",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "hidden_fix_verdict": null,
+  "confidence": 0.6,
+  "note": "USB2 (THT USB3-A receptacle at 110,110) is a user port of a clip-on hub (README). D+ reaches it only through R16 (22R 0402 at 116.75,74.25). Whole board holds one diode (D1, SOD-523 on upstream VBUS net) and no TVS array on any of the 4 downstream ports. ESD to exposed pins is the mechanism; standard practice is a low-C array at each port. Fix text is right (no ferrite/cap on the pair)."
+ },
+ {
+  "slug": "thinkbook-hub",
+  "item": "thinkbook-hub/3",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "hidden_fix_verdict": null,
+  "confidence": 0.75,
+  "note": "Measured 12.81 mm pad edge (13.96 centre) from U7 VDD pad (124.32,110.54) to C55 (1u, 111.75,118.0). Worse than stated: C55 is the ONLY capacitor on +3V3A, and that net carries U7 VDD, VBUS, VCCL, VCCR, VCCP (7.3-12.8 mm away) and the output of LDO1 (ME6211, VOUT pad ~10 mm from C55). PCM2704 wants ~1u at each supply pin; F/B +3V3A pours (215/260 mm2) give only tens of pF. A 100n at VDD helps but the real fix is 1u per supply pin plus an LDO output cap at LDO1."
+ },
+ {
+  "slug": "thinkbook-hub",
+  "item": "thinkbook-hub/4",
+  "kind": "esd_place",
+  "verdict": "POOR",
+  "fix_verdict": null,
+  "explanation_ok": null,
+  "hidden_fix_verdict": null,
+  "confidence": 0.7,
+  "note": "Square 103.9-106.7 x 106.35-109.15 on F.Cu lies under the body of USB2 itself: raw footprint (at 110,110 rot -90) has silk outline local x +-6.55, y -3.2..13.6, i.e. board x 96.4..113.2, y 103.45..116.55, a horizontal THT USB3-A whose shell sits on F.Cu and overhangs the board edge (x=100). The footprint has no F.CrtYd, so DRC would not catch the collision. Electrically the spot is fine (D+/D- 0.17 mm tracks cross it 2.4-2.5 mm, In1 GND below, ground via at 103.48,107.4 is clear of copper edges by 1.85 mm) but the part cannot be fitted on F; B.Cu at the same spot would work. The proposed GND via is harmless."
+ },
+ {
+  "slug": "thinkbook-hub",
+  "item": "thinkbook-hub/5",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "wrong",
+  "hidden_fix_verdict": null,
+  "confidence": 0.6,
+  "note": "USB5 (vertical THT Type-C at 121.2,96.8, CH334P port 4). 4_D+ goes from U4 to A6/B6 with no part at all. Same ESD case as item 2, real. Explanation is the wrong mechanism for a USB data pair ('anything on this net is carried straight onto the cable' - the signal is meant to go on the cable); the fix text (ESD part, no ferrite/cap) is right."
+ },
+ {
+  "slug": "thinkbook-hub",
+  "item": "thinkbook-hub/6",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "hidden_fix_verdict": null,
+  "confidence": 0.6,
+  "note": "Measured 8.26 mm edge from U2 pin 16 VDD33 (120.59,73.0) to C15 (100n). True, but the rail is otherwise served: 5 caps for 4 VDD33 pins (pin 34: C13 10u at 0.91 mm, pin 63: 3.89 mm, pin 52: 5.0 mm), a +3V3 via 0.84 mm from pin 16 into a 985 mm2 F.Cu +3V3 pour 0.21 mm over solid In1 GND. Moving C15 closer is cheap but not something that decides an order."
+ },
+ {
+  "slug": "thinkbook-hub",
+  "item": "thinkbook-hub/7",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "hidden_fix_verdict": null,
+  "confidence": 0.65,
+  "note": "Measured 8.24 mm edge from U3 pin 34 DVDD10 (124.65,57.25) to C40. The +1V0 rail of the RTL8153B has only C39 (10u) + C40 (100n), both near (120,64-66), for 7 pins (3x AVDD10, U2VDD10, U3VDD10, DVDD10, REG10OUT), nearest cap 3.7-8.6 mm. Distribution is 20.8 mm of 0.4 mm B.Cu trace plus 0.2 mm F stubs, no plane (B zone 1.5 mm2). REG10OUT (pin 28) itself is 8.5 mm from any cap. For the 1.0 V core/PHY of a GbE + USB3 chip this is thin; add 100n at pins 34/37/28."
+ },
+ {
+  "slug": "ikoka-pro",
+  "item": "ikoka-pro/1",
+  "kind": "finding",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "hidden_fix_verdict": null,
+  "confidence": 0.6,
+  "note": "Input that failed: part class. U5 is an E73-2G4M08S1C nRF52840 MODULE, which carries its own decoupling; V_{DD}_NRF (pads U5.19, R24.1, R25.1, J2.1) is the module's regulator output (VDDH pin 23 is on V_SYS) used only for I2C pull-ups and the SWD reference. True that no board capacitor is on the net; 'no decoupling at all' and the fast-supply-current mechanism are not. A cap here is harmless and optional."
+ },
+ {
+  "slug": "ikoka-pro",
+  "item": "ikoka-pro/2",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "wrong",
+  "hidden_fix_verdict": null,
+  "confidence": 0.55,
+  "note": "J8 is a vertical USB-C (GT-USB-7051, at 164,121) on a hand-held radio; USBD+/- run 16.6/22.3 mm at 0.16 mm straight to the nRF module (U5.29/U5.31), no part on either. ESD case is real, fix text right. Explanation uses the emission framing ('carried straight onto the cable'), which is not the reason."
+ },
+ {
+  "slug": "ikoka-pro",
+  "item": "ikoka-pro/3",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "hidden_fix_verdict": null,
+  "confidence": 0.75,
+  "note": "Net-(U3-VCC) has exactly two pads: U6.2 (XC6206P332 LDO output, at 160,62.25) and U3.8 (L76K GPS VCC). So the LDO has NO output capacitor, and no input capacitor either: its V_SYS input comes over 46 mm of 0.4 mm track from C2/C3 at (134-142,110-113). XC6206 needs ~1u ceramic on the output. The finding is right but under-states it: the missing part is an LDO output cap (1u), not just 100n at the GPS pin. Same fault at U7 (XC6206 -> J9.2, net has 2 pads, no cap) is not reported."
+ },
+ {
+  "slug": "ikoka-pro",
+  "item": "ikoka-pro/4",
+  "kind": "esd_place",
+  "verdict": "USABLE",
+  "fix_verdict": null,
+  "explanation_ok": null,
+  "hidden_fix_verdict": null,
+  "confidence": 0.7,
+  "note": "Square 167.69-170.49 x 120.17-122.97 on F.Cu, just outside J8 courtyard (courtyard reaches x=167.2), same side as the connector, 2.4 mm from pads. USBD+ and USBD- already run through it (3.3/3.4 mm inside, splayed ~0.8 mm apart) so a 2-line array drops onto them without a detour. No other track, pad or via in the square; F GND pour covers 4.8 of 7.8 mm2, B.Cu GND solid below. Proposed via (167.01,121.0, 0.45/0.3) sits in the bare island between the two lines, 0.22/0.25 mm from each 0.16 mm track: workable but tight, shift it when the lines are re-laid."
+ },
+ {
+  "slug": "ikoka-pro",
+  "item": "ikoka-pro/5",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "hidden_fix_verdict": null,
+  "confidence": 0.6,
+  "note": "Geometry is right: DC_In is one 2.5 mm x 33.5 mm B.Cu track from J1.1 (177.5,100) to F1.1 (143.6,99.5), with GND both sides, and the F.Cu bundle at x~163-167 (LORA SPI + GPS UART) crosses it at y~100. But: 2-layer 1.6 mm board (plane 1.5 mm away, so the loop is already tall), SPI at a few MHz with 0.16 mm traces, RXEN is static, and GND stitching vias already sit on both sides of the slot at (152/157/172/177, 97.7 and 102.6) with F.Cu GND pour bridging over it, 5-9 mm from the crossing. Proposed fix (DC_In on F.Cu) is not practical: it would run under the E22 module between its pad columns and force the 8 crossing F.Cu tracks onto B.Cu, cutting the ground there instead. Two more GND vias beside the crossing (x~162 and 168) would be the real fix."
+ },
+ {
+  "slug": "piccante-obd-dongle",
+  "item": "piccante-obd-dongle/1",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "hidden_fix_verdict": null,
+  "confidence": 0.8,
+  "note": "Board has 4 capacitors in total (C1 10u on +3.3V, C2 boot, C3 10u in, C4 220u out). The three TCAN3413 transceivers have no local capacitor on VCC or VIO; +3.3V plane (In2) and GND plane (In1) are 1.24 mm apart so there is no plane capacitance. Bus driver current pulses (tens of mA, ns edges) are a real aggressor; TI asks for 100n at VCC and VIO. U1 VCC/VIO (131.96,87.01 / 133.23,81.65) to C1.1 (112.8,79.76): 20.5 mm centre (tool 19.7 edge). 'C1 sits closer to U2' checks out by pad (U2.VCC 19.5 mm)."
+ },
+ {
+  "slug": "piccante-obd-dongle",
+  "item": "piccante-obd-dongle/2",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "hidden_fix_verdict": null,
+  "confidence": 0.8,
+  "note": "Board has 4 capacitors in total (C1 10u on +3.3V, C2 boot, C3 10u in, C4 220u out). The three TCAN3413 transceivers have no local capacitor on VCC or VIO; +3.3V plane (In2) and GND plane (In1) are 1.24 mm apart so there is no plane capacitance. Bus driver current pulses (tens of mA, ns edges) are a real aggressor; TI asks for 100n at VCC and VIO. U5 VCC (131.7,98.69) to C1.1: 26.7 mm centre, VIO 24.3 (tool 25.4 edge). Same root cause as items 1 and 3: three findings, one fix pattern."
+ },
+ {
+  "slug": "piccante-obd-dongle",
+  "item": "piccante-obd-dongle/3",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "hidden_fix_verdict": null,
+  "confidence": 0.8,
+  "note": "Board has 4 capacitors in total (C1 10u on +3.3V, C2 boot, C3 10u in, C4 220u out). The three TCAN3413 transceivers have no local capacitor on VCC or VIO; +3.3V plane (In2) and GND plane (In1) are 1.24 mm apart so there is no plane capacitance. Bus driver current pulses (tens of mA, ns edges) are a real aggressor; TI asks for 100n at VCC and VIO. U2 VIO (pin 5) to C1.1: 22.2 mm centre, VCC 19.5 (tool 21.2 edge)."
+ },
+ {
+  "slug": "piccante-obd-dongle",
+  "item": "piccante-obd-dongle/4",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "hidden_fix_verdict": null,
+  "confidence": 0.6,
+  "note": "Path is right: TPS5430 is non-synchronous, D1 (B340A) is the catch diode on PH, C3 is the only input cap (the tool's doubt about an internal low side does not apply). Pad centres C3.1(102.41,109.73) -> U4.7(104.9,106.93) -> U4.8(106.17,106.93) -> D1.K(108.97,97.79) -> D1.A(108.97,93.41) -> C3.2(105.36,109.73): 38.6 mm, loop ~16 mm long. D1 sits 9 mm from PH and its anode 16.7 mm from C3.2. In1 GND is solid 0.1 mm below (97% cover), which keeps inductance moderate, but C3.2 and D1.2 are thermal-relief pads, the nearest GND via to C3.2 is 6.55 mm away (to D1.2: 2.6 mm), and there is no small HF cap at VIN. For a 3 A 500 kHz buck next to a Pico W it is worth moving D1 beside U4.8/C3.2 and adding vias."
+ },
+ {
+  "slug": "rescue-robot-base",
+  "item": "rescue-robot-base/1",
+  "kind": "finding",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "hidden_fix_verdict": null,
+  "confidence": 0.6,
+  "note": "Input that failed: part class. A1 is a Raspberry Pi Pico W module; VSYS (pad 39 at 134.32,121.8) feeds the module's own regulator, which has its input capacitors on the module. Distance itself is right (C8.1 at 100.07,130.0: 35.2 mm centre, 33.5 edge) but there is no chip pin here whose fast current needs a 100n cap. Not worth a layout change."
+ },
+ {
+  "slug": "rescue-robot-base",
+  "item": "rescue-robot-base/2",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "hidden_fix_verdict": null,
+  "confidence": 0.55,
+  "note": "Path is right: TPS54331 is non-synchronous, D2 (SS24) is the catch diode. C1.1(127.6,127.03) -> U2.2(122.3,127.44) -> U2.8(116.9,128.7) -> D2.K(114.17,133.6) -> D2.A(118.17,133.6) -> C1.2(127.6,129.97): 33.5 mm, 53 mm2; via C3 (10n, 124.7,127.15/129.05) the HF loop is 27.4 mm, 37 mm2. Return D2.A -> C3.2 is 8.0 mm of unbroken F.Cu GND pour. B.Cu GND covers 43% of the loop (tool 39%) because the +5V 0.7 mm track and BOOT track run under it. With SO-8, SMA diode and 1210 caps on 2 layers this is close to what the parts allow; rotating D2 would gain perhaps a third. Borderline, graded minor."
+ },
+ {
+  "slug": "nimrs-21pin-decoder",
+  "item": "nimrs-21pin-decoder/1",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "hidden_fix_verdict": null,
+  "confidence": 0.7,
+  "note": "Measured: AMP_LRCLK runs 8.4 mm on B.Cu from via (158.32,108.98) to via (152.6,112.15); 7.0 mm of it is over no In2 GND copper (tool 6.88). But In2 is this board's routing layer (11 nets under that window, incl. AMP_BCLK, Track_Left/Right), not a reference plane; In1 is solid GND (393 mm2, one piece) 0.73 mm from B.Cu and only ~0.7 mm of the run is off In1, at the vias; B.Cu GND pour flanks the trace. LRCLK is the I2S word clock (tens of kHz). No detour of consequence. The void cannot be filled (it is occupied by In2 signals), so the fix changes nothing."
+ }
+]

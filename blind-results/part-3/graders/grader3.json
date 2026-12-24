@@ -1,0 +1,156 @@
+[
+ {
+  "slug": "bt-speaker-tpa3118",
+  "item": "bt-speaker-tpa3118/1",
+  "kind": "finding",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "hidden_fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.85,
+  "note": "Premise failed: U1 is not a bare switcher. Footprint is 'MP1584 Module', 4 big castellated pads 4.7x2.3 mm at (100.05,32.4) VIN, (111.03,32.4) GND, (100.2,50.8) VOUT, (110.95,50.6) GND, body bbox 16.8x22.1 mm: a ready-made buck module that carries its own input/output ceramics and inductor. The hot loop is closed on the module, not on this board. +21V on this board is 42 mm of 0.8 mm track from three wire pads J5 to U1.1; true that no capacitor is on +21V here, but that is DC feed, not a switching loop. '99.0 mm' is a sentinel, not a measurement. Tool did hedge (to be confirmed). Adding a cap after confirmation is harmless, slight help against long input leads, not an EMC fix."
+ },
+ {
+  "slug": "bt-speaker-tpa3118",
+  "item": "bt-speaker-tpa3118/2",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "wrong",
+  "confidence": 0.6,
+  "note": "Checked: D+ net pads = J2.A6 (192.53,86.86), J2.B6 (193.53,86.86), U3.18 USB_P (155.8,68.2), J4.2, two wire pads; no TVS/ESD footprint on the board at all (only diode is D1 SS34 on supply). J2 is a user-touchable USB-C receptacle whose 4 shield pads are also unconnected (no_connect nets). D+ goes 88 mm of 0.3 mm track straight to the CSR8635 module pin. ESD part at J2 is the right, cheap fix; advice not to add ferrite/cap is right. Explanation is weak: it argues emission ('carried onto the cable'), which for a USB data pair is by design; the real mechanism is ESD into the module pin. Borderline ACT/MINOR on a hobby module carrier."
+ },
+ {
+  "slug": "bt-speaker-tpa3118",
+  "item": "bt-speaker-tpa3118/3",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "wrong",
+  "confidence": 0.7,
+  "note": "Literally true: VBUS net = J2.A4/A9/B4/B9, J3.1, U3.25 (166.05,66.4), 48 mm of 0.3 mm track, zero capacitors. But U3 is a CSR8635 module (40 castellated pads) and pin 25 VBUS is its charger/USB-detect input, decoupled on the module; it has no fast supply current, so the stated mechanism is wrong. A 1-10 uF at the USB-C VBUS pin would be good practice (hot-plug/ESD), 100 nF at the module pin changes nothing measurable. '99.0 mm' is a sentinel."
+ },
+ {
+  "slug": "bt-speaker-tpa3118",
+  "item": "bt-speaker-tpa3118/4",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "right",
+  "confidence": 0.65,
+  "note": "Verified: board is single-sided in practice: 540 track segments all on F.Cu (2460 mm), 0 vias, B.Cu has no zone and no track; only zone is GND on F.Cu (6131 of 10335 mm2 filled, one connected piece through pads). So D+ 88.1 mm, D- 60.1 mm have no plane under them. But the nets are slow: CSR8635 USB is full speed (12 Mbit/s), SPI_PCM is a strap with 10k pull-up, J4 pins are a debug SPI header. Coplanar pour lies beside the USB pair most of the way. Loop 'as large as the board allows' is overstated. A B.Cu ground pour stitched through the existing through-hole GND pads would cost nothing at a fab and is the best general improvement, so fix helps; value is low for these nets, and the board looks intended for single-sided/home etching."
+ },
+ {
+  "slug": "bt-speaker-tpa3118",
+  "item": "bt-speaker-tpa3118/5",
+  "kind": "esd_place",
+  "verdict": "USABLE",
+  "fix_verdict": "helps",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "right",
+  "confidence": 0.65,
+  "note": "Square (188.58..191.38, 80.83..83.63) on F.Cu, same side as J2 and all other parts. Inside it: D+ at y=82.22, D- at y=82.72, second D+ (B6 branch) at y=83.28, all 0.3 mm, running in X; 1.84 of 7.84 mm2 is GND pour (north edge, the main pour). No pad or other footprint intrudes. Data pads J2.A6/A7/B6/B7 are at y=86.86, 192.0-193.5: distance about 3-4 mm, short enough. The three lines already pass through the square so a SOT-553/SOT-23 can sit on them with the tracks spread 0.5->~1 mm; ground pad joins pour directly. Tool is honest that re-laying tracks was not checked and that no via is possible on a one-layer board. Small caveat: D+ comes as two separate tracks wrapping D-, so one D+ track must be re-joined at the part."
+ },
+ {
+  "slug": "arduino-mini-amp",
+  "item": "arduino-mini-amp/1",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "wrong",
+  "confidence": 0.8,
+  "note": "Geometry right: U2.8 V+ at (163.48,92.99) B.Cu, C30 0.1 uF pad 1 at (161.99,86.35) B.Cu: 6.8 mm centre to centre, about 5.6 mm edge to edge. But U2 is an NE5532 audio op-amp (10 MHz GBW, no fast supply current); 5.6 vs 5 mm is meaningless here and the 'fast changes in supply current' mechanism does not apply. Not worth an engineer's time."
+ },
+ {
+  "slug": "arduino-mini-amp",
+  "item": "arduino-mini-amp/2",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "right",
+  "confidence": 0.75,
+  "note": "Facts as stated: net Net-(DS1-Pad15) = DS1.15 LED(+) (120.5,74.8) and R30 330R (120.5,78.25) to +5V, 6.9 mm of track, no capacitor. DS1 is a WC1602A character LCD; pad 15 is the backlight anode fed through a series resistor: a DC LED load, not a supply rail, needs no capacitor. The tool correctly did not assert a fault and asks instead, but the answer is obvious from the pin name 'LED(+)' plus a 330R series resistor, so the question is noise. '99.0 mm' is a sentinel."
+ },
+ {
+  "slug": "arduino-mini-amp",
+  "item": "arduino-mini-amp/3",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "Verified: +5VD net has exactly one capacitor, C34 10 uF electrolytic (CP_Elec_5x5.3), pad 1 at (197.08,103.42); U5.22 DVDD at (184.79,113.2): 15.7 mm centre to centre (13.6 mm edge), reached through via (198.8,103.4) - B.Cu - via (183.5,113.55). +5VD is produced by U5's own regulator (pin 41 REFA, power_out, at (184.79,98.0)), also 12.5 mm from C34. So the chip's 5 V regulator/logic rail has no ceramic at all. Real, cheap to fix, and the advice to return to GNDD (pin 18 DVSS/pin 23) rather than GNDA is correct. Low current digital rail on a built, working board, hence minor rather than act; borderline."
+ },
+ {
+  "slug": "arduino-mini-amp",
+  "item": "arduino-mini-amp/4",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "note": "Real class-D supply loop. YDA138 PVDD pins: 7 PVDDPR (172.79,102.0), 15 PVDDMR (172.79,108.4), 28 PVDDML (184.79,108.4), 36 PVDDPL (184.79,102.0), PVSS pins 9-13 and 30-34 between them, outputs 8/14/29/35 switch 12 V. Local caps C37/C39/C36/C38 are 4.7 uF in CP_Elec_4x5.4 (aluminium can) with +12VA pad 3.9 mm from the pin (C37.1 at (169.03,103.17)) and the GNDA pad on the far side (165.43,103.17), 7.4 mm from the PVSS pins. The only ceramic on +12VA is C35 0.1 uF at (188.76,112.45): 5.7 mm from pin 28 but 19 mm centre (17.7 edge) from pin 7. So three of four half-bridges have only an electrolytic for ns edges. Cap-switch-return do form the switching loop. Fix (add ceramic at the pin, keep electrolytic) is right; should be said for all four PVDD pins, and '15 V or more' is thin for a 12 V rail (25 V X7R is the normal pick because of DC bias). Wording slip: lists C33/C35/C36/C38 as 'within 10 mm' of pin 7, which they are not (C33 is 25 mm away)."
+ },
+ {
+  "slug": "moco-rc1",
+  "item": "moco-rc1/1",
+  "kind": "finding",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "wrong",
+  "confidence": 0.55,
+  "note": "Input failure the tool did not notice: this file is an unrouted placement. Raw file: 0 '(segment', 0 '(zone', 0 arcs; only 6 loose VM vias at (165.0-165.8, 81.75-83.26). Outline is a circle r=17.5 mm at (150,100). All VM bulk/bypass caps are parked OUTSIDE it: C25 (169.5,103.25) r=19.8, C22 (170.0,97.25) r=20.2, C19 (169.0,92.5), C20 (170.05,83.5), C21 (170.05,86.5). So 'nearest C25 12 mm' measures a part that is not on the board, and 'supply copper across the board' / 'ground ends not joined on one layer' describe copper that does not exist. What survives: Q1 (156.5,93.5), Q2 (160.75,100), Q3 (156.5,105) FDMD8240 dual FETs have no VM-GND capacitor placed at them yet, and the advice (one ceramic per half bridge, same side, returning at the shunt ground) is right as placement guidance. Graded FALSE like the two sbc findings, for the same reason: the premise (a placed, routed board) fails, the 12 mm is to a parked part, and the capacitors the fix asks to add (C19/C22/C25, one 220 nF per half bridge, plus C20/C21 10 uF) already exist and only need placing. A lenient reading would be TRUE-MINOR. The useful message would be 'board not routed, bypass caps not placed'."
+ },
+ {
+  "slug": "moco-rc1",
+  "item": "moco-rc1/2",
+  "kind": "finding",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "wrong",
+  "confidence": 0.8,
+  "note": "Premise wrong twice. (1) The board has no copper at all (0 tracks, 0 zones); D3.2 GND at (143.6,109.59) B.Cu is simply unrouted, like every other pad. Reporting a missing ground via at one TVS is a symptom of an unfinished file, not a finding. (2) 'No via and no plated pad takes GND to another layer' is false: J4.2 (2x3 pin header, through-hole, GND) and J6 VM- (9 plated through holes at about (164.33,105.22), GND) are plated GND pads; D2.1 GND (139.9,109.66) is the sister TVS and gets no entry. '99.0 mm' is a sentinel. Placement itself is fine: D2/D3 sit on B.Cu directly under J7 (CANH pad (141.29,108.29), CANL (143.12,110.0)), 0.5-1.5 mm away in plan."
+ },
+ {
+  "slug": "moco-rc1",
+  "item": "moco-rc1/3",
+  "kind": "finding",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "wrong",
+  "confidence": 0.7,
+  "note": "The chain of parts is the right topology (VM cap - Q2 high side D1 - switch node - low side S2 - shunt RS2 - GND - cap), although it is threaded through pin G1R (gate-return kelvin pin, net QO_V) instead of the D2/S1 power pads (net OUT_V at (162.28,99.67-101.62) and pad 14). But the path shown is not a path on this board: C22 (170.0,97.25) lies 2.7 mm outside the r=17.5 mm outline (parked, unplaced), nothing is routed, so 34.0 mm / 21.4 mm / '7.8 mm from Q2.D1' / 34 mm2 are distances between parked parts. 'No plane was found under it' is true only because no layer has any copper. RS2 pads on B.Cu (159.53,103.05) QS_V and (159.53,96.95) GND directly under Q2 is a sensible placement; once a 220 nF sits beside Q2 the loop will be about 10-12 mm. Asking the user to confirm this path wastes his time."
+ },
+ {
+  "slug": "sbc-allwinner-v3s",
+  "item": "sbc-allwinner-v3s/1",
+  "kind": "finding",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "wrong",
+  "confidence": 0.65,
+  "note": "Input failed: the measured capacitor is not on the board. Edge.Cuts is a rounded rectangle x=110.5..176.5, y=84..126. C903 4.7 uF is at (140.73,132.49), 6.5 mm below the bottom edge, in a row of parked, unplaced parts (C904 (136.0,132.1), C905, C906, C907, R903-905, RN901: the whole RTL8723BS support group). U901.9 VBAT is at (139.2,123.0); 8.3 mm is the distance to a parked part. The layout is unfinished: 116 of 193 nets have no track, all 409 segments (286 mm) are on F.Cu, 52 footprints lie outside the outline. 'Add a 100 nF' is wrong advice: C904/C905/C907 100 nF and C903/C906 4.7 uF already exist for this module and only need placing. Residual truth: nothing is placed at VBAT yet."
+ },
+ {
+  "slug": "sbc-allwinner-v3s",
+  "item": "sbc-allwinner-v3s/2",
+  "kind": "finding",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "hidden_fix_verdict": null,
+  "explanation_ok": "wrong",
+  "confidence": 0.75,
+  "note": "Both parts are parked off the board: U103 PCA6408A at (88.04,116.75) is 22 mm left of the board edge (x=110.5), C106 at (97.5,106.0) 13 mm outside, next to equally parked U5 (98.5,103.0) and C36. 12.4 mm is a distance between two unplaced parts; 'C106 sits closer to U5: leave it there' gives placement advice about a parking lot. Also PCA6408A is a 400 kHz I2C expander with no fast supply current, so even on a finished board this would be minor."
+ }
+]

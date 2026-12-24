@@ -1,0 +1,43 @@
+pc-amplifier  2 layers  {'tracks': 1312, 'vias': 156, 'footprints': 140, 'pads': 428, 'zones': 4, 'nets': 123}
+stackup: two_layer_default - 2-layer board on KiCad defaults. That is roughly right for a standard 1.6 mm board, so the analysis concentrates on copper continuity and loop size.
+warning: L2, L3, L4, L5 look like part of a switching converter or filter, but no switch node was recognised there, so its loop and copper area were not checked.
+    do: Set the role of the net between the inductor and the switch in setup.
+warning: No clock, RF, switching or fast digital net was recognised, so the checks on fast nets had nothing to look at.
+    do: Set the roles of the board's fastest nets in setup.
+cable connectors (assumed): J2
+timings: {'load_s': 0.145, 'context_s': 0.02, 'check_isolation': 0.0, 'check_return_gap': 0.06, 'check_hot_loop': 0.045, 'check_return_via': 0.0, 'check_connector': 0.0, 'check_switch_node': 0.0, 'check_edge_decap': 0.009, 'check_io_ground': 0.001, 'check_stitching': 0.083, 'check_via_current': 0.022, 'check_slots': 0.0, 'plan_fixes': 0.335, 'usb_esd': 0.018, 'total_s': 0.742}
+
+ 1. [hot_loop] score 0.299  U5 has only an electrolytic input capacitor nearby
+    pin to ceramic input capacitor: 17.7 mm  sev 0.50 conf 0.30
+    U5 draws its switched current at U5.PVDDPR (+12VA), and C37 (4.7MFD), an electrolytic capacitor, and C33, C35, C36, C38, C39 are the only ones of 100 nF or more within 10 mm that lead from there to GNDA. The nearest one from +12VA to GNDA that is not of such a type is 17.7 mm away. C37 is an electrolytic capacitor, which is too slow for the edges, and their current then looks for a longer way. This loop is the tool's reading. Please confirm or correct it.
+    fix: Add a ceramic input capacitor right at U5.PVDDPR, and keep C37. It takes several µF. No larger ceramic one is near, so take the value from the data sheet of U5. There are 12 V between +12VA and GNDA. Pick a part that is rated clearly above that, for 15 V or more.
+
+ 2. [edge_decap] score 0.314  Nearest decoupling cap for U5.DVDD is 13.6 mm away
+    pin to decoupling cap: 13.6 mm  sev 0.96 conf 0.70
+    The closest capacitor on +5VD to U5.DVDD is C34 (10MFD), 13.6 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U5.DVDD, between +5VD and GNDD, the return of that supply, not to the board's ground.
+
+ 3. [edge_decap] score 0.142  Nearest decoupling cap for U2.V+ is 5.6 mm away
+    pin to decoupling cap: 5.6 mm  sev 0.43 conf 0.70
+    The closest capacitor on +12V to U2.V+ is C30 (0.1MFD), 5.6 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U2.V+, with short vias to ground.
+
+ 4. [edge_decap] score 0.087  Is DS1 pad 15 a supply? DS1.LED(+) is drawn as a power input and has no capacitor
+    pin to decoupling cap: 99.0 mm  sev 0.30 conf 0.50
+    The symbol of DS1 types LED(+) as a power input, and R30 (330R) leads to +5V. Nothing else says that DS1 pad 15 is a supply: it has no supply's name and no capacitor to ground. A reference, a calibration or a sense pin is drawn like this too, and needs no capacitor here; a supply pin does.
+    fix: Say first whether DS1 pad 15 is a supply. The fix is shown after that.
+
+ 5. [edge_decap] score 0.326 (note: a linear regulator draws no switching current)  Nearest decoupling cap for U6.IN is 21.2 mm away
+    pin to decoupling cap: 21.2 mm  sev 1.00 conf 0.70
+    The closest capacitor on +12V to U6.IN is C30 (0.1MFD), 21.2 mm away (warning above 5 mm, error above 8 mm). C30 sits closer to U2: leave it there. A linear regulator draws no switching current, but without a capacitor close by it can oscillate.
+    fix: Place a 100 nF capacitor within a few mm of U6.IN, with short vias to ground.
+
+ 6. [stitching] score 0.217 (note: more stitching is good practice, but was never worth a change by itself so far)  GNDA pours overlap on 2 layers, with 611 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 21.06 mm  sev 0.87 conf 0.95
+    GNDA is poured on F.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 611 mm² of the overlap is more than 5 mm from any GNDA via (up to 21.1 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GNDA stitching vias so no point of the overlap is more than 5 mm from one.
+
+ 7. [stitching] score 0.121 (note: more stitching is good practice, but was never worth a change by itself so far)  GNDD pours overlap on 2 layers, with 95 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 9.25 mm  sev 0.48 conf 0.95
+    GNDD is poured on F.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 95 mm² of the overlap is more than 5 mm from any GNDD via (up to 9.2 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GNDD stitching vias so no point of the overlap is more than 5 mm from one.

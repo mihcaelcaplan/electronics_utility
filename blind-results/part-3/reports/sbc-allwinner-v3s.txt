@@ -1,0 +1,21 @@
+module  4 layers  {'tracks': 409, 'vias': 112, 'footprints': 171, 'pads': 745, 'zones': 4, 'nets': 193}
+stackup: ok - Stackup has explicit thicknesses and materials.
+warning: The board outline (Edge.Cuts) is missing or does not close, so distances to the board edge were not checked.
+    do: Close the outline in KiCad; its design rule check shows where it is open.
+cable connectors (assumed): J100
+timings: {'load_s': 0.116, 'context_s': 0.03, 'check_isolation': 0.0, 'check_return_gap': 0.032, 'check_hot_loop': 0.021, 'check_return_via': 0.0, 'check_connector': 0.001, 'check_switch_node': 0.004, 'check_edge_decap': 0.043, 'check_io_ground': 0.004, 'check_stitching': 0.0, 'check_via_current': 0.012, 'check_slots': 0.0, 'plan_fixes': 0.038, 'usb_esd': 0.014, 'total_s': 0.317}
+
+ 1. [edge_decap] score 0.308  Nearest decoupling cap for U103.VDD-BUS is 12.4 mm away
+    pin to decoupling cap: 12.4 mm  sev 0.94 conf 0.70
+    The closest capacitor on +3V3 to U103.VDD-BUS is C106 (1uF), 12.4 mm away (warning above 5 mm, error above 8 mm). C106 sits closer to U5: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U103.VDD-BUS, with short vias to ground.
+
+ 2. [edge_decap] score 0.251  Nearest decoupling cap for U901.VBAT is 8.3 mm away
+    pin to decoupling cap: 8.3 mm  sev 0.77 conf 0.70
+    The closest capacitor on +3V3 to U901.VBAT is C903 (4.7uF), 8.3 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U901.VBAT, with short vias to ground.
+
+ 3. [io_ground] score 0.114 (note: the ground via is close enough that moving it is rarely worth it)  J100 (cable connector) ground pads 1.2 mm from a ground via
+    ground pad to nearest ground via: 1.17 mm  sev 0.34 conf 0.76
+    2 ground pad(s) of J100 reach the ground plane only through 1.2 mm or more of copper. Whatever this cable connector passes to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad.

@@ -1,0 +1,25 @@
+{
+ "slug": "nimrs-21pin-decoder",
+ "state": "nothing to write",
+ "why": "",
+ "steps_s": {
+  "advisor": 4.2,
+  "kicad_before": 0.0
+ },
+ "project_files": [
+  ".kicad_pro",
+  ".kicad_dru"
+ ],
+ "check": {
+  "state": "done",
+  "message": ""
+ },
+ "check_s": 4.0,
+ "errors": [],
+ "findings": 15,
+ "main": 1,
+ "fixes": {},
+ "not_passed": [],
+ "left_out": [],
+ "seconds": 4.2
+}

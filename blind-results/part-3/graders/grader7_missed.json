@@ -1,0 +1,82 @@
+[
+ {
+  "slug": "thinkbook-hub",
+  "problem": "No ESD protection on any user-accessible USB port (2x USB-A 3.0, 2x USB-C 2.0, upstream plug); only D1 on VBUS input",
+  "where": "USB1 (110,85), USB2 (110,110), USB4 (121.2,106.4), USB5 (121.2,96.8), U1 (136.8,58)",
+  "measured": "data nets carry connector pad + hub pin (+22R) only; 45.6 mm F.Cu from USB2 D+ to U2",
+  "covered_by": "thinkbook-hub/2, thinkbook-hub/5 (USB2 and USB5 only; USB1, USB4, U1 and the SS pairs appear only as 'shown together with')",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "thinkbook-hub",
+  "problem": "Sparse supply decoupling: RTL8153B 1.0 V core on two caps via 0.3 mm B.Cu tracks, PCM2704 five supply pins on one 1u cap",
+  "where": "U3 (124,59.8) +1V0; U7 (124,114) +3V3A",
+  "measured": "REG10OUT to nearest cap 9.2 mm; PCM2704 VDD to C55 14.0 mm",
+  "covered_by": "thinkbook-hub/7, thinkbook-hub/3",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "pocketsdr-fe8ch-v4-1",
+  "problem": "Supply rails routed as a track tree on the In2 ground layer (trunk ~90 mm at x=143-147) under all eight B.Cu channel buses; In1 also used for 425 mm of clock/data routing",
+  "where": "In2.Cu x=143-147, y=58-150; In1.Cu x=146-164, y=60-100",
+  "measured": "+3.3V 364.8 mm, VANT 146.1 mm, +1.2V 125.4 mm on In2; gap per crossing 0.7-0.9 mm; GND vias 2.0-2.3 mm either side",
+  "covered_by": "pocketsdr-fe8ch-v4-1/1",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "pocketsdr-fe8ch-v4-1",
+  "problem": "No ESD protection part on the USB-C connector J11 (no diode or TVS array on the board at all; only polyfuses F1/F2 on the antenna feed)",
+  "where": "J11 (182.0,73.8), mux U16 (173.2,73.8)",
+  "measured": "footprint list has no D/TVS reference; USB2_DM net = J11.A7, J11.B7, U10.A10 only",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "moco-rc1",
+  "problem": "Board is an unrouted placement draft: no tracks, no zones, DC-link capacitors parked outside the outline",
+  "where": "whole board; C19, C20, C21, C22, C25 at x=169.0-170.05 (edge at 167.5)",
+  "measured": "0 segments, 0 zones, 6 stray VM vias; 5 footprints outside Edge.Cuts",
+  "covered_by": null,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "tesla-smps",
+  "problem": "Clearance/creepage too small for the stated voltages: 1160 V DC bus and MOSFET drain to primary ground copper, and primary to secondary across the barrier",
+  "where": "HV+ (TP2 '1,160 Volts') to GNDREF pour at (118.4,121.9) B.Cu and (124.5,119.5) F.Cu; drain T1.2 to GNDREF at (145.7,119.7); primary to secondary at optocouplers U1/U2 (175.3-180.3,95.3)",
+  "measured": "HV+ to GNDREF 3.23 mm (B) / 3.40 mm (F); drain to GNDREF 3.45 mm; primary to secondary 5.22 mm on both layers, for a supply rated 100-820 V AC in (silk slots 'F_INSULATOR2' have no copper, could not confirm milled slots)",
+  "covered_by": null,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "tesla-smps",
+  "problem": "Primary switching loop is large and closed only by a 2.2 nF disc near the switch; bulk capacitors 40-65 mm to the left",
+  "where": "Tr1.3 (137.36,107.77) - Tr1.4 - T1 drain (145.68,117.46) - T1 source (140.23,124.46) - R16 - GNDREF - C18 (123.97,118.89)/(127.51,122.43); bulk C15-C17 at x=84-126, y=132",
+  "measured": "about 72 mm round via C18, about 180 mm via C15-C17 (pad centres); output loop via D1/C3 54 mm",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "echook-bms-comms",
+  "problem": "No ground plane in the stack: In1 is a +5V plane and In2 a +3.3V plane, ground exists only as outer-layer pours broken up by routing; In1 additionally carries 449 mm of signal tracks that slot the +5V plane under the F.Cu bus",
+  "where": "whole board; In1 routing channel x=165-235, y=99-105",
+  "measured": "In1 +5V fill 4431 mm2, In2 +3.3V 4473 mm2, F.Cu GND pour in 17 pieces, B.Cu GND in 21; signal vias 8-14 mm from the nearest GND via at (241.99,108.83), (213.94,98.60), (250.81,97.39)",
+  "covered_by": "echook-bms-comms/1, /2, /5 show symptoms (slots under slow lines); none names the stack as the cause",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "echook-bms-comms",
+  "problem": "Protection diodes on external connectors return through thin outer-layer ground strips with no via",
+  "where": "D46 (247.85,123.41), D48 (151.70,78.99)",
+  "measured": "6.56 mm and 9.15 mm to nearest GND via",
+  "covered_by": "echook-bms-comms/3, echook-bms-comms/4",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "hexberry-v",
+  "problem": "In1.Cu is used as a signal layer (1031 mm of track, plus a VCC island) so its ground fill is in 41 pieces; F.Cu and In1 signals have no continuous plane within 0.21 mm and return on In2, 1.07-1.28 mm away",
+  "where": "In1.Cu, whole board, densest around U7 (190-216, 116-140)",
+  "measured": "In1 GND fill 1294 mm2 in 41 pieces vs In2 2064 mm2 in 9; track on In1 1031 mm vs F.Cu 1113 mm",
+  "covered_by": "hexberry-v/1 to /4 report individual nets as 'gap crossings'; none names the layer use as the cause",
+  "importance": "worth-fixing"
+ }
+]

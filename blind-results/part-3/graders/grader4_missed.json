@@ -1,0 +1,74 @@
+[
+ {
+  "slug": "data-east-ps",
+  "problem": "LM5085 (U2) current-sense and VIN reference not Kelvin-connected to sense resistor R7; controller 16-20 mm from its FET with long thin sense/gate lines",
+  "where": "U2 (308.4,182.0), R7 (311,153.9-160), Q3 (310.25,165.6), bus tap (265.2,152.3)",
+  "measured": "U2.VIN->R7.1 routed 224 mm (0.3/0.5 mm track, joins the 3.5 mm +12VU bus ~100 mm upstream of R7, so bus IR/L drop of the load current adds to the 10 mOhm sense voltage); U2.ISEN->R7.2 41 mm; PGATE->Q3.G 41 mm of 0.2 mm track on B.Cu",
+  "covered_by": "data-east-ps/4 (only the missing VIN capacitor, not the sense reference)",
+  "importance": "must-fix"
+ },
+ {
+  "slug": "data-east-ps",
+  "problem": "12 V buck (U2/Q3/D4) hot loop is long and its ground return necks through one small via and a 1 mm track; no hot_loop finding for it",
+  "where": "C26 (314.8-321.2,144.75) -> R7 -> Q3 -> D4 (318.5,171.25-178.05) -> via (312.9,176.6) -> B.Cu zone -> via (315.2,160.5; 1.0/0.6 mm) -> 1 mm F.Cu track 25.6 mm -> C26.2",
+  "measured": "loop perimeter ~95 mm; C26.2 to D4.A 33 mm straight; return 1.0 mm wide, single 0.6 mm drill via; only capacitor is a 33 uF polymer, no ceramic",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "data-east-ps",
+  "problem": "B.Cu ground under both converters is a hatch, not solid",
+  "where": "all B.Cu GND zones, e.g. 299.8-337.8 x 43-104.5 under the 5 V buck",
+  "measured": "hatch_thickness 1 mm, hatch_gap 2 mm (fill 1191 of 1943 mm2)",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "atverter-flyback-r10",
+  "problem": "AGND and PGND are two separate B.Cu planes with no connection on the board, yet PWM, +5Vcc and the sense signals cross between them",
+  "where": "split runs x~124-138 (stepped) and along y~61 / x~187; PWM F.Cu 0.4 mm ATmega.15 (121.9,72.6) -> GateDriver.2 (131.9,60.8); +5Vcc crossing at (130.7-146.7,114.3)",
+  "measured": "plane-to-plane gap 0.40 mm; no pad, via or footprint carries both nets; only possible join is an external wire between headers SignGNDs (98.5-106.1,61.0) and PowGNDs (151.9-159.5,97.7), ~60 mm apart. ATmega is on AGND, its 5 V regulator MAX6765 and the TC4426 driver on PGND; I_Sensor1 (AGND part) sits over PGND copper",
+  "covered_by": null,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "atverter-flyback-r10",
+  "problem": "Power-stage netlist in the board is inconsistent: no input capacitor across Vin(+)/PGND, transformer footprint unconnected",
+  "where": "Cin1-3 at (160-171,82.4-86.8); T1 at (153-171,66-79); MOSFET (140.04,72.1-77.2)",
+  "measured": "Cin1/2/3 pad 2 on Net-(D1-A) = MOSFET.D; T1 pads carry 'unconnected-(ATmega1-AREF/PB0/PC4)' nets with 16 mm2 copper strips; header Xfm(-) sits on the gate net Net-(MOSFET1-G); refs lack numbers vs. net names (ATmega vs ATmega1), i.e. board not in sync with a schematic",
+  "covered_by": "atverter-flyback-r10/3 (touches the missing Vin capacitor only)",
+  "importance": "must-fix"
+ },
+ {
+  "slug": "orbweaver",
+  "problem": "USB-C data lines have no ESD clamp",
+  "where": "J1 A6/A7/B6/B7 (109.5-111.0,67.42) to R26/R27 (y=69.75)",
+  "measured": "nets hold connector pads and a 33 ohm resistor only; 47 pF after the resistor; TPD6E004 is fitted on JTAG but not on USB",
+  "covered_by": "orbweaver/1",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "tesla-smps",
+  "problem": "Primary switching loop closes through bulk capacitors far from the transformer; only 2.2 nF nearby",
+  "where": "C15-C17 series string x=84-126, y=132.08; Tr1.3 (137.36,107.77), Tr1.4 (147.36,107.77), T1 drain (145.68,117.46), source (140.23,124.46), R16 (133.99,124.46-129.54), C18 2n2/2kV (123.97,118.89)-(127.51,122.43)",
+  "measured": "C15.1 (HV+) to Tr1.3 59 mm straight; loop via C18 about 67 mm round (17.4+10+9.8+9+6.2+5.1+9.6); bus marked 1,160 V",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "tesla-smps",
+  "problem": "Primary-to-secondary copper spacing is only the optocoupler pad gap; thin for a supply specified to 820 V AC input",
+  "where": "U1 (172.72-175.26, 88.9/96.52), U2 (180.34-182.88, 88.9/96.52)",
+  "measured": "smallest primary-secondary copper distance 5.22 mm (DIP-4 long pads 2.4 mm on 7.62 mm row spacing), both layers; next 6.2-6.5 mm to tracks; plane-to-plane gap GNDPWR (y<=88.4) to GNDREF (y>=96.8) 8.4 mm. Footprints F_INSULATOR2 at (174.24,92.46)/(181.61,92.46) suggest slots under the optos, which helps creepage but not the part's own rating; not verified against a standard",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "thunderscope-rev5-3",
+  "problem": "none found",
+  "where": "whole board (6 layers: F GND pour / In1 GND / In2 power / In3 GND+power / In4 GND / B GND pour)",
+  "measured": "5 switchers (TPS62A02 x4, TPS61023): input capacitor 1.0-1.3 mm from VIN, SW to inductor 2.5-3.9 mm; signals only on F.Cu, B.Cu, In3.Cu (4294/4013/2569 mm), each 0.10-0.11 mm from a GND plane; no signal net runs more than 5 mm off its adjacent GND plane and those that do are the deliberate front-end cut-outs (ATTEN_50X, TERM_50Z, BNC_IN) and supply stubs; In1/In4 GND each one main piece, largest hole 30 mm2 at a connector",
+  "covered_by": null,
+  "importance": null
+ }
+]

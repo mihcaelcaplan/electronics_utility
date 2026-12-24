@@ -1,0 +1,44 @@
+{
+ "slug": "hexberry-v",
+ "state": "not checked",
+ "why": "KiCad reports a new error that names none of the proposed changes (Silkscreen clipped by solder mask), and its cause was not found in 30 more runs. Nothing is marked as passed.",
+ "steps_s": {
+  "advisor": 164.7,
+  "kicad_before": 1.3
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "unavailable",
+  "message": "KiCad reports a new error that names none of the proposed changes (Silkscreen clipped by solder mask), and its cause was not found in 30 more runs. Nothing is marked as passed.",
+  "since": 1798127502.8523338,
+  "stopped": false
+ },
+ "check_s": 164.5,
+ "errors": [],
+ "findings": 56,
+ "main": 25,
+ "fixes": {
+  "unavailable": 3
+ },
+ "not_passed": [
+  {
+   "title": "GPIOL_31 changes layer with no ground via within 1.5 mm",
+   "drc": "unavailable",
+   "why": "KiCad reports a new error that names none of the proposed changes (Silkscreen clipped by solder mask), and its cause was not found in 30 more runs. Nothing is marked as passed."
+  },
+  {
+   "title": "SPI_CLK changes layer with no ground via within 1.5 mm",
+   "drc": "unavailable",
+   "why": "KiCad reports a new error that names none of the proposed changes (Silkscreen clipped by solder mask), and its cause was not found in 30 more runs. Nothing is marked as passed."
+  },
+  {
+   "title": "GND pours overlap on 4 layers, with 59 mm\u00b2 more than 5 mm from a via",
+   "drc": "unavailable",
+   "why": "KiCad reports a new error that names none of the proposed changes (Silkscreen clipped by solder mask), and its cause was not found in 30 more runs. Nothing is marked as passed."
+  }
+ ],
+ "left_out": [],
+ "seconds": 164.7
+}

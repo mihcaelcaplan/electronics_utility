@@ -1,0 +1,156 @@
+[
+ {
+  "slug": "data-east-ps",
+  "item": "data-east-ps/1",
+  "kind": "finding",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.85,
+  "hidden_fix_verdict": null,
+  "note": "Premise fails: an input capacitor IS at Q1. C3 = CGA9N3X7R1H106K230KB (TDK 10 uF 50 V X7R, 2220) pad1 at (335.75,77.89) is 9.2 mm centre-to-centre from Q1.D (326.56,77.04) on the same F.Cu +12VU pour (323-340, 71-82.4; routed 13.8 mm incl. 2.3 mm B.Cu stub + via at 324.25,77.0). The tool could not read the value from the part number and fell back to C2 (0.1u, 24.8 mm). The remark that the ground ends are not on one layer is true (Q2.S 326.56,95.33 returns through hatched B.Cu GND, 1 mm bars / 2 mm gaps, then 3 mm vias to the F.Cu GND pour at C3.2 335.75,72.61; loop roughly 9+18+23 mm), but that is not what is claimed and the fix (add a several-uF cap at Q1.D) duplicates C3. Real switching loop (C3-Q1-Q2-GND) confirmed."
+ },
+ {
+  "slug": "data-east-ps",
+  "item": "data-east-ps/2",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "hidden_fix_verdict": null,
+  "note": "Measured: U1.VIN (308.89,96.17) to C2.1 (329.76,103.5) = 22 mm straight (tool 20.5 to nearer pad edge), 83.5 mm routed over 0.3 mm track through two vias and round the 3.5 mm bus; C3 is 104 mm routed. So VIN of the LM3150 has no local bypass. Low value rather than act: the gate-charge pulses are served by C6 2.2u on VCC, 3 mm from pin 1; VIN only feeds the LDO and on-time generator. Moving C2 next to pin 2 is cheap and sensible. 'short vias to ground' fine (B.Cu hatch GND under the chip)."
+ },
+ {
+  "slug": "data-east-ps",
+  "item": "data-east-ps/3",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "hidden_fix_verdict": null,
+  "note": "Net-(Q1-S) F.Cu pour fill 235 mm2 (306-329.8 x 78.2-97.4), tool says 281 incl. tracks/pads: plausible. L1.1 (310.6,84.26) to Q2.D (326.56,92.79) = 18 mm, Q1.S 16.7 mm: the pour spans the TO-220 pair and a 12.5 mm inductor. True but 12 V swing, TO-220 IRLZ34N edges, 2-layer board with ground under it: low value. 'Sensitive' neighbours are weak: SS has 15 nF to ground, LG is a low-impedance gate drive. Moving L1/Q2 closer would shrink it; BST/HG advice is right (HG is 45 mm of 0.2 mm track looping outside at x=331.75)."
+ },
+ {
+  "slug": "data-east-ps",
+  "item": "data-east-ps/4",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "hidden_fix_verdict": null,
+  "note": "U2.VIN (310.51,181.06): no capacitor to GND anywhere near. Nearest on +12VU to GND is C26 (314.8,144.75) 36.6 mm straight (tool 34.9) but 219 mm ROUTED: VIN leaves on 0.3 mm track, runs via C17/R5/C18 column (x=294-297), then 0.5 mm track to the 3.5 mm bus at (265.2,152.3) near bulk C4 and back along the bus. LM5085 uses VIN as reference for PGATE drive (VCC cap C17 VIN-VCC is 14 mm away) and for current sense (ISEN vs VIN, R7 10 mOhm): a local VIN-GND ceramic is needed. Fix helps the HF part; it does not cure the missing Kelvin connection VIN->R7.1 (224 mm routed), which is the larger fault here (see missed)."
+ },
+ {
+  "slug": "data-east-ps",
+  "item": "data-east-ps/5",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.75,
+  "hidden_fix_verdict": null,
+  "note": "Literally true that F.Cu has no ground over these B.Cu stubs, but they are 0.7-3.7 mm via stubs at Q2/U1 (SW: 2.25+2.33+3.3+2.1+0.7 mm; LG 3.7+0.8 mm), total 15 mm, most under the same-net SW pour, and they lie INSIDE the B.Cu hatched GND fill (the board's ground layer is B.Cu itself, 1 mm bars/2 mm gaps). The title 'B.Cu has almost no ground plane next to it' reads as a board-level defect that is not there; 'loop as large as the board allows' is wrong (return is coplanar in B.Cu a clearance away). Pouring ground on F.Cu there is impossible: it is the SW/+12VU power copper. Worth saying instead: the B.Cu ground is hatched."
+ },
+ {
+  "slug": "atverter-flyback-r10",
+  "item": "atverter-flyback-r10/1",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "hidden_fix_verdict": "no effect",
+  "note": "Confirmed 11.1 mm of MOSI (F.Cu, 0.2 mm) off the B.Cu AGND fill (tool 10.62): 7.2 mm at (101.6-110.6, 79.3) plus 1.4 mm, the rest pad antipads at RPi.19/ATmega.17. But the 'gap' is the clearance slot of the B.Cu +5Vcc track (103.2,80)-(111.1,79.1), 0.5 mm wide: MOSI runs right on top of the 5 V track, with AGND ~0.5 mm either side. SPI/ISP between a Pi and an ATmega328P, 35 mm long: negligible. The tool's own doubt about 'fast' is appropriate."
+ },
+ {
+  "slug": "atverter-flyback-r10",
+  "item": "atverter-flyback-r10/2",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.65,
+  "hidden_fix_verdict": null,
+  "note": "SCLK: 28.1 mm on B.Cu, 21.0 mm of it one straight run (92.9-113.8, 89.4) in a slot of the AGND plane, F.Cu above has no plane; plus 2.7 mm of F.Cu off-plane. Tool's 24.96 mm fits. Return is coplanar AGND 0.2-0.4 mm away, so the loop is small; the real cost is that this and the !SS/+5Vcc/!Reset B.Cu tracks slice the only ground plane between Pi and MCU. Low-rate SPI clock: minor. Rerouting it on F.Cu would help a little."
+ },
+ {
+  "slug": "atverter-flyback-r10",
+  "item": "atverter-flyback-r10/3",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "hidden_fix_verdict": null,
+  "note": "Checked every pad on /Vin(+): Cin1 (160.0,86.8), Cin2 (166.3,85.6), Cin3 (171.0,85.6) all return to Net-(D1-A) (the MOSFET.D / D1 anode net, F.Cu strip 153.8-175.1 x 81-84.2), none to PGND; C11 is on Shutdown. So UC2836_10V1.Vin (172.46,110.87) has no input capacitor, and more seriously the whole Vin(+) rail has no capacitor to PGND (screw terminal pin 2 = PGND at 158.2,118.5). Cin3 is 25 mm from the pin (tool 24.0). A linear regulator controller is not a 'fast supply current' case, so that sentence is weak, but the fact is right and an engineer must act (most likely the Cin return net is wrong). Fix (100 nF Vin(+)-PGND at the pin) helps; naming PGND is correct."
+ },
+ {
+  "slug": "atverter-flyback-r10",
+  "item": "atverter-flyback-r10/4",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.75,
+  "hidden_fix_verdict": null,
+  "note": "ATmega328P DIP: AVCC pin 20 (121.9,85.3), VCC pin 7 (129.5,90.4), GND pins 8/22. Capacitors on +5Vcc to AGND: C2 (136.7,106.1) and C5 (199,66); CSup/C8 go to PGND/regulator. C2 is 25.5 mm from AVCC (tool 24.0) and 17 mm from VCC, and is really the ACS712 I_Sensor1 bypass (3.5 mm from its VCC 140.2,106.3), so the MCU and its ADC supply have no bypass at all. Small error: 'C2 sits closer to Header1' - it is 17 mm from Header1.4; it serves I_Sensor1 (three footprints share the ref Header1). Advice to leave it and add 100 nF at the pins is right; VCC pin 7 needs one too."
+ },
+ {
+  "slug": "orbweaver",
+  "item": "orbweaver/1",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.65,
+  "hidden_fix_verdict": null,
+  "note": "Confirmed: Net-(J1-DN1) holds only J1.A7 (110.0,67.42), J1.B7 (111.0,67.42) and R27.1 (110.0,69.75); DP likewise to R26.1 (111.25,69.75). Behind the 33 ohm resistors are only C19/C21 47 pF to GND and U5 (HT42B534 USB-UART) pins at (110.73,72.3/73.57). No clamp on a user-touched USB-C port, while the board does fit a TPD6E004 (U6) on the JTAG header, so the omission looks unintended. 33 ohm + 47 pF slows a discharge but does not clamp it. Fix is right; 'no capacitor to ground' is over-cautious for this full-speed link (the board already has 47 pF there) but harmless."
+ },
+ {
+  "slug": "orbweaver",
+  "item": "orbweaver/2",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "confidence": 0.75,
+  "hidden_fix_verdict": null,
+  "note": "Facts right: U1.33 DCDC_SW (125.08,93.39) goes 1.8 mm of 0.3 mm track to L1.1 (126.65,94.25) only; L1.2 is VDDR with C1 22u, C3, C6 (1.7-1.8 mm from pins 45/48). It is the CC1310 internal DC/DC switch node, not a supply, and must NOT get a capacitor. The tool rightly withholds a fix, but the pin name 'DCDC_SW' plus a 6.8 uH inductor answers the question by itself; asking costs the user time and a wrong 'yes' would lead to a harmful capacitor on a switch node. Not worth asking."
+ },
+ {
+  "slug": "orbweaver",
+  "item": "orbweaver/3",
+  "kind": "esd_place",
+  "verdict": "POOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.55,
+  "hidden_fix_verdict": null,
+  "note": "Top side: correct, no room. J1 pads end at y=68.0, R26/R27 sit at y=69.75 flanked by R24/R25/C19/C21, U5 pin 1 at y=72.3: under 1.5 mm free anywhere on the pair. But 'on either side' is wrong: the bottom under J1 is empty. Only B-side part on the board is J3 at x=144; B.Cu within x 105-116, y 60-78 holds just the 1.25 mm DN jumper (110.0-111.25, 66.25) with its two vias and GND/VBUS stitching vias; J1's holes are two 0.65 mm NPTH at (107.36/113.14, 66.35) and the shell slots at x=105.93/114.57. A 1.6 mm part fits on B.Cu around (110.5,69) with DN already on that side and one new via for DP, ground from the B.Cu pour (In1 GND plane 0.21 mm away). So the answer leaves the user with nothing where a workable (two-sided assembly) place exists."
+ },
+ {
+  "slug": "tesla-smps",
+  "item": "tesla-smps/1",
+  "kind": "finding",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.85,
+  "hidden_fix_verdict": "no effect",
+  "note": "D12 (FR103, B.Cu, pads (152.36,138.43)/(147.36,138.43)) is not a winding rectifier. Its anode net Net-(D11-Pad1) is the gate node of T1 (T1.1 151.13,124.46; T2.3; D11 to GNDREF; R13, R24, R26) and reaches the auxiliary winding Tr1.5 only through R10 4k7/2W in series with C5 1 nF. Its cathode net Net-(C13-Pad1) is the ~12 V rail of zener D13 with C13 100n (139.7,139.7; 12.7 mm centre-to-centre, tool 10.1) and C14 0.22u (134.62,139.7). It clamps/steers gate drive at mA level behind 4.7 kOhm, so there is no switched power current and no hot loop; the winding-pin reading from nets failed. The tool does hold it as unconfirmed, which limits the damage; a user who confirmed would add a pointless capacitor."
+ },
+ {
+  "slug": "tesla-smps",
+  "item": "tesla-smps/2",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "confidence": 0.75,
+  "hidden_fix_verdict": null,
+  "note": "Path is right and the numbers reproduce: C9.1 (173.99,125.73) - R9.2 (170.18,118.11) 8.5 mm, R9 5.08, R9.1 - D3.1 (175.26,112.99) 5.08, D3 5.0, D3.2 - Tr1.7 (171.32,107.82) 3.9, Tr1.7 - Tr1.6 (162.36,107.77) 9.0, Tr1.6 - C9.2 (170.49,125.73) 19.7, C9 3.5: 59.8 mm, 37.2 mm outside parts. It is the auxiliary-winding supply (FR103, 1 ohm series R9, 220 uF): tens of mA, resistor-damped. Right but not the loop to spend the engineer's question on: the secondary power loop Tr1.1-D1-C3-Tr1.2 (about 54 mm, amps) and the primary loop (bulk caps 60 mm from Tr1.3, only C18 2n2 close, loop about 67 mm via T1 and R16) matter more and are not shown."
+ }
+]

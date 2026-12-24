@@ -1,0 +1,416 @@
+v4.1  4 layers  {'tracks': 3080, 'vias': 1765, 'footprints': 221, 'pads': 1068, 'zones': 8, 'nets': 249}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+cable connectors (assumed): J11, J1, J2
+timings: {'load_s': 0.318, 'context_s': 0.047, 'check_isolation': 0.0, 'check_return_gap': 0.95, 'check_hot_loop': 0.022, 'check_return_via': 0.124, 'check_connector': 0.002, 'check_switch_node': 0.0, 'check_edge_decap': 0.537, 'check_io_ground': 0.055, 'check_stitching': 0.736, 'check_via_current': 0.001, 'check_slots': 0.436, 'plan_fixes': 0.235, 'usb_esd': 0.856, 'total_s': 4.325}
+
+ 1. [return_gap] score 0.846  +3.3V, VANT and +1.2V cut a 330 mm slot in the ground on In2.Cu, and PLL_CLK_A, ADC_CLK_A, CLKOUT_A, PLL_CLK_H and 3 more cross it
+    slot length: 329.903 mm  sev 1.00 conf 0.80
+    +3.3V runs 329.9 mm on In2.Cu with ground on both sides, so it parts the ground there, and VANT and +1.2V cut it beside +3.3V, where the nets cross; VBUS runs in the same slot. PLL_CLK_A, ADC_CLK_A, CLKOUT_A, PLL_CLK_H and 3 more cross it on the next layer. The return current on In2.Cu cannot follow across the slot. It has to go round its end, up to 5 mm away, or through another plane, and the loop grows by that much. The cause is these tracks together, so it is reported once instead of per crossing net.
+    fix: Route +3.3V, VANT and +1.2V on F.Cu or B.Cu, so that the ground on In2.Cu stays whole under PLL_CLK_A, ADC_CLK_A, CLKOUT_A and 4 more, not on In1.Cu: that would only cut the plane there. Move all of them: one that stays leaves the slot. If they have to stay on In2.Cu, keep that stretch short and away from where they cross.
+
+ 2. [return_gap] score 0.846  SCLK crosses a gap in its reference plane
+    length over a gap: 36.439 mm  sev 1.00 conf 0.80
+    36.44 mm of SCLK run over no ground or power copper on the reference layer (In2.Cu (GND); In1.Cu (GND); F.Cu (GND)), in 22 places (the longest 12.19 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 18.00 mm of that, but at 1.06 mm against 0.21 mm it carries only about 16% of the return current.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 3. [return_gap] score 0.826  ADC_CLK_D crosses a gap in its reference plane
+    length over a gap: 14.914 mm  sev 0.98 conf 0.80
+    14.91 mm of ADC_CLK_D run over no ground or power copper on the reference layer (In2.Cu (GND); In1.Cu (GND)), in 8 places (the longest 7.88 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 4. [return_gap] score 0.808  PLL_CLK_D crosses a gap in its reference plane
+    length over a gap: 14.462 mm  sev 0.95 conf 0.80
+    14.46 mm of PLL_CLK_D run over no ground or power copper on the reference layer (In2.Cu (GND); In1.Cu (GND); F.Cu (GND)), in 6 places (the longest 9.27 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 12.55 mm of that, but at 1.06 mm against 0.21 mm it carries only about 16% of the return current.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 5. [return_gap] score 0.431  USB2_DM crosses a gap in its reference plane
+    length over a gap: 4.677 mm  sev 0.62 conf 0.75
+    4.68 mm of USB2_DM run over no ground or power copper on the reference layer (B.Cu (GND)), in 2 places (the longest 3.39 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In1.Cu has copper behind 4.68 mm of that, but at 1.06 mm against 0.21 mm it carries only about 16% of the return current.
+    fix: Reroute the trace over solid copper: a drawn keepout leaves the void there on purpose, so check why before filling it. Never cut a moat to fix it.
+
+ 6. [return_gap] score 0.794 (note: the same fault as "+3.3V, VANT and +1.2V cut a 330 mm slot in the ground on In2.Cu, and PLL_CLK_A, ADC_CLK_A, CLKOUT_A, PLL_CLK_H and 3 more cross it")  PCLK crosses a gap in its reference plane
+    length over a gap: 24.693 mm  sev 0.99 conf 0.70
+    24.69 mm of PCLK run over no ground or power copper on the reference layer (F.Cu (GND)), in 7 places (the longest 11.86 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 23.98 mm of that, but at 1.06 mm against 0.21 mm it carries only about 16% of the return current.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 7. [return_gap] score 0.785 (note: the same fault as "+3.3V, VANT and +1.2V cut a 330 mm slot in the ground on In2.Cu, and PLL_CLK_A, ADC_CLK_A, CLKOUT_A, PLL_CLK_H and 3 more cross it")  CLKOUT_A crosses a gap in its reference plane
+    length over a gap: 12.307 mm  sev 0.93 conf 0.80
+    12.31 mm of CLKOUT_A run over no ground or power copper on the reference layer (In2.Cu (GND); In1.Cu (GND); F.Cu (GND)), in 6 places (the longest 7.45 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 10.76 mm of that, but at 1.06 mm against 0.21 mm it carries only about 16% of the return current.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 8. [return_gap] score 0.665 (note: the same fault as "+3.3V, VANT and +1.2V cut a 330 mm slot in the ground on In2.Cu, and PLL_CLK_A, ADC_CLK_A, CLKOUT_A, PLL_CLK_H and 3 more cross it")  ADC_CLK_A crosses a gap in its reference plane
+    length over a gap: 7.248 mm  sev 0.79 conf 0.80
+    7.25 mm of ADC_CLK_A run over no ground or power copper on the reference layer (In2.Cu (GND); F.Cu (GND)), in 7 places (the longest 1.38 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 6.59 mm of that, but at 1.06 mm against 0.21 mm it carries only about 16% of the return current.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 9. [return_via] score 0.504 (note: the same fault as "+3.3V, VANT and +1.2V cut a 330 mm slot in the ground on In2.Cu, and PLL_CLK_A, ADC_CLK_A, CLKOUT_A, PLL_CLK_H and 3 more cross it")  CLKOUT_A changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 4.05 mm  sev 0.70 conf 0.80
+    3 vias on CLKOUT_A move the signal from In1.Cu to B.Cu, so its return current has to move between reference planes (F.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 4.05 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+10. [return_via] score 0.478 (note: the same fault as "+3.3V, VANT and +1.2V cut a 330 mm slot in the ground on In2.Cu, and PLL_CLK_A, ADC_CLK_A, CLKOUT_A, PLL_CLK_H and 3 more cross it")  ADC_CLK_A changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.71 mm  sev 0.67 conf 0.80
+    3 vias on ADC_CLK_A move the signal from F.Cu to In1.Cu, so its return current has to move between reference planes (In1.Cu (GND) to F.Cu (GND)). The nearest ground via that joins them is 3.71 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+11. [return_via] score 0.458 (note: the same fault as "+3.3V, VANT and +1.2V cut a 330 mm slot in the ground on In2.Cu, and PLL_CLK_A, ADC_CLK_A, CLKOUT_A, PLL_CLK_H and 3 more cross it")  ADC_CLK_H changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 4.11 mm  sev 0.64 conf 0.80
+    2 vias on ADC_CLK_H move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 4.11 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+12. [return_gap] score 0.392 (note: the same fault as "+3.3V, VANT and +1.2V cut a 330 mm slot in the ground on In2.Cu, and PLL_CLK_A, ADC_CLK_A, CLKOUT_A, PLL_CLK_H and 3 more cross it")  XTALIN crosses a gap in its reference plane
+    length over a gap: 2.491 mm  sev 0.46 conf 0.80
+    2.49 mm of XTALIN run over no ground or power copper on the reference layer (In2.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+13. [return_gap] score 0.292 (note: the same fault as "+3.3V, VANT and +1.2V cut a 330 mm slot in the ground on In2.Cu, and PLL_CLK_A, ADC_CLK_A, CLKOUT_A, PLL_CLK_H and 3 more cross it")  XTALOUT crosses a gap in its reference plane
+    length over a gap: 1.696 mm  sev 0.35 conf 0.80
+    1.70 mm of XTALOUT run over no ground or power copper on the reference layer (In2.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+14. [return_gap] score 0.268 (note: the same fault as "+3.3V, VANT and +1.2V cut a 330 mm slot in the ground on In2.Cu, and PLL_CLK_A, ADC_CLK_A, CLKOUT_A, PLL_CLK_H and 3 more cross it")  PLL_CLK_H crosses a gap in its reference plane
+    length over a gap: 1.526 mm  sev 0.32 conf 0.80
+    1.53 mm of PLL_CLK_H run over no ground or power copper on the reference layer (In2.Cu (GND)), in 2 places (the longest 0.86 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+15. [return_gap] score 0.268 (note: the same fault as "+3.3V, VANT and +1.2V cut a 330 mm slot in the ground on In2.Cu, and PLL_CLK_A, ADC_CLK_A, CLKOUT_A, PLL_CLK_H and 3 more cross it")  ADC_CLK_H crosses a gap in its reference plane
+    length over a gap: 1.526 mm  sev 0.32 conf 0.80
+    1.53 mm of ADC_CLK_H run over no ground or power copper on the reference layer (In2.Cu (GND)), in 2 places (the longest 0.86 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+16. [return_gap] score 0.198 (note: the same fault as "+3.3V, VANT and +1.2V cut a 330 mm slot in the ground on In2.Cu, and PLL_CLK_A, ADC_CLK_A, CLKOUT_A, PLL_CLK_H and 3 more cross it")  PLL_CLK_A crosses a gap in its reference plane
+    length over a gap: 1.069 mm  sev 0.23 conf 0.80
+    1.07 mm of PLL_CLK_A run over no ground or power copper on the reference layer (In2.Cu (GND); In1.Cu (GND)), in 2 places (the longest 0.66 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+17. [return_via] score 0.189 (note: the same fault as "+3.3V, VANT and +1.2V cut a 330 mm slot in the ground on In2.Cu, and PLL_CLK_A, ADC_CLK_A, CLKOUT_A, PLL_CLK_H and 3 more cross it")  XTALIN changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.63 mm  sev 0.26 conf 0.80
+    1 via on XTALIN moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 1.63 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+18. [return_via] score 0.173 (note: the same fault as "+3.3V, VANT and +1.2V cut a 330 mm slot in the ground on In2.Cu, and PLL_CLK_A, ADC_CLK_A, CLKOUT_A, PLL_CLK_H and 3 more cross it")  PLL_CLK_A changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.5 mm  sev 0.24 conf 0.80
+    1 via on PLL_CLK_A moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 1.50 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+19. [return_via] score 0.625 (note: the same fault as "SCLK crosses a gap in its reference plane")  SCLK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 6.52 mm  sev 0.87 conf 0.80
+    17 vias on SCLK move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 6.52 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+20. [return_gap] score 0.788 (note: the same fault as "ADC_CLK_D crosses a gap in its reference plane")  PLL_CLK_C crosses a gap in its reference plane
+    length over a gap: 10.727 mm  sev 0.93 conf 0.80
+    10.73 mm of PLL_CLK_C run over no ground or power copper on the reference layer (In2.Cu (GND); In1.Cu (GND)), in 3 places (the longest 9.20 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+21. [return_via] score 0.243 (note: the same fault as "ADC_CLK_D crosses a gap in its reference plane")  ADC_CLK_D changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.07 mm  sev 0.34 conf 0.80
+    1 via on ADC_CLK_D moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 2.07 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there)
+
+22. [return_gap] score 0.327 (note: the same fault as "USB2_DM crosses a gap in its reference plane")  USB2_DP crosses a gap in its reference plane
+    length over a gap: 2.923 mm  sev 0.47 conf 0.75
+    2.92 mm of USB2_DP run over no ground or power copper on the reference layer (In1.Cu (GND); B.Cu (GND)), in 2 places (the longest 2.18 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In1.Cu has copper behind 2.18 mm of that, but at 1.06 mm against 0.21 mm it carries only about 16% of the return current.
+    fix: Reroute the trace over solid copper: a drawn keepout leaves the void there on purpose, so check why before filling it. Never cut a moat to fix it.
+
+23. [return_via] score 0.143 (note: the same fault as "USB2_DM crosses a gap in its reference plane")  USB2_DM changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.52 mm  sev 0.24 conf 0.75
+    1 via on USB2_DM moves the signal from F.Cu to In2.Cu, so its return current has to move between reference planes (In1.Cu (GND) to B.Cu (GND)). The nearest ground via that joins them is 1.52 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+24. [edge_decap] score 0.326 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U10.VBATT is 21.1 mm away
+    pin to decoupling cap: 21.1 mm  sev 1.00 conf 0.70
+    The closest capacitor on VBUS to U10.VBATT is C67 (22uF), 21.1 mm away (warning above 5 mm, error above 8 mm). C67 sits closer to U13: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U10.VBATT, with short vias to ground.
+
+25. [edge_decap] score 0.262 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U14.IN is 8.7 mm away
+    pin to decoupling cap: 8.7 mm  sev 0.80 conf 0.70
+    The closest capacitor on VBUS to U14.IN is C70 (0.1uF), 8.7 mm away (warning above 5 mm, error above 8 mm). C70 sits closer to U13: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U14.IN, with short vias to ground.
+
+26. [edge_decap] score 0.188 (note: a supply pin without a capacitor close by; 5 others rank higher)  Nearest decoupling cap for U13.IN is 6.5 mm away
+    pin to decoupling cap: 6.5 mm  sev 0.57 conf 0.70
+    The closest capacitor on VBUS to U13.IN is C67 (22uF), 6.5 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U13.IN, with short vias to ground.
+
+27. [return_gap] score 0.631 (note: a gap in the return path; 5 others rank higher)  SDATA crosses a gap in its reference plane
+    length over a gap: 31.669 mm  sev 1.00 conf 0.60
+    31.67 mm of SDATA run over no ground or power copper on the reference layer (In2.Cu (GND); In1.Cu (GND); F.Cu (GND)), in 24 places (the longest 7.54 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 17.08 mm of that, but at 1.06 mm against 0.21 mm it carries only about 16% of the return current.
+    fix: Confirm first that SDATA is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+28. [connector] score 0.289 (note: a USB or Ethernet line without a protection part; 5 others rank higher)  USB2_DP leaves the board on J11 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    J11 (USB4080-03-A) carries a cable. USB2_DP reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on USB2_DP, right at J11. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+29. [return_gap] score 0.781 (note: its longest opening is 2.7 mm; under 3 mm none was worth a change so far)  ADC_CLK_B crosses a gap in its reference plane
+    length over a gap: 11.321 mm  sev 0.92 conf 0.80
+    11.32 mm of ADC_CLK_B run over no ground or power copper on the reference layer (In2.Cu (GND); In1.Cu (GND); F.Cu (GND)), in 10 places (the longest 2.70 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 6.25 mm of that, but at 1.06 mm against 0.21 mm it carries only about 16% of the return current.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+30. [return_gap] score 0.742 (note: its longest opening is 2.1 mm; under 3 mm none was worth a change so far)  ADC_CLK_C crosses a gap in its reference plane
+    length over a gap: 8.876 mm  sev 0.88 conf 0.80
+    8.88 mm of ADC_CLK_C run over no ground or power copper on the reference layer (In2.Cu (GND); In1.Cu (GND); F.Cu (GND)), in 8 places (the longest 2.07 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 3.01 mm of that, but at 1.06 mm against 0.21 mm it carries only about 16% of the return current.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+31. [return_gap] score 0.344 (note: its longest opening is 0.9 mm; under 3 mm none was worth a change so far)  ADC_CLK_F crosses a gap in its reference plane
+    length over a gap: 2.086 mm  sev 0.41 conf 0.80
+    2.09 mm of ADC_CLK_F run over no ground or power copper on the reference layer (In2.Cu (GND)), in 3 places (the longest 0.86 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+32. [return_gap] score 0.324 (note: its longest opening is 0.9 mm; under 3 mm none was worth a change so far)  PLL_CLK_B crosses a gap in its reference plane
+    length over a gap: 1.933 mm  sev 0.38 conf 0.80
+    1.93 mm of PLL_CLK_B run over no ground or power copper on the reference layer (In2.Cu (GND); In1.Cu (GND)), in 3 places (the longest 0.86 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+33. [return_via] score 0.312 (note: layer changes are rarely worth a board change by themselves)  ADC_CLK_E changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.4 mm  sev 0.43 conf 0.80
+    2 vias on ADC_CLK_E move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 2.40 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+34. [return_via] score 0.273 (note: layer changes are rarely worth a board change by themselves)  SSRXP changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.05 mm  sev 0.52 conf 0.55
+    2 vias on SSRXP move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 3.05 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that SSRXP is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+35. [return_gap] score 0.268 (note: its longest opening is 0.9 mm; under 3 mm none was worth a change so far)  PLL_CLK_F crosses a gap in its reference plane
+    length over a gap: 1.526 mm  sev 0.32 conf 0.80
+    1.53 mm of PLL_CLK_F run over no ground or power copper on the reference layer (In2.Cu (GND)), in 2 places (the longest 0.86 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+36. [return_gap] score 0.268 (note: its longest opening is 0.9 mm; under 3 mm none was worth a change so far)  PLL_CLK_E crosses a gap in its reference plane
+    length over a gap: 1.526 mm  sev 0.32 conf 0.80
+    1.53 mm of PLL_CLK_E run over no ground or power copper on the reference layer (In2.Cu (GND)), in 2 places (the longest 0.86 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+37. [return_gap] score 0.268 (note: its longest opening is 0.9 mm; under 3 mm none was worth a change so far)  PLL_CLK_G crosses a gap in its reference plane
+    length over a gap: 1.526 mm  sev 0.32 conf 0.80
+    1.53 mm of PLL_CLK_G run over no ground or power copper on the reference layer (In2.Cu (GND)), in 2 places (the longest 0.86 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+38. [return_gap] score 0.268 (note: its longest opening is 0.9 mm; under 3 mm none was worth a change so far)  ADC_CLK_G crosses a gap in its reference plane
+    length over a gap: 1.526 mm  sev 0.32 conf 0.80
+    1.53 mm of ADC_CLK_G run over no ground or power copper on the reference layer (In2.Cu (GND)), in 2 places (the longest 0.86 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+39. [return_via] score 0.253 (note: layer changes are rarely worth a board change by themselves)  SSRXN1 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.76 mm  sev 0.49 conf 0.55
+    2 vias on SSRXN1 move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 2.76 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that SSRXN1 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+40. [return_via] score 0.221 (note: layer changes are rarely worth a board change by themselves)  SSTXP2 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.7 mm  sev 0.42 conf 0.55
+    1 via on SSTXP2 moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 2.70 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that SSTXP2 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+41. [edge_decap] score 0.219 (note: runs near an edge are rarely worth a change by themselves)  SCLK runs 28.2 mm along the edge of its reference plane
+    length near an edge: 28.2 mm  sev 0.47 conf 0.80
+    SCLK runs 28.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SCLK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+42. [return_via] score 0.205 (note: layer changes are rarely worth a board change by themselves)  SSTXN1 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.15 mm  sev 0.39 conf 0.55
+    2 vias on SSTXN1 move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 2.15 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that SSTXN1 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+43. [edge_decap] score 0.198 (note: runs near an edge are rarely worth a change by themselves)  ADC_CLK_B runs 18.9 mm along the edge of its reference plane
+    length near an edge: 18.9 mm  sev 0.42 conf 0.80
+    ADC_CLK_B runs 18.9 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull ADC_CLK_B at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+44. [edge_decap] score 0.192 (note: runs near an edge are rarely worth a change by themselves)  ADC_CLK_C runs 17.5 mm along the edge of its reference plane
+    length near an edge: 17.5 mm  sev 0.41 conf 0.80
+    ADC_CLK_C runs 17.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull ADC_CLK_C at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+45. [edge_decap] score 0.192 (note: runs near an edge are rarely worth a change by themselves)  ADC_CLK_A runs 17.5 mm along the edge of its reference plane
+    length near an edge: 17.5 mm  sev 0.41 conf 0.80
+    ADC_CLK_A runs 17.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull ADC_CLK_A at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+46. [edge_decap] score 0.184 (note: runs near an edge are rarely worth a change by themselves)  ADC_CLK_D runs 15.6 mm along the edge of its reference plane
+    length near an edge: 15.6 mm  sev 0.40 conf 0.80
+    ADC_CLK_D runs 15.6 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull ADC_CLK_D at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+47. [edge_decap] score 0.182 (note: runs near an edge are rarely worth a change by themselves)  CLKOUT_A runs 15.3 mm along the edge of its reference plane
+    length near an edge: 15.3 mm  sev 0.39 conf 0.80
+    CLKOUT_A runs 15.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull CLKOUT_A at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+48. [edge_decap] score 0.175 (note: runs near an edge are rarely worth a change by themselves)  PCLK runs 15.8 mm along the edge of its reference plane
+    length near an edge: 15.8 mm  sev 0.40 conf 0.70
+    PCLK runs 15.8 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull PCLK at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+49. [edge_decap] score 0.164 (note: runs near an edge are rarely worth a change by themselves)  SDATA runs 29.1 mm along the edge of its reference plane
+    length near an edge: 29.1 mm  sev 0.47 conf 0.60
+    SDATA runs 29.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SDATA at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+50. [stitching] score 0.137 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 4 layers, with 294 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 8.92 mm  sev 0.55 conf 0.95
+    GND is poured on F.Cu, In1.Cu, In2.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 294 mm² of the overlap is more than 5 mm from any GND via (up to 8.9 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.
+
+51. [edge_decap] score 0.114 (note: runs near an edge are rarely worth a change by themselves)  PLL_CLK_C runs 6.7 mm along the edge of its reference plane
+    length near an edge: 6.7 mm  sev 0.24 conf 0.80
+    PLL_CLK_C runs 6.7 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull PLL_CLK_C at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+52. [edge_decap] score 0.060 (note: runs near an edge are rarely worth a change by themselves)  PLL_CLK_D runs 3.0 mm along the edge of its reference plane
+    length near an edge: 3.0 mm  sev 0.13 conf 0.80
+    PLL_CLK_D runs 3.0 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull PLL_CLK_D at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+53. [edge_decap] score 0.056 (note: runs near an edge are rarely worth a change by themselves)  ADC_CLK_F runs 2.7 mm along the edge of its reference plane
+    length near an edge: 2.7 mm  sev 0.12 conf 0.80
+    ADC_CLK_F runs 2.7 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull ADC_CLK_F at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+54. [edge_decap] score 0.053 (note: runs near an edge are rarely worth a change by themselves)  XTALOUT runs 2.6 mm along the edge of its reference plane
+    length near an edge: 2.6 mm  sev 0.11 conf 0.80
+    XTALOUT runs 2.6 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull XTALOUT at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+55. [edge_decap] score 0.048 (note: runs near an edge are rarely worth a change by themselves)  PLL_CLK_B runs 2.3 mm along the edge of its reference plane
+    length near an edge: 2.3 mm  sev 0.10 conf 0.80
+    PLL_CLK_B runs 2.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull PLL_CLK_B at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+56. [return_via] score 0.457 (note: the same fault as "SDATA crosses a gap in its reference plane")  SDATA changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 6.13 mm  sev 0.85 conf 0.60
+    18 vias on SDATA move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 6.13 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that SDATA is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+57. [connector] score 0.289 (note: the same fault as "USB2_DP leaves the board on J11 with no filter or protection part")  USB2_DM leaves the board on J11 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    J11 (USB4080-03-A) carries a cable. USB2_DM reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on USB2_DM, right at J11. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+58. [connector] score 0.271 (note: the same fault as "USB2_DP leaves the board on J11 with no filter or protection part")  SSTXP1 leaves the board on J11 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.53
+    J11 (USB4080-03-A) carries a cable. SSTXP1 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that SSTXP1 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a low-capacitance ESD part made for this interface on SSTXP1, right at J11. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+59. [connector] score 0.271 (note: the same fault as "USB2_DP leaves the board on J11 with no filter or protection part")  SSRXP1 leaves the board on J11 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.53
+    J11 (USB4080-03-A) carries a cable. SSRXP1 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that SSRXP1 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a low-capacitance ESD part made for this interface on SSRXP1, right at J11. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+60. [connector] score 0.271 (note: the same fault as "USB2_DP leaves the board on J11 with no filter or protection part")  SSRXP2 leaves the board on J11 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.53
+    J11 (USB4080-03-A) carries a cable. SSRXP2 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that SSRXP2 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a low-capacitance ESD part made for this interface on SSRXP2, right at J11. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+61. [connector] score 0.271 (note: the same fault as "USB2_DP leaves the board on J11 with no filter or protection part")  SSTXN2 leaves the board on J11 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.53
+    J11 (USB4080-03-A) carries a cable. SSTXN2 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that SSTXN2 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a low-capacitance ESD part made for this interface on SSTXN2, right at J11. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+62. [connector] score 0.271 (note: the same fault as "USB2_DP leaves the board on J11 with no filter or protection part")  SSRXN1 leaves the board on J11 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.53
+    J11 (USB4080-03-A) carries a cable. SSRXN1 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that SSRXN1 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a low-capacitance ESD part made for this interface on SSRXN1, right at J11. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+63. [connector] score 0.271 (note: the same fault as "USB2_DP leaves the board on J11 with no filter or protection part")  SSTXP2 leaves the board on J11 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.53
+    J11 (USB4080-03-A) carries a cable. SSTXP2 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that SSTXP2 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a low-capacitance ESD part made for this interface on SSTXP2, right at J11. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+64. [connector] score 0.271 (note: the same fault as "USB2_DP leaves the board on J11 with no filter or protection part")  SSRXN2 leaves the board on J11 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.53
+    J11 (USB4080-03-A) carries a cable. SSRXN2 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that SSRXN2 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a low-capacitance ESD part made for this interface on SSRXN2, right at J11. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+65. [connector] score 0.271 (note: the same fault as "USB2_DP leaves the board on J11 with no filter or protection part")  SSTXN1 leaves the board on J11 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.53
+    J11 (USB4080-03-A) carries a cable. SSTXN1 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that SSTXN1 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a low-capacitance ESD part made for this interface on SSTXN1, right at J11. No ferrite or capacitor to ground: they would slow the edges of a fast line.
+
+66. [return_via] score 0.432 (note: the same fault as "ADC_CLK_B crosses a gap in its reference plane")  ADC_CLK_B changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.73 mm  sev 0.60 conf 0.80
+    2 vias on ADC_CLK_B move the signal from F.Cu to In1.Cu, so its return current has to move between reference planes (In1.Cu (GND) to F.Cu (GND)). The nearest ground via that joins them is 3.73 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there)
+
+67. [return_via] score 0.319 (note: the same fault as "ADC_CLK_C crosses a gap in its reference plane")  ADC_CLK_C changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.47 mm  sev 0.44 conf 0.80
+    2 vias on ADC_CLK_C move the signal from F.Cu to In1.Cu, so its return current has to move between reference planes (In1.Cu (GND) to F.Cu (GND)). The nearest ground via that joins them is 2.47 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+68. [return_via] score 0.241 (note: the same fault as "ADC_CLK_F crosses a gap in its reference plane")  ADC_CLK_F changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.06 mm  sev 0.34 conf 0.80
+    1 via on ADC_CLK_F moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 2.06 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there)
+
+69. [return_gap] score 0.268 (note: the same fault as "ADC_CLK_E changes layer with no ground via within 1.5 mm")  ADC_CLK_E crosses a gap in its reference plane
+    length over a gap: 1.526 mm  sev 0.32 conf 0.80
+    1.53 mm of ADC_CLK_E run over no ground or power copper on the reference layer (In2.Cu (GND)), in 2 places (the longest 0.86 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+70. [return_via] score 0.227 (note: the same fault as "SSRXP changes layer with no ground via within 1.5 mm")  SSRXM changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.42 mm  sev 0.44 conf 0.55
+    2 vias on SSRXM move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 2.42 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that SSRXM is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+71. [return_gap] score 0.080 (note: the same fault as "SSRXP changes layer with no ground via within 1.5 mm")  SSRXP crosses a gap in its reference plane
+    length over a gap: 0.56 mm  sev 0.13 conf 0.55
+    0.56 mm of SSRXP run over no ground or power copper on the reference layer (In2.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that SSRXP is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+72. [return_gap] score 0.080 (note: the same fault as "SSRXP changes layer with no ground via within 1.5 mm")  SSRXM crosses a gap in its reference plane
+    length over a gap: 0.56 mm  sev 0.13 conf 0.55
+    0.56 mm of SSRXM run over no ground or power copper on the reference layer (In2.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that SSRXM is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+73. [return_via] score 0.241 (note: the same fault as "ADC_CLK_G crosses a gap in its reference plane")  ADC_CLK_G changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.06 mm  sev 0.34 conf 0.80
+    1 via on ADC_CLK_G moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 2.06 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there)
+
+74. [return_via] score 0.201 (note: the same fault as "SSRXN1 changes layer with no ground via within 1.5 mm")  SSRXP1 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.11 mm  sev 0.39 conf 0.55
+    2 vias on SSRXP1 move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 2.11 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that SSRXP1 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+75. [return_gap] score 0.149 (note: the same fault as "SSRXN1 changes layer with no ground via within 1.5 mm")  SSRXN1 crosses a gap in its reference plane
+    length over a gap: 1.116 mm  sev 0.24 conf 0.55
+    1.12 mm of SSRXN1 run over no ground or power copper on the reference layer (In2.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that SSRXN1 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+76. [return_gap] score 0.127 (note: the same fault as "SSRXN1 changes layer with no ground via within 1.5 mm")  SSRXP1 crosses a gap in its reference plane
+    length over a gap: 0.928 mm  sev 0.21 conf 0.55
+    0.93 mm of SSRXP1 run over no ground or power copper on the reference layer (In2.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that SSRXP1 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+77. [return_via] score 0.182 (note: the same fault as "SSTXP2 changes layer with no ground via within 1.5 mm")  SSTXN2 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.15 mm  sev 0.35 conf 0.55
+    1 via on SSTXN2 moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In2.Cu (GND)). The nearest ground via that joins them is 2.15 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that SSTXN2 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+78. [return_gap] score 0.141 (note: the same fault as "SSTXN1 changes layer with no ground via within 1.5 mm")  SSTXN1 crosses a gap in its reference plane
+    length over a gap: 1.046 mm  sev 0.23 conf 0.55
+    1.05 mm of SSTXN1 run over no ground or power copper on the reference layer (In2.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that SSTXN1 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.

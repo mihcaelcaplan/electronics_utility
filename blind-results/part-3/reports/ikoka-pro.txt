@@ -1,0 +1,95 @@
+ikoka-pro-meshtastic-device  2 layers  {'tracks': 429, 'vias': 247, 'footprints': 67, 'pads': 271, 'zones': 27, 'nets': 84}
+stackup: missing - The board has no stackup; heights to reference planes are KiCad-default guesses and every height-scaled number is unreliable.
+cable connectors (assumed): J3, J1, J8, J10, J9
+timings: {'load_s': 0.093, 'context_s': 0.014, 'check_isolation': 0.0, 'check_return_gap': 0.074, 'check_hot_loop': 0.008, 'check_return_via': 0.007, 'check_connector': 0.001, 'check_switch_node': 0.001, 'check_edge_decap': 0.007, 'check_io_ground': 0.006, 'check_stitching': 0.173, 'check_via_current': 0.008, 'check_slots': 0.062, 'plan_fixes': 0.216, 'usb_esd': 0.538, 'total_s': 1.213}
+
+ 1. [return_gap] score 0.688  DC_In cuts a 34 mm slot in the ground on B.Cu, and LORA_SCK, LORA_MISO, LORA_MOSI and LORA_RXEN cross it
+    slot length: 33.5 mm  sev 0.81 conf 0.80
+    DC_In runs 33.5 mm on B.Cu with ground on both sides, so it parts the ground there. LORA_SCK, LORA_MISO, LORA_MOSI and LORA_RXEN cross it on the next layer. The return current on B.Cu cannot follow across the slot. It has to go round its end, up to 12 mm away, or through another plane, and the loop grows by that much. The cause is this one track, so it is reported once instead of per crossing net.
+    fix: Route DC_In on F.Cu, so that the ground on B.Cu stays whole under LORA_SCK, LORA_MISO, LORA_MOSI and 1 more. If it has to stay on B.Cu, keep that stretch short and away from where they cross.
+
+ 2. [edge_decap] score 0.327  U5.VDD has no decoupling cap at all
+    pin to decoupling cap: 99.0 mm  sev 1.00 conf 0.70
+    No capacitor on the board joins V_{DD}_NRF, the supply of U5.VDD, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U5.VDD, with short vias to ground.
+
+ 3. [edge_decap] score 0.327  U3.VCC has no decoupling cap at all
+    pin to decoupling cap: 99.0 mm  sev 1.00 conf 0.70
+    No capacitor on the board joins VCC, the supply of U3.VCC, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U3.VCC, with short vias to ground.
+
+ 4. [connector] score 0.289  USBD- leaves the board on J8 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    J8 (USB_C_Receptacle_USB2.0_16P) carries a cable. USBD- reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on USBD-, right at J8. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+ 5. [return_gap] score 0.700 (note: the same fault as "DC_In cuts a 34 mm slot in the ground on B.Cu, and LORA_SCK, LORA_MISO, LORA_MOSI and LORA_RXEN cross it")  LORA_SCK crosses a gap in its reference plane
+    length over a gap: 7.025 mm  sev 0.83 conf 0.80
+    7.02 mm of LORA_SCK run over no ground or power copper on the reference layer (F.Cu (GND); B.Cu (GND)), in 5 places (the longest 2.72 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 6. [return_gap] score 0.563 (note: the same fault as "DC_In cuts a 34 mm slot in the ground on B.Cu, and LORA_SCK, LORA_MISO, LORA_MOSI and LORA_RXEN cross it")  LORA_RXEN crosses a gap in its reference plane
+    length over a gap: 8.86 mm  sev 0.89 conf 0.60
+    8.86 mm of LORA_RXEN run over no ground or power copper on the reference layer (F.Cu (GND); B.Cu (GND)), in 5 places (the longest 4.32 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that LORA_RXEN is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 7. [return_gap] score 0.414 (note: the same fault as "DC_In cuts a 34 mm slot in the ground on B.Cu, and LORA_SCK, LORA_MISO, LORA_MOSI and LORA_RXEN cross it")  LORA_MOSI crosses a gap in its reference plane
+    length over a gap: 4.261 mm  sev 0.66 conf 0.60
+    4.26 mm of LORA_MOSI run over no ground or power copper on the reference layer (B.Cu (GND)), in 3 places (the longest 2.72 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that LORA_MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 8. [return_gap] score 0.379 (note: the same fault as "DC_In cuts a 34 mm slot in the ground on B.Cu, and LORA_SCK, LORA_MISO, LORA_MOSI and LORA_RXEN cross it")  LORA_MISO crosses a gap in its reference plane
+    length over a gap: 3.657 mm  sev 0.60 conf 0.60
+    3.66 mm of LORA_MISO run over no ground or power copper on the reference layer (B.Cu (GND)), in 2 places (the longest 3.28 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that LORA_MISO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 9. [return_via] score 0.257 (note: the same fault as "DC_In cuts a 34 mm slot in the ground on B.Cu, and LORA_SCK, LORA_MISO, LORA_MOSI and LORA_RXEN cross it")  LORA_RXEN changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.7 mm  sev 0.48 conf 0.60
+    2 vias on LORA_RXEN move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (B.Cu (GND) to F.Cu (GND)). The nearest ground via that joins them is 2.70 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that LORA_RXEN is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+10. [connector] score 0.289 (note: the same fault as "USBD- leaves the board on J8 with no filter or protection part")  USBD+ leaves the board on J8 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    J8 (USB_C_Receptacle_USB2.0_16P) carries a cable. USBD+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on USBD+, right at J8. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+11. [edge_decap] score 0.327 (note: a linear regulator draws no switching current)  Nearest decoupling cap for U7.VI is 40.7 mm away
+    pin to decoupling cap: 40.7 mm  sev 1.00 conf 0.70
+    The closest capacitor on V_{SYS} to U7.VI is C2 (4.7uF), 40.7 mm away (warning above 5 mm, error above 8 mm). C2 sits closer to U2: leave it there. A linear regulator draws no switching current, but without a capacitor close by it can oscillate.
+    fix: Place a 100 nF capacitor within a few mm of U7.VI, with short vias to ground.
+
+12. [edge_decap] score 0.327 (note: a linear regulator draws no switching current)  Nearest decoupling cap for U6.VI is 52.9 mm away
+    pin to decoupling cap: 52.9 mm  sev 1.00 conf 0.70
+    The closest capacitor on V_{SYS} to U6.VI is C2 (4.7uF), 52.9 mm away (warning above 5 mm, error above 8 mm). C2 sits closer to U2: leave it there. A linear regulator draws no switching current, but without a capacitor close by it can oscillate.
+    fix: Place a 100 nF capacitor within a few mm of U6.VI, with short vias to ground.
+
+13. [stitching] score 0.246 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 2 layers, with 4183 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 43.0 mm  sev 0.99 conf 0.95
+    GND is poured on F.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 4183 mm² of the overlap is more than 5 mm from any GND via (up to 43.0 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.
+
+14. [connector] score 0.110 (note: not a line known to need protection or a filter on a cable)  FL1.IN/OUT leaves the board on J3 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J3 (BWSMA-KWE-Z001) carries a cable. FL1.IN/OUT reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that FL1.IN/OUT is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on FL1.IN/OUT, placed right at J3.
+
+15. [connector] score 0.110 (note: not a line known to need protection or a filter on a cable)  DC_In leaves the board on J1 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J1 (Barrel_Jack_Switch) carries a cable. DC_In reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that DC_In is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on DC_In, placed right at J1.
+
+16. [return_gap] score 0.026 (note: a switch or push button (J8): this line is not fast, whatever its pin or name says)  USBD- crosses a gap in its reference plane
+    length over a gap: 0.659 mm  sev 0.04 conf 0.75
+    0.66 mm of USBD- run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. On USBD-: a switch or push button (J8): this line is not fast, whatever its pin or name says.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+17. [return_gap] score 0.021 (note: the same fault as "USBD- crosses a gap in its reference plane")  USBD+ crosses a gap in its reference plane
+    length over a gap: 0.509 mm  sev 0.03 conf 0.75
+    0.51 mm of USBD+ run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. On USBD+: a switch or push button (J8): this line is not fast, whatever its pin or name says.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.

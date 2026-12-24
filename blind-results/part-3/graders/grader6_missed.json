@@ -1,0 +1,50 @@
+[
+ {
+  "slug": "hardware3driver",
+  "problem": "Exposed pads of all three TMC2209 (X1, Y1, Z1) have no net and are isolated copper islands on all four layers: no ground and no thermal path into the planes",
+  "where": "X1 (62.1,47.3), Y1 (53.4,47.3), Z1 (44.6,47.3), pad 29 (3.25x3.25 mm F.Cu and B.Cu plus 9 thermal vias each)",
+  "measured": "pad 29 carries no (net ...) in the raw file for SMD and thru-hole parts; GND fills keep 0.27 mm (F.Cu) and 0.15 mm (In1, In2, B.Cu) away, overlap 0.00 mm2, no track or via joins it. Trinamic: die pad must go to the GND plane, it is the heat path and the power ground of the bridge",
+  "covered_by": null,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "hardware3driver",
+  "problem": "XL1509 buck (36 V in) has no input capacitor at VIN and the catch diode sits beyond the inductor: large switching loop",
+  "where": "U5 (55.6,56.1), C15 (61.6,57.6), D2 (43.8,57.0), L1 (49.6,56.4)",
+  "measured": "nearest 36V-GND cap C15.2 (60.1,57.6) is 7.8 mm from U5.1 VIN (53.1,54.19) and reaches it only through vias and the In1 36V fill; U5.2 OUT to D2.K (45.8,57.0) 7.5 mm; D2.A (41.8,57.0) back to C15.1 GND (63.05,57.6) 21.3 mm. Loop about 40 mm round, 150 kHz, up to 36 V",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "hexberry-v",
+  "problem": "Layer assignment: the only continuous plane is In2 (GND); In1, 0.21 mm under the component side, is a routing layer with a VCC island, so F.Cu and In1 signals are 1.28 / 1.07 mm from their real return plane and broadside-coupled to each other at 0.21 mm",
+  "where": "whole board; worst around the FPGA U7 (203.6,128.9) fan-out to headers J13, J8, J10, J11",
+  "measured": "In1: 1031 mm of tracks, GND fill 1294 of 2571 mm2, VCC 273 mm2. In2: GND fill 2034-2064 of 2571 mm2, no tracks. F.Cu 1113 mm of tracks, B.Cu 527 mm. Stackup 0.2104 / 1.065 / 0.2104 mm. The four return_gap entries each see a symptom of this but describe it as plane gaps with detours, which is not what the copper shows",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "hexberry-v",
+  "problem": "50 MHz oscillator output runs 14 mm on F.Cu to a series resistor placed at the FPGA end, crossing five In1 tracks that leave on the headers",
+  "where": "X1.3 (214.1,140.1) -> R36.2 (202.6,139.9), mostly along y=141.4",
+  "measured": "14.0 mm, 0.152 mm wide; 4.78 mm has no In1 copper below; crosses In1 nets VCCIO3A (206.2,141.4), GPIOL_73 (207.5,141.4), GPIOL_72 (209.5,141.4), GPIOL_67 (212.9,141.4), GPIOL_46 (214.1,141.1), 1.3-1.4 mm parallel with GPIOL_72/_75; R36 (100R) is 14 mm from the source instead of at X1",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "mystat",
+  "problem": "BUF634A output buffer U11 (250 mA, wide-band) has no bypass capacitor on V+ and only a shared one on V-",
+  "where": "U11 (99.1,90.0): pin 7 +13.4V, pin 4 -13.4V",
+  "measured": "pin 7 to nearest +13.4V capacitor C34: 13.7 mm (C34 is U16's bypass at 84.2,83.5); pin 4 to nearest -13.4V capacitor C26: 5.6 mm (U10's bypass). Rails are 0.5 mm tracks, no planes. The buffer drives the cell through the range relays; TI asks for local bypass at both pins for stability. My pack has U12 pin 4 (9.8 mm) and U2.G3 (5.4 mm) but no entry for U11 pin 7, which is farther and matters more",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "murphysdr",
+  "problem": "USB 3.0 connector shell is tied to ground only through one 0402 ferrite bead in parallel with one 100 nF 0201, at a single point",
+  "where": "J2 (146.4,189.5) shell pads (145.3,183.7) and (145.3,195.3); FB2 (144.6,189.0) and C48 (144.4,190.0) on B.Cu",
+  "measured": "net Net-(J2-SHIELD) has 4 pads only: the two shell tabs, FB2.1 and C48.1, linked by 12.7 mm of 1.0 mm B.Cu track; no via, no direct ground. For a 5 Gbit/s port the cable shield has no low-impedance path to the board ground above a few tens of MHz. Design choice that is debated, but it can be shown from the copper and nothing in my pack mentions it",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ }
+]

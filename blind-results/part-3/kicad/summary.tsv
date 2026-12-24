@@ -1,0 +1,29 @@
+slug	state	seconds	fixes by KiCad verdict	written	new KiCad errors	torn connections	vias left out after KiCad rejected them	fixes held back at writing	undo exact	why
+am32-ai8051u-esc	nothing to write	5.2	{}	{}	0	0	0	0	None	
+arduino-mini-amp	passed	24.0	{"passed": 2}	{"vias": 62, "tracks": 0, "zones": 0, "moves": 0}	0	0	0	0	True	
+atverter-flyback-r10	nothing to write	3.2	{}	{}	0	0	0	0	None	
+bt-speaker-tpa3118	nothing to write	8.2	{}	{}	0	0	0	0	None	
+data-east-ps	passed	18.1	{"passed": 1}	{"vias": 3, "tracks": 0, "zones": 0, "moves": 0}	0	0	0	0	True	
+dc-poe-injector	passed	13.0	{"passed": 2}	{"vias": 81, "tracks": 0, "zones": 0, "moves": 0}	0	0	0	0	True	
+defocuser-lite	passed	8.6	{"passed": 1}	{"vias": 20, "tracks": 0, "zones": 0, "moves": 0}	0	0	0	0	True	
+echook-bms-comms	passed	91.3	{"passed": 3}	{"vias": 3, "tracks": 0, "zones": 3, "moves": 0}	0	0	0	0	True	
+ethernet4pizero-poe	nothing to write	4.3	{}	{}	0	0	0	0	None	
+hardware3driver	passed	30.4	{"passed": 4}	{"vias": 4, "tracks": 0, "zones": 0, "moves": 0}	0	0	0	0	True	
+hexberry-v	not checked	164.7	{"unavailable": 3}	{}	0	0	0	0	None	KiCad reports a new error that names none of the proposed changes (Silkscreen clipped by solder mask), and its cause was not found in 30 more runs. Nothing is marked as passed.
+ikoka-pro	passed	20.5	{"passed": 1}	{"vias": 80, "tracks": 0, "zones": 0, "moves": 0}	0	0	0	0	True	
+lab-ina-adc	nothing to write	3.3	{}	{}	0	0	0	0	None	
+libredab-lv-bridge	passed	12.1	{"passed": 5}	{"vias": 85, "tracks": 0, "zones": 0, "moves": 0}	0	0	0	0	True	
+moco-rc1	nothing to write	3.2	{}	{}	0	0	0	0	None	
+murphysdr	nothing to write	7.4	{}	{}	0	0	0	0	None	
+mystat	passed	16.5	{"passed": 1}	{"vias": 75, "tracks": 0, "zones": 0, "moves": 0}	0	0	0	0	True	
+nimrs-21pin-decoder	nothing to write	4.2	{}	{}	0	0	0	0	None	
+orbweaver	nothing to write	4.2	{}	{}	0	0	0	0	None	
+piccante-obd-dongle	passed	21.9	{"passed": 1}	{"vias": 3, "tracks": 0, "zones": 0, "moves": 0}	0	0	0	0	True	
+pocketsdr-fe8ch-v4-1	passed	38.0	{"passed": 10}	{"vias": 35, "tracks": 0, "zones": 0, "moves": 0}	0	0	0	0	True	
+rescue-robot-base	passed	12.4	{"passed": 4}	{"vias": 43, "tracks": 0, "zones": 0, "moves": 0}	0	0	0	0	True	
+rukus-rc-car	passed	17.2	{"passed": 1}	{"vias": 8, "tracks": 0, "zones": 0, "moves": 0}	0	0	0	0	True	
+sbc-allwinner-v3s	not checked	7.3	{"unavailable": 1}	{}	0	0	0	0	None	the check against the project's rules could not run: the board already breaks them in so many places that KiCad stops listing them (unconnected items), so a new problem could go unseen. Nothing is marked as passed.
+switchbot-pdm	passed	24.2	{"passed": 1}	{"vias": 8, "tracks": 0, "zones": 0, "moves": 0}	0	0	0	0	True	
+tesla-smps	passed	13.7	{"passed": 2}	{"vias": 38, "tracks": 0, "zones": 0, "moves": 0}	0	0	0	0	True	
+thinkbook-hub	passed	137.7	{"passed": 10}	{"vias": 13, "tracks": 0, "zones": 4, "moves": 0}	0	0	0	0	True	
+thunderscope-rev5-3	nothing to write	20.4	{}	{}	0	0	0	0	None	

@@ -1,0 +1,71 @@
+LibreDAB  4 layers  {'tracks': 312, 'vias': 412, 'footprints': 74, 'pads': 164, 'zones': 19, 'nets': 30}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+info: The switching loops of separate transistors are not measured: Q1, Q2; Q3, Q4.
+    do: Check by eye that each bridge has a capacitor close by, from its supply to its ground.
+info: Left out of the switching loops check: Q1: loop not known, pick it: its pin S is on LSW1, which switches, but the way of the current was not recognised; Q4: loop not known, pick it: its pin D is on LSW2, which switches, but the way of the current was not recognised.
+    do: Look at these by eye.
+info: Not counted as return planes: V_LV- (631 mm², its role is not known). A gap reported over such a pour may not be one.
+    do: If a net listed here is a supply or ground, set its role in setup.
+cable connectors (assumed): none
+timings: {'load_s': 0.056, 'context_s': 0.011, 'check_isolation': 0.0, 'check_return_gap': 0.104, 'check_hot_loop': 0.002, 'check_return_via': 0.011, 'check_connector': 0.0, 'check_switch_node': 0.016, 'check_edge_decap': 0.019, 'check_io_ground': 0.0, 'check_stitching': 0.177, 'check_via_current': 0.0, 'check_slots': 0.002, 'plan_fixes': 0.224, 'usb_esd': 0.014, 'total_s': 0.643}
+
+ 1. [return_gap] score 0.906 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  LSW1 crosses a gap in its reference plane
+    length over a gap: 15.47 mm  sev 0.98 conf 0.85
+    15.47 mm of LSW1 run over no ground or power copper on the reference layer (In2.Cu (GND); In1.Cu (GND)), in 7 places (the longest 7.71 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Reroute the trace over solid copper and leave the opening as it is: the opening may be the clearance around LSW1, a net that may carry a high voltage (C2 on it is rated 250 V). Never cut a moat to fix it.
+
+ 2. [switch_node] score 0.601 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node LSW1: 997 mm²
+    switch-node copper area: 997.1 mm²  sev 1.00 conf 0.85
+    LSW1 has 997 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep HB and HO1 and Q1.G close to it, without ground between: they return through this switch node. No automatic fix is offered: one zone fills several layers, and only a zone on one layer is trimmed.
+
+ 3. [return_via] score 0.554 (note: layer changes are rarely worth a board change by themselves)  V_LV_Divider changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 14.37 mm  sev 0.79 conf 0.75
+    1 via on V_LV_Divider moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND, V_LV+) to In2.Cu (GND, V_LV+)). The nearest ground via that joins them is 14.37 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 4. [return_via] score 0.509 (note: layer changes are rarely worth a board change by themselves)  IN- changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 5.41 mm  sev 0.73 conf 0.75
+    2 vias on IN- move the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND, V_LV+) to In2.Cu (GND, V_LV+)). The nearest ground via that joins them is 5.41 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 5. [return_via] score 0.309 (note: layer changes are rarely worth a board change by themselves)  I_LVsense changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.84 mm  sev 0.44 conf 0.75
+    1 via on I_LVsense moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND, V_LV+) to In2.Cu (GND, V_LV+)). The nearest ground via that joins them is 2.84 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 6. [return_via] score 0.284 (note: layer changes are rarely worth a board change by themselves)  V_LVsense changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.56 mm  sev 0.41 conf 0.75
+    1 via on V_LVsense moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND, V_LV+) to In2.Cu (GND, V_LV+)). The nearest ground via that joins them is 2.56 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 7. [stitching] score 0.233 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 4 layers, with 3290 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 27.13 mm  sev 0.93 conf 0.95
+    GND is poured on F.Cu, In1.Cu, In2.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 3290 mm² of the overlap is more than 5 mm from any GND via (up to 27.1 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.
+
+ 8. [edge_decap] score 0.051 (note: runs near an edge are rarely worth a change by themselves)  I_LVsense runs 2.5 mm along the edge of its reference plane
+    length near an edge: 2.5 mm  sev 0.11 conf 0.75
+    I_LVsense runs 2.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull I_LVsense at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+ 9. [return_gap] score 0.707 (note: the same fault as "LSW1 crosses a gap in its reference plane")  LSW2 crosses a gap in its reference plane
+    length over a gap: 5.774 mm  sev 0.76 conf 0.85
+    5.77 mm of LSW2 run over no ground or power copper on the reference layer (In2.Cu (GND); In1.Cu (GND)), in 8 places (the longest 1.70 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Reroute the trace over solid copper and leave the opening as it is: the opening may be the clearance around LSW2, a net that may carry a high voltage (C12 on it is rated 250 V). Never cut a moat to fix it.
+
+10. [switch_node] score 0.601 (note: the same fault as "Switch node LSW1: 997 mm²")  Switch node LSW2: 927 mm²
+    switch-node copper area: 927.1 mm²  sev 1.00 conf 0.85
+    LSW2 has 927 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep HB and HO2 and Q3.G close to it, without ground between: they return through this switch node. No automatic fix is offered: one zone fills several layers, and only a zone on one layer is trimmed.
+
+11. [return_gap] score 0.098 (note: the same fault as "V_LV_Divider changes layer with no ground via within 1.5 mm")  V_LV_Divider crosses a gap in its reference plane
+    length over a gap: 2.599 mm  sev 0.12 conf 0.75
+    2.60 mm of V_LV_Divider run over no ground or power copper on the reference layer (In2.Cu (GND); In1.Cu (GND)), in 3 places (the longest 1.55 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. On V_LV_Divider: 47 µF to a supply (C4): this line is not fast, whatever its pin or name says.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+Nothing worth changing found by these checks.
+    not fully checked: plane gaps (partial): some pours may or may not be return planes
+    not fully checked: switching loops (partial): loops of separate transistors not measured (Q1, Q2; Q3, Q4); Q1: loop not known, pick it: its pin S is on LSW1, which switches, but the way of the current was not recognised; Q4: loop not known, pick it: its pin D is on LSW2, which switches, but the way of the current was not recognised
+    not fully checked: return vias (partial): some pours may or may not be return planes
+    This is not an approval. The checks see the layout only: not the schematic's choices, the cables, the enclosure or the firmware.

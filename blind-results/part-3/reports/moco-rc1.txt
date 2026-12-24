@@ -1,0 +1,51 @@
+moco-rc1  4 layers  {'tracks': 0, 'vias': 6, 'footprints': 89, 'pads': 345, 'zones': 0, 'nets': 82}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+warning: This board has no ground or power pour at all. Every trace lacks a return plane: that is one fault, however many findings repeat it, and there is no plane edge, gap or stitching to check.
+    do: Add a ground pour, best on the layer next to the fast traces, and analyse again.
+cable connectors (assumed): J7
+timings: {'load_s': 0.048, 'context_s': 0.016, 'check_isolation': 0.0, 'check_return_gap': 0.0, 'check_hot_loop': 0.024, 'check_return_via': 0.0, 'check_connector': 0.0, 'check_switch_node': 0.006, 'check_edge_decap': 0.005, 'check_io_ground': 0.001, 'check_stitching': 0.0, 'check_via_current': 0.005, 'check_slots': 0.0, 'plan_fixes': 0.034, 'usb_esd': 0.014, 'total_s': 0.154}
+
+ 1. [hot_loop] score 0.705  Q1, Q3 switch with no input capacitor nearby
+    pin to input capacitor: 11.5 mm  sev 0.83 conf 0.85
+    Q3 draws its switched current at Q3.D1 (VM) and has no capacitor of 100 nF or more within 10 mm that leads from there to GND: the nearest one, C25 (220nF/50V), is 12 mm away. The switched current then flows through the supply copper across the board, and that large loop radiates. Through C25 the loop is 40 mm round, measured straight from pad centre to pad centre; the traces usually make it longer. Its ground ends are not joined on one layer, so the real way is longer still.
+    fix: Add an input capacitor right at Q3.D1 and at each of the others, on the same side as Q3, with its other pad next to the low side's ground. Leave the capacitors that serve other chips where they are. It takes several µF. No larger ceramic one is near, so take the value from the data sheet of the part that drives the transistors. The voltage between VM and GND is not known here. Check it, and pick a part that is rated clearly above it.
+
+ 2. [hot_loop] score 0.179  This is your longest switching loop: Q2, C22, 34 mm. Is this the path?
+    hot-loop length: 34.0 mm  sev 0.30 conf 0.30
+    The current that Q2 switches runs C22.1 to Q2.D1 to Q2.G1R to Q2.S2 to RS2.1 to RS2.2 to C22.2 and back: 34.0 mm round, 21.4 mm of it outside the parts. No plane was found under it. C22 (220nF/50V) closes it, 7.8 mm from Q2.D1. Loops of the same kind on this supply: Q2 (33 mm). The tool is not sure: it is not certain that this net switches.
+    fix: Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.
+
+ 3. [io_ground] score 0.370  D3 (TVS/ESD part) ground pad on GND, which has no ground via at all
+    ground pad to nearest ground via: 99.0 mm  sev 1.00 conf 0.95
+    No via and no plated pad takes GND to another layer, so D3's ground has no way into a plane and there is no distance to give. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: A via alone does not help: no other layer has a GND pour it could lead to. That ground needs an area of its own first. No fix is offered automatically: no other layer has a GND pour that a via at D3.2 could lead to
+
+ 4. [io_ground] score 0.370 (note: a clamp more than 5 mm from a ground via)  D2 (TVS/ESD part) ground pad on GND, which has no ground via at all
+    ground pad to nearest ground via: 99.0 mm  sev 1.00 conf 0.95
+    No via and no plated pad takes GND to another layer, so D2's ground has no way into a plane and there is no distance to give. Whatever this TVS/ESD part shunts to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: A via alone does not help: no other layer has a GND pour it could lead to. That ground needs an area of its own first. No fix is offered automatically: no other layer has a GND pour that a via at D2.1 could lead to
+
+ 5. [io_ground] score 0.334 (note: it stands with a more important one at J7; alone it would be a note: the ground via is close enough that moving it is rarely worth it)  J7 (cable connector) ground pad on GND, which has no ground via at all
+    ground pad to nearest ground via: 99.0 mm  sev 1.00 conf 0.76
+    No via and no plated pad takes GND to another layer, so J7's ground has no way into a plane and there is no distance to give. Whatever this cable connector passes to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: A via alone does not help: no other layer has a GND pour it could lead to. That ground needs an area of its own first. No fix is offered automatically: no other layer has a GND pour that a via at J7.2 could lead to
+
+ 6. [hot_loop] score 0.363 (note: the same fault as "This is your longest switching loop: Q2, C22, 34 mm. Is this the path?")  Q2 switching loop encloses about 34 mm²
+    hot-loop area: 34.5 mm²  sev 0.43 conf 0.85
+    The current that Q2 switches on and off runs C22.1 to Q2.D1 to Q2.D2/S1 to Q2.S2 to RS2.1 to RS2.2 to C22.2 and back, around about 34 mm² and 33 mm long. It is judged by its area alone, because no zone is filled yet. Its ground ends are not joined on one layer, and RS2.2 has no via within 1.5 mm. The longer this loop and the higher above its plane, the more strongly it radiates. This loop is the tool's reading. Please confirm or correct it.
+    fix: Add an input capacitor right at Q2.D1: C22 also serves Q2, so leave it where it is. It takes several µF. No larger ceramic one is near, so take the value from the data sheet of the part that drives the transistors. The voltage between VM and GND is not known here. Check it, and pick a part that is rated clearly above it.
+
+ 7. [switch_node] score 0.288 (note: the area alone is rarely worth a change; it also carries heat away)  Switch node OUT_V: 47 mm²
+    switch-node copper area: 47.2 mm²  sev 0.48 conf 0.85
+    OUT_V has 47 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep QGH_V close to it, without ground between: it returns through this switch node.
+
+ 8. [switch_node] score 0.288 (note: the same fault as "Switch node OUT_V: 47 mm²")  Switch node OUT_U: 47 mm²
+    switch-node copper area: 47.2 mm²  sev 0.48 conf 0.85
+    OUT_U has 47 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep QGH_U close to it, without ground between: it returns through this switch node.
+
+ 9. [switch_node] score 0.288 (note: the same fault as "Switch node OUT_V: 47 mm²")  Switch node OUT_W: 47 mm²
+    switch-node copper area: 47.2 mm²  sev 0.48 conf 0.85
+    OUT_W has 47 mm² of copper (warning above 25 mm²). Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.
+    fix: Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep QGH_W close to it, without ground between: it returns through this switch node.

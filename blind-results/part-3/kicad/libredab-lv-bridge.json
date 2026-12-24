@@ -1,0 +1,43 @@
+{
+ "slug": "libredab-lv-bridge",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 10.5,
+  "torn": 0.4,
+  "kicad_before": 0.9,
+  "kicad_after": 0.9
+ },
+ "project_files": [
+  ".kicad_pro",
+  ".kicad_dru"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127343.3352814,
+  "message": "85 proposed changes checked against the project's rules"
+ },
+ "check_s": 7.1,
+ "errors": [],
+ "findings": 11,
+ "main": 0,
+ "fixes": {
+  "passed": 5
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 85,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 12.1
+}

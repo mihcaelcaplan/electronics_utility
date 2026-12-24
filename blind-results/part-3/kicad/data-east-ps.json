@@ -1,0 +1,42 @@
+{
+ "slug": "data-east-ps",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 13.9,
+  "kicad_before": 1.9,
+  "torn": 0.5,
+  "kicad_after": 1.7
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127539.8256593,
+  "message": "3 proposed changes checked against the project's rules"
+ },
+ "check_s": 10.1,
+ "errors": [],
+ "findings": 9,
+ "main": 5,
+ "fixes": {
+  "passed": 1
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 3,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 18.1
+}

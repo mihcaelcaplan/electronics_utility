@@ -1,0 +1,42 @@
+{
+ "slug": "dc-poe-injector",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 10.6,
+  "kicad_before": 1.0,
+  "torn": 0.4,
+  "kicad_after": 1.1
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127338.7934072,
+  "message": "81 proposed changes checked against the project's rules"
+ },
+ "check_s": 7.1,
+ "errors": [],
+ "findings": 45,
+ "main": 17,
+ "fixes": {
+  "passed": 2
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 81,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 13.0
+}

@@ -1,0 +1,42 @@
+tesla_smps  2 layers  {'tracks': 532, 'vias': 46, 'footprints': 112, 'pads': 201, 'zones': 20, 'nets': 53}
+stackup: missing - The board has no stackup; heights to reference planes are KiCad-default guesses and every height-scaled number is unreliable.
+warning: The board outline (Edge.Cuts) is missing or does not close, so distances to the board edge were not checked.
+    do: Close the outline in KiCad; its design rule check shows where it is open.
+warning: 8 of 8 IC pins have no pin name in this file. Converters, supply pins and clocks are then recognised from net names only, so switching loops, switch nodes and decoupling may be missed.
+    do: Update the PCB from the schematic in KiCad to bring the pin names in, or set the roles in setup.
+warning: T2, T3 look like part of a switching converter or filter, but no switch node was recognised there, so its loop and copper area were not checked.
+    do: Set the role of the net between the inductor and the switch in setup.
+info: Left out of the switching loops check: U1: loop not known, pick it: it switches T2, but the winding's supply and input capacitor were not recognised; it switches T3, but the winding's supply and input capacitor were not recognised.
+    do: Look at these by eye.
+warning: No clock, RF, switching or fast digital net was recognised, so the checks on fast nets had nothing to look at.
+    do: Set the roles of the board's fastest nets in setup.
+warning: Possible isolation between GNDREF and GNDPWR (U1, U2, Tr1 sit across it). Automatic fixes near it are withheld; please confirm.
+    do: Treat every suggestion near this gap with care: add no copper, via or capacitor across it unless you know the circuits may be joined.
+cable connectors (assumed): none
+timings: {'load_s': 0.093, 'context_s': 0.01, 'check_isolation': 0.082, 'check_return_gap': 0.01, 'check_hot_loop': 0.049, 'check_return_via': 0.0, 'check_connector': 0.0, 'check_switch_node': 0.0, 'check_edge_decap': 0.0, 'check_io_ground': 0.0, 'check_stitching': 0.036, 'check_via_current': 0.016, 'check_slots': 0.0, 'plan_fixes': 0.133, 'usb_esd': 0.017, 'total_s': 0.448}
+
+ 1. [hot_loop] score 0.299  Rectifier D12 on a transformer winding has no output capacitor nearby (to be confirmed)
+    pin to output capacitor: 10.1 mm  sev 0.50 conf 0.30
+    D12 draws its switched current at D12.1 (C13 pad 1) and has no capacitor of 100 nF or more within 10 mm that leads from there to GNDREF: the nearest one, C13 (100nF), is 10 mm away. The file does not show what type C13 is; if it is electrolytic or tantalum, it is too slow for the edges. The switched current then flows through the supply copper across the board, and that large loop radiates. Through C13 the loop is 71 mm round, measured straight from pad centre to pad centre; the traces usually make it longer. This loop is the tool's reading, and it is not sure: which pins belong to one winding was read from the nets. Please confirm or correct it.
+    fix: Confirm or correct this loop first: the tool is not sure of it. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Confirm this loop first; then add the capacitor. Keep it on its own side of the gap.
+
+ 2. [hot_loop] score 0.179  The longest switching loop the tool could read: rectifier D3 on a transformer winding, C9, 60 mm. Is this the path?
+    hot-loop length: 59.8 mm  sev 0.30 conf 0.30
+    The current that D3 switches runs C9.1 to R9.2 to R9.1 to D3.1 to D3.2 to Tr1.7 to Tr1.6 to C9.2 and back: 59.8 mm round, 37.2 mm of it outside the parts. The GNDREF copper on F.Cu lies under 67% of it; how far away is not known until the stackup is confirmed. C9 (220uF/35V) closes it, 6.3 mm from R9.2. The tool is not sure: which pins belong to one winding was read from the nets.
+    fix: Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.
+
+ 3. [isolation] score 0.190 (note: the copper keeps about the distance of the part that separates the circuits)  U1, U2 and Tr1 separate two circuits whose copper comes within 5.22 mm
+    copper between two separated circuits: 5.22 mm  sev 0.20 conf 0.90
+    The circuit of GNDREF and that of GNDPWR meet at U1 (optocoupler), U2 (optocoupler) and Tr1 (transformer), made to separate two circuits. No conducting path was found between them. On F.Cu, near (172.7, 92.7), R19 pad 1 and C8 pad 1 are 5.22 mm apart. That is the gap between the pads of U1, which bridges the two circuits; leaving out the pads of U1 and U2, the smallest distance is 8.59 mm, on B.Cu near (177.3, 92.5). Smallest distance per layer: F.Cu 5.22 mm, B.Cu 5.22 mm. Whether that matters depends on what the isolation is for, which the board file does not say.
+    fix: Must these circuits stay isolated? If they must, check this distance and the rest of the gap against the spacing your standard asks for. Until you answer, the tool adds no copper, via or capacitor across or near the gap. Possible isolation here: no automatic fix is offered, and nothing should be added across the gap until you have confirmed it.
+
+ 4. [stitching] score 0.158 (note: more stitching is good practice, but was never worth a change by itself so far)  GNDREF pours overlap on 2 layers, with 243 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 11.73 mm  sev 0.63 conf 0.95
+    GNDREF is poured on F.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 243 mm² of the overlap is more than 5 mm from any GNDREF via (up to 11.7 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GNDREF stitching vias so no point of the overlap is more than 5 mm from one.
+
+ 5. [stitching] score 0.136 (note: more stitching is good practice, but was never worth a change by itself so far)  GNDPWR pours overlap on 2 layers, with 209 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 9.39 mm  sev 0.54 conf 0.95
+    GNDPWR is poured on F.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 209 mm² of the overlap is more than 5 mm from any GNDPWR via (up to 9.4 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GNDPWR stitching vias so no point of the overlap is more than 5 mm from one.

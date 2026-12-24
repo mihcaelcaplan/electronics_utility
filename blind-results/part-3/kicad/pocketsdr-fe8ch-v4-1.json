@@ -1,0 +1,48 @@
+{
+ "slug": "pocketsdr-fe8ch-v4-1",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 33.9,
+  "kicad_before": 1.6,
+  "kicad_after": 1.8,
+  "torn": 3.2
+ },
+ "project_files": [
+  ".kicad_pro",
+  ".kicad_dru"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127320.8632643,
+  "message": "35 proposed changes checked against the project's rules"
+ },
+ "check_s": 20.2,
+ "errors": [],
+ "findings": 78,
+ "main": 23,
+ "fixes": {
+  "passed": 10
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 35,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {
+  "warning:lib_footprint_issues": [
+   199,
+   199
+  ]
+ },
+ "kicad": {},
+ "seconds": 38.0
+}

@@ -1,0 +1,126 @@
+MurPhySDR  8 layers  {'tracks': 5695, 'vias': 1280, 'footprints': 221, 'pads': 1170, 'zones': 111, 'nets': 308}
+stackup: ok - Stackup has explicit thicknesses and materials.
+warning: 3 copper zones (GND) have no fill; ground or power copper is missing on In2.Cu and In5.Cu. No finding depends on that copper.
+    do: In KiCad's PCB editor press B to fill all zones, then save. If a zone stays empty, reshape or delete it.
+cable connectors (assumed): J3, J4, J2, J5
+timings: {'load_s': 0.464, 'context_s': 0.044, 'check_isolation': 0.0, 'check_return_gap': 0.465, 'check_hot_loop': 0.059, 'check_return_via': 0.06, 'check_connector': 0.001, 'check_switch_node': 0.0, 'check_edge_decap': 0.142, 'check_io_ground': 0.083, 'check_stitching': 1.119, 'check_via_current': 0.449, 'check_slots': 0.0, 'plan_fixes': 0.456, 'usb_esd': 0.015, 'total_s': 3.47}
+
+ 1. [hot_loop] score 0.235  This is your longest switching loop: IC3, C80, 22 mm. Is this the path?
+    hot-loop length: 22.4 mm  sev 0.30 conf 0.70
+    The current that IC3 switches runs C80.1 to IC3.VIN_3 to IC3.PGND to C80.2 and back: 22.4 mm round, 16.8 mm of it outside the parts. It lies 0.11 mm from the GND plane on In1.Cu. C80 (47uF) closes it, 4.3 mm from IC3.VIN_3. The tool is not sure: if IC3 steps the voltage up, the loop is the one at its output VOUT_1.
+    fix: Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.
+
+ 2. [connector] score 0.365 (note: not a line known to need protection or a filter on a cable)  RF_RX-1 leaves the board on J4 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    J4 (Conn_Coaxial) carries a cable. RF_RX-1 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on RF_RX-1, right at J4. No ferrite or capacitor to ground: they would detune a radio line.
+
+ 3. [connector] score 0.365 (note: not a line known to need protection or a filter on a cable)  RF_TX-3 leaves the board on J3 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.72
+    J3 (Conn_Coaxial) carries a cable. RF_TX-3 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on RF_TX-3, right at J3. No ferrite or capacitor to ground: they would detune a radio line.
+
+ 4. [return_via] score 0.358 (note: layer changes are rarely worth a board change by themselves)  FTDI_CLK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.35 mm  sev 0.50 conf 0.80
+    1 via on FTDI_CLK moves the signal from F.Cu to In5.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (+1V8, +5V) and In6.Cu (GND)). The nearest ground via that joins them is 3.35 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there)
+
+ 5. [return_via] score 0.238 (note: layer changes are rarely worth a board change by themselves)  RFE_CTRL_IN0 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.24 mm  sev 0.36 conf 0.65
+    1 via on RFE_CTRL_IN0 moves the signal from F.Cu to In5.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (+1V8, +5V) and In6.Cu (GND)). The nearest ground via that joins them is 2.24 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that RFE_CTRL_IN0 is a radio line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 6. [return_via] score 0.238 (note: layer changes are rarely worth a board change by themselves)  RFE_P1D0 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.24 mm  sev 0.36 conf 0.65
+    1 via on RFE_P1D0 moves the signal from F.Cu to In5.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (+1V8, +5V) and In6.Cu (GND)). The nearest ground via that joins them is 2.24 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that RFE_P1D0 is a radio line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 7. [return_via] score 0.215 (note: layer changes are rarely worth a board change by themselves)  RFE_P0D9 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.0 mm  sev 0.33 conf 0.65
+    1 via on RFE_P0D9 moves the signal from F.Cu to In5.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (+1V8, +5V) and In6.Cu (GND)). The nearest ground via that joins them is 2.00 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that RFE_P0D9 is a radio line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 8. [return_via] score 0.210 (note: layer changes are rarely worth a board change by themselves)  FTDI_WAKEUP changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.14 mm  sev 0.39 conf 0.60
+    2 vias on FTDI_WAKEUP move the signal from F.Cu to In5.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (+1V8, +5V) and In6.Cu (GND)). The nearest ground via that joins them is 2.14 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that FTDI_WAKEUP is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+ 9. [return_via] score 0.205 (note: layer changes are rarely worth a board change by themselves)  FTDI_DATA_18 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.56 mm  sev 0.41 conf 0.50
+    1 via on FTDI_DATA_18 moves the signal from F.Cu to In5.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (+1V8, +5V) and In6.Cu (GND)). The nearest ground via that joins them is 2.56 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that FTDI_DATA_18 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+10. [return_via] score 0.192 (note: layer changes are rarely worth a board change by themselves)  RFE_CTRL_OUT2 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.79 mm  sev 0.29 conf 0.65
+    1 via on RFE_CTRL_OUT2 moves the signal from F.Cu to In5.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (+1V8, +5V) and In6.Cu (GND)). The nearest ground via that joins them is 1.79 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that RFE_CTRL_OUT2 is a radio line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+11. [return_via] score 0.183 (note: layer changes are rarely worth a board change by themselves)  RFE_SPI_CLK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.58 mm  sev 0.25 conf 0.80
+    1 via on RFE_SPI_CLK moves the signal from F.Cu to In5.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (+1V8, +5V) and In6.Cu (GND)). The nearest ground via that joins them is 1.58 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no via is proposed: the +1V8 pour would keep a way less than 0.75 mm wide there (now 0.75 mm or more)
+
+12. [return_via] score 0.175 (note: layer changes are rarely worth a board change by themselves)  FTDI_DATA_13 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.14 mm  sev 0.35 conf 0.50
+    1 via on FTDI_DATA_13 moves the signal from F.Cu to In5.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (+1V8, +5V) and In6.Cu (GND)). The nearest ground via that joins them is 2.14 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that FTDI_DATA_13 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+13. [return_via] score 0.173 (note: layer changes are rarely worth a board change by themselves)  FTDI_BE_0 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.97 mm  sev 0.32 conf 0.60
+    1 via on FTDI_BE_0 moves the signal from F.Cu to In5.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (+1V8, +5V) and In6.Cu (GND)). The nearest ground via that joins them is 1.97 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that FTDI_BE_0 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+14. [return_via] score 0.170 (note: layer changes are rarely worth a board change by themselves)  RFE_CTRL_OUT5 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.6 mm  sev 0.26 conf 0.65
+    1 via on RFE_CTRL_OUT5 moves the signal from F.Cu to In5.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (+1V8, +5V) and In6.Cu (GND)). The nearest ground via that joins them is 1.60 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that RFE_CTRL_OUT5 is a radio line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+15. [return_via] score 0.170 (note: layer changes are rarely worth a board change by themselves)  RFE_RESETB changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.6 mm  sev 0.26 conf 0.65
+    1 via on RFE_RESETB moves the signal from F.Cu to In5.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (+1V8, +5V) and In6.Cu (GND)). The nearest ground via that joins them is 1.60 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that RFE_RESETB is a radio line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+16. [return_via] score 0.168 (note: layer changes are rarely worth a board change by themselves)  FTDI_DATA_28 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.05 mm  sev 0.33 conf 0.50
+    1 via on FTDI_DATA_28 moves the signal from F.Cu to In5.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (+1V8, +5V) and In6.Cu (GND)). The nearest ground via that joins them is 2.05 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that FTDI_DATA_28 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+17. [return_via] score 0.128 (note: layer changes are rarely worth a board change by themselves)  FTDI_DATA_9 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.58 mm  sev 0.25 conf 0.50
+    1 via on FTDI_DATA_9 moves the signal from F.Cu to In5.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (+1V8, +5V) and In6.Cu (GND)). The nearest ground via that joins them is 1.58 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that FTDI_DATA_9 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+18. [return_via] score 0.122 (note: layer changes are rarely worth a board change by themselves)  FTDI_DATA_11 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.51 mm  sev 0.24 conf 0.50
+    1 via on FTDI_DATA_11 moves the signal from F.Cu to In5.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (+1V8, +5V) and In6.Cu (GND)). The nearest ground via that joins them is 1.51 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that FTDI_DATA_11 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+19. [return_via] score 0.121 (note: layer changes are rarely worth a board change by themselves)  FTDI_DATA_31 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.5 mm  sev 0.24 conf 0.50
+    1 via on FTDI_DATA_31 moves the signal from F.Cu to In5.Cu, so its return current has to move between reference planes (In1.Cu (GND) to In4.Cu (+1V8, +5V) and In6.Cu (GND)). The nearest ground via that joins them is 1.50 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that FTDI_DATA_31 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+20. [stitching] score 0.115 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 8 layers, with 177 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 7.72 mm  sev 0.46 conf 0.95
+    GND is poured on F.Cu, In1.Cu, In2.Cu, In3.Cu, In4.Cu, In5.Cu, In6.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 177 mm² of the overlap is more than 5 mm from any GND via (up to 7.7 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one. No fix is offered automatically: a via at (203.2, 211.2) would mend 52 mm², but none fits here without cutting into the +1V8 pour on In4.Cu; a via at (217.2, 197.2) would mend 38 mm², but none fits here without cutting into the +1V8 pour on In4.Cu; a via at (170.7, 190.7) would mend 23 mm², but in its way are the +3V3 pour on In4.Cu; the trace FTDI_DATA_22 on In2.Cu, 0.50 mm too close; the trace FTDI_DATA_20 on In5.Cu, 0.39 mm too close
+
+21. [connector] score 0.110 (note: not a line known to need protection or a filter on a cable)  J5.In leaves the board on J5 with no filter or protection part
+    filter parts on net: 0   sev 0.35 conf 0.53
+    J5 (Conn_Coaxial) carries a cable. J5.In reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Confirm first that J5.In is an analog line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a filter (ferrite plus capacitor to ground) or TVS on J5.In, placed right at J5.

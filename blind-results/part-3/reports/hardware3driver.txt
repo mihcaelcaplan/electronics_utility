@@ -1,0 +1,234 @@
+hardware3Driver  4 layers  {'tracks': 1499, 'vias': 226, 'footprints': 115, 'pads': 421, 'zones': 14, 'nets': 96}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+cable connectors (assumed): Z2, J2, J7, J16, J3, J4, X2, J1, Z
+timings: {'load_s': 0.124, 'context_s': 0.017, 'check_isolation': 0.0, 'check_return_gap': 0.291, 'check_hot_loop': 0.015, 'check_return_via': 0.021, 'check_connector': 0.001, 'check_switch_node': 0.007, 'check_edge_decap': 0.576, 'check_io_ground': 0.006, 'check_stitching': 0.182, 'check_via_current': 0.103, 'check_slots': 0.083, 'plan_fixes': 0.069, 'usb_esd': 0.014, 'total_s': 1.512}
+
+ 1. [return_gap] score 0.761  IO13 EnnY crosses a gap in its reference plane and changes reference (36V → GND)
+    length over a gap: 10.762 mm  sev 0.93 conf 0.75
+    10.76 mm of IO13 EnnY run over no ground or power copper on the reference layer (In1.Cu (36V, GND); F.Cu (GND) and In2.Cu (GND); B.Cu (GND)), in 7 places (the longest 4.88 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In1.Cu has copper behind 4.74 mm of that, but at 1.24 mm against 0.10 mm it carries only about 7% of the return current. IO13 EnnY changes reference: about 3.90 mm over 36V and 1.19 mm over GND. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. C20 already bridges 36V and GND 1.5 mm from where it changes.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 2. [return_gap] score 0.643  3.3V and 36V cut a 30 mm slot in the ground on In1.Cu, and Y1.BRA, Y1.OA1, Y1.OA2 and Y1.OB1 cross it
+    slot length: 30.405 mm  sev 0.78 conf 0.75
+    3.3V runs 30.4 mm on In1.Cu with ground on both sides, so it parts the ground there, and 36V cuts it beside 3.3V, where the nets cross; IO13 EnnY runs in the same slot. Y1.BRA, Y1.OA1, Y1.OA2 and Y1.OB1 cross it on the next layer. The return current on In1.Cu cannot follow across the slot. It has to go round its end, up to 13 mm away, or through another plane, and the loop grows by that much. The cause is these tracks together, so it is reported once instead of per crossing net.
+    fix: Route 3.3V and 36V on F.Cu or In2.Cu, so that the ground on In1.Cu stays whole under Y1.BRA, Y1.OA1, Y1.OA2 and 1 more, not on B.Cu: that would only cut the plane there. Move all of them: one that stays leaves the slot. If they have to stay on In1.Cu, keep that stretch short and away from where they cross.
+
+ 3. [return_gap] score 0.513  IO19 DiagY crosses a gap in its reference plane
+    length over a gap: 4.161 mm  sev 0.62 conf 0.75
+    4.16 mm of IO19 DiagY run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In1.Cu has copper behind 3.39 mm of that, but at 1.24 mm against 0.10 mm it carries only about 7% of the return current.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 4. [edge_decap] score 0.327  Nearest decoupling cap for U1.VDD is 35.0 mm away
+    pin to decoupling cap: 35.0 mm  sev 1.00 conf 0.70
+    The closest capacitor on 3.3V to U1.VDD is C16 (100 uF), 35.0 mm away (warning above 5 mm, error above 8 mm). C16 sits closer to U5: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U1.VDD, with short vias to ground.
+
+ 5. [edge_decap] score 0.300  Nearest decoupling cap for U3.Vdd_IO is 11.4 mm away
+    pin to decoupling cap: 11.4 mm  sev 0.92 conf 0.70
+    The closest capacitor on 3.3V to U3.Vdd_IO is C16 (100 uF), 11.4 mm away (warning above 5 mm, error above 8 mm). C16 sits closer to U5: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U3.Vdd_IO, with short vias to ground.
+
+ 6. [return_via] score 0.243 (note: the same fault as "IO13 EnnY crosses a gap in its reference plane and changes reference (36V → GND)")  IO13 EnnY changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.14 mm  sev 0.35 conf 0.75
+    1 via on IO13 EnnY moves the signal from F.Cu to In2.Cu, so its return current has to move between reference planes (In1.Cu (GND, 36V) to B.Cu (GND)). The nearest ground via that joins them is 2.14 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there)
+
+ 7. [return_gap] score 0.722 (note: the same fault as "3.3V and 36V cut a 30 mm slot in the ground on In1.Cu, and Y1.BRA, Y1.OA1, Y1.OA2 and Y1.OB1 cross it")  Y1.OA2 crosses a gap in its reference plane and changes reference (GND → 36V)
+    length over a gap: 8.407 mm  sev 0.88 conf 0.75
+    8.41 mm of Y1.OA2 run over no ground or power copper on the reference layer (In1.Cu (36V, GND)), in 3 places (the longest 5.73 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. Y1.OA2 changes reference: about 6.28 mm over GND and 1.50 mm over 36V. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. C14 already bridges GND and 36V 2.0 mm from where it changes.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 8. [return_gap] score 0.449 (note: the same fault as "3.3V and 36V cut a 30 mm slot in the ground on In1.Cu, and Y1.BRA, Y1.OA1, Y1.OA2 and Y1.OB1 cross it")  Y1.OA1 crosses a gap in its reference plane
+    length over a gap: 3.156 mm  sev 0.55 conf 0.75
+    3.16 mm of Y1.OA1 run over no ground or power copper on the reference layer (In1.Cu (36V, GND)), in 5 places (the longest 1.44 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 9. [return_gap] score 0.448 (note: the same fault as "3.3V and 36V cut a 30 mm slot in the ground on In1.Cu, and Y1.BRA, Y1.OA1, Y1.OA2 and Y1.OB1 cross it")  Y1.OB1 crosses a gap in its reference plane
+    length over a gap: 3.152 mm  sev 0.55 conf 0.75
+    3.15 mm of Y1.OB1 run over no ground or power copper on the reference layer (In1.Cu (36V, GND)), in 3 places (the longest 1.40 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+10. [return_via] score 0.361 (note: the same fault as "3.3V and 36V cut a 30 mm slot in the ground on In1.Cu, and Y1.BRA, Y1.OA1, Y1.OA2 and Y1.OB1 cross it")  Y1.OA1 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.54 mm  sev 0.52 conf 0.75
+    1 via on Y1.OA1 moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND, 36V) to In2.Cu (GND)). The nearest ground via that joins them is 3.54 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there)
+
+11. [return_gap] score 0.333 (note: the same fault as "3.3V and 36V cut a 30 mm slot in the ground on In1.Cu, and Y1.BRA, Y1.OA1, Y1.OA2 and Y1.OB1 cross it")  Y1.OB2 crosses a gap in its reference plane
+    length over a gap: 2.078 mm  sev 0.41 conf 0.75
+    2.08 mm of Y1.OB2 run over no ground or power copper on the reference layer (In1.Cu (36V)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+12. [return_via] score 0.332 (note: the same fault as "3.3V and 36V cut a 30 mm slot in the ground on In1.Cu, and Y1.BRA, Y1.OA1, Y1.OA2 and Y1.OB1 cross it")  Y1.OB1 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 3.13 mm  sev 0.47 conf 0.75
+    1 via on Y1.OB1 moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND, 36V) to In2.Cu (GND)). The nearest ground via that joins them is 3.13 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle). No fix is offered automatically: no legal spot for a via within 2.5 mm (other nets' copper, pads or holes in the way, or no GND copper there)
+
+13. [return_via] score 0.254 (note: the same fault as "3.3V and 36V cut a 30 mm slot in the ground on In1.Cu, and Y1.BRA, Y1.OA1, Y1.OA2 and Y1.OB1 cross it")  Y1.OB2 changes layer between the 36V and GND planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.25 mm  sev 0.36 conf 0.75
+    1 via on Y1.OB2 moves the signal from F.Cu to In1.Cu, from over 36V to over GND. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C20, the nearest capacitor between them, is 4.25 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between 36V and GND within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+14. [return_gap] score 0.205 (note: the same fault as "3.3V and 36V cut a 30 mm slot in the ground on In1.Cu, and Y1.BRA, Y1.OA1, Y1.OA2 and Y1.OB1 cross it")  Y1.BRA crosses a gap in its reference plane
+    length over a gap: 1.144 mm  sev 0.25 conf 0.75
+    1.14 mm of Y1.BRA run over no ground or power copper on the reference layer (In1.Cu (36V, GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+15. [return_gap] score 0.463 (note: the same fault as "IO19 DiagY crosses a gap in its reference plane")  Uart crosses a gap in its reference plane
+    length over a gap: 3.519 mm  sev 0.56 conf 0.75
+    3.52 mm of Uart run over no ground or power copper on the reference layer (B.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In1.Cu has copper behind 2.75 mm of that, but at 1.24 mm against 0.10 mm it carries only about 7% of the return current.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+16. [return_via] score 0.390 (note: the same fault as "IO19 DiagY crosses a gap in its reference plane")  IO19 DiagY changes layer between the 36V and GND planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 7.18 mm  sev 0.56 conf 0.75
+    1 via on IO19 DiagY moves the signal from F.Cu to In2.Cu, from over 36V to over GND. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C14, the nearest capacitor between them, is 7.18 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between 36V and GND within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+17. [return_via] score 0.330 (note: the same fault as "IO19 DiagY crosses a gap in its reference plane")  Uart changes layer between the 36V and GND planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 5.67 mm  sev 0.47 conf 0.75
+    1 via on Uart moves the signal from F.Cu to In2.Cu, from over 36V to over GND. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C19, the nearest capacitor between them, is 5.67 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between 36V and GND within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+18. [return_via] score 0.294 (note: the same fault as "IO19 DiagY crosses a gap in its reference plane")  IO19 DiagY changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.67 mm  sev 0.42 conf 0.75
+    1 via on IO19 DiagY moves the signal from F.Cu to In2.Cu, so its return current has to move between reference planes (In1.Cu (GND, 36V) to B.Cu (GND)). The nearest ground via that joins them is 2.67 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+19. [return_via] score 0.249 (note: the same fault as "IO19 DiagY crosses a gap in its reference plane")  Uart changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.2 mm  sev 0.36 conf 0.75
+    1 via on Uart moves the signal from F.Cu to In2.Cu, so its return current has to move between reference planes (In1.Cu (GND, 36V) to B.Cu (GND)). The nearest ground via that joins them is 2.20 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+20. [return_gap] score 0.775 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  Z1.OA1 crosses a gap in its reference plane and changes reference (GND → 36V)
+    length over a gap, plus 2 mm counted for the reference change: 7.902 mm  sev 0.86 conf 0.80
+    5.90 mm of Z1.OA1 run over no ground or power copper on the reference layer (In1.Cu (36V, GND)), in 4 places (the longest 2.24 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. Z1.OA1 changes reference: about 6.26 mm over GND and 2.45 mm over 36V. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges GND and 36V within 3 mm of where it changes (the nearest, C20, is 3.7 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 5.90 mm: 7.90 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between GND and 36V within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+21. [return_gap] score 0.603 (note: a switching output returns through its loop, not in the plane under it; the loop check covers that)  Z1.OB1 crosses a gap in its reference plane
+    length over a gap: 4.432 mm  sev 0.67 conf 0.80
+    4.43 mm of Z1.OB1 run over no ground or power copper on the reference layer (In1.Cu (36V, GND)), in 3 places (the longest 2.98 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+22. [return_gap] score 0.413 (note: its longest opening is 1.1 mm; under 3 mm none was worth a change so far)  Y1.BRB crosses a gap in its reference plane
+    length over a gap: 2.787 mm  sev 0.50 conf 0.75
+    2.79 mm of Y1.BRB run over no ground or power copper on the reference layer (In1.Cu (36V); F.Cu (GND) and In2.Cu (GND)), in 4 places (the longest 1.07 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+23. [return_gap] score 0.410 (note: its longest opening is 1.3 mm; under 3 mm none was worth a change so far)  yDir crosses a gap in its reference plane
+    length over a gap: 2.871 mm  sev 0.50 conf 0.75
+    2.87 mm of yDir run over no ground or power copper on the reference layer (In2.Cu (GND); B.Cu (GND)), in 3 places (the longest 1.28 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In1.Cu has copper behind 1.42 mm of that, but at 1.24 mm against 0.10 mm it carries only about 7% of the return current.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+24. [return_gap] score 0.406 (note: its longest opening is 1.1 mm; under 3 mm none was worth a change so far)  yStep crosses a gap in its reference plane
+    length over a gap: 2.879 mm  sev 0.49 conf 0.75
+    2.88 mm of yStep run over no ground or power copper on the reference layer (In1.Cu (36V, GND); B.Cu (GND)), in 3 places (the longest 1.05 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In1.Cu has copper behind 2.09 mm of that, but at 1.24 mm against 0.10 mm it carries only about 7% of the return current.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+25. [connector] score 0.371 (note: not a line known to need protection or a filter on a cable)  Z1.OA1 leaves the board on Z2 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.65
+    Z2 (Conn_01x04_MountingPin) carries a cable. Z1.OA1 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable. That is normal for a motor phase.
+    fix: None: a motor phase takes no ferrite and no capacitor to ground. Keep the phase wires short and together.
+
+26. [edge_decap] score 0.331 (note: runs near an edge are rarely worth a change by themselves)  Uart runs 6.5 mm within 2 mm of the board edge and 5.2 mm along the edge of its reference plane
+    length near an edge: 11.7 mm  sev 0.73 conf 0.75
+    Uart runs 6.5 mm within 2 mm of the board edge and 5.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull Uart at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+27. [edge_decap] score 0.222 (note: runs near an edge are rarely worth a change by themselves)  yDir runs 3.3 mm within 2 mm of the board edge and 3.7 mm along the edge of its reference plane
+    length near an edge: 7.0 mm  sev 0.49 conf 0.75
+    yDir runs 3.3 mm within 2 mm of the board edge and 3.7 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull yDir at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+28. [edge_decap] score 0.163 (note: a linear regulator draws no switching current)  Nearest decoupling cap for U5.VIN is 6.0 mm away
+    pin to decoupling cap: 6.0 mm  sev 0.50 conf 0.70
+    The closest capacitor on 36V to U5.VIN is C15 (10uF), 6.0 mm away (warning above 5 mm, error above 8 mm). A linear regulator draws no switching current, but without a capacitor close by it can oscillate.
+    fix: Place a 100 nF capacitor within a few mm of U5.VIN, with short vias to ground.
+
+29. [io_ground] score 0.154 (note: the ground via is close enough that moving it is rarely worth it)  Z (cable connector) ground pad 1.8 mm from a ground via
+    ground pad to nearest ground via: 1.78 mm  sev 0.46 conf 0.76
+    1 ground pad(s) of Z reach the ground plane only through 1.8 mm or more of copper. Whatever this cable connector passes to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: Put a ground via within 1 mm of each ground pad.
+
+30. [edge_decap] score 0.117 (note: runs near an edge are rarely worth a change by themselves)  IO13 EnnY runs 7.3 mm along the edge of its reference plane
+    length near an edge: 7.3 mm  sev 0.26 conf 0.75
+    IO13 EnnY runs 7.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull IO13 EnnY at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+31. [edge_decap] score 0.111 (note: runs near an edge are rarely worth a change by themselves)  yStep runs 5.3 mm along the edge of its reference plane
+    length near an edge: 5.6 mm  sev 0.24 conf 0.75
+    yStep runs 5.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull yStep at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+32. [edge_decap] score 0.100 (note: runs near an edge are rarely worth a change by themselves)  Y1.BRB runs 5.8 mm along the edge of its reference plane
+    length near an edge: 5.8 mm  sev 0.22 conf 0.75
+    Y1.BRB runs 5.8 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull Y1.BRB at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+33. [edge_decap] score 0.091 (note: runs near an edge are rarely worth a change by themselves)  Y1.OA2 runs 5.2 mm along the edge of its reference plane
+    length near an edge: 5.2 mm  sev 0.20 conf 0.75
+    Y1.OA2 runs 5.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull Y1.OA2 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+34. [edge_decap] score 0.090 (note: runs near an edge are rarely worth a change by themselves)  IO19 DiagY runs 4.2 mm along the edge of its reference plane
+    length near an edge: 4.4 mm  sev 0.20 conf 0.75
+    IO19 DiagY runs 4.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull IO19 DiagY at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+35. [stitching] score 0.063 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 4 layers, with 14 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 5.67 mm  sev 0.25 conf 0.95
+    GND is poured on F.Cu, In1.Cu, In2.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 14 mm² of the overlap is more than 5 mm from any GND via (up to 5.7 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one. No fix is offered automatically: no spot was found for a via
+
+36. [edge_decap] score 0.062 (note: runs near an edge are rarely worth a change by themselves)  Y1.BRA runs 3.2 mm along the edge of its reference plane
+    length near an edge: 3.2 mm  sev 0.14 conf 0.75
+    Y1.BRA runs 3.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull Y1.BRA at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+37. [edge_decap] score 0.062 (note: runs near an edge are rarely worth a change by themselves)  Y1.OA1 runs 3.2 mm along the edge of its reference plane
+    length near an edge: 3.2 mm  sev 0.14 conf 0.75
+    Y1.OA1 runs 3.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull Y1.OA1 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+38. [edge_decap] score 0.041 (note: runs near an edge are rarely worth a change by themselves)  Y1.OB1 runs 2.0 mm along the edge of its reference plane
+    length near an edge: 2.0 mm  sev 0.09 conf 0.75
+    Y1.OB1 runs 2.0 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull Y1.OB1 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+39. [return_gap] score 0.699 (note: the same fault as "Z1.OA1 crosses a gap in its reference plane and changes reference (GND → 36V)")  Z1.OA2 crosses a gap in its reference plane and changes reference (GND → 36V)
+    length over a gap: 5.993 mm  sev 0.78 conf 0.80
+    5.99 mm of Z1.OA2 run over no ground or power copper on the reference layer (In1.Cu (36V, GND)), in 4 places (the longest 2.02 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. Z1.OA2 changes reference: about 5.74 mm over GND and 1.89 mm over 36V. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. C20 already bridges GND and 36V 1.8 mm from where it changes.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+40. [return_gap] score 0.173 (note: the same fault as "Z1.OB1 crosses a gap in its reference plane")  Z1.OB2 crosses a gap in its reference plane
+    length over a gap: 0.855 mm  sev 0.19 conf 0.80
+    0.86 mm of Z1.OB2 run over no ground or power copper on the reference layer (F.Cu (GND) and In2.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+41. [return_via] score 0.284 (note: the same fault as "Y1.BRB crosses a gap in its reference plane")  Y1.BRB changes layer between the 36V and GND planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.22 mm  sev 0.41 conf 0.75
+    2 vias on Y1.BRB move the signal from F.Cu to In1.Cu, from over 36V to over GND. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C20, the nearest capacitor between them, is 4.22 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between 36V and GND within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+42. [return_via] score 0.233 (note: the same fault as "yStep crosses a gap in its reference plane")  yStep changes layer between the 36V and GND planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.91 mm  sev 0.33 conf 0.75
+    1 via on yStep moves the signal from F.Cu to In2.Cu, from over 36V to over GND. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C14, the nearest capacitor between them, is 3.91 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between 36V and GND within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+43. [return_via] score 0.185 (note: the same fault as "yStep crosses a gap in its reference plane")  yStep changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.63 mm  sev 0.26 conf 0.75
+    1 via on yStep moves the signal from F.Cu to In2.Cu, so its return current has to move between reference planes (In1.Cu (GND, 36V) to B.Cu (GND)). The nearest ground via that joins them is 1.63 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+44. [connector] score 0.371 (note: the same fault as "Z1.OA1 leaves the board on Z2 with no filter or protection part")  Z1.OB1 leaves the board on Z2 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.65
+    Z2 (Conn_01x04_MountingPin) carries a cable. Z1.OB1 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable. That is normal for a motor phase.
+    fix: None: a motor phase takes no ferrite and no capacitor to ground. Keep the phase wires short and together.
+
+45. [connector] score 0.371 (note: the same fault as "Z1.OA1 leaves the board on Z2 with no filter or protection part")  Z1.OA2 leaves the board on Z2 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.65
+    Z2 (Conn_01x04_MountingPin) carries a cable. Z1.OA2 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable. That is normal for a motor phase.
+    fix: None: a motor phase takes no ferrite and no capacitor to ground. Keep the phase wires short and together.
+
+46. [connector] score 0.371 (note: the same fault as "Z1.OA1 leaves the board on Z2 with no filter or protection part")  Z1.OB2 leaves the board on Z2 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.65
+    Z2 (Conn_01x04_MountingPin) carries a cable. Z1.OB2 reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable. That is normal for a motor phase.
+    fix: None: a motor phase takes no ferrite and no capacitor to ground. Keep the phase wires short and together.

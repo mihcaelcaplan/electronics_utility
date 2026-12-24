@@ -1,0 +1,43 @@
+{
+ "slug": "rukus-rc-car",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 13.1,
+  "kicad_before": 1.7,
+  "torn": 0.3,
+  "kicad_after": 2.1
+ },
+ "project_files": [
+  ".kicad_pro",
+  ".kicad_dru"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127494.3743095,
+  "message": "8 proposed changes checked against the project's rules"
+ },
+ "check_s": 9.1,
+ "errors": [],
+ "findings": 25,
+ "main": 2,
+ "fixes": {
+  "passed": 1
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 8,
+  "tracks": 0,
+  "zones": 0,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 17.2
+}

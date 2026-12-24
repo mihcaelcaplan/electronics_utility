@@ -1,0 +1,309 @@
+HEXBERRY-V-20Q100  4 layers  {'tracks': 2279, 'vias': 230, 'footprints': 195, 'pads': 608, 'zones': 9, 'nets': 127}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+cable connectors (assumed): J2
+timings: {'load_s': 0.305, 'context_s': 0.028, 'check_isolation': 0.0, 'check_return_gap': 1.477, 'check_hot_loop': 0.008, 'check_return_via': 0.032, 'check_connector': 0.0, 'check_switch_node': 0.0, 'check_edge_decap': 0.754, 'check_io_ground': 0.005, 'check_stitching': 0.625, 'check_via_current': 0.001, 'check_slots': 0.205, 'plan_fixes': 0.11, 'usb_esd': 0.015, 'total_s': 3.576}
+
+ 1. [return_gap] score 0.824  GPIOR_123 crosses a gap in its reference plane and changes reference (GND → 3V3)
+    length over a gap, plus 2 mm counted for the reference change: 16.678 mm  sev 0.97 conf 0.80
+    14.68 mm of GPIOR_123 run over no ground or power copper on the reference layer (In1.Cu (VCC); F.Cu (3V3, GND)), in 12 places (the longest 4.67 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 12.65 mm of that, but at 1.06 mm against 0.21 mm it carries only about 16% of the return current. GPIOR_123 changes reference: about 19.93 mm over GND and 1.66 mm over 3V3. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges GND and 3V3 within 3 mm of where it changes (the nearest, C28, is 27.1 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 14.68 mm: 16.68 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between GND and 3V3 within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+ 2. [return_gap] score 0.622  GPIOB_CLKP0 crosses a gap in its reference plane and changes reference (GND → 1V2)
+    length over a gap: 6.276 mm  sev 0.74 conf 0.80
+    6.28 mm of GPIOB_CLKP0 run over no ground or power copper on the reference layer (In1.Cu (VCC); F.Cu (1V2, GND, VCC)), in 6 places (the longest 3.61 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 5.83 mm of that, but at 1.06 mm against 0.21 mm it carries only about 16% of the return current. GPIOB_CLKP0 changes reference: about 12.16 mm over GND and 2.05 mm over 1V2. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. C9 already bridges GND and 1V2 2.4 mm from where it changes.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 3. [return_gap] score 0.630  SPI_MISO crosses a gap in its reference plane
+    length over a gap: 28.732 mm  sev 1.00 conf 0.60
+    28.73 mm of SPI_MISO run over no ground or power copper on the reference layer (In1.Cu (GND, VCC); F.Cu (GND)), in 10 places (the longest 8.56 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 27.23 mm of that, but at 1.06 mm against 0.21 mm it carries only about 16% of the return current.
+    fix: Confirm first that SPI_MISO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 4. [return_gap] score 0.566  GPIOB_TXP07 crosses a gap in its reference plane
+    length over a gap: 11.832 mm  sev 0.92 conf 0.55
+    11.83 mm of GPIOB_TXP07 run over no ground or power copper on the reference layer (In1.Cu (GND, VCC); F.Cu (GND)), in 3 places (the longest 6.89 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 9.26 mm of that, but at 1.06 mm against 0.21 mm it carries only about 16% of the return current.
+    fix: Confirm first that GPIOB_TXP07 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 5. [return_gap] score 0.779 (note: the same fault as "GPIOR_123 crosses a gap in its reference plane and changes reference (GND → 3V3)")  GPIOR_122 crosses a gap in its reference plane
+    length over a gap: 11.799 mm  sev 0.92 conf 0.80
+    11.80 mm of GPIOR_122 run over no ground or power copper on the reference layer (In1.Cu (VCC); F.Cu (3V3, GND)), in 7 places (the longest 3.40 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 10.12 mm of that, but at 1.06 mm against 0.21 mm it carries only about 16% of the return current.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 6. [return_gap] score 0.705 (note: the same fault as "GPIOB_CLKP0 crosses a gap in its reference plane and changes reference (GND → 1V2)")  GPIOB_CLKN0 crosses a gap in its reference plane and changes reference (GND → VCC)
+    length over a gap, plus 2 mm counted for the reference change: 8.173 mm  sev 0.83 conf 0.80
+    6.17 mm of GPIOB_CLKN0 run over no ground or power copper on the reference layer (F.Cu (GND, VCC)), in 6 places (the longest 2.62 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 6.17 mm of that, but at 1.06 mm against 0.21 mm it carries only about 16% of the return current. GPIOB_CLKN0 changes reference: about 10.49 mm over GND and 4.16 mm over VCC. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges GND and VCC within 3 mm of where it changes (the nearest, C29, is 4.2 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 6.17 mm: 8.17 mm in all.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between GND and VCC within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+ 7. [return_via] score 0.352 (note: the same fault as "GPIOB_CLKP0 crosses a gap in its reference plane and changes reference (GND → 1V2)")  GPIOB_CLKN0 changes layer between the VCC and GND planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 5.95 mm  sev 0.49 conf 0.80
+    1 via on GPIOB_CLKN0 moves the signal from F.Cu to In1.Cu, from over VCC to over GND. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C38, the nearest capacitor between them, is 5.95 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between VCC and GND within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 8. [return_via] score 0.318 (note: the same fault as "GPIOB_CLKP0 crosses a gap in its reference plane and changes reference (GND → 1V2)")  GPIOB_CLKP0 changes layer between the VCC and GND planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 5.24 mm  sev 0.44 conf 0.80
+    1 via on GPIOB_CLKP0 moves the signal from F.Cu to In1.Cu, from over VCC to over GND. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C29, the nearest capacitor between them, is 5.24 mm away.
+    fix: Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between VCC and GND within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+ 9. [return_gap] score 0.617 (note: the same fault as "SPI_MISO crosses a gap in its reference plane")  SPI_MOSI crosses a gap in its reference plane
+    length over a gap: 17.628 mm  sev 0.98 conf 0.60
+    17.63 mm of SPI_MOSI run over no ground or power copper on the reference layer (In1.Cu (GND, VCC); F.Cu (GND)), in 10 places (the longest 6.56 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 16.32 mm of that, but at 1.06 mm against 0.21 mm it carries only about 16% of the return current.
+    fix: Confirm first that SPI_MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+10. [return_via] score 0.247 (note: the same fault as "SPI_MISO crosses a gap in its reference plane")  SPI_MOSI changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.99 mm  sev 0.46 conf 0.60
+    1 via on SPI_MOSI moves the signal from F.Cu to In1.Cu, so its return current has to move between reference planes (In1.Cu (GND, VCC) to F.Cu (GND, VCC)). The nearest ground via that joins them is 2.99 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that SPI_MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+11. [return_via] score 0.152 (note: the same fault as "SPI_MISO crosses a gap in its reference plane")  SPI_MISO changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.74 mm  sev 0.28 conf 0.60
+    1 via on SPI_MISO moves the signal from F.Cu to In1.Cu, so its return current has to move between reference planes (In1.Cu (GND, VCC) to F.Cu (GND, VCC)). The nearest ground via that joins them is 1.74 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that SPI_MISO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+12. [return_gap] score 0.537 (note: the same fault as "GPIOB_TXP07 crosses a gap in its reference plane")  GPIOB_RXP00 crosses a gap in its reference plane
+    length over a gap: 9.525 mm  sev 0.88 conf 0.55
+    9.52 mm of GPIOB_RXP00 run over no ground or power copper on the reference layer (In1.Cu (GND, VCC); F.Cu (GND)), in 4 places (the longest 4.56 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 6.80 mm of that, but at 1.06 mm against 0.21 mm it carries only about 16% of the return current.
+    fix: Confirm first that GPIOB_RXP00 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+13. [return_gap] score 0.528 (note: the same fault as "GPIOB_TXP07 crosses a gap in its reference plane")  GPIOB_RXN06 crosses a gap in its reference plane and changes reference (GND → VCC)
+    length over a gap, plus 2 mm counted for the reference change: 8.826 mm  sev 0.86 conf 0.55
+    6.83 mm of GPIOB_RXN06 run over no ground or power copper on the reference layer (In1.Cu (VCC); F.Cu (GND, VCC)), in 5 places (the longest 2.95 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 5.33 mm of that, but at 1.06 mm against 0.21 mm it carries only about 16% of the return current. GPIOB_RXN06 changes reference: about 6.48 mm over GND and 6.10 mm over VCC. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges GND and VCC within 3 mm of where it changes (the nearest, C33, is 4.2 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 6.83 mm: 8.83 mm in all.
+    fix: Confirm first that GPIOB_RXN06 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace, add a part or via): Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between GND and VCC within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+14. [return_gap] score 0.520 (note: the same fault as "GPIOB_TXP07 crosses a gap in its reference plane")  GPIOB_TXP04 crosses a gap in its reference plane
+    length over a gap: 7.571 mm  sev 0.85 conf 0.55
+    7.57 mm of GPIOB_TXP04 run over no ground or power copper on the reference layer (In1.Cu (GND)), in 3 places (the longest 2.61 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that GPIOB_TXP04 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+15. [return_gap] score 0.481 (note: the same fault as "GPIOB_TXP07 crosses a gap in its reference plane")  GPIOB_RXN03 crosses a gap in its reference plane
+    length over a gap: 6.988 mm  sev 0.79 conf 0.55
+    6.99 mm of GPIOB_RXN03 run over no ground or power copper on the reference layer (In1.Cu (GND, VCC); F.Cu (GND)), in 4 places (the longest 3.82 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 4.96 mm of that, but at 1.06 mm against 0.21 mm it carries only about 16% of the return current.
+    fix: Confirm first that GPIOB_RXN03 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+16. [return_gap] score 0.467 (note: the same fault as "GPIOB_TXP07 crosses a gap in its reference plane")  GPIOB_RXP06 crosses a gap in its reference plane and changes reference (GND → VCC)
+    length over a gap, plus 2 mm counted for the reference change: 6.484 mm  sev 0.76 conf 0.55
+    4.48 mm of GPIOB_RXP06 run over no ground or power copper on the reference layer (F.Cu (GND, VCC)), in 4 places (the longest 2.69 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 4.48 mm of that, but at 1.06 mm against 0.21 mm it carries only about 16% of the return current. GPIOB_RXP06 changes reference: about 9.33 mm over GND and 1.83 mm over VCC. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges GND and VCC within 3 mm of where it changes (the nearest, C64, is 3.3 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 4.48 mm: 6.48 mm in all.
+    fix: Confirm first that GPIOB_RXP06 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace, add a part or via): Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between GND and VCC within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+17. [return_gap] score 0.465 (note: the same fault as "GPIOB_TXP07 crosses a gap in its reference plane")  GPIOB_TXN07 crosses a gap in its reference plane
+    length over a gap: 6.832 mm  sev 0.76 conf 0.55
+    6.83 mm of GPIOB_TXN07 run over no ground or power copper on the reference layer (F.Cu (GND)), in 2 places (the longest 4.90 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 6.83 mm of that, but at 1.06 mm against 0.21 mm it carries only about 16% of the return current.
+    fix: Confirm first that GPIOB_TXN07 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+18. [return_gap] score 0.407 (note: the same fault as "GPIOB_TXP07 crosses a gap in its reference plane")  GPIOB_TXN10 crosses a gap in its reference plane
+    length over a gap: 4.369 mm  sev 0.66 conf 0.55
+    4.37 mm of GPIOB_TXN10 run over no ground or power copper on the reference layer (In1.Cu (GND)), in 3 places (the longest 3.22 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that GPIOB_TXN10 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+19. [return_gap] score 0.348 (note: the same fault as "GPIOB_TXP07 crosses a gap in its reference plane")  GPIOB_RXP03 crosses a gap in its reference plane
+    length over a gap: 3.749 mm  sev 0.57 conf 0.55
+    3.75 mm of GPIOB_RXP03 run over no ground or power copper on the reference layer (In1.Cu (VCC); F.Cu (GND, VCC)), in 5 places (the longest 1.41 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 2.33 mm of that, but at 1.06 mm against 0.21 mm it carries only about 16% of the return current.
+    fix: Confirm first that GPIOB_RXP03 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+20. [return_gap] score 0.340 (note: the same fault as "GPIOB_TXP07 crosses a gap in its reference plane")  GPIOB_TXP10 crosses a gap in its reference plane
+    length over a gap: 3.235 mm  sev 0.55 conf 0.55
+    3.23 mm of GPIOB_TXP10 run over no ground or power copper on the reference layer (In1.Cu (GND, VCC)), in 2 places (the longest 2.69 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that GPIOB_TXP10 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+21. [return_gap] score 0.295 (note: the same fault as "GPIOB_TXP07 crosses a gap in its reference plane")  GPIOB_RXN00 crosses a gap in its reference plane and changes reference (VCC → GND)
+    length over a gap, plus 2 mm counted for the reference change: 2.625 mm  sev 0.48 conf 0.55
+    0.63 mm of GPIOB_RXN00 run over no ground or power copper on the reference layer (In1.Cu (GND, VCC)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. GPIOB_RXN00 changes reference: about 2.64 mm over VCC and 1.75 mm over GND. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. Nothing bridges VCC and GND within 3 mm of where it changes (the nearest, C64, is 3.3 mm away). To rank it, the tool counts the reference change as 2 mm over a gap, on top of the 0.63 mm: 2.63 mm in all.
+    fix: Confirm first that GPIOB_RXN00 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace, add a part or via): Fill the void on the reference layer under the trace, or reroute the trace over solid copper; add a stitching capacitor (10–100 nF, 0402 or smaller, short fat vias to both planes) between VCC and GND within 3 mm of where it changes reference (the dashed circle), or keep it over one plane. Never cut a moat to fix it.
+
+22. [return_via] score 0.210 (note: the same fault as "GPIOB_TXP07 crosses a gap in its reference plane")  GPIOB_TXN07 changes layer between the VCC and GND planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.72 mm  sev 0.40 conf 0.55
+    1 via on GPIOB_TXN07 moves the signal from F.Cu to In1.Cu, from over VCC to over GND. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C46, the nearest capacitor between them, is 4.72 mm away.
+    fix: Confirm first that GPIOB_TXN07 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between VCC and GND within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+23. [return_via] score 0.189 (note: the same fault as "GPIOB_TXP07 crosses a gap in its reference plane")  GPIOB_TXP07 changes layer between the VCC and GND planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.25 mm  sev 0.36 conf 0.55
+    1 via on GPIOB_TXP07 moves the signal from F.Cu to In1.Cu, from over VCC to over GND. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C46, the nearest capacitor between them, is 4.25 mm away.
+    fix: Confirm first that GPIOB_TXP07 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between VCC and GND within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+24. [return_via] score 0.175 (note: the same fault as "GPIOB_TXP07 crosses a gap in its reference plane")  GPIOB_RXN03 changes layer between the VCC and GND planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 3.94 mm  sev 0.34 conf 0.55
+    1 via on GPIOB_RXN03 moves the signal from F.Cu to In1.Cu, from over VCC to over GND. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C64, the nearest capacitor between them, is 3.94 mm away.
+    fix: Confirm first that GPIOB_RXN03 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between VCC and GND within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+25. [return_gap] score 0.059 (note: the same fault as "GPIOB_TXP07 crosses a gap in its reference plane")  GPIOB_TXN04 crosses a gap in its reference plane and changes reference (GND → VCC)
+    length over a gap: 0.407 mm  sev 0.10 conf 0.55
+    0.41 mm of GPIOB_TXN04 run over no ground or power copper on the reference layer (In1.Cu (GND, VCC)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. GPIOB_TXN04 changes reference: about 3.96 mm over GND and 2.46 mm over VCC. Its return current has to jump between those planes, and can only do so through a part that joins them, such as a capacitor. C46 already bridges GND and VCC 0.9 mm from where it changes.
+    fix: Confirm first that GPIOB_TXN04 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+26. [return_gap] score 0.533 (note: every opening it makes is under 3 mm)  VCCIO1D_1E, GPIOL_46 and GPIOL_53 cut a 21 mm slot in the ground on In1.Cu, and X1.OUT crosses it
+    slot length: 20.857 mm  sev 0.65 conf 0.75
+    VCCIO1D_1E runs 20.9 mm on In1.Cu with ground on both sides, so it parts the ground there, and GPIOL_46 and GPIOL_53 cut it beside VCCIO1D_1E, where the nets cross. X1.OUT crosses it on the next layer. The return current on In1.Cu cannot follow across the slot. It has to go round its end, up to 5 mm away, or through another plane, and the loop grows by that much. The cause is these tracks together, so it is reported once instead of per crossing net.
+    fix: Route VCCIO1D_1E, GPIOL_46 and GPIOL_53 on F.Cu or B.Cu, so that the ground on In1.Cu stays whole under X1.OUT, not on In2.Cu: that would only cut the plane there. Move all of them: one that stays leaves the slot. If they have to stay on In1.Cu, keep that stretch short and away from where they cross.
+
+27. [return_via] score 0.469 (note: layer changes are rarely worth a board change by themselves)  GPIOL_31 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 4.29 mm  sev 0.65 conf 0.80
+    2 vias on GPIOL_31 move the signal from F.Cu to In1.Cu, so its return current has to move between reference planes (In1.Cu (GND, VCC) to F.Cu (GND, VCC)). The nearest ground via that joins them is 4.29 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+28. [return_gap] score 0.367 (note: its longest opening is 2.8 mm; under 3 mm none was worth a change so far)  GPIOB_TXP01 crosses a gap in its reference plane
+    length over a gap: 4.379 mm  sev 0.60 conf 0.55
+    4.38 mm of GPIOB_TXP01 run over no ground or power copper on the reference layer (F.Cu (GND)), in 2 places (the longest 2.83 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 4.38 mm of that, but at 1.06 mm against 0.21 mm it carries only about 16% of the return current.
+    fix: Confirm first that GPIOB_TXP01 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+29. [edge_decap] score 0.337 (note: runs near an edge are rarely worth a change by themselves)  GPIOB_RXP09 runs 15.3 mm within 2 mm of the board edge and 23.2 mm along the edge of its reference plane
+    length near an edge: 38.5 mm  sev 1.00 conf 0.55
+    GPIOB_RXP09 runs 15.3 mm within 2 mm of the board edge and 23.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull GPIOB_RXP09 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+30. [return_via] score 0.234 (note: layer changes are rarely worth a board change by themselves)  SPI_CLK changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 2.0 mm  sev 0.33 conf 0.80
+    1 via on SPI_CLK moves the signal from F.Cu to B.Cu, so its return current has to move between reference planes (In1.Cu (GND, VCC) to In2.Cu (GND)). The nearest ground via that joins them is 2.00 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+31. [return_via] score 0.212 (note: layer changes are rarely worth a board change by themselves)  GPIOB_RXP09 changes layer between the VCC and GND planes with no stitching cap within 3 mm
+    distance to nearest stitching cap: 4.79 mm  sev 0.41 conf 0.55
+    1 via on GPIOB_RXP09 moves the signal from F.Cu to B.Cu, from over VCC to over GND. A ground via cannot carry the return current across two different planes; only a part that joins them can, such as a capacitor, and C64, the nearest capacitor between them, is 4.79 mm away.
+    fix: Confirm first that GPIOB_RXP09 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: reroute a trace, add a part or via): Add a stitching capacitor (10–100 nF, 0402 or smaller, short vias to both planes) between VCC and GND within 3 mm of each via (dashed circle), or keep the signal over one plane.
+
+32. [edge_decap] score 0.131 (note: runs near an edge are rarely worth a change by themselves)  GPIOR_123 runs 8.3 mm along the edge of its reference plane
+    length near an edge: 8.3 mm  sev 0.28 conf 0.80
+    GPIOR_123 runs 8.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull GPIOR_123 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+33. [edge_decap] score 0.118 (note: runs near an edge are rarely worth a change by themselves)  X1.OUT runs 7.3 mm along the edge of its reference plane
+    length near an edge: 7.3 mm  sev 0.26 conf 0.75
+    X1.OUT runs 7.3 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull X1.OUT at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+34. [edge_decap] score 0.117 (note: runs near an edge are rarely worth a change by themselves)  GPIOB_CLKN0 runs 7.0 mm along the edge of its reference plane
+    length near an edge: 7.0 mm  sev 0.25 conf 0.80
+    GPIOB_CLKN0 runs 7.0 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull GPIOB_CLKN0 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+35. [edge_decap] score 0.115 (note: runs near an edge are rarely worth a change by themselves)  SPI_MOSI runs 10.8 mm along the edge of its reference plane
+    length near an edge: 10.8 mm  sev 0.33 conf 0.60
+    SPI_MOSI runs 10.8 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SPI_MOSI at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+36. [stitching] score 0.113 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 4 layers, with 59 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 9.04 mm  sev 0.45 conf 0.95
+    GND is poured on F.Cu, In1.Cu, In2.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 59 mm² of the overlap is more than 5 mm from any GND via (up to 9.0 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.
+
+37. [edge_decap] score 0.111 (note: runs near an edge are rarely worth a change by themselves)  GPIOR_122 runs 6.5 mm along the edge of its reference plane
+    length near an edge: 6.5 mm  sev 0.24 conf 0.80
+    GPIOR_122 runs 6.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull GPIOR_122 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+38. [edge_decap] score 0.107 (note: runs near an edge are rarely worth a change by themselves)  SPI_MISO runs 9.5 mm along the edge of its reference plane
+    length near an edge: 9.5 mm  sev 0.31 conf 0.60
+    SPI_MISO runs 9.5 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull SPI_MISO at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+39. [edge_decap] score 0.090 (note: runs near an edge are rarely worth a change by themselves)  GPIOB_RXP06 runs 7.6 mm along the edge of its reference plane
+    length near an edge: 7.6 mm  sev 0.27 conf 0.55
+    GPIOB_RXP06 runs 7.6 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull GPIOB_RXP06 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+40. [edge_decap] score 0.084 (note: runs near an edge are rarely worth a change by themselves)  GPIOB_RXN03 runs 6.9 mm along the edge of its reference plane
+    length near an edge: 6.9 mm  sev 0.25 conf 0.55
+    GPIOB_RXN03 runs 6.9 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull GPIOB_RXN03 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+41. [edge_decap] score 0.058 (note: runs near an edge are rarely worth a change by themselves)  GPIOB_TXP10 runs 4.2 mm along the edge of its reference plane
+    length near an edge: 4.2 mm  sev 0.17 conf 0.55
+    GPIOB_TXP10 runs 4.2 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull GPIOB_TXP10 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+42. [edge_decap] score 0.056 (note: runs near an edge are rarely worth a change by themselves)  GPIOB_TXN04 runs 4.0 mm along the edge of its reference plane
+    length near an edge: 4.0 mm  sev 0.16 conf 0.55
+    GPIOB_TXN04 runs 4.0 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull GPIOB_TXN04 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+43. [edge_decap] score 0.045 (note: runs near an edge are rarely worth a change by themselves)  GPIOB_TXP01 runs 3.1 mm along the edge of its reference plane
+    length near an edge: 3.1 mm  sev 0.13 conf 0.55
+    GPIOB_TXP01 runs 3.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull GPIOB_TXP01 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+44. [edge_decap] score 0.043 (note: runs near an edge are rarely worth a change by themselves)  GPIOB_TXP07 runs 3.0 mm along the edge of its reference plane
+    length near an edge: 3.0 mm  sev 0.13 conf 0.55
+    GPIOB_TXP07 runs 3.0 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull GPIOB_TXP07 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+45. [return_gap] score 0.039 (note: no chip or connector on it: this line is not fast, whatever its pin or name says)  WP(IO2) crosses a gap in its reference plane
+    length over a gap: 1.147 mm  sev 0.06 conf 0.60
+    1.15 mm of WP(IO2) run over no ground or power copper on the reference layer (In1.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. On WP(IO2): no chip or connector on it: this line is not fast, whatever its pin or name says.
+    fix: Confirm first that WP(IO2) is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+46. [return_gap] score 0.660 (note: the same fault as "VCCIO1D_1E, GPIOL_46 and GPIOL_53 cut a 21 mm slot in the ground on In1.Cu, and X1.OUT crosses it")  X1.OUT crosses a gap in its reference plane
+    length over a gap: 6.482 mm  sev 0.80 conf 0.75
+    6.48 mm of X1.OUT run over no ground or power copper on the reference layer (In1.Cu (GND)), in 6 places (the longest 1.59 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+47. [return_gap] score 0.186 (note: the same fault as "GPIOL_31 changes layer with no ground via within 1.5 mm")  GPIOL_31 crosses a gap in its reference plane
+    length over a gap: 9.813 mm  sev 0.22 conf 0.80
+    9.81 mm of GPIOL_31 run over no ground or power copper on the reference layer (In1.Cu (GND); F.Cu (GND)), in 2 places (the longest 8.04 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. In2.Cu has copper behind 8.04 mm of that, but at 1.06 mm against 0.21 mm it carries only about 16% of the return current. On GPIOL_31: a switch or push button (SW3): this line is not fast, whatever its pin or name says.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+48. [return_gap] score 0.142 (note: the same fault as "GPIOL_31 changes layer with no ground via within 1.5 mm")  GPIOL_24 crosses a gap in its reference plane
+    length over a gap: 4.477 mm  sev 0.17 conf 0.80
+    4.48 mm of GPIOL_24 run over no ground or power copper on the reference layer (In1.Cu (GND)), in 2 places (the longest 3.84 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates. On GPIOL_24: an LED (D10): this line is not fast, whatever its pin or name says.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+49. [return_via] score 0.127 (note: the same fault as "GPIOB_TXP01 crosses a gap in its reference plane")  GPIOB_TXP01 changes layer with no ground via within 1.5 mm
+    distance to nearest ground via: 1.53 mm  sev 0.24 conf 0.55
+    1 via on GPIOB_TXP01 moves the signal from F.Cu to In1.Cu, so its return current has to move between reference planes (In1.Cu (GND, VCC) to F.Cu (GND, VCC)). The nearest ground via that joins them is 1.53 mm away; without one close by, the return current spreads out and the loop grows.
+    fix: Confirm first that GPIOB_TXP01 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Add a ground via within 1.5 mm of each signal via (dashed circle).
+
+50. [return_gap] score 0.201 (note: the same fault as "GPIOB_RXP09 changes layer between the VCC and GND planes with no stitching cap within 3 mm")  GPIOB_RXN09 crosses a gap in its reference plane
+    length over a gap: 1.593 mm  sev 0.33 conf 0.55
+    1.59 mm of GPIOB_RXN09 run over no ground or power copper on the reference layer (In1.Cu (GND, VCC)), in 3 places (the longest 0.71 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that GPIOB_RXN09 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+51. [return_gap] score 0.107 (note: the same fault as "GPIOB_RXP09 changes layer between the VCC and GND planes with no stitching cap within 3 mm")  GPIOB_RXP09 crosses a gap in its reference plane
+    length over a gap: 0.768 mm  sev 0.17 conf 0.55
+    0.77 mm of GPIOB_RXP09 run over no ground or power copper on the reference layer (In1.Cu (GND, VCC)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that GPIOB_RXP09 is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+52. [edge_decap] score 0.116 (note: the same fault as "GPIOB_CLKN0 runs 7.0 mm along the edge of its reference plane")  GPIOB_CLKP0 runs 6.9 mm along the edge of its reference plane
+    length near an edge: 6.9 mm  sev 0.25 conf 0.80
+    GPIOB_CLKP0 runs 6.9 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull GPIOB_CLKP0 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+53. [edge_decap] score 0.054 (note: the same fault as "GPIOB_RXP06 runs 7.6 mm along the edge of its reference plane")  GPIOB_RXN06 runs 3.9 mm along the edge of its reference plane
+    length near an edge: 3.9 mm  sev 0.16 conf 0.55
+    GPIOB_RXN06 runs 3.9 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull GPIOB_RXN06 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+54. [edge_decap] score 0.056 (note: the same fault as "GPIOB_RXN03 runs 6.9 mm along the edge of its reference plane")  GPIOB_RXP03 runs 4.0 mm along the edge of its reference plane
+    length near an edge: 4.0 mm  sev 0.17 conf 0.55
+    GPIOB_RXP03 runs 4.0 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull GPIOB_RXP03 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+55. [edge_decap] score 0.051 (note: the same fault as "GPIOB_TXN04 runs 4.0 mm along the edge of its reference plane")  GPIOB_TXP04 runs 3.7 mm along the edge of its reference plane
+    length near an edge: 3.7 mm  sev 0.15 conf 0.55
+    GPIOB_TXP04 runs 3.7 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull GPIOB_TXP04 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.
+
+56. [edge_decap] score 0.032 (note: the same fault as "GPIOB_TXP07 runs 3.0 mm along the edge of its reference plane")  GPIOB_TXN07 runs 2.1 mm along the edge of its reference plane
+    length near an edge: 2.1 mm  sev 0.09 conf 0.55
+    GPIOB_TXN07 runs 2.1 mm along the edge of its reference plane. Near an edge the return current cannot spread on both sides of the trace, so more field escapes and the net radiates more.
+    fix: Pull GPIOB_TXN07 at least 2 mm in from the board edge and about 3x the dielectric height in from plane edges, or route it on an inner layer between planes.

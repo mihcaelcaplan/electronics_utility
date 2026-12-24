@@ -1,0 +1,493 @@
+{
+ "grader": "grader4",
+ "boards": [
+  {
+   "slug": "data-east-ps",
+   "board_file": "boards/data-east-ps/Power Supply.kicad_pcb",
+   "source_url": "https://github.com/ereisch/Data_East_PS",
+   "what_it_is": "power converter: LM3150 and LM5085 buck controllers with external FETs, linear rails",
+   "layers": "2",
+   "built": "unknown (README: work in progress)",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "hot_loop",
+     "check_title": "Switching loop larger than it needs to be",
+     "title": "Q1 switches with no input capacitor nearby",
+     "explanation": "Q1 draws its switched current at Q1.D (+12VU) and has no capacitor of 100 nF or more within 10 mm that leads from there to GND: the nearest one, C2 (0.1u), is 25 mm away. The switched current then flows through the supply copper across the board, and that large loop radiates. Through C2 the loop is 56 mm round, measured straight from pad centre to pad centre; the traces usually make it longer. Its ground ends are not joined on one layer, so the real way is longer still.",
+     "measured": "pin to input capacitor: 24.8 mm",
+     "assumptions": [
+      "10 mm and 100 nF are our own choice, not cited limits",
+      "a ceramic capacitor closer to another chip's pin on the same net is counted as that chip's"
+     ],
+     "nets": [
+      "/+12VU"
+     ],
+     "parts": [
+      "Q1"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      325.555,
+      76.088,
+      329.762,
+      103.5
+     ],
+     "fix_shown_to_user": "Add an input capacitor right at Q1.D, on the same side as Q1, with its other pad next to the low side's ground. Leave the capacitors that serve other chips where they are. It takes several \u00b5F. No larger ceramic one is near, so take the value from the data sheet of the part that drives the transistors. There are 12 V between +12VU and GND. Pick a part that is rated clearly above that, for 15 V or more.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "data-east-ps/1"
+    },
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "check_title": "Edge proximity and decoupling",
+     "title": "Nearest decoupling cap for U1.VIN is 20.5 mm away",
+     "explanation": "The closest capacitor on +12VU to U1.VIN is C2 (0.1u), 20.5 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+     "measured": "pin to decoupling cap: 20.5 mm",
+     "assumptions": [
+      "5 and 8 mm are project defaults, not cited limits",
+      "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+     ],
+     "nets": [
+      "/+12VU"
+     ],
+     "parts": [
+      "U1",
+      "C2"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      308.1,
+      95.975,
+      330.425,
+      104.4
+     ],
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U1.VIN, with short vias to ground.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "data-east-ps/2"
+    },
+    {
+     "kind": "finding",
+     "check": "switch_node",
+     "check_title": "Switch-node copper",
+     "title": "Switch node U1.SW: 281 mm\u00b2, inductor 14 mm away, near SS",
+     "explanation": "U1.SW has 281 mm\u00b2 of copper (warning above 25 mm\u00b2). Sensitive nets close to it: SS, U1.LG. Its inductor is 14 mm from Q2, which switches it, so this copper has to span that distance. Switch-node copper is driven with fast, large voltage swings and couples capacitively into anything near it.",
+     "measured": "switch-node copper area: 281.3 mm\u00b2",
+     "assumptions": [
+      "proximity threshold 1.0 mm is our own choice"
+     ],
+     "nets": [
+      "Net-(Q1-S)",
+      "Net-(Q2-G)",
+      "Net-(U1-SS)"
+     ],
+     "parts": [],
+     "layers": [
+      "B.Cu",
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      306.0,
+      78.627,
+      330.25,
+      113.5
+     ],
+     "fix_shown_to_user": "Move the inductor and Q2 closer together. Keep the switch node as small as the current allows, and route sensitive nets away from it or shield them with ground. Keep BST and U1.HG close to it, without ground between: they return through this switch node. No automatic fix is offered: nearly all of the pour is needed to keep the ways between its pads and vias as wide as they are today.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "data-east-ps/3"
+    },
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "check_title": "Edge proximity and decoupling",
+     "title": "Nearest decoupling cap for U2.VIN is 34.9 mm away",
+     "explanation": "The closest capacitor on +12VU to U2.VIN is C26 (EEFCX1E330R), 34.9 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+     "measured": "pin to decoupling cap: 34.9 mm",
+     "assumptions": [
+      "5 and 8 mm are project defaults, not cited limits",
+      "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+     ],
+     "nets": [
+      "/+12VU"
+     ],
+     "parts": [
+      "U2",
+      "C26"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      309.785,
+      143.475,
+      315.925,
+      181.305
+     ],
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U2.VIN, with short vias to ground.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "data-east-ps/4"
+    },
+    {
+     "kind": "finding",
+     "check": "return_gap",
+     "check_title": "Fast trace over a gap in its reference plane",
+     "title": "B.Cu has almost no ground or power plane next to it",
+     "explanation": "15 mm of 15 mm of fast traces on B.Cu have no ground or power copper on the next layer: U1.SW (11 mm), U1.LG (4 mm). Without it the return current has no path close by, and the loop is as large as the board allows. This is one property of the board, so it is reported once instead of per net.",
+     "measured": "fast track with no plane next to it: 15.174 mm",
+     "assumptions": [
+      "a layer counts as having no plane when more than 50% of its fast track has none next to it and that copper covers less than 25% of the board (own choices)"
+     ],
+     "nets": [
+      "Net-(Q1-S)",
+      "Net-(Q2-G)"
+     ],
+     "parts": [],
+     "layers": [
+      "B.Cu"
+     ],
+     "where_bbox_mm": [
+      316.4,
+      90.25,
+      330.8,
+      98.1
+     ],
+     "fix_shown_to_user": "Pour ground on the layer next to these traces, as unbroken as the routing allows, and tie it to the ground net with vias; or move the fastest nets to a layer that has a plane next to it.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "data-east-ps/5"
+    }
+   ]
+  },
+  {
+   "slug": "atverter-flyback-r10",
+   "board_file": "boards/atverter-flyback-r10/Atverter_Fly.kicad_pcb",
+   "source_url": "https://github.com/WillSoar21/Flyback_AtverterE",
+   "what_it_is": "isolated supply: flyback with transformer, photovoltaic isolator gate drive",
+   "layers": "2",
+   "built": "unknown",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "return_gap",
+     "check_title": "Fast trace over a gap in its reference plane",
+     "title": "MOSI crosses a gap in its reference plane",
+     "explanation": "10.62 mm of MOSI run over no ground or power copper on the reference layer (B.Cu (AGND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.",
+     "measured": "length over a gap: 10.62 mm",
+     "assumptions": [
+      "role 'fast_digital' inferred: name 'MOSI' matches fast digital pattern"
+     ],
+     "nets": [
+      "/MOSI"
+     ],
+     "parts": [],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      90.25,
+      77.7,
+      121.895,
+      86.97
+     ],
+     "fix_shown_to_user": "Confirm first that MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.",
+     "fix_HIDDEN_from_user_until_confirmed": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.",
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "atverter-flyback-r10/1"
+    },
+    {
+     "kind": "finding",
+     "check": "return_gap",
+     "check_title": "Fast trace over a gap in its reference plane",
+     "title": "SCLK crosses a gap in its reference plane",
+     "explanation": "24.96 mm of SCLK run over no ground or power copper on the reference layer (F.Cu (no plane); B.Cu (AGND)), in 2 places (the longest 23.66 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.",
+     "measured": "length over a gap: 24.961 mm",
+     "assumptions": [
+      "role 'clock' inferred: IC pin function 'SCLK0/GPIO11'"
+     ],
+     "nets": [
+      "/SCLK"
+     ],
+     "parts": [],
+     "layers": [
+      "B.Cu",
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      90.25,
+      82.78,
+      121.895,
+      92.05
+     ],
+     "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "atverter-flyback-r10/2"
+    },
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "check_title": "Edge proximity and decoupling",
+     "title": "UC2836_10V1.Vin has no decoupling cap at all",
+     "explanation": "No capacitor on the board joins Vin(+), the supply of UC2836_10V1.Vin, to its ground. The nearest one on that net, Cin3 (5u), 24.0 mm away, leads to D1.A instead. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+     "measured": "pin to decoupling cap: 99.0 mm",
+     "assumptions": [
+      "5 and 8 mm are project defaults, not cited limits",
+      "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+     ],
+     "nets": [
+      "/Vin(+)"
+     ],
+     "parts": [
+      "UC2836_10V1"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      172.16,
+      110.07,
+      172.76,
+      111.67
+     ],
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of UC2836_10V1.Vin, between Vin(+) and PGND, the return of that supply, not to the board's ground.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "atverter-flyback-r10/3"
+    },
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "check_title": "Edge proximity and decoupling",
+     "title": "Nearest decoupling cap for ATmega.AVCC is 24.0 mm away",
+     "explanation": "The closest capacitor on +5Vcc to ATmega.AVCC is C2 (0.1u), 24.0 mm away (warning above 5 mm, error above 8 mm). C2 sits closer to Header1: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+     "measured": "pin to decoupling cap: 24.0 mm",
+     "assumptions": [
+      "5 and 8 mm are project defaults, not cited limits",
+      "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+     ],
+     "nets": [
+      "/+5Vcc"
+     ],
+     "parts": [
+      "ATmega",
+      "C2"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      121.095,
+      84.52,
+      137.226,
+      106.842
+     ],
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of ATmega.AVCC, with short vias to ground.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "atverter-flyback-r10/4"
+    }
+   ]
+  },
+  {
+   "slug": "orbweaver",
+   "board_file": "boards/orbweaver/orbweaver.kicad_pcb",
+   "source_url": "https://github.com/vespid-tech/orbweaver",
+   "what_it_is": "radio: CC1310 sub-GHz radio with balun filter, Raspberry Pi HAT+",
+   "layers": "4",
+   "built": "likely (OSHWA listed)",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "connector",
+     "check_title": "Connector and I/O placement",
+     "title": "J1.DN1 leaves the board on J1 with no protection part",
+     "explanation": "J1 (TYPE-C16PIN) carries a cable. J1.DN1 reaches it only through R27. A series part does not stop a static discharge, and no protection part was found on either side of it.",
+     "measured": "filter parts on net: 0",
+     "assumptions": [
+      "J1 assumed to carry a cable from its footprint name; mark it in setup"
+     ],
+     "nets": [
+      "Net-(J1-DN1)"
+     ],
+     "parts": [
+      "J1"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      109.85,
+      66.845,
+      110.15,
+      67.995
+     ],
+     "fix_shown_to_user": "Add a low-capacitance ESD part made for this interface on J1.DN1, right at J1. No ferrite or capacitor to ground: they would spoil a fast differential pair.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [
+      "J1.DP1 leaves the board on J1 with no protection part"
+     ],
+     "item": "orbweaver/1"
+    },
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "check_title": "Edge proximity and decoupling",
+     "title": "Is DCDC_SW a supply? U1.DCDC_SW is drawn as a power input and has no capacitor",
+     "explanation": "The symbol of U1 types DCDC_SW as a power input, and L1 (6.8uH) leads to U1.VDDR. Nothing else says that DCDC_SW is a supply: it has no supply's name and no capacitor to ground. A reference, a calibration or a sense pin is drawn like this too, and needs no capacitor here; a supply pin does.",
+     "measured": "pin to decoupling cap: 99.0 mm",
+     "assumptions": [
+      "a pin typed as a power input under a name that says no supply was not taken for a supply pin"
+     ],
+     "nets": [
+      "Net-(U1-DCDC_SW)"
+     ],
+     "parts": [
+      "U1"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      124.645,
+      93.27,
+      125.52,
+      93.52
+     ],
+     "fix_shown_to_user": "Say first whether DCDC_SW is a supply. The fix is shown after that.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "orbweaver/2"
+    },
+    {
+     "kind": "esd_place",
+     "for_finding": "J1.DN1 leaves the board on J1 with no protection part",
+     "part_proposed": "low-capacitance ESD protection for USB data lines",
+     "status": "no_room",
+     "connector": "J1",
+     "lines": [
+      "Net-(J1-DP1)",
+      "Net-(J1-DN1)"
+     ],
+     "text": "There is no good place for a 1.6 mm square within 10 mm of the data pads of J1, on either side of the board. Mostly in the way: J1, U5, a hole of J1.",
+     "notes": [
+      "The distances used here are this tool's own defaults, not limits from a standard."
+     ],
+     "square": null,
+     "ground_via": null,
+     "ground_via_reason": "",
+     "item": "orbweaver/3"
+    }
+   ]
+  },
+  {
+   "slug": "tesla-smps",
+   "board_file": "boards/tesla-smps/tesla_smps.kicad_pcb",
+   "source_url": "https://github.com/devfabiosilva/TeslaSMPS",
+   "what_it_is": "mains supply: discrete wide-range HV switching supply (100-820 V AC in), 2SK1317",
+   "layers": "2",
+   "built": "yes (PCBWay contest entry, 46 images)",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "hot_loop",
+     "check_title": "Switching loop larger than it needs to be",
+     "title": "Rectifier D12 on a transformer winding has no output capacitor nearby (to be confirmed)",
+     "explanation": "D12 draws its switched current at D12.1 (C13 pad 1) and has no capacitor of 100 nF or more within 10 mm that leads from there to GNDREF: the nearest one, C13 (100nF), is 10 mm away. The file does not show what type C13 is; if it is electrolytic or tantalum, it is too slow for the edges. The switched current then flows through the supply copper across the board, and that large loop radiates. Through C13 the loop is 71 mm round, measured straight from pad centre to pad centre; the traces usually make it longer. This loop is the tool's reading, and it is not sure: which pins belong to one winding was read from the nets. Please confirm or correct it.",
+     "measured": "pin to output capacitor: 10.1 mm",
+     "assumptions": [
+      "severity is held at 0.5 until you confirm this loop",
+      "10 mm and 100 nF are our own choice, not cited limits",
+      "a ceramic capacitor closer to another chip's pin on the same net is counted as that chip's"
+     ],
+     "nets": [
+      "Net-(C13-Pad1)"
+     ],
+     "parts": [
+      "D12"
+     ],
+     "layers": [
+      "B.Cu"
+     ],
+     "where_bbox_mm": [
+      139.7,
+      137.53,
+      154.11,
+      139.7
+     ],
+     "fix_shown_to_user": "Confirm or correct this loop first: the tool is not sure of it. The fix is shown after that.",
+     "fix_HIDDEN_from_user_until_confirmed": "Confirm this loop first; then add the capacitor. Keep it on its own side of the gap.",
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "tesla-smps/1"
+    },
+    {
+     "kind": "finding",
+     "check": "hot_loop",
+     "check_title": "Switching loop larger than it needs to be",
+     "title": "The longest switching loop the tool could read: rectifier D3 on a transformer winding, C9, 60 mm. Is this the path?",
+     "explanation": "The current that D3 switches runs C9.1 to R9.2 to R9.1 to D3.1 to D3.2 to Tr1.7 to Tr1.6 to C9.2 and back: 59.8 mm round, 37.2 mm of it outside the parts. The GNDREF copper on F.Cu lies under 67% of it; how far away is not known until the stackup is confirmed. C9 (220uF/35V) closes it, 6.3 mm from R9.2. The tool is not sure: which pins belong to one winding was read from the nets.",
+     "measured": "hot-loop length: 59.8 mm",
+     "assumptions": [
+      "asked from 20 mm on, our own choice",
+      "drawn through pad centres (transformer secondary side); trace routing is not followed"
+     ],
+     "nets": [
+      "GNDREF",
+      "Net-(C6-Pad2)",
+      "Net-(C9-Pad1)",
+      "Net-(D3-Pad1)"
+     ],
+     "parts": [
+      "D3",
+      "C9",
+      "R9",
+      "Tr1"
+     ],
+     "layers": [
+      "B.Cu",
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      161.11,
+      106.24,
+      176.16,
+      126.53
+     ],
+     "fix_shown_to_user": "Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "tesla-smps/2"
+    }
+   ]
+  },
+  {
+   "slug": "thunderscope-rev5-3",
+   "board_file": "boards/thunderscope-rev5-3/Thunderscope_Rev5.3.kicad_pcb",
+   "source_url": "https://github.com/EEVengers/ThunderScope",
+   "what_it_is": "FPGA / measurement front end: Artix-7 with DDR3 and PCIe/Thunderbolt, HMCAD1520 1 GS/s ADC, 4 analog front ends, many bucks",
+   "layers": "6",
+   "built": "yes (Crowd Supply)",
+   "entries": []
+  }
+ ]
+}

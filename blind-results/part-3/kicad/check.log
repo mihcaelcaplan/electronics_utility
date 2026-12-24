@@ -1,0 +1,29 @@
+nothing to write  moco-rc1                                3 s  fixes {}  written None  
+nothing to write  thunderscope-rev5-3                    20 s  fixes {}  written None  
+passed            piccante-obd-dongle                    22 s  fixes {'passed': 1}  written {'vias': 3, 'tracks': 0, 'zones': 0, 'moves': 0}  
+passed            tesla-smps                             14 s  fixes {'passed': 2}  written {'vias': 38, 'tracks': 0, 'zones': 0, 'moves': 0}  
+nothing to write  atverter-flyback-r10                    3 s  fixes {}  written None  
+passed            defocuser-lite                          9 s  fixes {'passed': 1}  written {'vias': 20, 'tracks': 0, 'zones': 0, 'moves': 0}  
+passed            dc-poe-injector                        13 s  fixes {'passed': 2}  written {'vias': 81, 'tracks': 0, 'zones': 0, 'moves': 0}  
+passed            pocketsdr-fe8ch-v4-1                   38 s  fixes {'passed': 10}  written {'vias': 35, 'tracks': 0, 'zones': 0, 'moves': 0}  
+passed            libredab-lv-bridge                     12 s  fixes {'passed': 5}  written {'vias': 85, 'tracks': 0, 'zones': 0, 'moves': 0}  
+nothing to write  nimrs-21pin-decoder                     4 s  fixes {}  written None  
+nothing to write  murphysdr                               7 s  fixes {}  written None  
+passed            hardware3driver                        30 s  fixes {'passed': 4}  written {'vias': 4, 'tracks': 0, 'zones': 0, 'moves': 0}  
+not checked       sbc-allwinner-v3s                       7 s  fixes {'unavailable': 1}  written None  the check against the project's rules could not run: the board already breaks them in so many places that KiCad stops listing them (unconnected items), so a new problem could go unseen. Nothing is mar
+nothing to write  ethernet4pizero-poe                     4 s  fixes {}  written None  
+passed            echook-bms-comms                       91 s  fixes {'passed': 3}  written {'vias': 3, 'tracks': 0, 'zones': 3, 'moves': 0}  
+nothing to write  orbweaver                               4 s  fixes {}  written None  
+passed            mystat                                 16 s  fixes {'passed': 1}  written {'vias': 75, 'tracks': 0, 'zones': 0, 'moves': 0}  
+nothing to write  lab-ina-adc                             3 s  fixes {}  written None  
+passed            switchbot-pdm                          24 s  fixes {'passed': 1}  written {'vias': 8, 'tracks': 0, 'zones': 0, 'moves': 0}  
+passed            rukus-rc-car                           17 s  fixes {'passed': 1}  written {'vias': 8, 'tracks': 0, 'zones': 0, 'moves': 0}  
+passed            thinkbook-hub                         138 s  fixes {'passed': 10}  written {'vias': 13, 'tracks': 0, 'zones': 4, 'moves': 0}  
+passed            ikoka-pro                              20 s  fixes {'passed': 1}  written {'vias': 80, 'tracks': 0, 'zones': 0, 'moves': 0}  
+passed            arduino-mini-amp                       24 s  fixes {'passed': 2}  written {'vias': 62, 'tracks': 0, 'zones': 0, 'moves': 0}  
+nothing to write  am32-ai8051u-esc                        5 s  fixes {}  written None  
+nothing to write  bt-speaker-tpa3118                      8 s  fixes {}  written None  
+passed            rescue-robot-base                      12 s  fixes {'passed': 4}  written {'vias': 43, 'tracks': 0, 'zones': 0, 'moves': 0}  
+not checked       hexberry-v                            165 s  fixes {'unavailable': 3}  written None  KiCad reports a new error that names none of the proposed changes (Silkscreen clipped by solder mask), and its cause was not found in 30 more runs. Nothing is marked as passed.
+passed            data-east-ps                           18 s  fixes {'passed': 1}  written {'vias': 3, 'tracks': 0, 'zones': 0, 'moves': 0}  
+28 boards: {'nothing to write': 10, 'passed': 16, 'not checked': 2}

@@ -1,0 +1,134 @@
+[
+ {
+  "slug": "hardware3driver",
+  "item": "hardware3driver/1",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "hidden_fix_verdict": null,
+  "confidence": 0.75,
+  "note": "Confirmed: no capacitor of any value on 3.3V near the ESP32-WROOM. U1.2 VDD at (89.97,31.70); nearest 3.3V cap pad is C16.1 (60.1,53.0), 36.7 mm straight (tool 35.0). Real copper path is longer: 3.3V reaches U1 only over an In1.Cu track 0.4-0.5 mm wide that goes buck L1 (49.6,57.9) -> up the left edge x=41.5 -> y=34 -> J16.1 (69.2,32.5) -> top edge y=30.75 -> via (89.95,32.65), roughly 85-90 mm (~80 mOhm at 35 um, plus tens of nH). Module has internal decoupling, but Wi-Fi TX bursts of several hundred mA over that feed are a known brown-out/reset cause; Espressif asks for bulk + 100 nF at the module pin. Fix helps; better as 10 uF + 100 nF, the fix names only 100 nF."
+ },
+ {
+  "slug": "hardware3driver",
+  "item": "hardware3driver/2",
+  "kind": "finding",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "hidden_fix_verdict": null,
+  "confidence": 0.8,
+  "note": "Role input failed: 'clock inferred: connects to crystal/oscillator Y1 (TMC2209)'. Y1 is a TMC2209 stepper driver (TQFN-28 at 53.4,47.3), the refdes was taken for a crystal. IO19 DiagY is Y1.11 DIAG -> U1.31 IO19, a quasi-static stall/diagnostic flag, not a fast trace. Geometry itself is true: In2.Cu track 30.5 mm, 4.98 mm with no B.Cu GND under it (pieces at x 66.0-69.6, y 49.3-50.5; tool 4.16 mm), 7.0 mm with no In1 copper. Harmless on a status line; nothing to change."
+ },
+ {
+  "slug": "hardware3driver",
+  "item": "hardware3driver/3",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "hidden_fix_verdict": null,
+  "confidence": 0.65,
+  "note": "Geometry true: In1.Cu carries 3.3V (0.5 mm, y=34, x 46-56 and on round the board) and 36V (0.5 mm, y=35 x 42.6-53.6, then diagonal to x=56.5 and down to y=44.5) as routed tracks parting the GND fill. Crossings on F.Cu measured: Y1-OA2 (0.5 mm) over 3.3V at (54.80,34.15) and over 36V at (55.80,36.65), (55.95,44.30), (56.0,45.2); Y1-OB1 over 36V at (54.50,35.35). I found no crossing of BRA or OA1 over the 3.3V/36V tracks (title names four nets). Aggressors are real (36 V chopper edges), but: the slot is ~0.9 mm wide, most crossings sit at the connector pads Y2.1/Y2.2 or at the chip, the track crossed is the decoupled 36V rail that carries the bridge current anyway, phase current returns in the paired output, and In1 here is cut far more by the motor outputs routed on In1 themselves (0.5-1 mm tracks x 43-55, y 37-45). Moving 3.3V/36V to F.Cu (full) or In2 (cuts B.Cu's reference) buys nothing measurable."
+ },
+ {
+  "slug": "hardware3driver",
+  "item": "hardware3driver/4",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "hidden_fix_verdict": null,
+  "confidence": 0.55,
+  "note": "Confirmed: LIS2HH12 U3 Vdd/Vdd_IO (72.0,50.3 / 72.0,49.8) has no capacitor; nearest 3.3V cap C16.1 at (60.1,53.0) = 12.3 mm straight (tool 11.4). Real path is far longer: U3 is fed from via (73.03,47.33) by a 0.4 mm In2 track from J1.6 (90.5,45), i.e. downstream of the ESP32 at the end of the ~90 mm 3.3V feed. Datasheet asks for 100 nF at pin 9. Low EMC weight (sensor draws ~0.2 mA) but a mandatory part is missing and the rail is shared with the Wi-Fi module's bursts; adding one 0402 costs nothing. Borderline ACT/MINOR. The 'C16 sits closer to U5' remark is right."
+ },
+ {
+  "slug": "hardware3driver",
+  "item": "hardware3driver/5",
+  "kind": "finding",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "hidden_fix_verdict": null,
+  "confidence": 0.8,
+  "note": "Same role failure: 'clock ... crystal/oscillator Y1' - Y1 is a TMC2209. IO13 EnnY is the driver enable (Y1.2 ENN <- U1.16 IO13), static in operation. Geometry roughly true: F.Cu 7.0 mm (3.90 over 36V, 1.19 over GND, 1.94 over nothing on In1), In1 8.9 mm, In2 20.1 mm with 3.2 mm over no In1 copper and 6.0 mm over no B.Cu copper; I get ~11 mm uncovered against nearest layers, tool 10.76. No aggressor, no change needed."
+ },
+ {
+  "slug": "hexberry-v",
+  "item": "hexberry-v/1",
+  "kind": "finding",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "hidden_fix_verdict": null,
+  "confidence": 0.7,
+  "note": "Reference rule failed. GPIOB_CLKP0 is 16.3 mm on In1.Cu (0.137 mm wide) + 3.5 mm on F.Cu, U7.51 (195.9,122.9) -> via (193.57,122.14) -> J13.3 (182.0,113.7). The 'gaps' are places where the In1 track has no F.Cu pour above it (6.70 mm; tool 6.28). Under the In1 track the In2 GND plane is continuous for 15.51 of 16.28 mm (missing only 0.39 + 0.38 mm at the header pin and the via). Where F.Cu has no copper the return is 100 % in In2, not 16 %; nothing has to detour. The '1V2' it is said to change to is a 6 mm2 F.Cu pour at the LDO that the track passes under for 2.05 mm. Role: a clock-capable FPGA GPIO brought to a header; whether it is a clock is the user's design. F.Cu is the component side and cannot be 'filled'. True remainder: the track sits 1.07 mm above its plane (stackup problem, see missed)."
+ },
+ {
+  "slug": "hexberry-v",
+  "item": "hexberry-v/2",
+  "kind": "finding",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "hidden_fix_verdict": null,
+  "confidence": 0.7,
+  "note": "Same rule failure. GPIOR_123: In1 24.0 mm + F.Cu 4.7 mm, U7.65 (195.9,129.9) -> via (193.67,130.0) -> J10.1 (182.0,144.5). 15.39 mm of the In1 run has no F.Cu pour above (tool 14.68), but In2 GND is solid under 21.59 of 23.98 mm (missing 2 x 1.0 mm at the header pin, 0.38 at the via). The '3V3 reference' is the small F.Cu strip feeding the VCCIO ferrites (29 mm2) that the track passes under for 1.66 mm while GND stays directly below it. A GND-3V3 stitching capacitor there does nothing for this net: its return never leaves In2. Harmless to add, wasted part. Role is again a clock-capable GPIO to a header."
+ },
+ {
+  "slug": "hexberry-v",
+  "item": "hexberry-v/3",
+  "kind": "finding",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "hidden_fix_verdict": "no effect",
+  "confidence": 0.65,
+  "note": "GPIOB_TXP07: F.Cu 8.1 mm + In1 11.9 mm, U7.35 (205.1,121.3) -> via (205.12,122.45) -> J13.24 (207.4,111.2). 10.73 mm of the In1 run has no F.Cu copper above (x 206.6, y 115.5-121.0 the longest, 5.48 mm) and 5.18 mm of F.Cu has no In1 copper below; In2 GND is solid under 11.19 of 11.91 mm of the In1 run. No gap in the plane that carries the return, so no detour. Asking the user to confirm 'fast data line' first is sensible, but the hidden fix (fill the void on F.Cu/In1) cannot be done on the component and routing layers and would change nothing. Real issue is plane distance 1.07-1.28 mm, plus pair partner TXN07; not what is claimed."
+ },
+ {
+  "slug": "hexberry-v",
+  "item": "hexberry-v/4",
+  "kind": "finding",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "hidden_fix_verdict": "no effect",
+  "confidence": 0.65,
+  "note": "SPI_MISO: In1 39.6 mm + F.Cu 7.6 mm, U7.18 (211.3,126.4) - R32 - via (214.17,126.68) - In1 - via (228.81,125.28) - U8.2 (226.0,126.2), branch to J1.4 (231.5,137.7). 28.33 mm of the In1 run has no F.Cu pour above (tool 28.73) - but In2 GND is solid under 37.09 of 39.58 mm (missing only at pins/vias, 2.5 mm in total). The statement that In2 'carries only about 16 %' is wrong where the nearer layer has no copper: there it carries all of it. Net is a real config-flash SPI line (ns edges), so the 1.07 mm height and the 15 mm stub to J1 are worth a look, but there is no void to fill and no reroute 'over solid copper' that is not already the case."
+ },
+ {
+  "slug": "mystat",
+  "item": "mystat/1",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "wrong",
+  "hidden_fix_verdict": null,
+  "confidence": 0.65,
+  "note": "Distance confirmed: U12 (ADG1419 analog switch) pin 4 +13.4V at (82.2,94.93); nearest +13.4V cap pad C34.1 (84.2,84.45) = 10.7 mm centre to centre (tool 9.8), and C34 is U16's own bypass (3.3 mm from U16.5). The negative pin 7 (77.8,96.23) is worse, 14.3 mm to C36, and is not reported. But the mechanism given does not apply: an ADG1419 draws microamps and has no fast supply current; a local 100 nF here is datasheet good practice for a precision signal path (supply noise into the switch), not an EMC fix. Board has solid GND on In1 and In2. Cheap to add, low value. No entry in my pack names the part that needs it more, U11 BUF634A (see missed)."
+ },
+ {
+  "slug": "mystat",
+  "item": "mystat/2",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "hidden_fix_verdict": null,
+  "confidence": 0.75,
+  "note": "Number is true for that one ball only. +15V is the LTM8045 VIN bank G3, G4, G5, H4, H5 joined by a small pour; C4 (4.7 uF 1206) pad 1 at (86.2,121.38) is 6.7 mm centre-to-centre from G3 (80.08,118.66) (tool 5.4, presumably edge based) but 3.9 mm from H5 (82.62,119.93), with its GND pad (86.2,118.43) beside the module's GND balls and the output cap C7 (-15V) mirrored 3.6 mm from A5/B5. That is the datasheet layout. The rule took the farthest ball of a bank, 0.4 mm over a 5 mm default. An extra 100 nF adds nothing to a uModule that already has its 4.7 uF ceramic at the bank."
+ },
+ {
+  "slug": "murphysdr",
+  "item": "murphysdr/1",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "hidden_fix_verdict": null,
+  "confidence": 0.6,
+  "note": "Path is right. IC3 is an LMZ30604 buck module (5 V -> 3.3 V, inductor inside; VIN pins 30-32 at x=156.32, y 209.8-211.6; PGND pad 37 at (159.0,212.05) with 10 vias). C80 (47 uF 1210) is the only ceramic on +5V near it: pad 1 (150.97,210.0) joined to VIN by a 5 mm wide F.Cu pour, 5.4 mm centre to centre (tool 4.3 mm, edge based); GND pad 2 (148.03,210.0) on the far side with 3 vias. Round trip C80.1 -> VIN 5.4 + VIN -> PGND 2.7 + PGND -> C80.2 11.0 + across the cap 2.9 = 22.0 mm (tool 22.4). It is a real switching loop and step-down is the right reading. But the return runs in the In1 GND plane 0.109 mm under a wide pour, so the enclosed area is tiny, and this is close to TI's reference placement; turning C80 so both pads face the module would save about 3 mm. Not worth an engineer's question. 'Longest' is a tie: IC2/C79 measures the same (5.6 mm cap to VIN_3, ~22 mm round); IC1/C78 is shorter (3.7 mm). The question form is fine; 'fix' is only a request to confirm."
+ }
+]

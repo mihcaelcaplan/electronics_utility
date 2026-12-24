@@ -1,0 +1,35 @@
+{
+ "slug": "sbc-allwinner-v3s",
+ "state": "not checked",
+ "why": "the check against the project's rules could not run: the board already breaks them in so many places that KiCad stops listing them (unconnected items), so a new problem could go unseen. Nothing is marked as passed.",
+ "steps_s": {
+  "advisor": 7.3,
+  "kicad_before": 0.0
+ },
+ "project_files": [
+  ".kicad_pro",
+  ".kicad_dru"
+ ],
+ "check": {
+  "state": "unavailable",
+  "message": "the check against the project's rules could not run: the board already breaks them in so many places that KiCad stops listing them (unconnected items), so a new problem could go unseen. Nothing is marked as passed.",
+  "since": 1798127385.0606592,
+  "stopped": false
+ },
+ "check_s": 7.1,
+ "errors": [],
+ "findings": 3,
+ "main": 2,
+ "fixes": {
+  "unavailable": 1
+ },
+ "not_passed": [
+  {
+   "title": "J100 (cable connector) ground pads 1.2 mm from a ground via",
+   "drc": "unavailable",
+   "why": "the check against the project's rules could not run: the board already breaks them in so many places that KiCad stops listing them (unconnected items), so a new problem could go unseen. Nothing is marked as passed."
+  }
+ ],
+ "left_out": [],
+ "seconds": 7.3
+}

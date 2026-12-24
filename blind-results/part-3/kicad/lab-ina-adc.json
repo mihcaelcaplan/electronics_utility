@@ -1,0 +1,24 @@
+{
+ "slug": "lab-ina-adc",
+ "state": "nothing to write",
+ "why": "",
+ "steps_s": {
+  "advisor": 3.3,
+  "kicad_before": 0.0
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "message": ""
+ },
+ "check_s": 3.0,
+ "errors": [],
+ "findings": 6,
+ "main": 0,
+ "fixes": {},
+ "not_passed": [],
+ "left_out": [],
+ "seconds": 3.3
+}

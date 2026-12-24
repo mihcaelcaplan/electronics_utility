@@ -1,0 +1,741 @@
+{
+ "grader": "grader1",
+ "boards": [
+  {
+   "slug": "thinkbook-hub",
+   "board_file": "boards/thinkbook-hub/skibidi-thinkbook-14-hub.kicad_pcb",
+   "source_url": "https://github.com/tobycm/skibidi-thinkbook-14-hub",
+   "what_it_is": "USB / Ethernet interface: TUSB8042 USB 3 hub, RTL8153B gigabit Ethernet, AP63203 buck, PCM2704 audio",
+   "layers": "4",
+   "built": "likely (README: JLCPCB PCBA cost table, 9 images)",
+   "entries": [
+    {
+     "kind": "esd_place",
+     "for_finding": "4_D+ leaves the board on USB5 with no filter or protection part",
+     "part_proposed": "low-capacitance ESD protection for USB data lines",
+     "status": "taken",
+     "connector": "USB5",
+     "lines": [
+      "/USB 2.0 Hub/4_D+",
+      "/USB 2.0 Hub/4_D-"
+     ],
+     "text": "There is a place for a protection part at USB5, but a more important fix offered here puts a via or a trace in it. Write that fix first; the place is then worked out again around it.",
+     "notes": [
+      "One part for both lines: 4_D+, 4_D-.",
+      "It is on the other side of the board from USB5; the lines already run on B.Cu there.",
+      "Lead the lines over the part's pads, not to it on a branch. Their tracks inside the square have to move for that. Checked is only that the part fits once they are gone, not that there is room to lay them again.",
+      "A via of 4_D+ and of 4_D- lies in the square or on its edge. A part of the size named here keeps off it; a larger one may not.",
+      "The filled area of 4_D- and VBUS gives way to it when you refill the zones.",
+      "The ground via makes a small hole in the filled area of +3V3 on F.Cu when you refill the zones.",
+      "Size of the square: for a part up to about DFN1006-3 or SOT-883.",
+      "No ferrite and no capacitor on these lines.",
+      "The distances used here are this tool's own defaults, not limits from a standard."
+     ],
+     "square": null,
+     "ground_via": null,
+     "ground_via_reason": "",
+     "item": "thinkbook-hub/1"
+    },
+    {
+     "kind": "finding",
+     "check": "connector",
+     "check_title": "Connector and I/O placement",
+     "title": "USB A 3.0 Receptable 2/D+ leaves the board on USB2 with no protection part",
+     "explanation": "USB2 (HC-ST-003-01-J) carries a cable. USB A 3.0 Receptable 2/D+ reaches it only through R16. A series part does not stop a static discharge, and no protection part was found on either side of it.",
+     "measured": "filter parts on net: 0",
+     "assumptions": [
+      "USB2 assumed to carry a cable from its footprint name; mark it in setup"
+     ],
+     "nets": [
+      "/USB A 3.0 Receptable 2/D+"
+     ],
+     "parts": [
+      "USB2"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      103.48,
+      106.35,
+      110.9,
+      111.6
+     ],
+     "fix_shown_to_user": "Add a low-capacitance ESD part made for this interface on USB A 3.0 Receptable 2/D+, right at USB2. No ferrite or capacitor to ground: they would spoil a fast differential pair.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [
+      "USB A 3.0 Receptable 2/SSTX- leaves the board on USB2 with no filter or protection part",
+      "USB A 3.0 Receptable 2/SSRX- leaves the board on USB2 with no filter or protection part",
+      "USB A 3.0 Receptable 2/SSRX+ leaves the board on USB2 with no filter or protection part",
+      "USB A 3.0 Receptable 2/SSTX+ leaves the board on USB2 with no filter or protection part",
+      "USB A 3.0 Receptable 2/D- leaves the board on USB2 with no protection part"
+     ],
+     "item": "thinkbook-hub/2"
+    },
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "check_title": "Edge proximity and decoupling",
+     "title": "Nearest decoupling cap for U7.VDD is 12.8 mm away",
+     "explanation": "The closest capacitor on +3V3A to U7.VDD is C55 (1u), 12.8 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+     "measured": "pin to decoupling cap: 12.8 mm",
+     "assumptions": [
+      "5 and 8 mm are project defaults, not cited limits",
+      "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+     ],
+     "nets": [
+      "+3V3A"
+     ],
+     "parts": [
+      "U7",
+      "C55"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      112.075,
+      109.53,
+      124.5,
+      118.475
+     ],
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U7.VDD, with short vias to ground.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "thinkbook-hub/3"
+    },
+    {
+     "kind": "esd_place",
+     "for_finding": "USB A 3.0 Receptable 2/D+ leaves the board on USB2 with no protection part",
+     "part_proposed": "low-capacitance ESD protection for USB data lines",
+     "status": "found",
+     "connector": "USB2",
+     "lines": [
+      "/USB A 3.0 Receptable 2/D-",
+      "/USB A 3.0 Receptable 2/D+"
+     ],
+     "text": "Room for a low-capacitance ESD protection part for USB data lines at USB2: a 2.8 mm square on F.Cu, 3.0 mm from its data pads. A ground via fits beside it.",
+     "notes": [
+      "One part for both lines: USB A 3.0 Receptable 2/D-, USB A 3.0 Receptable 2/D+.",
+      "Lead the lines over the part's pads, not to it on a branch. Their tracks inside the square have to move for that. Checked is only that the part fits once they are gone, not that there is room to lay them again.",
+      "R13 and R16 belong behind it, on the side of the chip.",
+      "The filled area of +3V3 gives way to it when you refill the zones.",
+      "The ground via makes a small hole in the filled area of VBUS on B.Cu when you refill the zones.",
+      "Size of the square: for a part up to about SOT-553 or SOT-563.",
+      "4 faster lines of USB2 (USB A 3.0 Receptable 2/SSTX-, USB A 3.0 Receptable 2/SSRX-, USB A 3.0 Receptable 2/SSRX+, USB A 3.0 Receptable 2/SSTX+) are not covered: they need a protection part made for their speed.",
+      "No ferrite and no capacitor on these lines.",
+      "The distances used here are this tool's own defaults, not limits from a standard."
+     ],
+     "square": {
+      "at": [
+       105.3,
+       107.75
+      ],
+      "size_mm": 2.8,
+      "side": "F",
+      "layer": "F.Cu",
+      "corners": [
+       [
+        103.9,
+        106.35
+       ],
+       [
+        106.7,
+        106.35
+       ],
+       [
+        106.7,
+        109.15
+       ],
+       [
+        103.9,
+        109.15
+       ]
+      ]
+     },
+     "ground_via": {
+      "at": [
+       103.48,
+       107.4
+      ],
+      "size": 0.4,
+      "drill": 0.3,
+      "net": "GND",
+      "new": true
+     },
+     "ground_via_reason": "",
+     "item": "thinkbook-hub/4"
+    },
+    {
+     "kind": "finding",
+     "check": "connector",
+     "check_title": "Connector and I/O placement",
+     "title": "4_D+ leaves the board on USB5 with no filter or protection part",
+     "explanation": "USB5 (TYPE-C 14PLC-H10.0) carries a cable. 4_D+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.",
+     "measured": "filter parts on net: 0",
+     "assumptions": [
+      "USB5 assumed to carry a cable from its footprint name; mark it in setup"
+     ],
+     "nets": [
+      "/USB 2.0 Hub/4_D+"
+     ],
+     "parts": [
+      "USB5"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      120.4,
+      95.75,
+      121.1,
+      96.45
+     ],
+     "fix_shown_to_user": "Add a low-capacitance ESD part made for this interface on 4_D+, right at USB5. No ferrite or capacitor to ground: they would spoil a fast differential pair.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [
+      "4_D- leaves the board on USB5 with no filter or protection part"
+     ],
+     "item": "thinkbook-hub/5"
+    },
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "check_title": "Edge proximity and decoupling",
+     "title": "Nearest decoupling cap for U2.VDD33 is 8.3 mm away",
+     "explanation": "The closest capacitor on +3V3 to U2.VDD33 is C15 (100n), 8.3 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+     "measured": "pin to decoupling cap: 8.3 mm",
+     "assumptions": [
+      "5 and 8 mm are project defaults, not cited limits",
+      "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+     ],
+     "nets": [
+      "+3V3"
+     ],
+     "parts": [
+      "U2",
+      "C15"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      111.94,
+      72.6,
+      120.735,
+      76.28
+     ],
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U2.VDD33, with short vias to ground.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "thinkbook-hub/6"
+    },
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "check_title": "Edge proximity and decoupling",
+     "title": "Nearest decoupling cap for U3.DVDD10 is 8.2 mm away",
+     "explanation": "The closest capacitor on +1V0 to U3.DVDD10 is C40 (100n), 8.2 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+     "measured": "pin to decoupling cap: 8.2 mm",
+     "assumptions": [
+      "5 and 8 mm are project defaults, not cited limits",
+      "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+     ],
+     "nets": [
+      "+1V0"
+     ],
+     "parts": [
+      "U3",
+      "C40"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      118.98,
+      56.85,
+      124.75,
+      64.77
+     ],
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U3.DVDD10, with short vias to ground.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "thinkbook-hub/7"
+    }
+   ]
+  },
+  {
+   "slug": "ikoka-pro",
+   "board_file": "boards/ikoka-pro/ikoka-pro-meshtastic-device.kicad_pcb",
+   "source_url": "https://github.com/ndoo/ikoka-pro-meshtastic-device",
+   "what_it_is": "radio / power converter: E22-900M30S 1 W LoRa module, nRF52840 module, MT3608 boost, BQ24074 charger",
+   "layers": "2",
+   "built": "likely (OSHWA listed)",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "check_title": "Edge proximity and decoupling",
+     "title": "U5.VDD has no decoupling cap at all",
+     "explanation": "No capacitor on the board joins V_{DD}_NRF, the supply of U5.VDD, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+     "measured": "pin to decoupling cap: 99.0 mm",
+     "assumptions": [
+      "5 and 8 mm are project defaults, not cited limits",
+      "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+     ],
+     "nets": [
+      "V_{DD}_NRF"
+     ],
+     "parts": [
+      "U5"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      171.35,
+      117.24,
+      172.75,
+      118.04
+     ],
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U5.VDD, with short vias to ground.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "ikoka-pro/1"
+    },
+    {
+     "kind": "finding",
+     "check": "connector",
+     "check_title": "Connector and I/O placement",
+     "title": "USBD- leaves the board on J8 with no filter or protection part",
+     "explanation": "J8 (USB_C_Receptacle_USB2.0_16P) carries a cable. USBD- reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.",
+     "measured": "filter parts on net: 0",
+     "assumptions": [
+      "J8 assumed to carry a cable from its footprint name; mark it in setup"
+     ],
+     "nets": [
+      "USBD-"
+     ],
+     "parts": [
+      "J8"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      162.74,
+      120.17,
+      170.49,
+      122.97
+     ],
+     "fix_shown_to_user": "Add a low-capacitance ESD part made for this interface on USBD-, right at J8. No ferrite or capacitor to ground: they would spoil a fast differential pair.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [
+      "USBD+ leaves the board on J8 with no filter or protection part"
+     ],
+     "item": "ikoka-pro/2"
+    },
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "check_title": "Edge proximity and decoupling",
+     "title": "U3.VCC has no decoupling cap at all",
+     "explanation": "No capacitor on the board joins VCC, the supply of U3.VCC, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+     "measured": "pin to decoupling cap: 99.0 mm",
+     "assumptions": [
+      "5 and 8 mm are project defaults, not cited limits",
+      "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+     ],
+     "nets": [
+      "Net-(U3-VCC)"
+     ],
+     "parts": [
+      "U3"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      162.35,
+      60.9,
+      164.15,
+      61.7
+     ],
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U3.VCC, with short vias to ground.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "ikoka-pro/3"
+    },
+    {
+     "kind": "esd_place",
+     "for_finding": "USBD- leaves the board on J8 with no filter or protection part",
+     "part_proposed": "low-capacitance ESD protection for USB data lines",
+     "status": "found",
+     "connector": "J8",
+     "lines": [
+      "USBD+",
+      "USBD-"
+     ],
+     "text": "Room for a low-capacitance ESD protection part for USB data lines at J8: a 2.8 mm square on F.Cu, 2.4 mm from its data pads. A ground via fits beside it.",
+     "notes": [
+      "One part for both lines: USBD+, USBD-.",
+      "Lead the lines over the part's pads, not to it on a branch. Their tracks inside the square have to move for that. Checked is only that the part fits once they are gone, not that there is room to lay them again.",
+      "Its ground pad lies in or right beside the filled area of GND: join it there without thermal relief.",
+      "Size of the square: for a part up to about SOT-553 or SOT-563.",
+      "No ferrite and no capacitor on these lines.",
+      "The distances used here are this tool's own defaults, not limits from a standard."
+     ],
+     "square": {
+      "at": [
+       169.09,
+       121.57
+      ],
+      "size_mm": 2.8,
+      "side": "F",
+      "layer": "F.Cu",
+      "corners": [
+       [
+        167.69,
+        120.17
+       ],
+       [
+        170.49,
+        120.17
+       ],
+       [
+        170.49,
+        122.97
+       ],
+       [
+        167.69,
+        122.97
+       ]
+      ]
+     },
+     "ground_via": {
+      "at": [
+       167.01,
+       121.0
+      ],
+      "size": 0.45,
+      "drill": 0.3,
+      "net": "GND",
+      "new": true
+     },
+     "ground_via_reason": "",
+     "item": "ikoka-pro/4"
+    },
+    {
+     "kind": "finding",
+     "check": "return_gap",
+     "check_title": "Fast trace over a gap in its reference plane",
+     "title": "DC_In cuts a 34 mm slot in the ground on B.Cu, and LORA_SCK, LORA_MISO, LORA_MOSI and LORA_RXEN cross it",
+     "explanation": "DC_In runs 33.5 mm on B.Cu with ground on both sides, so it parts the ground there. LORA_SCK, LORA_MISO, LORA_MOSI and LORA_RXEN cross it on the next layer. The return current on B.Cu cannot follow across the slot. It has to go round its end, up to 12 mm away, or through another plane, and the loop grows by that much. The cause is this one track, so it is reported once instead of per crossing net.",
+     "measured": "slot length: 33.5 mm",
+     "assumptions": [
+      "a slot counts from 10 mm, with ground within 2 mm on both sides of the track, crossed more than 3 mm from its end (own choices)"
+     ],
+     "nets": [
+      "/Power/DC_In",
+      "LORA_SCK",
+      "LORA_MISO",
+      "LORA_MOSI",
+      "LORA_RXEN"
+     ],
+     "parts": [],
+     "layers": [
+      "B.Cu"
+     ],
+     "where_bbox_mm": [
+      144.5,
+      92.68,
+      183.24,
+      115.1
+     ],
+     "fix_shown_to_user": "Route DC_In on F.Cu, so that the ground on B.Cu stays whole under LORA_SCK, LORA_MISO, LORA_MOSI and 1 more. If it has to stay on B.Cu, keep that stretch short and away from where they cross.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [
+      "LORA_RXEN crosses a gap in its reference plane",
+      "LORA_MISO crosses a gap in its reference plane",
+      "LORA_SCK crosses a gap in its reference plane",
+      "LORA_MOSI crosses a gap in its reference plane",
+      "LORA_RXEN changes layer with no ground via within 1.5 mm"
+     ],
+     "item": "ikoka-pro/5"
+    }
+   ]
+  },
+  {
+   "slug": "piccante-obd-dongle",
+   "board_file": "boards/piccante-obd-dongle/PiCCANTE-OBD-Dongle.kicad_pcb",
+   "source_url": "https://github.com/Alia5/PiCCANTE",
+   "what_it_is": "CAN interface: 3x TCAN3413 CAN transceivers, TPS5430 buck from vehicle 12 V, Pico W",
+   "layers": "4",
+   "built": "likely (README: manufactured, store)",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "check_title": "Edge proximity and decoupling",
+     "title": "Nearest decoupling cap for U1.VIO is 19.7 mm away",
+     "explanation": "The closest capacitor on +3.3V to U1.VIO is C1 (10\u00b5F), 19.7 mm away (warning above 5 mm, error above 8 mm). C1 sits closer to U2: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+     "measured": "pin to decoupling cap: 19.7 mm",
+     "assumptions": [
+      "5 and 8 mm are project defaults, not cited limits",
+      "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+     ],
+     "nets": [
+      "+3.3V"
+     ],
+     "parts": [
+      "U1",
+      "C1"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      112.352,
+      79.281,
+      133.543,
+      82.578
+     ],
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U1.VIO, with short vias to ground.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "piccante-obd-dongle/1"
+    },
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "check_title": "Edge proximity and decoupling",
+     "title": "Nearest decoupling cap for U5.VCC is 25.4 mm away",
+     "explanation": "The closest capacitor on +3.3V to U5.VCC is C1 (10\u00b5F), 25.4 mm away (warning above 5 mm, error above 8 mm). C1 sits closer to U1: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+     "measured": "pin to decoupling cap: 25.4 mm",
+     "assumptions": [
+      "5 and 8 mm are project defaults, not cited limits",
+      "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+     ],
+     "nets": [
+      "+3.3V"
+     ],
+     "parts": [
+      "U5",
+      "C1"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      112.352,
+      79.281,
+      132.019,
+      99.622
+     ],
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U5.VCC, with short vias to ground.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "piccante-obd-dongle/2"
+    },
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "check_title": "Edge proximity and decoupling",
+     "title": "Nearest decoupling cap for U2.VIO is 21.2 mm away",
+     "explanation": "The closest capacitor on +3.3V to U2.VIO is C1 (10\u00b5F), 21.2 mm away (warning above 5 mm, error above 8 mm). C1 sits closer to U1: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.",
+     "measured": "pin to decoupling cap: 21.2 mm",
+     "assumptions": [
+      "5 and 8 mm are project defaults, not cited limits",
+      "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+     ],
+     "nets": [
+      "+3.3V"
+     ],
+     "parts": [
+      "U2",
+      "C1"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      112.352,
+      70.05,
+      133.543,
+      80.231
+     ],
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of U2.VIO, with short vias to ground.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "piccante-obd-dongle/3"
+    },
+    {
+     "kind": "finding",
+     "check": "hot_loop",
+     "check_title": "Switching loop larger than it needs to be",
+     "title": "This is your longest switching loop: U4, C3, 39 mm. Is this the path?",
+     "explanation": "The current that U4 switches runs C3.1 to U4.VIN to U4.PH to D1.K to D1.A to C3.2 and back: 38.6 mm round, 30.0 mm of it outside the parts. It lies 0.1 mm from the GND plane on In1.Cu. C3 (10\u00b5F) closes it, 2.1 mm from U4.VIN. The tool is not sure: if U4 has its own low-side switch, the loop closes in the chip and not through D1.",
+     "measured": "hot-loop length: 38.6 mm",
+     "assumptions": [
+      "asked from 20 mm on, our own choice",
+      "drawn through pad centres (buck, separate diode or low-side transistor); trace routing is not followed"
+     ],
+     "nets": [
+      "GND",
+      "Net-(D1-K)",
+      "VBATT"
+     ],
+     "parts": [
+      "U4",
+      "C3",
+      "D1"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      101.836,
+      92.51,
+      109.816,
+      110.628
+     ],
+     "fix_shown_to_user": "Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "piccante-obd-dongle/4"
+    }
+   ]
+  },
+  {
+   "slug": "rescue-robot-base",
+   "board_file": "boards/rescue-robot-base/PCBA_Board.kicad_pcb",
+   "source_url": "https://github.com/LukeZhang0826/RescueRobot",
+   "what_it_is": "motor driver: DRV8833 dual H-bridge, TPS54331 buck",
+   "layers": "2",
+   "built": "yes (README: made at JLCPCB, competition run)",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "edge_decap",
+     "check_title": "Edge proximity and decoupling",
+     "title": "Nearest decoupling cap for A1.VSYS is 33.5 mm away",
+     "explanation": "The closest capacitor on +5V to A1.VSYS is C8 (47u), 33.5 mm away (warning above 5 mm, error above 8 mm). Fast changes in the chip's supply current then run through long supply copper, over a larger area.",
+     "measured": "pin to decoupling cap: 33.5 mm",
+     "assumptions": [
+      "5 and 8 mm are project defaults, not cited limits",
+      "capacitors of 1 nF and up, or of unreadable value, counted (own choice)"
+     ],
+     "nets": [
+      "+5V"
+     ],
+     "parts": [
+      "A1",
+      "C8"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      99.5,
+      120.2,
+      135.12,
+      131.35
+     ],
+     "fix_shown_to_user": "Place a 100 nF capacitor within a few mm of A1.VSYS, with short vias to ground.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "rescue-robot-base/1"
+    },
+    {
+     "kind": "finding",
+     "check": "hot_loop",
+     "check_title": "Switching loop larger than it needs to be",
+     "title": "This is your longest switching loop: U2, C1, 34 mm. Is this the path?",
+     "explanation": "The current that U2 switches runs C1.1 to U2.Vin to U2.PH to D2.K to D2.A to C1.2 and back: 33.5 mm round, 21.0 mm of it outside the parts. The closest plane, GND on B.Cu, 1.5 mm away, lies under 39% of it. C1 (4.7uF) closes it, 3.2 mm from U2.Vin. The tool is not sure: if U2 has its own low-side switch, the loop closes in the chip and not through D2.",
+     "measured": "hot-loop length: 33.5 mm",
+     "assumptions": [
+      "asked from 20 mm on, our own choice",
+      "drawn through pad centres (buck, separate diode or low-side transistor); trace routing is not followed"
+     ],
+     "nets": [
+      "+BATT",
+      "GND",
+      "Net-(D2-K)"
+     ],
+     "parts": [
+      "U2",
+      "C1",
+      "D2"
+     ],
+     "layers": [
+      "F.Cu"
+     ],
+     "where_bbox_mm": [
+      112.92,
+      126.45,
+      128.95,
+      134.5
+     ],
+     "fix_shown_to_user": "Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "rescue-robot-base/2"
+    }
+   ]
+  },
+  {
+   "slug": "nimrs-21pin-decoder",
+   "board_file": "boards/nimrs-21pin-decoder/NIMRS-21Pin-Decoder.kicad_pcb",
+   "source_url": "https://github.com/CDFER/NIMRS-21Pin-Decoder",
+   "what_it_is": "motor driver / class-D audio: 2x TPS63070 buck-boost, DRV8213 motor driver, MAX98357A class-D amp, ESP32-S3 chip antenna",
+   "layers": "4",
+   "built": "unknown",
+   "entries": [
+    {
+     "kind": "finding",
+     "check": "return_gap",
+     "check_title": "Fast trace over a gap in its reference plane",
+     "title": "AMP_LRCLK crosses a gap in its reference plane",
+     "explanation": "6.88 mm of AMP_LRCLK run over no ground or power copper on the reference layer (In2.Cu (GND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.",
+     "measured": "length over a gap: 6.884 mm",
+     "assumptions": [
+      "role 'clock' inferred: IC pin function 'LRCLK'"
+     ],
+     "nets": [
+      "/AMP_LRCLK"
+     ],
+     "parts": [],
+     "layers": [
+      "B.Cu"
+     ],
+     "where_bbox_mm": [
+      152.6,
+      108.978,
+      158.317,
+      112.15
+     ],
+     "fix_shown_to_user": "Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.",
+     "fix_HIDDEN_from_user_until_confirmed": null,
+     "tool_plans_a_change": false,
+     "shown_together_with": [],
+     "item": "nimrs-21pin-decoder/1"
+    }
+   ]
+  }
+ ]
+}

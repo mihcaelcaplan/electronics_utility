@@ -1,0 +1,45 @@
+Speaker_w_mic  2 layers  {'tracks': 540, 'vias': 0, 'footprints': 54, 'pads': 196, 'zones': 2, 'nets': 59}
+stackup: missing - The board has no stackup; heights to reference planes are KiCad-default guesses and every height-scaled number is unreliable.
+cable connectors (assumed): REF**, REF**, REF**, REF**, J5, J5, REF**, REF**, J2, REF**, REF**, REF**, REF**, REF**, REF**, REF**, REF**, REF**, REF**, J5, REF**, MK1
+timings: {'load_s': 0.049, 'context_s': 0.011, 'check_isolation': 0.0, 'check_return_gap': 0.017, 'check_hot_loop': 0.006, 'check_return_via': 0.0, 'check_connector': 0.002, 'check_switch_node': 0.0, 'check_edge_decap': 0.002, 'check_io_ground': 0.001, 'check_stitching': 0.0, 'check_via_current': 0.0, 'check_slots': 0.0, 'plan_fixes': 0.046, 'usb_esd': 4.541, 'total_s': 4.676}
+
+ 1. [hot_loop] score 0.391  U1 switches with no input capacitor nearby (to be confirmed)
+    pin to input capacitor: 99.0 mm  sev 0.50 conf 0.70
+    U1 draws its switched current at U1.VIN (+21V) and has no capacitor of 100 nF or more within 10 mm that leads from there to GND: there is none farther away either. The switched current then flows through the supply copper across the board, and that large loop radiates. This loop is the tool's reading, and it is not sure: if U1 steps the voltage up, the loop is the one at its output VOUT. Please confirm or correct it.
+    fix: Confirm or correct this loop first: the tool is not sure of it. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: add a part or via): Confirm this loop first; then add the capacitor.
+
+ 2. [return_gap] score 0.804  F.Cu has almost no ground or power plane next to it
+    fast track with no plane next to it: 199.66 mm  sev 1.00 conf 0.71
+    200 mm of 200 mm of fast traces on F.Cu have no ground or power copper on the next layer: D+ (88 mm), D- (60 mm), SPI_PCM (21 mm), U3.CLK (10 mm) and 2 more. Without it the return current has no path close by, and the loop is as large as the board allows. This is one property of the board, so it is reported once instead of per net.
+    fix: Pour ground on the layer next to these traces, as unbroken as the routing allows, and tie it to the ground net with vias; or move the fastest nets to a layer that has a plane next to it.
+
+ 3. [edge_decap] score 0.327  U3.VBUS has no decoupling cap at all
+    pin to decoupling cap: 99.0 mm  sev 1.00 conf 0.70
+    No capacitor on the board joins VBUS, the supply of U3.VBUS, to its ground. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U3.VBUS, with short vias to ground.
+
+ 4. [connector] score 0.289  D+ leaves the board on J2 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    J2 (USB_C_Receptacle_USB2.0_16P) carries a cable. D+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on D+, right at J2. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+ 5. [io_ground] score 0.334 (note: it stands with a more important one at J2; alone it would be a note: the ground via is close enough that moving it is rarely worth it)  J2 (cable connector) ground pads on GND, which has no ground via at all
+    ground pad to nearest ground via: 99.0 mm  sev 1.00 conf 0.76
+    No via and no plated pad takes GND to another layer, so J2's ground has no way into a plane and there is no distance to give. Whatever this cable connector passes to ground, such as ESD or cable common-mode current, takes that longer path and its inductance.
+    fix: A via alone does not help: no other layer has a GND pour it could lead to. That ground needs an area of its own first. No fix is offered automatically: no other layer has a GND pour that a via at J2.A1 could lead to; no other layer has a GND pour that a via at J2.A12 could lead to; no other layer has a GND pour that a via at J2.B1 could lead to
+
+ 6. [connector] score 0.289 (note: the same fault as "D+ leaves the board on J2 with no filter or protection part")  D- leaves the board on J2 with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    J2 (USB_C_Receptacle_USB2.0_16P) carries a cable. D- reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on D-, right at J2. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+ 7. [connector] score 0.289 (note: not a line known to need protection or a filter on a cable)  D+ leaves the board on REF** with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    REF** (SolderWirePad_1x01_SMD_2x4mm) carries a cable. D+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on D+, right at REF**. No ferrite or capacitor to ground: they would spoil a fast differential pair.
+
+ 8. [connector] score 0.289 (note: the same fault as "D+ leaves the board on REF** with no filter or protection part")  D+ leaves the board on REF** with no filter or protection part
+    filter parts on net: 0   sev 0.60 conf 0.62
+    REF** (SolderWirePad_1x01_SMD_2x4mm) carries a cable. D+ reaches it with no series ferrite, shunt capacitor or TVS, so anything on this net is carried straight onto the cable.
+    fix: Add a low-capacitance ESD part made for this interface on D+, right at REF**. No ferrite or capacitor to ground: they would spoil a fast differential pair.

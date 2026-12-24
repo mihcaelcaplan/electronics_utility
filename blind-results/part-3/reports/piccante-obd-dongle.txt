@@ -1,0 +1,29 @@
+PiCCANTE-OBD-Dongle  4 layers  {'tracks': 217, 'vias': 95, 'footprints': 35, 'pads': 194, 'zones': 13, 'nets': 52}
+stackup: default_material - Dielectric thicknesses have been set, but Er, loss and material are still KiCad defaults (FR4, 4.5, 0.02). Heights are trusted; impedance would be a band.
+cable connectors (assumed): none
+timings: {'load_s': 0.086, 'context_s': 0.012, 'check_isolation': 0.0, 'check_return_gap': 0.023, 'check_hot_loop': 0.007, 'check_return_via': 0.0, 'check_connector': 0.0, 'check_switch_node': 0.001, 'check_edge_decap': 0.005, 'check_io_ground': 0.0, 'check_stitching': 0.107, 'check_via_current': 0.008, 'check_slots': 0.0, 'plan_fixes': 0.074, 'usb_esd': 0.017, 'total_s': 0.344}
+
+ 1. [hot_loop] score 0.262  This is your longest switching loop: U4, C3, 39 mm. Is this the path?
+    hot-loop length: 38.6 mm  sev 0.30 conf 0.90
+    The current that U4 switches runs C3.1 to U4.VIN to U4.PH to D1.K to D1.A to C3.2 and back: 38.6 mm round, 30.0 mm of it outside the parts. It lies 0.1 mm from the GND plane on In1.Cu. C3 (10µF) closes it, 2.1 mm from U4.VIN. The tool is not sure: if U4 has its own low-side switch, the loop closes in the chip and not through D1.
+    fix: Confirm the path, correct it, or say that its length is fine. Changes are looked for once the path is confirmed.
+
+ 2. [edge_decap] score 0.327  Nearest decoupling cap for U5.VCC is 25.4 mm away
+    pin to decoupling cap: 25.4 mm  sev 1.00 conf 0.70
+    The closest capacitor on +3.3V to U5.VCC is C1 (10µF), 25.4 mm away (warning above 5 mm, error above 8 mm). C1 sits closer to U1: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U5.VCC, with short vias to ground.
+
+ 3. [edge_decap] score 0.326  Nearest decoupling cap for U2.VIO is 21.2 mm away
+    pin to decoupling cap: 21.2 mm  sev 1.00 conf 0.70
+    The closest capacitor on +3.3V to U2.VIO is C1 (10µF), 21.2 mm away (warning above 5 mm, error above 8 mm). C1 sits closer to U1: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U2.VIO, with short vias to ground.
+
+ 4. [edge_decap] score 0.326  Nearest decoupling cap for U1.VIO is 19.7 mm away
+    pin to decoupling cap: 19.7 mm  sev 0.99 conf 0.70
+    The closest capacitor on +3.3V to U1.VIO is C1 (10µF), 19.7 mm away (warning above 5 mm, error above 8 mm). C1 sits closer to U2: leave it there. Fast changes in the chip's supply current then run through the plane that the via at the pin reaches, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of U1.VIO, with short vias to ground.
+
+ 5. [stitching] score 0.154 (note: more stitching is good practice, but was never worth a change by itself so far)  GND pours overlap on 3 layers, with 384 mm² more than 5 mm from a via
+    overlapping ground farthest from a via: 10.34 mm  sev 0.62 conf 0.95
+    GND is poured on F.Cu, In1.Cu, B.Cu. Where these pours overlap, they act as one return plane only where vias tie them together. 384 mm² of the overlap is more than 5 mm from any GND via (up to 10.3 mm), so the pours there can resonate and radiate on their own.
+    fix: Add GND stitching vias so no point of the overlap is more than 5 mm from one.

@@ -1,0 +1,106 @@
+[
+ {
+  "slug": "thinkbook-hub",
+  "problem": "No ESD protection on any of the five USB connectors (4 downstream user ports, upstream plug) of a clip-on hub",
+  "where": "USB1 (110,85), USB2 (110,110), USB4 (121.2,106.4), USB5 (121.2,96.8)",
+  "measured": "only diode on board is D1 (SOD-523 on upstream VBUS); 0 parts on D+/D-/SS lines besides 22R series and AC caps",
+  "covered_by": "thinkbook-hub/2, thinkbook-hub/5",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "thinkbook-hub",
+  "problem": "Audio rail +3V3A: one 1u capacitor for the LDO output and five PCM2704 supply pins",
+  "where": "U7 (124,114), LDO1 (115.25,110.5), C55 (111.75,118)",
+  "measured": "C55 is 7.3-12.8 mm from U7 supply pads and ~10 mm from LDO1 VOUT; no other cap on the net",
+  "covered_by": "thinkbook-hub/3",
+  "importance": "must-fix"
+ },
+ {
+  "slug": "thinkbook-hub",
+  "problem": "RTL8153B 1.0 V rail: two capacitors for seven pins, distributed by thin B.Cu trace",
+  "where": "U3 (124.05,59.75), C39/C40 near (120,64-66)",
+  "measured": "20.8 mm of 0.4 mm B.Cu trace, nearest cap 3.7-8.6 mm from pins, REG10OUT 8.5 mm",
+  "covered_by": "thinkbook-hub/7",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "ikoka-pro",
+  "problem": "Both XC6206 LDOs (U6 for GPS, U7 for the I2C connector) have no output capacitor and no input capacitor nearby",
+  "where": "U6 (160,62.25), U7 (182,126)",
+  "measured": "Net-(U3-VCC) = {U6.2, U3.8}; Net-(J9-Pin_2) = {U7.2, J9.2}; V_SYS caps C2/C3 are 46 mm of 0.4 mm track from U6",
+  "covered_by": "ikoka-pro/3 (U6 output only; U7 and the input side are not covered)",
+  "importance": "must-fix"
+ },
+ {
+  "slug": "ikoka-pro",
+  "problem": "USB-C data lines unprotected on a hand-held device",
+  "where": "J8 (164,121)",
+  "measured": "USBD+/- 0.16 mm direct to U5.29/31, no part",
+  "covered_by": "ikoka-pro/2",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "piccante-obd-dongle",
+  "problem": "No decoupling capacitor at any of the three CAN transceivers",
+  "where": "U1 (131.3,84.3), U2 (131.3,73.7), U5 (131.1,96.0)",
+  "measured": "only +3.3V cap is C1 (10u) 19.5-26.7 mm away; planes 1.24 mm apart",
+  "covered_by": "piccante-obd-dongle/1, /2, /3",
+  "importance": "must-fix"
+ },
+ {
+  "slug": "piccante-obd-dongle",
+  "problem": "Both inner planes are cut into three islands by the antipads of the two Pico through-hole pin rows",
+  "where": "rows at x~118.6 and x~136.4, y 60..108",
+  "measured": "In1 GND fill = 3 pieces (1040/632/370 mm2), In2 +3.3V = 2 large pieces; islands join only through thermal spokes of the GND pins (A1.3/8/13/18/23/28/38); CAN0/1/2 H/L (F.Cu, 17-24 mm) and CAN_LOW_PWR cross the right-hand slit",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "piccante-obd-dongle",
+  "problem": "Buck catch diode far from switch and input capacitor; input cap ground on thermal relief with no via",
+  "where": "U4 (104.27,104.23), D1 (108.97,95.6), C3 (103.89,109.73)",
+  "measured": "loop 38.6 mm; D1.A to C3.2 16.7 mm; nearest GND via to C3.2 6.55 mm",
+  "covered_by": "piccante-obd-dongle/4",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "piccante-obd-dongle",
+  "problem": "No transient protection on the vehicle 12 V input or on the CAN lines leaving the board (netlist-level, seen from pads only)",
+  "where": "JPWR1 (103.64,112.71), JCAN0/1/2 (x~144)",
+  "measured": "VBATT net = JPWR1.2, U4.5, U4.7, C3.1, R15.1; CANxH/L nets hold only transceiver, header and 120R",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "rescue-robot-base",
+  "problem": "B.Cu ground is cut in two by the +5V and +BATT power tracks, so the motor driver's ground reaches the battery only through F.Cu pour and vias",
+  "where": "+5V B.Cu track J5.1 -> (102,100) -> y=95.5 -> J6.2/J7.2 and (102.5,132.7) -> A1.39; +BATT diagonal (127.6,125.3) -> (107.3,105)",
+  "measured": "B.Cu GND fill = 2 pieces (1339 and 586 mm2); +5V 108.5 mm at 0.7 mm on B.Cu, +BATT 39 mm at 0.7 mm",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "rescue-robot-base",
+  "problem": "DRV8833 motor supply pin is fed through a 0.3 mm neck",
+  "where": "C11.1 (~107.0,96.5) to U1.10 VM (107.4,92.1)",
+  "measured": "3.9 mm of 0.3 mm F.Cu track between the 10u bulk cap and VM, after 39 mm of 0.7 mm; both bridges' current",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "rescue-robot-base",
+  "problem": "Buck hot loop on 2 layers with partial plane under it",
+  "where": "U2 (119.6,126.8), D2, C1/C3",
+  "measured": "33.5 mm / 53 mm2 (27.4 mm / 37 mm2 via C3), B.Cu GND under 43%",
+  "covered_by": "rescue-robot-base/2",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "nimrs-21pin-decoder",
+  "problem": "Unfiltered class-D speaker outputs run along the board edge to the loco connector",
+  "where": "/Speaker- B.Cu (148.2,112.25)->(139.7,112.25); /Speaker+ B.Cu y=111.75-112.15",
+  "measured": "Speaker- 8.5 mm at 0.30 mm copper-to-edge (edge y=112.75, mouse-bite side), Speaker+ 2.8 mm at 0.40 mm; 12-19 mm total, no ferrite on either net",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ }
+]

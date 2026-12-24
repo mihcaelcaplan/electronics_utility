@@ -1,0 +1,35 @@
+Atverter_Fly  2 layers  {'tracks': 345, 'vias': 152, 'footprints': 64, 'pads': 269, 'zones': 28, 'nets': 81}
+stackup: missing - The board has no stackup; heights to reference planes are KiCad-default guesses and every height-scaled number is unreliable.
+warning: T1 looks like part of a switching converter or filter, but no switch node was recognised there, so its loop and copper area were not checked.
+    do: Set the role of the net between the inductor and the switch in setup.
+info: Not counted as return planes: Vin(+) (932 mm², a supply with no capacitor to ground), Vout(+) (694 mm², its role is not known). A gap reported over such a pour may not be one.
+    do: If a net listed here is a supply or ground, set its role in setup.
+cable connectors (assumed): Header1, Header1, Vin(+) GND, Vout(+) GND, Header1
+timings: {'load_s': 0.066, 'context_s': 0.015, 'check_isolation': 0.0, 'check_return_gap': 0.046, 'check_hot_loop': 0.006, 'check_return_via': 0.001, 'check_connector': 0.0, 'check_switch_node': 0.0, 'check_edge_decap': 0.005, 'check_io_ground': 0.0, 'check_stitching': 0.0, 'check_via_current': 0.0, 'check_slots': 0.017, 'plan_fixes': 0.0, 'usb_esd': 0.018, 'total_s': 0.177}
+
+ 1. [return_gap] score 0.844  SCLK crosses a gap in its reference plane
+    length over a gap: 24.961 mm  sev 1.00 conf 0.80
+    24.96 mm of SCLK run over no ground or power copper on the reference layer (F.Cu (no plane); B.Cu (AGND)), in 2 places (the longest 23.66 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 2. [edge_decap] score 0.327  UC2836_10V1.Vin has no decoupling cap at all
+    pin to decoupling cap: 99.0 mm  sev 1.00 conf 0.70
+    No capacitor on the board joins Vin(+), the supply of UC2836_10V1.Vin, to its ground. The nearest one on that net, Cin3 (5u), 24.0 mm away, leads to D1.A instead. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of UC2836_10V1.Vin, between Vin(+) and PGND, the return of that supply, not to the board's ground.
+
+ 3. [edge_decap] score 0.327  Nearest decoupling cap for ATmega.AVCC is 24.0 mm away
+    pin to decoupling cap: 24.0 mm  sev 1.00 conf 0.70
+    The closest capacitor on +5Vcc to ATmega.AVCC is C2 (0.1u), 24.0 mm away (warning above 5 mm, error above 8 mm). C2 sits closer to Header1: leave it there. Fast changes in the chip's supply current then run through long supply copper, over a larger area.
+    fix: Place a 100 nF capacitor within a few mm of ATmega.AVCC, with short vias to ground.
+
+ 4. [return_gap] score 0.588  MOSI crosses a gap in its reference plane
+    length over a gap: 10.62 mm  sev 0.93 conf 0.60
+    10.62 mm of MOSI run over no ground or power copper on the reference layer (B.Cu (AGND)), in 1 place, counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that MOSI is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.
+
+ 5. [return_gap] score 0.370 (note: 10% of this data line's 35 mm lie over gaps, and it is neither a clock nor a line to a cable)  MISO crosses a gap in its reference plane
+    length over a gap: 3.517 mm  sev 0.58 conf 0.60
+    3.52 mm of MISO run over no ground or power copper on the reference layer (B.Cu (AGND)), in 3 places (the longest 1.42 mm), counting where part of the trace's width hangs over a gap, slot or plane edge. The return current must detour around each gap, which enlarges the loop that radiates.
+    fix: Confirm first that MISO is a fast data line: the tool read that from its name or wiring, and it is not sure. The fix is shown after that.
+    >>> FIX ONCE CONFIRMED (hidden from the user until then; it would: fill copper, reroute a trace): Fill the void on the reference layer under the trace, or reroute the trace over solid copper. Never cut a moat to fix it.

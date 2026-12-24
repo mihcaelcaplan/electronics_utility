@@ -1,0 +1,42 @@
+{
+ "slug": "thinkbook-hub",
+ "state": "passed",
+ "why": "",
+ "steps_s": {
+  "advisor": 132.0,
+  "kicad_before": 2.3,
+  "torn": 1.0,
+  "kicad_after": 2.6
+ },
+ "project_files": [
+  ".kicad_pro"
+ ],
+ "check": {
+  "state": "done",
+  "since": 1798127400.4278603,
+  "message": "32 proposed changes checked against the project's rules"
+ },
+ "check_s": 68.4,
+ "errors": [],
+ "findings": 53,
+ "main": 11,
+ "fixes": {
+  "passed": 10
+ },
+ "not_passed": [],
+ "left_out": [],
+ "written": {
+  "vias": 13,
+  "tracks": 0,
+  "zones": 4,
+  "moves": 0
+ },
+ "held_back": [],
+ "undo_exact": true,
+ "torn": [],
+ "torn_died": 0,
+ "new_errors": [],
+ "at_limit": {},
+ "kicad": {},
+ "seconds": 137.7
+}
