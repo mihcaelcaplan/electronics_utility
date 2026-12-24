@@ -511,9 +511,10 @@ def read_board(path: str, folder: str):
 
 
 def _beside(path: str) -> dict:
-    """The files of the same project, by their time and size: the user's answers, the net classes, the rules."""
+    """The files of the same project, by their time and size, and by what the short ones say: the user's answers, the net classes, the rules."""
     p = Path(path)
-    return {f.name: (f.stat().st_mtime_ns, f.stat().st_size) for f in p.parent.iterdir() if f.name.startswith(p.stem) and f.is_file()}
+    said = lambda f: zlib.crc32(f.read_bytes()) if f.suffix in (".json", ".kicad_pro", ".kicad_dru") else 0  # noqa: E731
+    return {f.name: (f.stat().st_mtime_ns, f.stat().st_size, said(f)) for f in p.parent.iterdir() if f.name.startswith(p.stem) and f.is_file()}
 
 
 def _rows(result: dict) -> dict[str, dict]:
@@ -781,7 +782,7 @@ def sweep(boards: list[Path], settings: list[str], folder: Path, jobs: int, say=
     todo = [(s, read_setting(s)) for s in settings]
     always = {x for _, x in todo if reads_anew(x) or used_on_import(x)}
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
-    source = _source()
+    source, same = _source(), True
     t0, size = time.time(), {str(p): p.stat().st_size for p in {b.resolve() for b in boards}}
     out: dict = {"kicad": "not run", "fixes": "not planned", "boards": {}, "settings": {s: {} for s in settings}}
     names = _short(size)
@@ -818,7 +819,9 @@ def sweep(boards: list[Path], settings: list[str], folder: Path, jobs: int, say=
             busy = [h for h in hands if h.job is not None]
             if not busy:
                 break
-            for pipe in wait([h.pipe for h in busy]):
+            ready = wait([h.pipe for h in busy])
+            same = same and _source() == source  # at every answer: it may be put back before the end
+            for pipe in ready:
                 h = next(h for h in hands if h.pipe is pipe)
                 (p, k), h.job = h.job, None
                 try:
@@ -848,7 +851,7 @@ def sweep(boards: list[Path], settings: list[str], folder: Path, jobs: int, say=
     finally:
         for h in hands:
             h.process.terminate() if h.job is not None else h.send(None)
-    out["wall_s"], out["source_changed"] = time.time() - t0, _source() != source
+    out["wall_s"], out["source_changed"] = time.time() - t0, not same or _source() != source
     return out
 
 
@@ -878,7 +881,8 @@ def report(out: dict) -> list[str]:
         ok = {p: r for p, r in rs.items() if "changes" in r}
         hit = {p: r for p, r in ok.items() if r["changes"] or r["order"]}
         lines.append(f"\n{s}: {len(hit)} of {len(ok)} boards change" + (f", {len(rs) - len(ok)} NOT WORKED OUT" if len(rs) > len(ok) else ""))
-        lines.append("  together: " + _count({"changes": [c for r in ok.values() for c in r["changes"]], "order": False}))
+        if ok:
+            lines.append("  together: " + _count({"changes": [c for r in ok.values() for c in r["changes"]], "order": False}))
         if n := sum("not_asked" in r for r in ok.values()):
             lines.append(f"  on {n} of the boards nothing that ran names the limit")
         for p, r in hit.items():
