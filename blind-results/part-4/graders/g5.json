@@ -96,5 +96,104 @@
   "explanation_ok": "right",
   "confidence": 0.65,
   "note": "Confirmed: Net-(Q2-G) runs R21 (157.26,72.01) -> via (157.3,73.2) -> 23.07 mm on In2.Cu at 0.127 mm -> via (145.0,73.2) -> Q2 gate (144.95,73.95). 16.84 mm of the In2 part has no GND on B.Cu under it (tool: 15.97 mm) and the In2 ground beside it is three islands. Q4-G: 4.14 mm on In2 (3.1 uncovered), Q6-G: 8.1 mm (5.87 uncovered). Real but modest: low-side gate loop with 10 ohm series resistors, about 20 nH extra, slow compared with RF; the bigger issue is that these gate/signal tracks on In2 are what chop the ground layer (236 track segments on In2). Filling/keeping ground under the gate traces helps; routing them off In2 would help more."
+ },
+ {
+  "slug": "cheetah-mx4-mini",
+  "item": "cheetah-mx4-mini#1",
+  "kind": "finding",
+  "check": "return_gap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.55,
+  "note": "Measured: SPI_SCK is 67.5 mm on B.Cu (0.2 mm) plus 26.5 mm on F.Cu, one via at (176.6,67.5), from U1 pin 42 (176.5,76.3) to four 2 mm headers J5/J19/J24/J29 (y=58.2). On B.Cu the centre line is over +3.3V copper (In2, 0.1 mm away) for 35.95 mm and over no In2 copper for 31.6 mm (tool 33.1 mm); longest runs x=192.3 y=53.2-58.7 (5.4 mm) and (206.6-210.2, 57.0). F.Cu part: 24.09 mm over In1 GND. So the numbers are right. Weight: this is the SPI bus to plug-in stepper drivers, a few MHz, on a built and working board, and most of the uncovered length is inside the 2 mm/2.54 mm header pin fields where the +3.3V plane is perforated and the trace has to end anyway. The 3.3V plane on In2 is also cut into 20 pieces by the 3 mm VIN trunk. A stitching cap near the layer change and keeping the bus on F.Cu over the solid In1 ground would help; not a must before ordering."
+ },
+ {
+  "slug": "cheetah-mx4-mini",
+  "item": "cheetah-mx4-mini#2",
+  "kind": "finding",
+  "check": "connector",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.75,
+  "note": "Confirmed: USB_DP has pads U1.71 (PA12), J3.A6, J3.B6 only; USB_DM has U1.70 (PA11), J3.A7, J3.B7 only. 0.2 mm tracks, about 49 / 45 mm, straight from the USB-C receptacle J3 (200.8,108.05) to the STM32H743 pins, vias at (201.57,104.36) and (200.6,107.05); no TVS anywhere on the pair (only D1 Schottky on VBUS). A user-touched USB port wired directly to MCU pins is a real ESD exposure; a low-capacitance 2-line TVS at J3 is the normal remedy and the advice (no ferrite, no shunt cap on the pair) is correct."
+ },
+ {
+  "slug": "cheetah-mx4-mini",
+  "item": "cheetah-mx4-mini#3",
+  "kind": "esd_place",
+  "verdict": "USABLE-WITH-REWORK",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "Square (197.1-200.9, 107.48-111.28) on B.Cu is free of parts and pads; J3 shell pin S1 (196.48,110.6) is 0.1 mm outside its left edge, board edge at y=112.78. Both lines do run through it on B.Cu: USB_DM along y=108.55 (x 196.85-199.5), USB_DP along y=108.95 (x 196.68-200.95), about 3-4 mm of track after the J3 pads, so a DFN1006-3 at (199.0,109.74) can sit on the pair in-line after spreading the 0.4 mm pitch pair to the pad pitch. Proposed ground via (199.35,106.96): clear on all four layers (0.364 mm to the VBUS track at x=198.59 on F.Cu, 0.43 mm to pad A5, 0.65 mm to the USB_DM via), lands in In1 GND, punches a small hole in +3.3V on In2. Rework needed: the via is north of the pair while the part centre is south of it, so the part must be turned with its ground pad to the north (or the via moved) or the ground link would have to cross DP/DM on the same layer; there is no ground copper on B.Cu, so ground is that one via to In1, 1.34 mm deep. Part is on the opposite side to J3. Workable, not drop-in."
+ },
+ {
+  "slug": "cheetah-mx4-mini",
+  "item": "cheetah-mx4-mini#4",
+  "kind": "finding",
+  "check": "return_gap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "hidden_fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "Measured: SD_MOSI runs U1.31 (PA7, 182.0,76.3) -> via (180.4,73.5) -> 33.3 mm on B.Cu -> J10 pin 6 (164.32,69.34). 20.24 mm is over +3.3V on In2, 13.0 mm over no In2 copper (tool 12.57 mm); longest (177.6-181.5, 68.3) 3.9 mm, then the J10 IDC pin field (163.2, 66.1-69.3). It is a data line of an SPI SD/LCD header that goes off-board on a ribbon, so the role guess is fair, but it is one line of a moderate-speed bus and a third of the gap is connector pin field. The hidden fix (fill or reroute over solid copper, no moat) is harmless and mildly useful if followed."
+ },
+ {
+  "slug": "cheetah-mx4-mini",
+  "item": "cheetah-mx4-mini#5",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.65,
+  "note": "U1 pin 11 VDD at (186.18,84.95): nearest +3.3V capacitor is C5 100 nF, pad 1 at (188.97,79.12), 6.5 mm centre to centre (tool 5.5 mm edge to edge); that cap really serves VDDA/VREF+ (pins 20/21, 2.9-3.1 mm). The other VDD pins have a cap at 1.8-2.9 mm (C3, C6, C8, C9). So pin 11 is the one STM32H743 supply pin without its own 100 nF. With the +3.3V plane via 1.8 mm from the pin and GND 0.1 mm under F.Cu the consequence is small, and the crystal Y2 at (190,84.9) occupies the space; adding one 0402 is cheap but not decisive."
+ },
+ {
+  "slug": "driverino",
+  "item": "driverino#1",
+  "kind": "connector_via",
+  "verdict": "WORTH-ADDING",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "Via (137.655,113.665) d0.5/0.2 is 0.45 mm from P3 (micro-USB) pin 5 GND pad at (137.62,112.39), inside GND fill on F.Cu and B.Cu, 0.37 mm from the nearest shell pad (P3.6, no net) and 0.41 mm from the ID pad 4: it fits, cuts nothing and joins no separate grounds (GND to GND; GNDPWR is not involved). No other ground via within 4 mm of the pin, so today the cable ground reaches the solid B.Cu plane only through the F.Cu pour, which is cut up around the connector by D+/D-/VBUS tracks. One via at the pin gives the USB return and any ESD on the cable ground a direct way into the plane. Modest but real value on a 2-layer board. Note the shell pads of P3 are unconnected (net empty), which the via does not address."
+ },
+ {
+  "slug": "driverino",
+  "item": "driverino#2",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "FALSE",
+  "fix_verdict": "no effect",
+  "explanation_ok": "wrong",
+  "confidence": 0.7,
+  "note": "Distance is right: U1 pin 7 at (143.0,102.24), VBUS via at (143.0,106.27), C16 100 nF pad at (138.0,106.27), about 5.7-6.4 mm. But pin 7 of the ATmega32U4 is VBUS, the USB bus-voltage detect input, not a supply pin; the USB regulator supply is UVCC (pin 2, on VCC) and UCAP (pin 6, C4). No switched supply current flows in pin 7, so 'fast changes in the chip's supply current' does not apply. The tool states the assumption that any pin on a supply net counts as a supply pin (board has no pin names); here that assumption fails. A 100 nF there does nothing useful."
+ },
+ {
+  "slug": "driverino",
+  "item": "driverino#3",
+  "kind": "finding",
+  "check": "edge_decap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.55,
+  "note": "U3 (MCT8316Z) pin 25 at (138.1,88.25) is on +3.3V; by the datasheet numbering this is AVDD, the output of the driver's internal 3.3 V regulator, which wants its 1 uF right at the pin. The only capacitor on the net is C23 1 uF on B.Cu at (134.96,83.25): 5.9 mm centre to centre (tool 5.1 mm), reached through the single via at (136.25,88.25) and a 0.25 mm B.Cu track. So the geometry is true and the pin is a real supply node (regulator output rather than input, the wording is slightly off). At this distance the LDO is still stable and the load is the hall pull-ups and LEDs, so the gain from moving C23 to the pin or adding 100 nF is small; cheap to do while the board is open."
+ },
+ {
+  "slug": "driverino",
+  "item": "driverino#4",
+  "kind": "finding",
+  "check": "return_gap",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "no effect",
+  "hidden_fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "confidence": 0.65,
+  "note": "MOSI: U1 pin 10 (144.5,102.2) -> via (144.5,104.3) -> 27.1 mm on B.Cu at 0.15 mm -> via (139.2,93.5) -> U3 pin 34 (139.2,92.4), with a branch to ICSP P2 pin 4 (145.0,115.0). About 11.9 mm of the B.Cu centre line is not under F.Cu ground fill by my count (tool 10.4 mm, longest 6.0 mm), mostly where it passes under U1's pin rows and the F.Cu fan-out at (139.3-144.3, 93.3-96.1) and (144.3-144.5, 101.7-104.3). True as geometry, but this is the SPI of a 16 MHz ATmega32U4 to the driver's configuration port: at most a few MHz with slow edges, on a 2-layer board. Not a fast data line, so the right answer to the tool's question is 'no'. If the user did confirm, the hidden fix cannot really be followed (the gaps are the MCU footprint and its escape routing on F.Cu) and would change nothing measurable; harmless."
  }
 ]

@@ -78,5 +78,37 @@
   "measured": "-",
   "covered_by": "internal-usb-hub#2",
   "importance": "worth-fixing"
+ },
+ {
+  "slug": "glider-mainboard",
+  "problem": "All LVDS pairs (PTN3460 to FPGA) cross a slot in their In1 reference pour made by a +5V track on In1",
+  "where": "In1.Cu void x=113.4-115.2, y=72-80.5; pairs on F.Cu",
+  "measured": "slot 1.7-2.4 mm wide; pair lengths over it 1.7-2.6 mm; 10 pairs",
+  "covered_by": "glider-mainboard#2",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "glider-mainboard",
+  "problem": "F.Cu signals are referenced to a split power layer (In1: +3V3, +1V35, +1V2, +VBUS) 0.127 mm below, GND is In2 0.74 mm below; DDR address lines run along or across the +1V35/+3V3 boundary",
+  "where": "(86.2,77.9), +1V35 pour edge y=78",
+  "measured": "DRAM_ADDR10 4.5 mm with no In1 copper; ADDR13 changes reference",
+  "covered_by": "glider-mainboard#1",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "mr-core",
+  "problem": "B.Cu signals are referenced to In2, a power layer cut by core-rail feeds and channels; the 120 MHz FPGA clock and a long SPI clock run over those cuts",
+  "where": "(140.4,100.9) and (109.6,87.8) on B.Cu over In2",
+  "measured": "3.0 mm and 19.4 mm with no In2 copper; 44 B.Cu nets change In2 reference or pass a void, nearly all slow",
+  "covered_by": "mr-core#11",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "mr-core",
+  "problem": "Not found by me before reading: three DRV8220 gradient drivers with only electrolytic capacitors at VM",
+  "where": "U27 (104.45,89.0), U23 (104.45,78.0), U22 (104.45,100.25)",
+  "measured": "nearest ceramic none / 13.0 mm / 8.8 mm",
+  "covered_by": "mr-core#10",
+  "importance": "worth-fixing"
  }
 ]

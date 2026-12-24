@@ -1,0 +1,13 @@
+ 1 HELD | internal-usb-hub: C98 is 10 uF from +12V to GND, 2.2 mm from U24 pin 10 | found: 10uF, nets ['+12V', 'GND'], 2.16 mm
+ 2 HELD | pic0rick-adc: IC1 is an ADC10065, pad 13 is VIN+, its net holds R11 (18R), C20 (50 pF) and the pin | found: ADC10065CIMT_NOPB, pin VIN+, net ['C20.2', 'IC1.13', 'R11.1'], R11 18R, C20 50pF
+ 3 HELD | pic0rick-adc: IC2 is an AD8331, pad 8 VIN, its net holds only the pin and C10 (100 nF), whose other pad is on LON | found: AD8331ARQZ, pin VIN, net ['C10.2', 'IC2.8'], C10 100nF, C10 other net pads [['C10.1', 'IC2.4', 'R7.2']]
+ 4 HELD | lc-rfe-reva2: IC1201 is a TQL9063, pin 8 VDD goes to L1202 (68 nH) only | found: RF-LNA_TQL9063, pin VDD, net ['IC1201.8', 'L1202.2'], L1202 68nH
+ 5 HELD | llc-battery-charger: Q11 is a BC858 with base on LLC-LOA, emitter on LLC-LOA1, collector on PGND1 | found: PNP - BC858C-7-F, [('1', 'B', '/LLC_Power/LLC-LOA'), ('2', 'E', '/LLC_Power/LLC-LOA1'), ('3', 'C', 'PGND1')]
+ 6 HELD | 3-phase-energy-monitor: U1 is an NMA0505; C13 is 100 nF from +5V_SYS to GND | found: NMA0505DC; C13 0.1uF ['+5V_SYS', 'GND']
+ 7 HELD | pico-console-v2: U5 is an XPT2046 and pin 7 is VBAT | found: XPT2046TS, pin 7 VBAT on VBAT
+ 8 HELD | am32-esc-natsumi: C18 to C23 are six 10 uF capacitors on the bridge supply, under 3 mm from Q5's drain pads | found: values ['10u', '10u', '10u', '10u', '10u', '10u'], nets ['GND', 'VM'], C22/C23 pad to Q5 drain pad 1.8 mm
+ 9 HELD | driverino: U1 is an ATmega32U4 and its pin 7 is on VBUS | found: ATmega32U4, pin 7 net VBUS
+10 HELD | tv070wxm-hat: U3 has two VIN pads on +5V; C8.1 is 1.55 mm from pin 1 and 4.95 mm from pin 20 | found: pin 1 VIN//PWR-BL-TOUCH/+5V, pin 20 VIN//PWR-BL-TOUCH/+5V, C8.1 /PWR-BL-TOUCH/+5V: 1.55 and 5.02 mm
+11 HELD | classe-d-v2: 0.05 mm between a VCC track and a via of net L11 at (78.58, 31.78) on B.Cu | found: via net L11 size 2.0; nearest other-net track on B.Cu: VCC at 0.050 mm
+12 HELD | cheetah-mx4-mini: Q5's source pad 3 returns through one via with a 0.4 mm hole at (210.9, 99.5) | found: Q5 pad 3 net ['GND'], vias there [((210.9, 99.5), 0.4, 'GND')]
+12 of 12 held

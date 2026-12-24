@@ -79,5 +79,106 @@
   "explanation_ok": "wrong",
   "confidence": 0.7,
   "note": "U4 is an MT9700 current-limited load switch (+5V_DCDC -> +5V), VIN pin 5 at (121.94,66.0). Nearest +5V_DCDC caps: C96 22uF at (139.5,65.25) 17.6 mm centre to centre (tool 16.2), C95 1nF at 14.8 mm, fed by a 1.5 mm track. Distance is right. But a load switch has no fast supply-current changes, so the stated mechanism does not apply, and 100 nF is not what such a part wants (its data sheet asks for >=1 uF at VIN to hold the rail during turn-on or a fault). Output side has C103 22uF 7.5 mm away. Harmless, little value."
+ },
+ {
+  "slug": "blackpants",
+  "item": "blackpants#1",
+  "kind": "connector_via",
+  "verdict": "WORTH-ADDING",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.65,
+  "note": "U12 = USBLC6-2SC6 at the USB-C J8, GND pad 2 at (109.275,49.8) on B.Cu. Nearest existing GND vias: (107.98,52.09) 1.88 mm and (109.8,46.7) 2.55 mm pad edge to via edge; the clamp reaches In2 GND (0.196 mm below) only through the B.Cu pour. Proposed via (110.482,49.62) 0.6/0.2 lies fully inside GND fill on F.Cu, In2 and B.Cu, 0.25 mm from the pad edge; nearest foreign copper is the D- track at 0.236 mm and J8.A6/A7 pads at 0.36/0.40 mm on B.Cu (inside the pour, so pour clearance 0.15 holds), nothing within 0.6 mm on other layers. It punches one antipad in the +3V3 plane on In1, harmless. Shortens the ESD return to well under 1 mm. Quibble: 0.2 mm drill, the board's own vias are 0.5/0.3."
+ },
+ {
+  "slug": "blackpants",
+  "item": "blackpants#2",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "no effect",
+  "hidden_fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "confidence": 0.6,
+  "note": "Path is right: AOZ1280CI is a non-synchronous buck, D1 (MSS2P3) is its catch diode. C4.2 (95.79,111.9) -> U7.5 VIN (97.5,111.5) 1.76 mm, VIN->LX 0.95, U7.6 LX (97.5,110.55) -> D1.K (95.09,107.3) 4.05, D1 1.9, D1.A (93.19,107.3) -> C4.1 (94.24,111.9) 4.72, C4 1.55: 14.9 mm, matches. Worth the look for two measured reasons: (a) the B.Cu GND route from D1.A to C4.1 squeezes through a 0.55 mm channel (x 94.21-94.76) between the L2 pads, with 2 vias; (b) the In2 GND plane right under the loop is slotted by a 1.25 mm +5V track routed on In2 (void x 94.93-97.33, y 106.7-112.4, 9.7 mm2), so GND lies under only 68% of the path (I get 0.68 too). Stated plane distances are right (In2 0.196 mm, In1 1.23 mm). No fix is offered, shown or hidden, so the fix itself does nothing."
+ },
+ {
+  "slug": "blackpants",
+  "item": "blackpants#3",
+  "kind": "connector_via",
+  "verdict": "WORTH-ADDING",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "note": "J4 (USB-A, GCT USB1046) GND pin 4 is an SMD pad 1.3x3.0 at (107.35,101.8) on B.Cu. Nearest real GND via is 5.18 mm away at (100.7,99.7); the '2.2 mm' in the entry is the through-hole shield tab J4.5 at (111.05,104.7), 2.15 mm edge to edge. So the cable's return pin reaches the In2 plane only through pour. Proposed via (105.386,102.422) sits 0.22 mm inboard of the pad, fully in GND fill on F.Cu/In2/B.Cu, no foreign copper within 0.6 mm on any layer; one antipad in the In1 +3V3 plane. Clean and useful."
+ },
+ {
+  "slug": "blackpants",
+  "item": "blackpants#4",
+  "kind": "connector_via",
+  "verdict": "POINTLESS",
+  "fix_verdict": "no effect",
+  "explanation_ok": "right",
+  "confidence": 0.65,
+  "note": "U6 (USBLC6 at J4) GND pad 2 at (102.06,98.4) already has two GND vias 1.03 mm from its edge, at (100.7,97.1) and (100.7,99.7), in the same pour. The proposed via (103.173,99.765) is 0.9 mm from the pad edge, i.e. no closer than those, and lands under the SOT-23-6 body 0.204 mm from the D+ pad U6.1 and 0.254 mm from U6.6: slightly crowded, no gain. Not harmful electrically (inside GND fill on F.Cu, In2, B.Cu)."
+ },
+ {
+  "slug": "blackpants",
+  "item": "blackpants#5",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.55,
+  "note": "U4 = MIC2026 dual USB power switch, IN pin 7 at (61.73,94.17). It is fed by one via (63.7,94.1) from a 1.25 mm +5V track on In2; the B.Cu +5V island there is 2.0 mm2 with no capacitor. Nearest +5V cap C30 1uF at (77.3,88.6) is 16.5 mm centre to centre (tool 15.2), next ones are >30 mm. The outputs Net-(J4-VBUS)/Net-(J5-VBUS) carry no capacitor at all (only U4, the USBLC6 and the connector), so a hot-plugged device pulls its inrush straight through the switch from a long inductive feed; the part's data sheet asks for 0.1-1 uF at IN. Real and cheap to fix. 100 nF helps; 1 uF or more, plus port bulk capacitance, would be the proper cure."
+ },
+ {
+  "slug": "librevna",
+  "item": "librevna#1",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "wrong",
+  "confidence": 0.5,
+  "note": "Net 3V3_SRC_2 has exactly one capacitor, C57 100nF at (160.22,79.85) right after ferrite L20; from there a 0.5 mm track on In4 (36.0 mm in total, 6 vias) feeds IC10 pins 6/10 and then the two RFSW6042 switches. IC11.3 VDD at (139.52,92.35) is 24.2 mm centre to centre from C57 (tool 23.5 edge), fed through via (139.50,92.95); no capacitor at the pin. IC11/IC12 are the input and output switches of the source harmonic-filter bank (LP1-LP3) and share this unbypassed VDD line; VDD pin 3 sits 0.4 mm from RF4 pin 4. The reason to act is RF on the supply line (a path around the filters and into the MAX2871 PLL supply), not 'fast changes in the chip's supply current': an RF switch draws microamps, so the stated mechanism is wrong. A small cap at the pin (100 pF-100 nF) with its own via is the usual practice and costs nothing. Three findings (#1,#3,#4) describe this one net."
+ },
+ {
+  "slug": "librevna",
+  "item": "librevna#2",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.5,
+  "note": "Net 3V3_LO1_2: one capacitor C86 100nF at (171.38,121.45) after ferrite L29 serves both IC21 (MAX2871) VCC_CP pin 6 (176.15,116.59) and VCC_PLL pin 10 (177.84,115.40). Path: C86 -> vias (171.0/171.8,119.15) -> 7.7 mm of 0.5 mm track on In3 -> vias (176.15,117.65)/(177.90,117.25) -> pins; straight-line 8.9 mm to pin 10 centre to centre (tool 8.1 edge), 6.8 mm to pin 6. The data sheet wants each VCC pin bypassed at the pin; charge-pump and divider current pulses at the PFD rate otherwise see roughly 3-4 nH plus two via pairs. Geometry and mechanism are right; moderate value on a board with solid GND on In1/In2 either side, hence borderline ACT/MINOR."
+ },
+ {
+  "slug": "librevna",
+  "item": "librevna#3",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "wrong",
+  "confidence": 0.5,
+  "note": "Same net and same fault as #1. IC12.3 VDD at (137.68,100.75), via (137.70,100.05), is 30.7 mm centre to centre from the only capacitor C57 (160.22,79.85) (tool 30.1), at the far end of the 36 mm In4 track, 8.6 mm beyond IC11. IC12 is the filter-bank output switch, so with IC11 it forms the two ends of an unbypassed line that parallels the filters. Mechanism given (supply-current changes) is wrong for an RF switch; the fix is still the right one. Duplicate of #1 in substance."
+ },
+ {
+  "slug": "librevna",
+  "item": "librevna#4",
+  "kind": "finding",
+  "verdict": "TRUE-ACT",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.5,
+  "note": "IC10 (MAX2871 source synthesizer) VCC_PLL pin 10 (153.01,87.05) and VCC_CP pin 6 (154.70,85.87) share the single C57 100nF at (160.22,79.85): 10.2 mm centre to centre to pin 10 (tool 9.5 edge), 8.2 mm to pin 6, via (152.0,87.05)/(154.7,84.85) -> In4 0.5 mm track -> vias (159.6/160.4,82.35). Same pattern as #2, plus the line continues unbypassed to the two RF switches. Real, cheap to fix with one 0402 per pin; borderline ACT/MINOR for the same reason as #2."
+ },
+ {
+  "slug": "librevna",
+  "item": "librevna#5",
+  "kind": "finding",
+  "verdict": "TRUE-MINOR",
+  "fix_verdict": "helps",
+  "explanation_ok": "right",
+  "confidence": 0.7,
+  "note": "U2 (XC6SLX9 TQG144) pin 90 VCCAUX at (122.65,60.89): nearest +3V3 caps C217 at (116.08,59.27) 6.8 mm and C215 7.6 mm centre to centre (tool 6.2 edge). True, but the FPGA has 11 100nF caps on +3V3 around it, other supply pins are in the same range (pin 42 VCCO_2 6.1 mm, pin 135 5.7 mm) and the other VCCAUX pins sit at 3.0-4.6 mm. VCCAUX carries modest dynamic current; 6 mm over three GND planes is not worth a layout change, only a nice-to-have."
  }
 ]

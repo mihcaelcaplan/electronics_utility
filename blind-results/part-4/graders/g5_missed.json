@@ -1,0 +1,50 @@
+[
+ {
+  "slug": "pico-console-v2",
+  "problem": "BQ25619 charger (U10) has no capacitor on PMID, the input node of its buck stage; the pin goes only to test point TP38. The switching loop has no input capacitor.",
+  "where": "U10 pin 23 at (140.91,40.52), TP38 at (137.54,40.51), B.Cu",
+  "measured": "net Net-(U10-PMID): 2 pads, 3.38 mm of 0.152 mm track, no capacitor; nearest input-side cap is C42 1 uF on VUSB at (139.7,39.3), behind the blocking FET",
+  "covered_by": "pico-console-v2#6",
+  "importance": "must-fix"
+ },
+ {
+  "slug": "soleil-solar-pi",
+  "problem": "none found",
+  "where": "MP3423 boost U6 (126.8,89.8): output caps C15/C14 22 uF pads at (125.65/127.55, 86.6/84.3), 2.2 mm from OUT pin 4 (126.05,88.8) and PGND pin 1 (127.55,88.8); C24 1 uF at 1.4 mm; solid GND on In1 0.138 mm under F.Cu, +3V3 plane on In2, GND on B.Cu; TVS on solar, battery and VBUS inputs",
+  "measured": "In1 GND fill 1688 of 1942 mm2 in one piece; 79 short track segments on In2",
+  "covered_by": null,
+  "importance": null
+ },
+ {
+  "slug": "am32-esc-natsumi",
+  "problem": "The motor-current ground return from the low-side FET sources (Q2/Q4/Q6, F.Cu GND island y=73.4-77.4) back to the bulk capacitors C18-C23 and the battery negative pad (y<57.5) has no plane. In1 under the bridge is the three phase pours, In2 'GND' is cut into four islands by 236 signal track segments, B.Cu GND is 13 islands between the parts. The same strips are the return half of the commutation loop.",
+  "where": "between y=58 and y=73 across the full board width (x 139-161), layers In2.Cu and B.Cu",
+  "measured": "GND copper crossing a horizontal cut: In2 2.9 mm at y=68, 1.0 mm at y=69, 0.5 mm at y=70, 1.8 mm at y=71; B.Cu 8-12 mm in up to 7 separate strips (left strip x 140.1-142.5, right strip x 157.7-160.8). 30 of the 44 vias in the low-side island land on a 20 mm2 In2 island. Grid solve (0.15 mm cells, 35 um copper, 20 um via plating): about 7.5-8.1 mOhm from each low-side source to the C18-C23 ground pads, against 0.13 mOhm for the VM side from the same capacitors to the high-side drains. Loop length about 19 mm each way with the return 1.3-1.5 mm below the VM pour.",
+  "covered_by": null,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "cheetah-mx4-mini",
+  "problem": "The source (ground) pin of the TO-252 heater/bed switch Q5 returns the whole load current through one 0.8 mm track and one via; the drain side has two 100 mm2 pours and 19 vias. Same pattern on Q7.",
+  "where": "Q5 pad 3 at (209.47,99.33) -> 1.4 mm of 0.8 mm F.Cu track -> single via (210.9,99.5) d0.8/0.4 to In1 GND. Q7 pad 3 at (207.8,106.65) -> 1.5 mm track -> single via (209.3,106.9).",
+  "measured": "1 via, 0.4 mm drill, for a load fed from 5.08 mm screw terminals J35/J36 and a blade fuse; no GND copper on F.Cu or B.Cu around the pad",
+  "covered_by": null,
+  "importance": "must-fix"
+ },
+ {
+  "slug": "cheetah-mx4-mini",
+  "problem": "In2 is a +3.3V plane cut into 20 pieces by the 3 mm VIN trunk to the four stepper sockets, and it is the reference for all B.Cu routing (484 segments), including the 44 mm USB pair and the SPI buses.",
+  "where": "In2.Cu, VIN trunk from (215,82) up the right side and along y about 27 and y about 76",
+  "measured": "+3.3V fill 3886 of 7263 mm2 in 20 polygons; VIN 190 mm of 3 mm track on In2",
+  "covered_by": "cheetah-mx4-mini#1",
+  "importance": "worth-fixing"
+ },
+ {
+  "slug": "driverino",
+  "problem": "Power ground (GNDPWR) and signal ground (GND) of the MCT8316Z meet only through R26, an 0402 0R at the board edge, 14 mm from the IC. The IC's power-ground pins 12/15/18 are GNDPWR and its thermal pad and GND_BK pin 4 are GND, so the internal buck's input loop (C20/C18 between HT and GNDPWR, return on GND) and the reference between the two grounds of the IC run out to R26 and back.",
+  "where": "R26 at (157.0,87.3); U3 at (140.5,89.0), pins 12/15/18 at (142.9,86.25),(141.25,85.6),(139.75,85.6), GND_BK pin 4 at (142.9,90.25); C20 at (146.5,85.0)",
+  "measured": "only one part has both nets (R26); pin 4 to R26 14.3 mm, R26 to C20 10.7 mm; B.Cu GND plane lies under the GNDPWR pour but is not joined to it anywhere else",
+  "covered_by": null,
+  "importance": "worth-fixing"
+ }
+]
