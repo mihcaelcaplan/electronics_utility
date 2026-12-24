@@ -4,3 +4,7 @@ web/dist/
 __pycache__/
 .pytest_cache/
 *.egg-info/
+
+# trials of the AI review on graded boards (cloud/blind/tune.py)
+review-results/tune/
+review-results/tune-draw/
