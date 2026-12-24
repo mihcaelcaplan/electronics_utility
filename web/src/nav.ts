@@ -1,7 +1,7 @@
 // Which kind of work is on the page, what each tab counts, and the way back to the problem you came from.
 // No page in here: web/tests runs it as it is.
-export type Tab = "problems" | "loops" | "changes" | "setup" | "order";
-export const TABS: [Tab, string][] = [["problems", "Problems"], ["loops", "Hot loops"], ["changes", "Changes"], ["setup", "Setup"], ["order", "Order"]];
+export type Tab = "review" | "problems" | "loops" | "changes" | "setup" | "order" | "tests";
+export const TABS: [Tab, string][] = [["review", "Review"], ["problems", "Rule checks"], ["loops", "Hot loops"], ["changes", "Changes"], ["setup", "Setup"], ["order", "Order"], ["tests", "Tests"]];
 
 /** need: waits for you (amber); bad: worse or failed (red); dash: not checked; "": only a number (grey). */
 export interface Count { n: number | string; kind: "" | "need" | "bad" | "dash"; title: string }
@@ -9,7 +9,7 @@ export interface Count { n: number | string; kind: "" | "need" | "bad" | "dash";
 const many = (n: number, one: string, more = one + "s") => `${n} ${n === 1 ? one : more}`;
 
 export class Nav {
-  tab: Tab = "problems";
+  tab: Tab = "review";
   from: string | null = null; // the problem whose link brought you here
 
   /** ``from``: the problem you leave by a link on its page; a click on a tab leaves none. */
@@ -21,10 +21,10 @@ export class Nav {
 }
 
 /** The tab that this key opens from the tab in focus; null for any other key. */
-export function tabForKey(key: string, at: Tab): Tab | null {
-  const i = TABS.findIndex(([t]) => t === at), n = TABS.length;
+export function tabForKey(key: string, at: Tab, tabs = TABS): Tab | null {
+  const i = tabs.findIndex(([t]) => t === at), n = tabs.length;
   const j = ({ ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: n - 1 } as Record<string, number>)[key];
-  return j == null ? null : TABS[(j + n) % n][0];
+  return j == null ? null : tabs[(j + n) % n][0];
 }
 
 /** The problem before or after this one; null at the end. ``at``: its place, for one that is no longer in the list. */
@@ -36,6 +36,7 @@ export function neighbour(ids: string[], open: string | null, by: 1 | -1, at = -
 }
 
 export interface Counted {
+  review?: { found: number; stale: boolean; failed: boolean };
   main: number;
   loops: { wait: number; blank: number; failed: string };
   waiting: number; // capacitors without a symbol, notes, moves that were dropped
@@ -48,7 +49,10 @@ export interface Counted {
 export function counts(c: Counted): Record<Tab, Count | null> {
   const need = (n: number, title: string): Count | null => (n ? { n, kind: "need", title } : null);
   const { wait, blank, failed } = c.loops, f = c.fab;
+  const r = c.review;
   return {
+    review: !r ? null : r.failed ? { n: "!", kind: "bad", title: "The last review failed" } : r.stale ? { n: "?", kind: "dash", title: "The board was saved after the review" } : r.found ? { n: r.found, kind: "", title: `${many(r.found, "finding")} of the AI review` } : null,
+    tests: null,
     problems: c.main ? { n: c.main, kind: "", title: `${many(c.main, "problem")} worth a look` } : null,
     loops: failed
       ? { n: "?", kind: "dash", title: `The hot loops could not be read: ${failed}` }

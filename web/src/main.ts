@@ -14,6 +14,8 @@ import { Moves, planeHtml } from "./moves";
 import { counts as tabCounts, Nav, neighbour, tabForKey, TABS, type Tab } from "./nav";
 import { Pieces } from "./pieces";
 import { QuestionBlock } from "./questions";
+import { GradedTab } from "./graded";
+import { ReviewTab } from "./review";
 import { ROLE_LABEL, SetupFlow, type Step } from "./setup";
 import { moveOf } from "./step";
 import type { Analysis, BoardGeom, CheckProgress, Finding, Pointer, SetupPatch, Shape, Status, Step as NextStep } from "./types";
@@ -120,6 +122,34 @@ const loopScreen: LoopScreen = new LoopScreen(
   $("loopView"),
 );
 
+const review = new ReviewTab(
+  {
+    show: (f, zoom) => nav.tab === "review" && view.setFinding(f, zoom),
+    static: (id) => analysis?.findings.find((f) => f.id === id),
+    openStatic: (id) => (analysis?.findings.some((f) => f.id === id) ? select(id, true) : toast("That finding is gone: the board was saved since.")),
+    toast: (m, k) => toast(m, k),
+    onChange: () => renderTabs(),
+  },
+  $("v-review"),
+);
+const graded = new GradedTab(
+  {
+    show: (f, zoom) => nav.tab === "tests" && view.setFinding(f, zoom),
+    board: () => ({
+      path: conn.board,
+      refs: (refs) => {
+        const at = view.partBounds(refs);
+        return at.length ? ({ nets: [], shapes: at.map(([x0, y0, x1, y1]) => ({ type: "line", layer: null, coords: [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]], style: "problem", width: 0.2, text: "" })), bbox: [Math.min(...at.map((b) => b[0])), Math.min(...at.map((b) => b[1])), Math.max(...at.map((b) => b[2])), Math.max(...at.map((b) => b[3]))] } as unknown as Finding) : null;
+      },
+    }),
+    open: (path) => void openPath(path, "tests"),
+    toast: (m, k) => toast(m, k),
+    onChange: () => renderTabs(),
+  },
+  $("v-tests"),
+);
+const shownTabs = () => TABS.filter(([t]) => t !== "tests" || graded.there);
+
 // ---- the tabs ------------------------------------------------------------------------------
 
 interface Go { from?: string | null; loop?: string; move?: { ref: string; dx: number; dy: number; turn: number }; step?: Step; net?: string }
@@ -138,6 +168,7 @@ function goTab(t: Tab, o: Go = {}) {
     if (was === "loops") loopScreen.close();
     if (was === "setup" && setupFlow.active) setupFlow.close(); // answers not saved yet are kept
     for (const [x] of TABS) $(`v-${x}`).hidden = x !== t;
+    if (t === "tests") void graded.refresh(); // a review may have ended since
     if (t === "loops" && pieces.on) pieces.toggle();
     view.setFinding(onBoard());
     updateGhosts();
@@ -173,6 +204,7 @@ function renderTabs() {
   if (!a) return void (bar.hidden = true);
   const b = a.batch, s = a.fab.order?.summary;
   const n = tabCounts({
+    review: review.state ? { found: review.state.review?.findings.length ?? 0, stale: review.state.stale, failed: !!review.state.error } : undefined,
     main: mainList(a).length,
     loops: loopScreen.counted,
     waiting: stitch.waiting + (moves.dropped.length + lostMoves.length ? 1 : 0),
@@ -181,7 +213,7 @@ function renderTabs() {
     questions: asking.above().length + guessesBehindMain(a).length,
     fab: { picked: !!a.fab.build, ran: s ? s.ran : null, under: s?.meets === false ? (s.hard_count ?? 0) : 0, atLeast: !!s?.categories.some((c) => c.kind === "hard" && c.at_least), partly: !!s?.ran && s.meets == null },
   });
-  setHtml(el, TABS.map(([t, name]) => {
+  setHtml(el, shownTabs().map(([t, name]) => {
     const c = n[t];
     return `<button class="tab" role="tab" id="t-${t}" data-tab="${t}" aria-controls="v-${t}" aria-selected="${nav.tab === t}" tabindex="${nav.tab === t ? 0 : -1}">${name}${c ? `<span class="n ${c.kind}" title="${esc(c.title)}">${c.n}<span class="vh"> ${esc(c.title)}</span></span>` : ""}</button>`;
   }).join(""));
@@ -196,7 +228,7 @@ $("tabs").addEventListener("click", (e) => {
   else goTab(t);
 });
 $("tabs").addEventListener("keydown", (e) => {
-  const t = tabForKey(e.key, nav.tab);
+  const t = tabForKey(e.key, nav.tab, shownTabs());
   if (!t) return;
   e.preventDefault();
   e.stopPropagation();
@@ -308,6 +340,8 @@ function current(): Finding | null {
 
 /** What the board highlights: the one you picked, or all that the open finding stands for. */
 function onBoard(): Finding | null {
+  if (nav.tab === "review") return review.shown;
+  if (nav.tab === "tests") return graded.shown;
   if (nav.tab !== "problems") return null;
   if (gone) {
     const caps = stitch.placed(gone.group.map((f) => f.id)), box = together(gone.group).bbox;
@@ -327,7 +361,8 @@ function onBoard(): Finding | null {
 async function showBoard(a: Analysis): Promise<void> {
   cowork.forget();
   if (setupFlow.active) setupFlow.close();
-  if (analysis) goTab("problems");
+  if (analysis) goTab("review");
+  review.forget();
   camera = gone = null;
   loopScreen.clear();
   setupFlow.forget();
@@ -351,6 +386,7 @@ async function showBoard(a: Analysis): Promise<void> {
   await moves.load();
   renderAll();
   void refreshKiCad();
+  void graded.refresh();
 }
 
 /** Findings gone and new between two analyses. */
@@ -2317,12 +2353,13 @@ function setKicadOff(why: string) {
 
 // ---- open dialog ---------------------------------------------------------------------
 
-async function openPath(path: string) {
+async function openPath(path: string, tab?: Tab) {
   if (loading) return;
   loading = true;
   busy(true, "Reading and analysing the board…");
   try {
     await showBoard(await api.open(path));
+    if (tab) goTab(tab);
   } catch (e) {
     void showOpenDialog(path, `Could not open it: ${(e as Error).message}`);
   } finally {
@@ -2381,6 +2418,7 @@ function renderAll() {
   bn.textContent = analysis?.board.name ?? "Open a board";
   $("openBtn").title = analysis ? `${analysis.board.path}: click to open another board` : "Open a board";
   $("boardFacts").textContent = analysis ? `${plural(analysis.board.copper_layers.length, "layer")}, ${analysis.board.thickness} mm` : "";
+  if (analysis) void review.refresh();
   void loopScreen.refresh(); // before the plane pieces: the server works on one of them at a time
   pieces.sync();
   pieces.refresh();
@@ -2420,7 +2458,11 @@ window.addEventListener("keydown", (e) => {
   if (e.key === "?") return showKeys();
   if (!analysis || setupFlow.active || loopScreen.active) return;
   if (nav.tab !== "problems") {
-    if (e.key === "Escape") goBack();
+    if (nav.tab === "review" && ["ArrowDown", "j", "ArrowUp", "k", "Escape"].includes(e.key)) {
+      e.preventDefault();
+      if (e.key === "Escape") review.select(null);
+      else review.step(e.key === "ArrowDown" || e.key === "j" ? 1 : -1);
+    } else if (e.key === "Escape") goBack();
     else if (e.key === "l") e.preventDefault(), showLoops(true);
     else if (e.key === "f") view.fit();
     else if (e.key === "g" && !e.repeat) pieces.toggle();
@@ -2483,7 +2525,8 @@ window.addEventListener("focus", () => {
   void refreshKiCad();
 });
 const KEYS: [string, [string, string][]][] = [
-  ["Problems", [["↓ or j", "next problem"], ["↑ or k", "previous problem"], ["Esc", "back to the list"], ["a", "accept the fix, or take it back"], ["b", "before and after"], ["v", "another width of the cut"], ["x", "skip for now"], ["w", "waive with a reason"]]],
+  ["Review", [["↓ or j", "next finding"], ["↑ or k", "previous finding"], ["Esc", "close it"]]],
+  ["Rule checks", [["↓ or j", "next problem"], ["↑ or k", "previous problem"], ["Esc", "back to the list"], ["a", "accept the fix, or take it back"], ["b", "before and after"], ["v", "another width of the cut"], ["x", "skip for now"], ["w", "waive with a reason"]]],
   ["In KiCad", [["s", "show in KiCad"], ["r", "reroute in KiCad"], ["t", "take up and reroute"]]],
   ["Picture", [["f", "whole board"], ["c", "colour by net, on white"], ["g", "colour the pieces of a plane"], ["m", "nudge a trace: drag, or arrow keys; Shift for larger steps"], ["p", "while nudging: push nearby traces aside"], ["u or Cmd/Ctrl+Z", "undo the last nudge"]]],
   ["Tabs", [["l", "Hot loops, which lists its own keys"], ["← →", "on the row of tabs: the next one"], ["Esc", "back to the problem"], ["?", "this list"]]],

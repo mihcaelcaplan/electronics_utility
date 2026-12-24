@@ -1,6 +1,7 @@
 """Local web server: FastAPI on 127.0.0.1 serving the analysis API and the built web view.
 
-Nothing leaves the machine: the server binds to localhost and makes no outbound calls.
+The server binds to localhost. It makes no outbound calls but one kind: the AI review, which you start for a board after
+saying that its data may go to Anthropic (review_routes.py).
 """
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ from shapely.ops import unary_union
 
 import subprocess
 
-from . import caps_desk, fab_export, kicad_bridge, kicad_run, loops, questions, stitch_caps
+from . import caps_desk, fab_export, kicad_bridge, kicad_run, loops, questions, review_routes, stitch_caps
 from .asking import LOOP_NOTE, Asking
 from .analysis import WAIVED, analyse, batch_summary, file_fingerprint, resolve_board_path
 from .board import UnsupportedBoardFormat
@@ -2497,6 +2498,7 @@ def kicad_guides_clear(request: Request, req: GuidesReq | None = None):
 
 add_routes(app, lambda: state, _require, _loop_ctx, _loop_list, reanalyse)
 fab_export.add_routes(app, _require, lambda: (state.order, state.gate[0]))
+review_routes.add_routes(app, lambda: state, _require)
 
 if WEB_DIST.exists():
     app.mount("/assets", StaticFiles(directory=WEB_DIST / "assets"), name="assets")

@@ -20,7 +20,7 @@ from .items import atoms, edits
 from .quoting import prose, q, ref
 
 KEEP_S = 600.0  # a command waits this long for a page that was open but not visible
-TABS = {"problems": "Problems", "loops": "Hot loops", "changes": "Changes", "setup": "Setup", "order": "Order"}  # of the page
+TABS = {"review": "Review", "problems": "Rule checks", "loops": "Hot loops", "changes": "Changes", "setup": "Setup", "order": "Order"}  # of the page
 OPEN_S, HIDDEN_S, FRESH_S, REPLY_S = 3.0, 90.0, 10.0, 5.0  # a tab that asked this lately is open; may still be there, slowed down by the browser; a command goes stale; the wait for a report
 MIN_VIEW_MM, PAD, MAX_SHAPES, MAX_SELECT = 10.0, 0.25, 500, 2000
 

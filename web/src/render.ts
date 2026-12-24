@@ -505,6 +505,11 @@ export class BoardView {
     return isFinite(x0) ? [x0, y0, x1, y1] : null;
   }
 
+  /** Where these parts are; one that is not on the board is left out. */
+  partBounds(refs: string[]): number[][] {
+    return (this.geom?.footprints ?? []).filter((f) => f.bbox && refs.includes(f.ref)).map((f) => f.bbox!);
+  }
+
   setFinding(f: Finding | null, zoom = false) {
     this.finding = f;
     this.netPaths = [];

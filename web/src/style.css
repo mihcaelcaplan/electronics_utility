@@ -806,7 +806,7 @@ summary { min-height: 28px; align-content: center; }
 .kmore p { margin: 0; overflow-wrap: anywhere; }
 .field { display: flex; align-items: center; gap: 8px; min-height: 28px; cursor: pointer; }
 
-.tabs { display: flex; flex: none; background: #11161c; border-bottom: 1px solid var(--line); padding: 0 4px; }
+.tabs { display: flex; flex-wrap: wrap; flex: none; background: #11161c; border-bottom: 1px solid var(--line); padding: 0 4px; }
 .tab { flex: 1 1 auto; min-height: 40px; background: none; border: 0; border-bottom: 3px solid transparent; padding: 8px 4px 6px; cursor: pointer; color: var(--muted); white-space: nowrap; }
 .tab:hover { color: #fff; }
 .tab:focus-visible { outline-offset: -3px; }
@@ -968,3 +968,43 @@ button.qtext::before { font-size: 16px; }
 .lit .sw.context { background: #c98a00; }
 .lit .sw.fix { background: #0e8f4f; }
 .lit .legend { opacity: 0.95; }
+
+/* the AI review and the graded boards */
+.aibox { padding: 12px 14px; }
+.aibox h2 { margin: 0 0 6px; font-size: 16px; }
+.aibox h3 { margin: 18px 0 6px; font-size: 14px; }
+.aibox p { margin: 6px 0; }
+.aibox .row, .aimark.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.aibox pre, .aibody pre { margin: 4px 0 8px; font: 11.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); }
+.aibad { background: #331a1c; color: #ffd3d3; }
+.aiwarn { background: #30270f; color: #f4dba6; }
+.aiagree { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0; }
+.aisign { margin: 10px 0; }
+.aisign input { flex: 1; min-width: 160px; padding: 6px 8px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+.aisign details { margin-top: 8px; }
+.aisteps { margin: 10px 0 0; padding: 0; list-style: none; font-size: 12.5px; }
+.aisteps li { padding: 2px 0; overflow-wrap: anywhere; }
+.spinner.small { width: 16px; height: 16px; border-width: 2px; }
+.ailist, .gradedlist { list-style: none; margin: 0; padding: 0; }
+.aicard, .gradedlist li { border-top: 1px solid var(--line); }
+.aicard.open { background: var(--panel-2); }
+.aihead { display: flex; gap: 10px; width: 100%; padding: 10px 14px; background: none; border: 0; text-align: left; cursor: pointer; }
+.aihead:hover, .aihead[aria-pressed="true"] { background: var(--panel-2); }
+.aibox .aihead { padding: 8px 0; }
+.ain { flex: none; width: 1.2em; color: var(--muted); font-variant-numeric: tabular-nums; }
+.aititle { display: block; font-weight: 600; }
+.aitags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+.aitags .tag { white-space: normal; }
+.aibody { padding: 0 14px 12px; max-width: 70ch; }
+.aibody p { margin: 6px 0; }
+.aido { margin: 10px 0; }
+.aido p { margin: 2px 0; }
+.aido b { color: #7be3aa; }
+.aicheck { color: #f4dba6; }
+.aiproof summary, .aibox summary { cursor: pointer; }
+.aimark { padding: 4px 0 8px; }
+.aimark label { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; }
+.gradedlist li { padding: 6px 0; }
+.gradedlist [aria-current="true"] { font-weight: 700; }
+.aitable { border-collapse: collapse; font-size: 12.5px; margin: 8px 0; }
+.aitable th, .aitable td { text-align: left; padding: 4px 12px 4px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }

@@ -1,4 +1,4 @@
-"""Command line: ``python -m emc_advisor report BOARD`` ``python -m emc_advisor serve [BOARD]``, ``... mcp`` or ``... wait``."""
+"""Command line: ``python -m emc_advisor report BOARD`` ``... serve [BOARD]``, ``... review BOARD``, ``... mcp`` or ``... wait``."""
 
 from __future__ import annotations
 
@@ -19,6 +19,12 @@ def main(argv: list[str] | None = None) -> int:
     sp.add_argument("board", nargs="?", help="board to open on start")
     sp.add_argument("--port", type=int, default=8765)
     sp.add_argument("--host", default="127.0.0.1")
+    vp = sub.add_parser("review", help="have an AI review the board; its data goes to Anthropic")
+    vp.add_argument("board", help=".kicad_pcb, .kicad_pro or project directory")
+    vp.add_argument("--brief", action="store_true", help="only print the brief it would be given; nothing leaves this computer")
+    vp.add_argument("--ask", action="append", default=[], metavar="QUESTION", help="with --brief: also answer this question, e.g. 'rail: +3V3'; may be repeated")
+    vp.add_argument("--effort", default="", choices=["low", "medium", "high", "xhigh"])
+    vp.add_argument("--most-usd", type=float, default=0, help="stop when it has cost this much")
     sub.add_parser("mcp", help="tools for an agent, on top of the running advisor (started by the agent's client, not by hand)")
     wp = sub.add_parser("wait", help="wait for the next significant save, print its changes and end; for an agent to run in the background")
     wp.add_argument("--since", type=int, required=True, help="the number after `next since=` in the last answer")
@@ -60,6 +66,11 @@ def main(argv: list[str] | None = None) -> int:
         if (n := res["lists"]["notes"])["count"] and not args.all:
             print(f"\n{n['count']} notes ({', '.join(f'{t['count']} {t['title']}' for t in n['by_type'])}); --all to show them")
         return 0
+
+    if args.cmd == "review":
+        from .cli_review import main as review
+
+        return review(args)
 
     if args.cmd == "serve":
         from .server import run

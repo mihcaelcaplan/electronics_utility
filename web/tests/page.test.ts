@@ -74,3 +74,22 @@ test("coloured by net, two supplies never look like one, unless the key says so"
   assert.deepEqual(t.key.find((k) => k.colour === MORE_SUPPLIES)!.nets.toSorted((a, b) => a - b), rest);
   assert.equal(own.length + rest.length, n + 1);
 });
+
+const { body, tags } = await import("../src/review.ts");
+const { totals } = await import("../src/graded.ts");
+const found = (more = {}) => ({ id: "r1", title: "t", importance: "must_fix", kind: "emc", problem: "<img src=x>", why: "", action: "", confidence: "sure", check: "", refs: [], nets: [], tool_findings: [], unproven: [], evidence: [{ id: "m1", asked: "net: <b>", text: "<script>" }], shapes: [], bbox: null, ...more }) as never;
+
+test("a number that no measurement holds is said beside the finding, and text from the review cannot become part of the page", () => {
+  assert.doesNotMatch(tags(found()), /Not measured/);
+  assert.match(tags(found({ unproven: ["7.31 mm"] })), /tag bad">Not measured: 7\.31 mm/);
+  assert.doesNotMatch(body(found()), /<img|<script|<b>net|net: <b>/);
+});
+
+test("the two tools are compared only on boards that were reviewed and marked to the end", () => {
+  const row = (more: object) => ({ slug: "a", path: "", reviewed: true, ai: 2, marked: 2, ai_act: 1, ai_wrong: 0, ai_must: 1, must: 2, tool_must: 0, tool: 4, tool_act: 1, tool_wrong: 1, ...more }) as never;
+  assert.equal(totals([row({ marked: 1 }), row({ reviewed: false, ai: 0, marked: 0 })]).html, "");
+  const t = totals([row({}), row({ marked: 1, tool: 100, must: 50 })]);
+  assert.equal(t.boards, 1);
+  assert.match(t.html, /1 of 2 \(50 %\).*0 of 2 \(0 %\).*1 of 2 \(50 %\)/s);
+  assert.match(t.html, /1 of 4 \(25 %\)/);
+});

@@ -1,6 +1,8 @@
 # EMC routing advisor
 
-A local web view that opens a KiCad board and shows a short, ranked list of EMC layout problems on the board itself. It runs only on this Mac and binds to `127.0.0.1`; design files never leave the machine. The one exception to know about: if you connect an agent (below), the text its tools return, exact coordinates and net names included, goes to that agent's model provider.
+A local web view that opens a KiCad board and shows a short, ranked list of EMC layout problems on the board itself. It runs only on this Mac and binds to `127.0.0.1`; the board file never leaves the machine. Two things do send text about a board out, and only when you start them: the AI review sends net names, part names and values, coordinates, measurements and, if it asks for one, pictures of parts of the board to Anthropic, after you agreed to that for this board; and if you connect an agent (below), the text its tools return, exact coordinates and net names included, goes to that agent's model provider.
+
+This branch opens on the AI review. The tool without it is on `main`; both can lie side by side: `git worktree add ../emc-ai claude/wonderful-brahmagupta-07efbp`.
 
 > **Not a safety check.** The tool does not check creepage or clearance between mains or high voltage and the parts people can touch, and it does not reliably notice when two circuits must stay isolated. It now names places where the copper of two circuits that look isolated comes close, and adds nothing within 8 mm of the other circuit (our own choice, not a safe distance). On at least one of our test boards it still misses the barrier, and on others it only calls it possible. On boards with mains, high voltage or an isolation barrier, check the spacing yourself against the standard that applies, and accept no fix near the barrier without doing so.
 
@@ -33,6 +35,37 @@ Then open http://127.0.0.1:8765. A text report without the web view:
 ```
 
 For frontend work, run `npm run dev` in `web/` (Vite on :5173, which proxies `/api` to :8765). The server answers only as `127.0.0.1`, `localhost` or `[::1]` on its own port, and refuses changes asked for by any other web page. Scripts that send no `Origin` work as they are.
+
+## The AI review
+
+The tab **Review**, first on the page. The checks and measurements run on this computer; Claude works out what the board is for, asks for what it needs to know, and hands in at most five things to change.
+
+1. **The brief.** A few thousand characters instead of the file: what is on each layer, the power parts with the net on each pin, every supply with its widths and its capacitors, connectors, what is not joined, and the findings of the rule checks.
+2. **Questions.** One tool, `measure`, takes many short lines at once: `rail: +BATT`, `loop: C3.1 Q1.5 Q1.3 C3.2`, `neck: U1.3 C1.1`, `gap: VIN | *`, `under: USB_DP`, `at: 31,12,5`. It can also ask for a picture of a part of the board.
+3. **The review.** Each finding names parts and nets that exist, cites the answers it rests on, and says what to do. A number in mm, mm² or % that no cited answer holds is sent back; one that stays is marked **Not measured** on the page. Every finding in the main list of the rule checks is either taken up or set aside with a reason.
+
+It cannot write to a board. Where a finding is also one of the rule checks, a link leads there, to its drawn fix if it has one. It judges EMC, current, clearance, connection and manufacturing. An AI wrote it: it can be wrong, and an empty list is no approval.
+
+Install it with `.venv/bin/pip install -e '.[ai]'`, and sign in on the page, or before starting the advisor:
+
+```
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+```
+
+A key typed into the page is kept in memory until the advisor is closed. A review is billed to that Claude Console account and stops at $3; the page shows what it cost. The default model needs an account with 30-day data retention. If it declines a request, Anthropic's fallback answers with another model. The result is kept beside the board in `<board>.emc-review.json`.
+
+In a terminal: `emc_advisor review BOARD`. `--brief` prints what Claude would be told and `--ask "rail: VIN"` what it would be answered; both cost nothing and send nothing.
+
+### Tests
+
+The tab **Tests** is there in a checkout of this repository, which holds the graded boards of the blind rounds. For the open board it shows Claude's findings, the problems the graders named themselves, and the graded rule checks; a click shows the place. You mark each of Claude's findings (worth acting on, minor, wrong) and which of the graders' problems it is. The table compares both tools, only on boards you marked to the end.
+
+```
+.venv/bin/python cloud/blind/review_graded.py --fetch-only     # fetches the graded boards
+.venv/bin/python cloud/blind/review_graded.py --most-usd 25    # reviews 20 of them; costs money
+```
+
+Reviews and marks are in `review-results/`.
 
 ## What it does
 
@@ -270,6 +303,10 @@ Some fixes are a new path, not a small push; for slots and reference-plane probl
 | `emc_advisor/copper_path.py` | How long a hot loop is along the copper, measured in the background |
 | `emc_advisor/questions.py`, `asking.py` | Which open questions would change the main list, and what an answer did; the background search and the text for the page |
 | `emc_advisor/analysis.py` | One full run, packaged for the web view |
+| `emc_advisor/brief.py`, `explore.py`, `picture.py` | The board in a few thousand characters; the questions Claude may ask and their measured answers; a drawing of a part of the board |
+| `emc_advisor/reviewer.py`, `signin.py` | The conversation with Claude, its limits, and what a review must hold; the sign-in |
+| `emc_advisor/review_routes.py`, `cli_review.py`, `web/src/review.ts` | The review over HTTP, in a terminal and on the page |
+| `emc_advisor/graded.py`, `web/src/graded.ts`, `cloud/blind/review_graded.py` | The graded boards: the tab Tests, and reviewing many of them |
 | `emc_advisor/server.py` | FastAPI: `/api/open`, `/api/analysis`, `/api/board`, `/api/status`, `/api/planes/pieces`, `/api/setup`, `/api/check/retry`, `/api/check/cancel`, `/api/loops*`, `/api/questions/*`, `/api/decide`, `/api/batch/*`, `/api/kicad/*` |
 | `emc_advisor/feed.py` | What changed since an agent last looked, in blocks: `/api/feed`, `/api/feed/local`, `/api/pointer` |
 | `emc_advisor/items.py`, `pace.py` | The edits of a saved file item by item; how a full analysis gives way to a newer save |
