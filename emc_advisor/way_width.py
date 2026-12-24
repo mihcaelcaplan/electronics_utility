@@ -45,7 +45,9 @@ class Ways:
             for q in polygons(self.copper.buffer(-w / 2, quad_segs=16)):
                 shapely.prepare(q)
                 on = shapely.dwithin(q, self.ends, r * 0.998)  # drawn arcs lie up to 0.0012 r inside the true ones, and up to about 0.01 r outside
-                if (open_ := shapely.dwithin(q, self.ends, r * 1.03 + 1e-3) & ~on).any():
+                open_ = np.flatnonzero(~on)
+                open_ = open_[shapely.dwithin(q, self.ends[open_], r * 1.03 + 1e-3)]
+                if len(open_):
                     on[open_] = shapely.intersects(q.buffer(r, quad_segs=16), self.ends[open_])
                 hit |= np.outer(on, on)
             self._at[k] = hit
