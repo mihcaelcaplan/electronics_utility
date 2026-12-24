@@ -629,19 +629,23 @@ class Mover:
             out.append((o, sgn * k, ppoly, ped))
         return out, ""
 
+    def _copper(self, z, layer):
+        """A zone's fill on a layer, as one shape; worked out once per board."""
+        key = (id(z), layer)
+        if (fill := self._fills.get(key)) is None:
+            fill = self._fills[key] = unary_union([p for p in z.fills[layer] if p is not None and not p.is_empty])
+            shapely.prepare(fill)
+        return fill
+
     def _zone_fill(self, z, layer):
         """A zone's fill on a layer and what it connects there (pads, vias, track ends), worked out
         once per board: neither depends on where a trace is dragged."""
-        key = (id(z), layer)
-        hit = self._fills.get(key)
-        if hit is None:
-            fill = unary_union([p for p in z.fills[layer] if p is not None and not p.is_empty])
-            terms = _zone_terminals(self.ctx, z.net, layer, fill) if not fill.is_empty else []
+        fill, key = self._copper(z, layer), ("ends", id(z), layer)
+        if (terms := self._fills.get(key)) is None:
+            terms = self._fills[key] = _zone_terminals(self.ctx, z.net, layer, fill) if not fill.is_empty else []
             for t in terms:
                 shapely.prepare(t)
-            shapely.prepare(fill)
-            hit = self._fills[key] = (fill, terms)
-        return hit
+        return fill, terms
 
     TILE_MM, TILE_MARGIN_MM = 6.0, 4.0
 
@@ -649,8 +653,8 @@ class Mover:
         """Where this zone's fill touches other pours of its net on the layer: they carry on its current."""
         key = ("links", id(z), layer)
         if (hit := self._fills.get(key)) is None:
-            fill = self._zone_fill(z, layer)[0]
-            others = [self._zone_fill(o, layer)[0] for o in self.all_zones if o is not z and o.net == z.net and not o.keepout and layer in o.fills]
+            fill = self._copper(z, layer)
+            others = [self._copper(o, layer) for o in self.all_zones if o is not z and o.net == z.net and not o.keepout and layer in o.fills]
             hit = [g for o in others if not o.is_empty and fill.dwithin(o, TOUCH_MM)
                    for g in polygons(fill.intersection(o.buffer(2 * TOUCH_MM, quad_segs=2)))]
             self._fills[key] = hit
@@ -661,20 +665,20 @@ class Mover:
         for o in self.all_zones:
             if o is z or o.net != z.net or o.keepout or layer not in o.fills:
                 continue
-            other = self._zone_fill(o, layer)[0]
+            other = self._copper(o, layer)
             if other.is_empty or not ours.dwithin(other, TOUCH_MM) or not cut.dwithin(other, TOUCH_MM):
                 continue
             here = other.intersection(cut.buffer(1.0))
             if here.is_empty or not ours.dwithin(here, TOUCH_MM) or ours.difference(cut).dwithin(here.difference(cut), TOUCH_MM):
                 continue
-            if not self._zone_fill(z, layer)[0].difference(cut).dwithin(other.difference(cut), TOUCH_MM):
+            if not self._copper(z, layer).difference(cut).dwithin(other.difference(cut), TOUCH_MM):
                 return True
         return False
 
     def _fill_near(self, z, layer, win):
         """The zone's fill inside ``win``. Pours have tens of thousands of points and a plan tries
         many spots close together, so the pour is clipped once per tile of the board."""
-        fill = self._zone_fill(z, layer)[0]
+        fill = self._copper(z, layer)
         x0, y0, x1, y1 = win.bounds
         i, j = math.floor((x0 + x1) / 2 / self.TILE_MM), math.floor((y0 + y1) / 2 / self.TILE_MM)
         m = self.TILE_MARGIN_MM
@@ -698,7 +702,7 @@ class Mover:
             if z.keepout or z.net == net or layer not in z.fills or not z.net:
                 continue
             gap = max(self._gap(net, z.net), z.clearance)
-            fill, terms = self._zone_fill(z, layer)
+            fill = self._copper(z, layer)
             if fill.is_empty or not fill.dwithin(g, gap - 1e-4):
                 continue
             if z.graphic:
@@ -723,7 +727,7 @@ class Mover:
             # KiCad measures width over all of the net's copper on the layer: other pours of the net count
             mates = [o for o in self.all_zones
                      if o is not z and o.net == z.net and not o.keepout and layer in o.fills]
-            mates = [self._fill_near(o, layer, win) for o in mates if self._zone_fill(o, layer)[0].intersects(win)]
+            mates = [self._fill_near(o, layer, win) for o in mates if self._copper(o, layer).intersects(win)]
             left = unary_union([ours] + mates).difference(cut)
             opened = left.buffer(-mw / 2, quad_segs=8).buffer(mw / 2, quad_segs=8)
             thin = left.difference(opened)
@@ -734,6 +738,7 @@ class Mover:
                     return [], f"would leave a {z.net} pour neck narrower than {mw - 0.01:.2f} mm in another {z.net} pour"
                 cut = unary_union([cut] + [q.buffer(1e-4) for q in thin])
             removed = ours.intersection(cut)
+            terms = self._zone_fill(z, layer)[1]
             if self._parts_from(z, layer, ours, cut):
                 return [], f"would cut the {z.net} pour off from the {z.net} pour beside it"
             # A pour can only come apart if its copper around the cut does. If every local piece stays in

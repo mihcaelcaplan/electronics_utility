@@ -38,6 +38,7 @@ from shapely.ops import unary_union
 
 from . import barrier
 from .board import Board, parse_ohms, via_layers
+from .coppers import kept
 from .findings import Context, Finding
 from .roles import is_ic, part_kind
 from .stackup import reference_layers
@@ -1722,24 +1723,26 @@ def _inscribed_width(poly) -> float:
         return 0.0
 
 
+def _ends_on(board: Board, net: str, layer: str, tracks: list) -> tuple:
+    """What copper of a net on a layer may join there: (pads and vias, the centres of track ends, their shapes)."""
+    near = [p.poly for p in board.pads if p.net == net and layer in p.layers]
+    vias = [v for v in board.vias if v.net == net and layer in via_layers(board, v)]
+    ends = [(p, t.width / 2) for t in tracks if t.layer == layer for p in (t.pts[0], t.pts[-1])]
+    dots = lambda ats, rs, k: shapely.buffer(shapely.points(np.array(ats, dtype=float).reshape(-1, 2)), np.array(rs, dtype=float), quad_segs=k)  # noqa: E731
+    shapes = np.concatenate([np.array([*near, None], dtype=object)[:-1], dots([v.at for v in vias], [v.size / 2 for v in vias], 8)])
+    return shapes, np.array([p for p, _ in ends], dtype=float).reshape(-1, 2), dots([p for p, _ in ends], [r for _, r in ends], 6)
+
+
 def _zone_terminals(ctx: Context, net: str, layer: str, fill):
     """What the fill connects on its layer: pads, vias and track ends of the same net."""
-    out = []
-    for p in ctx.pads_by_net.get(net, []):
-        if layer in p.layers and p.poly.intersects(fill):
-            out.append(p.poly.intersection(fill))
-    for v in ctx.vias_by_net.get(net, []):
-        if layer in via_layers(ctx.board, v):
-            c = Point(v.at).buffer(v.size / 2, quad_segs=8)
-            if c.intersects(fill):
-                out.append(c.intersection(fill))
-    for t in ctx.tracks_by_net.get(net, []):
-        if t.layer != layer:
-            continue
-        for end in (t.pts[0], t.pts[-1]):
-            if fill.contains(Point(end)):
-                out.append(Point(end).buffer(t.width / 2, quad_segs=6).intersection(fill))
-    return [g for g in out if not g.is_empty and g.area > 1e-4]
+    tracks = ctx.tracks_by_net.get(net, [])  # without printed antennas, which the board alone does not tell: so they are in the key
+    shapes, ats, dots = kept(ctx.board, ("ends on", net, layer, tuple(map(id, tracks))), lambda: _ends_on(ctx.board, net, layer, tracks))
+    if not shapely.is_prepared(fill):
+        shapely.prepare(fill)
+    on = np.concatenate([shapes[shapely.intersects(fill, shapes)], dots[shapely.contains_xy(fill, ats)]])
+    part = ~shapely.contains_properly(fill, on)  # most lie wholly in it
+    on[part] = shapely.intersection(on[part], fill)
+    return list(on[~shapely.is_empty(on) & (shapely.area(on) > 1e-4)])
 
 
 MORE_RESISTANCE = 1.10  # own choice: a trim may raise the resistance between two parts that carry the current by this factor: a long strip heats, even where a short spot was as narrow before
