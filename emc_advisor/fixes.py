@@ -1054,7 +1054,12 @@ class Rejected(set):
 
     def __init__(self, keys=(), areas=(), last=()):
         super().__init__(keys)
-        self.areas = list(areas)  # [(shape, why)], or with a net: for the vias of that net only
+        by: dict[tuple, list] = {}  # many vias are sent away for one reason: one shape for each
+        for shape, why, *net in areas:
+            by.setdefault((why, *net), []).append(shape)
+        self.areas = [(g[0] if len(g) == 1 else shapely.union_all(g), *k) for k, g in by.items()]  # [(shape, why)], or with a net: for the vias of that net only
+        for a in self.areas:
+            shapely.prepare(a[0])
         self.last = list(last)  # stitching fixes that get no new spots any more: [{"finding", "keep": keys, "drop": [(at, why)]}]
 
     def __contains__(self, key) -> bool:

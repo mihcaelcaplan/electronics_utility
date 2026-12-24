@@ -701,6 +701,7 @@ def _judge(report: dict, board_path: Path, text: str, vias, tracks, zones, moves
     removed = {z.key: [Polygon(r).buffer(0.5) for r in z.removed if len(r) >= 3] for z in zones}
     items = [i for i in report.get("violations", []) + report.get("unconnected_items", []) if not i.get("excluded")]
     new, unnamed = set(), set()
+    asked: dict = {}  # what ``_asked_area`` has worked out for this report
     is_open = lambda i: i.get("type") == "unconnected_items"  # noqa: E731
     if zones or moves or any(is_open(i) or (i.get("severity") == "error" or not i.get("fab")) and i.get("type") not in NOT_OURS and not any(x.get("uuid") in by_uuid for x in i.get("items", [])) for i in items):
         before = baseline(board_path, build)
@@ -745,6 +746,11 @@ def _judge(report: dict, board_path: Path, text: str, vias, tracks, zones, moves
                     result[key].setdefault("guessed", []).append(_what(item))
         for key in [*(x.key for x in hit), *mids]:
             _add(result[key], item)
+        if item.get("severity") == "error" and item.get("type") in ("clearance", "hole_clearance"):
+            for v in hit:
+                if isinstance(v, NewVia) and (area := _asked_area(board_path, item, v, asked)):
+                    had = result[v.key].get("avoid")
+                    result[v.key]["avoid"] = area if not had or had[1] == area[1] else (shapely.union_all([had[0], area[0]]), had[1], v.net)
         if "near" in item and item.get("severity") == "error":  # the whole strip is out: no use in trying it spot by spot
             net, other, need, theirs = item["near"]
             for v in hit:
@@ -811,6 +817,42 @@ def new_since(items: list[dict], before: list[dict], added=frozenset()) -> list[
 def _known_by(item: dict) -> tuple:
     """A violation by its kind and the ids it names, and by its kind and what lies where."""
     return ("ids", item.get("type"), tuple(sorted(i.get("uuid", "") for i in item.get("items", [])))), ("what", *_what(item))
+
+
+def _asked_area(board_path: Path, item: dict, via: NewVia, memo: dict) -> tuple | None:
+    """(where no via of this net may stand, why, the net), from a clearance error that names ``via`` and one item of another net.
+
+    KiCad says how far apart it wants the two: by a custom rule of the project, which the planner cannot read, or a clearance set on the
+    item. A replacement a step away breaks it again. That distance holds for all copper of the other item's net on the item's layers, since
+    such a rule goes by net and layer: so the via's net keeps it from all of that. It says what the project's rules ask for, no more."""
+    need = re.search(r"clearance (-?[\d.]+) mm; actual", item.get("description", ""))
+    others = [i for i in item.get("items", []) if i.get("uuid") != via.uuid]
+    if not need or float(need[1]) <= 0 or len(others) != 1:
+        return None
+    if "board" not in memo:
+        from .fixes import via_layers
+
+        b = memo["board"] = _as_it_is(board_path, hashlib.sha1(board_path.read_bytes()).hexdigest())
+        memo["items"] = {**{t.uuid: (t.net, [t.layer]) for t in b.tracks}, **{v.uuid: (v.net, via_layers(b, v)) for v in b.vias},
+                         **{p.uuid: (p.net, list(p.layers)) for p in b.pads}, **{z.uuid: (z.net, list(z.fills)) for z in b.zones if not z.keepout}}
+        memo["shown"] = _layer_names(board_path.read_text())
+    net, layers = memo["items"].get(others[0].get("uuid"), (via.net, []))
+    said = others[0].get("description", "")
+    named = [l for l in layers if re.search(rf"(?<![\w.]){re.escape(memo['shown'].get(l, l))}(?![\w.])", said)]
+    layers = named or layers  # a zone on several layers: the one KiCad names
+    if net == via.net or not layers:
+        return None  # of the same net, or nothing we know: nothing to keep away from
+    key = (net, tuple(layers), float(need[1]), via.size, via.net)
+    if key not in memo:
+        if ("copper", net) not in memo:
+            memo["copper", net] = _copper(memo["board"], {net})
+        theirs = [x for l in layers for x in memo["copper", net].get((net, l), [])]
+        shape = shapely.union_all([g.buffer(r + float(need[1]) + OUTLINE_MM + via.size / 2, quad_segs=8) for _, g, r in theirs])
+        shapely.prepare(shape)
+        rule = item["description"].split(";")[0].split("(", 1)[-1]
+        memo[key] = shape, (f"KiCad rejected a via here: the project's rules ask for {float(need[1]):g} mm to {_as_shown(net) or 'copper without a net'} on {', '.join(layers)} "
+                            f"({rule}). So no {_as_shown(via.net)} via is proposed nearer to it than that"), via.net
+    return memo[key]
 
 
 def _bared(board_path: Path, vias, tracks) -> list:
