@@ -350,6 +350,9 @@ class _Items:
         self.a, self.b, self.r = cores[:, :2], cores[:, 2:4], cores[:, 4]
 
 
+FEW = 2000  # so many centres are told from their distances; for more, the grown pours pay
+
+
 def _tiles(xs, ys, ok, side: float = 6.0):
     """The indices of the centres in ``ok``, a few mm of board at a time, so that each lot is compared with what is near it only."""
     idx = np.flatnonzero(ok)
@@ -449,6 +452,7 @@ class Placer:
         self.uids = {l: np.array(uids[l], dtype=object) for l in self.cu}  # track or via uuid of each item ("" for others)
         self.clear = {l: np.array(clear[l], dtype=float) for l in self.cu}  # per item: what its net class or its zone asks for
         self.isfill = {l: np.arange(len(geoms[l])) >= n_items[l] for l in self.cu}
+        self.big = {l: self.isfill[l] & (shapely.area(self.geoms[l]) >= 20) if len(geoms[l]) else self.isfill[l] for l in self.cu}
         # small items (tracks, pads, vias) in their own index; big pours are tested as shapes
         # (a big pad is no pour: it never gives way)
         # small items: all layers in one index, since a through via must clear them all. What stays (tracks, pads, vias, drawn
@@ -572,9 +576,8 @@ class Placer:
         key = (layer, net, round(R, 4))
         cache = self.__dict__.setdefault("_pour_cache", {})
         if key not in cache:
-            areas = shapely.area(self.geoms[layer]) if len(self.geoms[layer]) else np.zeros(0)
             by_gap: dict[float, list] = {}
-            idx = np.flatnonzero((areas >= 20) & self.isfill[layer])
+            idx = np.flatnonzero(self.big[layer])
             for i, gap in zip(idx, self.gaps(layer, idx, net)):
                 if self.nets[layer][i] != net:
                     by_gap.setdefault(round(float(gap), 6), []).append(self.geoms[layer][i])
@@ -583,6 +586,23 @@ class Placer:
                 shapely.prepare(u)
             cache[key] = u
         return cache[key]
+
+    def _far_or_near(self, layer: str, net: str, R: float, x, y):
+        """What ``_pours`` would say of a few centres, told from their distances alone; None where one of them lies too close to its edge to
+        tell: arcs are drawn with corners there, up to 0.5 % outside the true ones, and small dents are filled by up to 1 %."""
+        if (layer, net, round(R, 4)) in self.__dict__.get("_pour_cache", {}):
+            return None
+        far = R + self.most(layer, net) + 0.1
+        near = self.trees[layer].query(shapely.box(x.min() - far, y.min() - far, x.max() + far, y.max() + far))
+        near = near[self.big[layer][near] & (self.nets[layer][near] != net)]
+        pts, clear = shapely.points(x, y), np.ones(len(x), bool)
+        shapely.prepare(self.geoms[layer][near])
+        for g, gap in zip(self.geoms[layer][near], np.round(self.gaps(layer, near, net), 6) + R):
+            hit = shapely.dwithin(g, pts, gap * 0.999)
+            if (shapely.dwithin(g, pts, gap * 1.02 + 1e-3) & ~hit & clear).any():
+                return None
+            clear &= ~hit
+        return clear
 
     def _grown(self, what: str, net: str, R: float):
         """The keep-out areas, or the wall and rings of ``barrier``, grown by a via's radius."""
@@ -634,9 +654,11 @@ class Placer:
             idx = np.flatnonzero(ok)
             if not len(idx):
                 return ok
-            # big pours of other nets: one buffered, prepared shape per layer is far faster
-            if (pours := self._pours(l, net, R)) is not None:
-                ok[idx] &= ~shapely.contains_xy(pours, xs[idx], ys[idx])
+            # big pours of other nets: for many centres one buffered, prepared shape per layer is far faster
+            if len(idx) > FEW and (l, net, round(R, 4)) not in self.__dict__.get("_pour_cache", {}) or (clear := self._far_or_near(l, net, R, xs[idx], ys[idx])) is None:
+                pours = self._pours(l, net, R)
+                clear = True if pours is None else ~shapely.contains_xy(pours, xs[idx], ys[idx])
+            ok[idx] &= clear
         return self._clear_of(self.soft, ok, xs, ys, net, R)
 
     def _clear_of(self, items: _Items, ok, xs, ys, net: str, R: float):
@@ -746,6 +768,8 @@ class Placer:
         """``blockers`` for many centres, with one query per layer for all of them."""
         R, n_at = size / 2, len(ats)
         heres = shapely.points(np.array(ats, dtype=float).reshape(-1, 2))
+        px, py = np.array(ats, dtype=float).reshape(-1, 2).T
+        boxes = lambda far: shapely.box(px - far, py - far, px + far, py + far)  # noqa: E731
         outs: list[list[dict]] = [[] for _ in ats]
 
         def add(k, kind, missing, layer="", other="", part="", uid=""):
@@ -756,8 +780,15 @@ class Placer:
             self._pad_of = {id(p.poly): p for p in [*self.ctx.board.pads, *self.ctx.board.loose]}
             self._via_ids = {v.uuid for v in self.ctx.board.vias if v.uuid}
         for l in self.cu:
-            who, idx = self.trees[l].query(heres, predicate="dwithin", distance=R + self.most(l, net))
+            far = R + self.most(l, net)
+            who, idx = self.trees[l].query(boxes(far + 1e-3))
             keep = (self.nets[l][idx] != net) | self.ispad[l][idx]
+            who, idx = who[keep], idx[keep]
+            keep = np.ones(len(idx), bool)
+            for i in np.unique(idx[self.big[l][idx]]).tolist():  # a pour has far too many corners to measure each centre to it
+                shapely.prepare(self.geoms[l][i])
+                k = np.flatnonzero(idx == i)
+                keep[k] = shapely.dwithin(self.geoms[l][i], heres[who[k]], far + 1e-6)
             who, idx = who[keep], idx[keep]
             need = R + np.where(self.nets[l][idx] != net, self.gaps(l, idx, net), self.rules.clearance)
             short = need - shapely.distance(heres[who], self.geoms[l][idx])
@@ -1576,8 +1607,11 @@ def _stitch_by_area(placer: Placer, net: str, layers: list[str], pts, d, alone, 
     tree = shapely.STRtree(shapely.points(pts[far]))
     near, which = tree.query(shapely.points(np.c_[cx, cy]), predicate="dwithin", distance=STITCH_MAX_MM)
     todo, free = np.ones(int(far.sum()), bool), np.ones(len(cx), bool)
+    order = np.argsort(which, kind="stable")  # the pairs by point, and where each point's begin
+    by_pt, start = near[order], np.searchsorted(which[order], np.arange(len(todo) + 1))
+    left = np.bincount(near, minlength=len(cx))
     while len(placed) < STITCH_MAX_VIAS:
-        gain = np.bincount(near[todo[which]], minlength=len(cx)) * free
+        gain = left * free
         j = int(np.argmax(gain))
         if gain[j] < STITCH_VIA_MM2:
             break
@@ -1586,7 +1620,10 @@ def _stitch_by_area(placer: Placer, net: str, layers: list[str], pts, d, alone, 
             free[j] = False
             continue
         placed.append(v)
-        todo[which[near == j]] = False
+        done = which[near == j]
+        for q in done[todo[done]].tolist():
+            left[by_pt[start[q]:start[q + 1]]] -= 1  # a centre stands once with each point
+        todo[done] = False
         dd = _apart(pts[:, 0], pts[:, 1], v.at)
         d, alone = np.minimum(d, dd), np.minimum(alone, dd)
         free &= _apart(cx, cy, v.at) >= size + placer.rules.hole_to_hole
@@ -1669,9 +1706,8 @@ def plan_stitching(ctx: Context, f: Finding, placer: Placer, rejected: set[str],
         p = pts[i]
         dc = _apart(cx, cy, p) if len(cx) else np.zeros(0)
         best = None
-        for j in _best_first(dc)[:50]:
-            if dc[j] > 1.5:
-                break
+        near = np.flatnonzero(dc <= 1.5)
+        for j in near[_best_first(dc[near])[:50]]:
             conn = [l for l in layers if shapely.contains_xy(placer.ground_fill(l, net), cx[j], cy[j])]
             v = NewVia((float(cx[j]), float(cy[j])), size, drill, net, placer.span, connects=conn)
             if v.key not in rejected:
