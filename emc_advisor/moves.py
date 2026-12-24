@@ -40,6 +40,7 @@ from shapely.ops import unary_union
 from . import barrier
 from .board import Track, via_layers
 from .findings import Context
+from .coppers import kept
 from .fixes import CUT_APART_MM, REACH_MAX_MM, RETURN_VIA_MM, NewVia, Placer, ZoneEdit, _ring_points, _zone_terminals, keyhole
 from .pour_room import Room, edge_narrowed, narrowed, parted
 from .roles import PLANE_GAP_ROLES
@@ -1094,7 +1095,7 @@ def merged_zone_edits(board, moves) -> list[ZoneEdit]:
             # a cut can leave a sliver that touches no pad or via of the net; KiCad would remove it
             # on refill (and flags it as isolated copper), so it goes now. Islands that were there
             # before stay as they were.
-            fed = _feeders(board, z.net, layer)
+            fed = kept(board, ("feeders", z.net, layer), lambda: _feeders(board, z.net, layer))  # noqa: B023
             had = [bool(fed) and any(q.intersects(f) for f in fed) for q in before_pieces]
             keep = []
             for q in pieces:

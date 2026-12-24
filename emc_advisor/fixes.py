@@ -270,7 +270,7 @@ class ZoneEdit:
     @cached_property
     def key(self) -> str:
         if not self.outline:  # a fill-only cut: the layer and the copper left tell two of them apart
-            h = hashlib.sha1(repr([[(round(x, 4), round(y, 4)) for x, y in r] for r in [self.fill, *self.more_fills]]).encode()).hexdigest()
+            h = hashlib.sha1(repr([[*map(tuple, _to(np.array(r, dtype=float).reshape(-1, 2), 4).tolist())] for r in [self.fill, *self.more_fills]]).encode()).hexdigest()
             return f"zone:{self.zone_uuid}:{self.layer}:{h[:12]}"
         return f"zone:{self.zone_uuid}:{self.width:.2f}"
 
@@ -350,6 +350,26 @@ class _Items:
         self.a, self.b, self.r = cores[:, :2], cores[:, 2:4], cores[:, 4]
 
 
+OPEN_MM = 0.1  # the squares of ``Placer.open_near``
+
+
+def _uncovered(x, y, a, b, keep) -> np.ndarray:
+    """The indices of the points that are at least ``keep`` from each stretch a-b."""
+    left, d = np.arange(len(x)), b - a
+    dd, mid = np.maximum((d**2).sum(axis=1), 1e-12), np.array([(x.min() + x.max()) / 2, (y.min() + y.max()) / 2])
+    u = np.clip(((mid - a) * d).sum(axis=1) / dd, 0.0, 1.0)
+    order = np.argsort(np.hypot(*(mid - a - u[:, None] * d).T) - keep)  # those that cover most of this place first
+    a, d, dd, keep = a[order], d[order], dd[order], keep[order] ** 2
+    for k in range(0, len(a), 12):
+        s = slice(k, k + 12)
+        px, py = x[left][:, None] - a[s, 0], y[left][:, None] - a[s, 1]
+        u = np.clip((px * d[s, 0] + py * d[s, 1]) / dd[s], 0.0, 1.0)
+        left = left[~(((px - u * d[s, 0]) ** 2 + (py - u * d[s, 1]) ** 2) < keep[s]).any(axis=1)]
+        if not len(left):
+            break
+    return left
+
+
 FEW = 2000  # so many centres are told from their distances; for more, the grown pours pay
 
 
@@ -358,9 +378,17 @@ def _tiles(xs, ys, ok, side: float = 6.0):
     idx = np.flatnonzero(ok)
     if len(idx) < 3000:
         return [idx] if len(idx) else []
-    _, tile = np.unique(np.floor(np.c_[xs[idx], ys[idx]] / side), axis=0, return_inverse=True)
-    order = np.argsort(tile.ravel(), kind="stable")
-    return np.split(idx[order], np.flatnonzero(np.diff(tile.ravel()[order])) + 1)
+    tile = np.floor(xs[idx] / side).astype(np.int64) * 1_000_003 + np.floor(ys[idx] / side).astype(np.int64)
+    order = np.argsort(tile, kind="stable")
+    return np.split(idx[order], np.flatnonzero(np.diff(tile[order])) + 1)
+
+
+def _to(x, digits: int) -> np.ndarray:
+    """Python's ``round`` for many numbers at once: numpy rounds a number that lies all but halfway differently."""
+    out, y = np.round(x, digits), np.abs(x) * 10**digits
+    half = np.abs(y - np.floor(y) - 0.5) < 1e-4
+    out[half] = [round(v, digits) for v in np.asarray(x)[half].tolist()]
+    return out
 
 
 def _cores(shapes: list) -> list:
@@ -496,6 +524,12 @@ class Placer:
         yards = [shapely.box(*fp.bbox) for fp in b.footprints if fp.bbox]
         self.courtyards = unary_union(yards) if yards else None
         self._ground: dict[tuple[str, str], object] = {}
+        # what is told of an item that is in the way: (kind, layer, net, part) -> its number, each item's number (-1: not asked yet) and uuid
+        self._told: dict[tuple, int] = {}
+        self._codes = {l: np.full(len(geoms[l]), -1) for l in self.cu}
+        self._ids = {l: np.full(len(geoms[l]), "", dtype=object) for l in self.cu}
+        self._pad_of = {id(p.poly): p for p in [*b.pads, *b.loose]}
+        self._via_ids = {v.uuid for v in b.vias if v.uuid}
 
     def class_clearance(self, net: str) -> float:
         return self.classes.get(net, self.classes[""])
@@ -629,9 +663,12 @@ class Placer:
         for area in (self._grown("keepouts", "", R), self._grown("barrier", net, R)):
             if area is not None:
                 ok &= ~shapely.contains_xy(area, xs, ys)
+        x0, y0, x1, y1 = (xs.min(), ys.min(), xs.max(), ys.max()) if len(xs) else (0, 0, 0, 0)
         for v in extra:
             keep = max(v.drill / 2 + hd + self.rules.hole_to_hole, v.size / 2 + R + (self.rules.clearance if v.net != net else 0.0))
-            ok &= _apart(xs, ys, v.at) >= keep
+            if x0 - keep - 1e-3 < v.at[0] < x1 + keep + 1e-3 and y0 - keep - 1e-3 < v.at[1] < y1 + keep + 1e-3:
+                ok &= _apart(xs, ys, v.at) >= keep
+        ok = self._clear_of(self.firm, ok, xs, ys, net, R)  # before the holes: most of them lie in copper that is in the way as well
         if self.hole_tree is not None:
             most = self.rules.hole_gap(size, drill, float(self._hole_r.max()))
             for idx in _tiles(xs, ys, ok):
@@ -645,7 +682,28 @@ class Placer:
                 for a, b in np.argwhere(np.abs(d - gap) < 1e-9):  # too close to call for hypot
                     bad[a, b] = math.dist(self._hole_at[h[b]], (x[a], y[a])) < gap[b]
                 ok[idx[bad.any(axis=1)]] = False
-        return self._clear_of(self.firm, ok, xs, ys, net, R)
+        return ok
+
+    def open_near(self, at, reach: float, net: str, size: float):
+        """Within ``reach`` of ``at``, cut into small squares: a function that says of centres whether a ``net`` via this large or larger may stand
+        there at best. It is no in every square that lies wholly over the cores of what stays. One look for all sizes tried around one place."""
+        R, it, n = size / 2, self.firm, math.ceil(2 * reach / OPEN_MM)
+        least, x0, y0 = max(self.rules.clearance, self.class_clearance(net)), at[0] - n * OPEN_MM / 2, at[1] - n * OPEN_MM / 2
+        far = reach + OPEN_MM + R + max(least, it.most)
+        i = it.tree.query(shapely.box(at[0] - far, at[1] - far, at[0] + far, at[1] + far))
+        i = i[((it.nets[i] != net) | it.ispad[i]) & (it.r[i] > 0)]
+        keep = it.r[i] + R + np.where(it.nets[i] != net, np.maximum(it.clear[i], least), self.rules.clearance) - 1e-3 - OPEN_MM * 0.7072
+        a, b, free, side = it.a[i], it.b[i], np.zeros((n, n), bool), 18
+        gx, gy = x0 + (np.arange(n) + 0.5) * OPEN_MM, y0 + (np.arange(n) + 0.5) * OPEN_MM
+        lo, hi = np.minimum(a, b) - keep[:, None], np.maximum(a, b) + keep[:, None]
+        for p, q in ((p, q) for p in range(0, n, side) for q in range(0, n, side)):  # block by block, each with what reaches it
+            cx, cy = gx[p : p + side], gy[q : q + side]
+            k = (keep > 0) & (lo[:, 0] < cx[-1]) & (hi[:, 0] > cx[0]) & (lo[:, 1] < cy[-1]) & (hi[:, 1] > cy[0])
+            left = np.zeros(len(cx) * len(cy), bool)
+            left[_uncovered(np.repeat(cx, len(cy)), np.tile(cy, len(cx)), a[k], b[k], keep[k])] = True
+            free[p : p + side, q : q + side] = left.reshape(len(cx), len(cy))
+        cell = lambda v, v0: np.clip(np.floor((v - v0) / OPEN_MM).astype(int), 0, n - 1)  # noqa: E731
+        return lambda xs, ys: free[cell(xs, x0), cell(ys, y0)]
 
     def fill_points(self, xs, ys, net: str, size: float):
         """Which of these centres keep clear of the other nets' pours as they are now."""
@@ -676,21 +734,8 @@ class Placer:
             near = near[(items.nets[near] != net) | items.ispad[near]]
             if not len(near):
                 continue
-            quick, left = near[items.r[near] > 0], np.arange(len(x))
-            a, d, keep = items.a[quick], items.b[quick] - items.a[quick], items.r[quick] + reach(quick) - 1e-6
-            dd, mid = np.maximum((d**2).sum(axis=1), 1e-12), np.array([(x.min() + x.max()) / 2, (y.min() + y.max()) / 2])
-            u = np.clip(((mid - a) * d).sum(axis=1) / dd, 0.0, 1.0)
-            order = np.argsort(np.hypot(*(mid - a - u[:, None] * d).T) - keep)  # those that cover most of this place first
-            a, d, dd, keep = a[order], d[order], dd[order], keep[order] ** 2
-            for k in range(0, len(quick), 12):
-                s = slice(k, k + 12)
-                px, py = x[left][:, None] - a[s, 0], y[left][:, None] - a[s, 1]
-                u = np.clip((px * d[s, 0] + py * d[s, 1]) / dd[s], 0.0, 1.0)
-                left = left[~(((px - u * d[s, 0]) ** 2 + (py - u * d[s, 1]) ** 2) < keep[s]).any(axis=1)]
-                if not len(left):
-                    break
-            hit = np.ones(len(x), bool)
-            hit[left] = False
+            quick, hit = near[items.r[near] > 0], np.ones(len(x), bool)
+            hit[_uncovered(x, y, items.a[quick], items.b[quick], items.r[quick] + reach(quick) - 1e-6)] = False
             ok[idx[hit]] = False
         idx = np.flatnonzero(ok)
         if len(idx):
@@ -764,24 +809,21 @@ class Placer:
         ``missing_mm`` is how much farther away it would have to be. The same rules as ``region``."""
         return self.blockers_at([at], net, size, drill)[0]
 
-    def blockers_at(self, ats: list, net: str, size: float, drill: float) -> list[list[dict]]:
-        """``blockers`` for many centres, with one query per layer for all of them."""
-        R, n_at = size / 2, len(ats)
-        heres = shapely.points(np.array(ats, dtype=float).reshape(-1, 2))
+    def _in_the_way(self, ats: list, net: str, size: float, drill: float) -> tuple:
+        """What keeps a ``net`` via from each of these centres, as rows: (which centre, how much is missing, what: a number in ``_told``, its uuid)."""
+        R, rows = size / 2, []
         px, py = np.array(ats, dtype=float).reshape(-1, 2).T
-        boxes = lambda far: shapely.box(px - far, py - far, px + far, py + far)  # noqa: E731
-        outs: list[list[dict]] = [[] for _ in ats]
+        heres = shapely.points(px, py)
+        told, codes = self._told, self._codes
 
-        def add(k, kind, missing, layer="", other="", part="", uid=""):
-            if missing > 1e-3:
-                outs[k].append({"kind": kind, "layer": layer, "net": other, "part": part, "uuid": uid, "missing_mm": round(float(missing), 2)})
+        def add(who, missing, what, uid):
+            k = np.flatnonzero(missing > 1e-3)
+            rows.append((who[k], missing[k], np.broadcast_to(what, missing.shape)[k], np.broadcast_to(np.asarray(uid, dtype=object), missing.shape)[k]))
 
-        if not hasattr(self, "_pad_of"):
-            self._pad_of = {id(p.poly): p for p in [*self.ctx.board.pads, *self.ctx.board.loose]}
-            self._via_ids = {v.uuid for v in self.ctx.board.vias if v.uuid}
+        every, single = np.arange(len(ats)), lambda kind: told.setdefault((kind, "", "", ""), len(told))
         for l in self.cu:
             far = R + self.most(l, net)
-            who, idx = self.trees[l].query(boxes(far + 1e-3))
+            who, idx = self.trees[l].query(shapely.box(px - far - 1e-3, py - far - 1e-3, px + far + 1e-3, py + far + 1e-3))
             keep = (self.nets[l][idx] != net) | self.ispad[l][idx]
             who, idx = who[keep], idx[keep]
             keep = np.ones(len(idx), bool)
@@ -791,27 +833,39 @@ class Placer:
                 keep[k] = shapely.dwithin(self.geoms[l][i], heres[who[k]], far + 1e-6)
             who, idx = who[keep], idx[keep]
             need = R + np.where(self.nets[l][idx] != net, self.gaps(l, idx, net), self.rules.clearance)
-            short = need - shapely.distance(heres[who], self.geoms[l][idx])
-            for m in np.flatnonzero(short > 1e-3):
-                i = idx[m]
-                pad = self._pad_of.get(id(self.geoms[l][i])) if self.ispad[l][i] else None
-                uid = pad.uuid if pad else str(self.uids[l][i])
-                kind = "drawing" if pad and pad.kind == "drawn" else "pad" if self.ispad[l][i] else "pour" if self.isfill[l][i] else "via" if uid in self._via_ids else "trace"
-                add(who[m], kind, short[m], l, str(self.nets[l][i]), (pad.footprint if pad.kind in ("np_thru_hole", "drawn") else f"{pad.footprint}.{pad.number}") if pad else "", uid)
-        if self.hole_tree is not None and (left := [k for k in range(n_at) if not outs[k]]):  # else a through pad or via would be named twice
-            for q, i in zip(*self.hole_tree.query(shapely.buffer(heres[left], 2.0))):
-                c, r = self.holes[int(i)]
-                add(left[q], "hole", self.rules.hole_gap(size, drill, r) - math.dist(c, ats[left[q]]), uid=self.hole_owner[int(i)])
+            for i in np.unique(idx[codes[l][idx] < 0]).tolist():
+                self._tell(l, i)
+            add(who, need - shapely.distance(heres[who], self.geoms[l][idx]), codes[l][idx], self._ids[l][idx])
+        if self.hole_tree is not None:
+            left = np.setdiff1d(every, np.concatenate([x[0] for x in rows]))  # else a through pad or via would be named twice
+            q, i = self.hole_tree.query(shapely.buffer(heres[left], 2.0))
+            short = [self.rules.hole_gap(size, drill, self.holes[h][1]) - math.dist(self.holes[h][0], ats[k]) for k, h in zip(left[q].tolist(), i.tolist())]
+            add(left[q], np.array(short, dtype=float), single("hole"), np.array([self.hole_owner[h] for h in i.tolist()] + [None], dtype=object)[:-1])
         if not self.keepouts.is_empty:
-            for k, d in enumerate(shapely.distance(self.keepouts, heres)):
-                add(k, "keepout", R - d)
+            add(every, R - shapely.distance(self.keepouts, heres), single("keepout"), "")
         if self.outline is not None:
             edges, inside = shapely.distance(self.outline.boundary, heres), shapely.contains(self.outline, heres)
-            for k in range(n_at):
-                add(k, "edge", R + self.rules.edge - (edges[k] if inside[k] else -edges[k]))
+            add(every, R + self.rules.edge - np.where(inside, edges, -edges), single("edge"), "")
         if not (wall := barrier.keep_out(self.ctx, net)).is_empty:
-            for k, d in enumerate(shapely.distance(wall, heres)):
-                add(k, "isolation", R - d)
+            add(every, R - shapely.distance(wall, heres), single("isolation"), "")
+        return tuple(np.concatenate(x) for x in zip(*rows))
+
+    def _tell(self, l: str, i: int) -> None:
+        """Give item ``i`` of a layer its number in ``_told``, by (kind, layer, net, part): one line per trace, not per segment."""
+        pad = self._pad_of.get(id(self.geoms[l][i])) if self.ispad[l][i] else None
+        uid = pad.uuid if pad else str(self.uids[l][i])
+        kind = "drawing" if pad and pad.kind == "drawn" else "pad" if self.ispad[l][i] else "pour" if self.isfill[l][i] else "via" if uid in self._via_ids else "trace"
+        part = (pad.footprint if pad.kind in ("np_thru_hole", "drawn") else f"{pad.footprint}.{pad.number}") if pad else ""
+        self._codes[l][i], self._ids[l][i] = self._told.setdefault((kind, l, str(self.nets[l][i]), part), len(self._told)), uid
+
+    def blockers_at(self, ats: list, net: str, size: float, drill: float) -> list[list[dict]]:
+        """``blockers`` for many centres, with one query per layer for all of them."""
+        outs: list[list[dict]] = [[] for _ in ats]
+        rows = self._in_the_way(ats, net, size, drill) if len(ats) else ()
+        names = list(self._told)
+        for k, miss, what, uid in zip(*(x.tolist() for x in rows)):
+            kind, layer, other, part = names[what]
+            outs[k].append({"kind": kind, "layer": layer, "net": other, "part": part, "uuid": uid, "missing_mm": round(miss, 2)})
         final = []
         for out in outs:
             seen: dict[tuple, dict] = {}
@@ -820,12 +874,22 @@ class Placer:
             final.append(list(seen.values()))
         return final
 
-    def best_try(self, xs, ys, net: str, size: float, drill: float, first=lambda blocked: 0) -> tuple[list[float], list[dict]]:
+    def best_try(self, xs, ys, net: str, size: float, drill: float, beside: str = "") -> tuple[list[float], list[dict]]:
         """Of these centres the one with the least in its way, and what that is. First one that only pours block:
-        those a person may let give way. Then the one with the least ``first``."""
-        ats = list(zip(xs, ys))
-        tries = [([round(float(x), 3), round(float(y), 3)], b) for (x, y), b in zip(ats, self.blockers_at(ats, net, size, drill))]
-        return min(tries, key=lambda t: (any(b["kind"] != "pour" for b in t[1]), first(t[1]), len(t[1]), round(sum(b["missing_mm"] for b in t[1]), 2)))
+        those a person may let give way. Then the one with the least on the layer ``beside`` that is no pour."""
+        ats, n = list(zip(xs, ys)), len(xs)
+        who, miss, what, _ = self._in_the_way(ats, net, size, drill)
+        miss, order = _to(miss, 2), np.lexsort((-miss, what, who))
+        who, miss, what = who[order], miss[order], what[order]
+        most = np.ones(len(who), bool)  # of each thing in the way of a centre, the row that misses most
+        most[1:] = (who[1:] != who[:-1]) | (what[1:] != what[:-1])
+        who, miss, what = who[most], miss[most], what[most]
+        names = list(self._told)
+        firm = np.array([k[0] != "pour" for k in names] + [False])[what]
+        near = firm & np.array([k[1] == beside and beside != "" for k in names] + [False])[what]
+        count = lambda k: np.bincount(who[k], minlength=n)  # noqa: E731
+        i = int(np.lexsort((np.round(np.bincount(who, miss, minlength=n), 2), count(slice(None)), count(near), count(firm) > 0))[0])
+        return [round(float(xs[i]), 3), round(float(ys[i]), 3)], self.blockers_at([ats[i]], net, size, drill)[0]
 
     def check(self, at, net: str, size: float, drill: float, extra: list[NewVia]) -> bool:
         reg = self.region(at, 0.01, net, size, drill, extra)
@@ -904,7 +968,10 @@ def _place_one(ctx, placer: Placer, s: dict, net: str, refs: list[str], size, dr
         return None
     xs, ys, rs = _ring_points(at, r0, reach)
     # what is firmly in the way leaves few centres, and only those are looked up in the pours
-    firm = _more(known, "firm", np.ones(len(xs), bool), lambda k: placer.firm_points(xs[k], ys[k], net, size, drill, placed))
+    if seen is not None and "open" not in seen:
+        seen["open"] = placer.open_near(at, REACH_MAX_MM + 0.01, net, min([placer.rules.via_size, *(a[0] for a in placer.rules.alternates)]))
+    maybe = _more(known, "open", np.ones(len(xs), bool), lambda k: seen["open"](xs[k], ys[k])) if seen is not None else np.ones(len(xs), bool)
+    firm = _more(known, "firm", maybe, lambda k: placer.firm_points(xs[k], ys[k], net, size, drill, placed))
     conn = np.zeros((len(refs), len(xs)), dtype=bool)
     if firm.any():
         for i, l in enumerate(refs):
@@ -1345,8 +1412,7 @@ def _no_io_via(ctx: Context, placer: Placer, pad, rejected: set[str], no: dict, 
         return out | {"reason": f"a via fits {near} {name}, but there is no {ctx.name(pad.net)} copper under it on another layer"}
     ats = _io_tries(placer, pad, size)
     # a spot that is free on the pad's own layer first: there the room beside the part is not the trouble, but what lies below
-    beside = lambda bs: sum(b["layer"] == pad.layers[0] and b["kind"] != "pour" for b in bs)  # noqa: E731
-    at, blocked = placer.best_try([a[0] for a in ats], [a[1] for a in ats], pad.net, size, drill, beside)
+    at, blocked = placer.best_try([a[0] for a in ats], [a[1] for a in ats], pad.net, size, drill, pad.layers[0])
     if not blocked:
         return out | {"reason": f"the spots tried {near} {name} were rejected by KiCad's check, or another proposed via takes the room"}
     if only_pours(blocked):
