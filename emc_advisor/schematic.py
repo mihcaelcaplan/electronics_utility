@@ -35,6 +35,7 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
+from typing import NamedTuple
 
 import shapely
 
@@ -436,10 +437,11 @@ class Schematic:
         found: dict = defaultdict(set)
         two: list[tuple] = []  # wires with more than one name: (wire, names)
         for place in self.places:
-            for g, whats in self._clusters(place)[1].items():
+            at, groups = self._clusters(place)
+            for g, whats in groups.items():
                 me = ("wire", place.path, g)
                 if len(said := sorted({text for kind, text in whats if kind in ("local", "global", "power")})) > 1:
-                    two.append((me, tuple(said)))
+                    two.append((me, Twice(tuple(said), place.name, min(p for p, to in at.items() if to == g))))
                 for kind, text in whats:
                     if kind == "local":
                         join(me, ("local", place.path, text))
@@ -456,9 +458,14 @@ class Schematic:
         for me, ns in found.items():
             nets[find(me)] |= ns
         out = Names(lambda: defaultdict(set))
-        for me, said in two:
-            if len(ns := nets.get(find(me), ())) > 1:
-                out.unsure.update(dict.fromkeys(sorted(ns), said))
+        leaf = lambda n: n.rsplit("/", 1)[-1]  # noqa: E731
+        for me, wire in two:
+            ns = nets.get(find(me), ())
+            for n in sorted(ns) if len(ns) > 1 else ():
+                if leaf(n) in wire.names or n not in out.unsure:  # the wire that carries its name, before others that hang together with it
+                    out.unsure[n] = wire
+            for name in wire.names:  # KiCad makes one net of them, and this may not be what it is called
+                out.merged.setdefault(name, wire)
         for k in list(parent):
             if k[0] == "name" and len(ns := nets.get(find(k), ())) == 1:
                 _, path, kind, text = k
@@ -466,10 +473,22 @@ class Schematic:
         return out
 
 
+NOT_COPIED = ("ki_", "Spice_")  # fields of a definition, and old simulation settings: KiCad writes the value of a symbol anew from those
+
+
+class Twice(NamedTuple):
+    """A wire with more than one name."""
+
+    names: tuple[str, ...]
+    sheet: str
+    at: tuple[float, float]
+
+
 class Names(defaultdict):
     def __init__(self, *a):
         super().__init__(*a)
-        self.unsure: dict[str, tuple[str, ...]] = {}  # net -> the names on one of its wires, where they stand for different nets
+        self.unsure: dict[str, Twice] = {}  # net -> the wire with several names, where they stand for different nets
+        self.merged: dict[str, Twice] = {}  # each name on such a wire -> the wire
 
 
 @dataclass
@@ -778,7 +797,7 @@ def _power_node(lib_id: str, lib: list, name: str, at, up: bool, ref: str, proje
     s = 1 if rot == 0 else -1
     x, y = at[0] - s * p[0], at[1] + s * p[1]
     fields = [_field("Reference", ref, x, y, True), _field("Value", name, at[0], at[1] + (-5.08 if up else 5.08), False)]
-    fields += [_field(k, v, x, y, True) for k, v in props(lib).items() if k not in ("Reference", "Value") and not k.startswith("ki_")]
+    fields += [_field(k, v, x, y, True) for k, v in props(lib).items() if k not in ("Reference", "Value") and not k.startswith(NOT_COPIED)]
     return _symbol(lib_id, lib, (x, y), rot, ref, new_id(), fields, project, path)
 
 
@@ -1032,7 +1051,7 @@ def find_part(sch: Schematic, chosen: dict) -> Part:
         what = lib_id or f"{chosen.get('value')} in {chosen.get('footprint')}"
         raise SchematicRefused(f"the symbol of the chosen capacitor ({what}) was found neither in its library nor in the schematic")
     lib = renamed(lib, lib_id)  # a sheet's own variant is called C_1, for instance
-    fields = {k: v for k, v in fields.items() if not k.startswith("ki_") and k != "Reference"}
+    fields = {k: v for k, v in fields.items() if not k.startswith(NOT_COPIED) and k != "Reference"}
     for k, key in (("Value", "value"), ("Footprint", "footprint")):
         fields[k] = chosen.get(key) or fields.get(k, "")
     words = " ".join([lib_id, *props(lib).values()])

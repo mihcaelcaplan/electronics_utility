@@ -54,7 +54,7 @@ from .drc import DrcUnavailable
 from .fixes import NewTrack, NewVia, Placer, _um, design_rules
 from .isolation import RATED_SHARE, volts
 from .moves import FillCut
-from .pour_room import AROUND_MM
+from .pour_room import AROUND_MM, KEEP_SHARE, LEAST_LEFT_MM, WIDE_MM, lost_there, narrowed, narrower_words
 from .roles import PLANE_GAP_ROLES
 from .schematic import Cap, Netlist, Part, Schematic, SchematicRefused, ident, new_id
 from .sexpr import QStr, child, children, value
@@ -64,6 +64,8 @@ REACH = STITCH_CAP_MM - 0.05  # from the crossing to the middle of the capacitor
 VIA_REACH = 1.6  # own choice: from a pad's middle to its via; longer, and the via's path outweighs the capacitor
 AT_ONCE = 2  # KiCads running side by side; each uses several cores already
 NEAR_VIA = 0.7  # mm: how far out from the nearest place for a via the first look goes
+NEAR_MM = 2.0  # own choice: a pour of the net on another layer counts if it fills most of the circle this wide round the place
+CLEARLY = 0.8  # own choice: what a refill leaves of a way narrower than 1 mm; less than that is refused
 BATCH = 12  # places looked at together: more at once waste work when an early one is good
 OTHERS, TRIED = 12, 3  # own choice: places found in place of one that makes something else worse, and how many of them are measured (1.5 s each on a dense four-layer board)
 STARVED = 1.5  # own choice: a pad that may hang on too few thermal spokes counts like so many mm of distance
@@ -470,11 +472,13 @@ class Fix:
     loop: dict | None = None  # for a loop's capacitor (loop_caps.py): the loop before and after
     printed: bool = False  # print that is there already crosses one of its pads or vias
     keeps: str = ""  # how wide a way each pour keeps that gives way to it
+    gaps: list = field(default_factory=list)  # what a refill takes from the pours of its own nets: the thermal gaps round its pads
+    measured: bool = False  # ``keeps`` is what KiCad's own refill left
     starved: str = ""  # the net of a pad that a refilled pour may reach with too few thermal spokes, as estimated here
 
     def said(self, ctx) -> list[str]:
         """What to know about it besides ``worse``."""
-        return [*([f"the pours give way: {self.keeps}"] if self.keeps else []), *self.notes,
+        return [*([f"{'with every pour filled again' if self.measured else 'the pours give way, reckoned on the fills as saved'}: {self.keeps}"] if self.keeps else []), *self.notes,
                 *([f"after a refill (B) its pad on {ctx.name(self.starved)} may get too few thermal spokes; that is an estimate, KiCad has not checked it yet"] if self.starved else [])]
 
     @property
@@ -615,7 +619,7 @@ class Spots:
         vias = [v for v in taken if isinstance(v, NewVia)]
         self.new: list[tuple] = [(_disc(v), v.net, set(b.copper_layers)) for v in vias]
         self.new += [(_line(t).buffer(t.width / 2), t.net, {t.layer}) for t in taken if isinstance(t, NewTrack)]
-        self.near, self.vias, self.cuts = [], vias, []
+        self.near, self.vias, self.cuts, self.gaps = [], vias, [], []
         for g in (placer.outline, placer.inner(0.0)):
             if g is not None:
                 shapely.prepare(g)
@@ -723,7 +727,7 @@ class Spots:
                 return None
             serves, lost, starved = [c] + [o for n, o in enumerate(others) if near[n][i] <= REACH], self._lost(cuts), self._starved(side, *got[1:], cuts)
             cost = least + min(LOST[0] * lost, LOST[1]) + self._price(c, side, cuts) + (STARVED if starved else 0)
-            return cost, Fix(c.nets, serves, at, float(angle), side, max(math.dist(at, s.at) for s in serves), *got[2:], cuts, lost=lost, starved=starved)
+            return cost, Fix(c.nets, serves, at, float(angle), side, max(math.dist(at, s.at) for s in serves), *got[2:], cuts, lost=lost, starved=starved, gaps=self._gaps(side, got[1]))
 
         if many is not None:
             while todo:
@@ -747,7 +751,7 @@ class Spots:
                 continue
             cost, done, n, spot, got = heapq.heappop(ready)
             if done:
-                if (keeps := self._keeps(got.cuts)) is not None:
+                if (keeps := self._keeps(got)) is not None:
                     got.keeps = keeps
                     return got
             elif new := whole(cost, spot, got):
@@ -875,9 +879,21 @@ class Spots:
         shapes = [LineString(line).buffer(w / 2 + max(self.mover._gap(own, net), gap) + 0.01, quad_segs=4) for _, own, lines, w in jobs for line in lines]
         return _Cut("", jobs[0][0], net, [list(g.exterior.coords) for g in shapes], 0.0)
 
-    def _beside(self, own: _Cut) -> list[_Cut]:
-        """``own``, and if other new capacitors near by take from that pour too, what they all take together."""
-        near = [c for c in self.cuts if (c.net, c.layer) == (own.net, own.layer) and c.geom().dwithin(own.geom(), AROUND_MM)]
+    def _gaps(self, side: str, pads: dict) -> list[_Cut]:
+        """The thermal gaps that a refill leaves round these pads in the pours of their own nets. The spokes are not counted as a way."""
+        out = []
+        for net, pad in pads.items():
+            for layer in self._layers(side):
+                for z in self.mover.all_zones:
+                    if z.net == net and not z.keepout and not z.graphic and layer in z.fills and z.connect in ("", "thru_hole_only" if self.through else ""):
+                        gap = pad.buffer(z.thermal_gap + 0.01, quad_segs=8)
+                        if self.mover._zone_fill(z, layer)[0].intersects(gap):
+                            out.append(_Cut(z.uuid, layer, net, [list(gap.exterior.coords)], 0.0))
+        return out
+
+    def _beside(self, own: _Cut, gaps: list = ()) -> list[_Cut]:
+        """``own``, and if other new capacitors near by take from that pour too, what they all take together. ``gaps``: with the thermal gaps, too."""
+        near = [c for c in [*self.cuts, *(self.gaps if gaps else ()), *gaps] if (c.net, c.layer) == (own.net, own.layer) and c.geom().dwithin(own.geom(), AROUND_MM)]
         return [own, _as_one([own, *near])] if near else [own]
 
     def _refused(self, room, cuts: list) -> bool:
@@ -889,10 +905,12 @@ class Spots:
                 return True
         return False
 
-    def _keeps(self, cuts: list) -> str | None:
+    def _keeps(self, fix: Fix) -> str | None:
         """How wide a way each pour keeps past these cuts, in words, or None if one would keep too narrow a way: the same rule as for a new via. What a capacitor
         takes from the pours of a net on a layer counts as one cut, and what all new ones near here take together must pass too, both held against the saved board:
-        else each could halve what the last one left."""
+        else each could halve what the last one left. What the thermal gaps round its own pads will do is only told: how KiCad draws the spokes is
+        not known here, and ``_ways_left`` measures it before anything is written."""
+        cuts = fix.cuts
         if not self.wide_ways:
             return ""
         asked = [self._beside(own) for own in _by_pour(cuts)]
@@ -900,7 +918,14 @@ class Spots:
         for room in (self.smooth, self.room):  # what passes is measured on the pours as they are
             if self._refused(room, whole):
                 return None
-        return self.room.words(told)
+        said = []
+        for own in _by_pour(fix.gaps):
+            whole = self._beside(own, [c for c in cuts if (c.net, c.layer) == (own.net, own.layer)] or [own])[-1]
+            if not self._asked(self.room, whole):
+                told = [*(c for c in told if (c.net, c.layer) != (own.net, own.layer)), whole]
+            elif lost := narrowed(self.mover, [whole]):
+                said.append(f"after a refill perhaps less, by the thermal gaps round its own pads: {lost}")
+        return "; ".join(w for w in [self.room.words(told), *said] if w)
 
     def _asked(self, room, cut) -> str:
         """``room``'s answer for this cut. Many places share a via, so it is kept."""
@@ -1040,6 +1065,7 @@ class Spots:
         self.silk[fix.side].bare += bare
         self.vias += fix.vias
         self.cuts += fix.cuts
+        self.gaps += fix.gaps
 
     def reason(self) -> str:
         if self.narrow:
@@ -1373,7 +1399,7 @@ def _spare(p: "Plan", setup, spots_for, bans: dict, fixed: set[str], told=lambda
         for m in sorted((m for m in many if len(m.serves) == len(f.serves)), key=lambda m: m.lost):
             if tried == TRIED:
                 break
-            if (keeps := spots._keeps(m.cuts)) is None:
+            if (keeps := spots._keeps(m)) is None:
                 continue
             m.keeps, tried = keeps, tried + 1
             if _harm(got := rows([*rest[0], m, *rest[1]])) < _harm(now):
@@ -1435,9 +1461,10 @@ def _where(sch: Schematic, names: dict, nets) -> list[tuple[sc.Place, tuple]]:
         return None
 
     for n in nets:
-        if n not in names and (two := names.unsure.get(n)):
-            raise SchematicRefused(f"{n} cannot be reached by name: one wire in the schematic has {'two' if len(two) == 2 else len(two)} names, {', '.join(two[:-1])} and {two[-1]}, "
-                                   "which stand for different nets, so it is not certain which one a new symbol would join. Take off the wrong one")
+        if n not in names and (wire := names.unsure.get(n) or names.merged.get(n.rsplit("/", 1)[-1])):
+            two = wire.names
+            raise SchematicRefused(f"{n} cannot be reached by name: one wire in the schematic has {'two' if len(two) == 2 else len(two)} names, {', '.join(two[:-1])} and {two[-1]} "
+                                   f"({caps_repair.sheet_words(wire.sheet)}, at x {wire.at[0]:g}, y {wire.at[1]:g} mm), so it is not certain which net a new symbol would join. Take off the wrong one")
         if n not in names:
             raise SchematicRefused(f"{n} has no name in the schematic (no label or power symbol), so a new symbol cannot be connected to it")
     reused, out = None, []
@@ -1690,11 +1717,11 @@ class Verdict:
 
 
 def prove(sch: Schematic, board_text: str, sheets: dict[Path, str], added: dict[str, dict], gone: set[str] = frozenset(), build: str | None = None,
-          own: list[dict] = (), refill: bool = False) -> Verdict:
+          own: list[dict] = (), refill=None) -> Verdict:
     """Hold the new files against KiCad, on a copy. ``own``: per capacitor {"ids": its items on the board, "at"}; without it the board's
-    copper is not checked (nothing on it changed). ``refill``: also with every pour filled again, for the thermal spokes at their pads. Raises ``DrcUnavailable`` when any of it could not be checked."""
+    copper is not checked (nothing on it changed). ``refill``: also with every pour filled again, for the thermal spokes at their pads; it is called with that board. Raises ``DrcUnavailable`` when any of it could not be checked."""
     before = _checks(sch, sch.board.read_text(), {})
-    after = _checks(sch, board_text, sheets, [lambda: _rules_broken(sch.board, board_text, build, own), *([lambda: _refilled(sch.board, board_text, own)] if refill else [])] if own else ())
+    after = _checks(sch, board_text, sheets, [lambda: _rules_broken(sch.board, board_text, build, own), *([lambda: _refilled(sch.board, board_text, own, refill)] if refill else [])] if own else ())
     problems = netlist_changes(before["net"], after["net"], added, gone) + _erc_new(before["erc"], after["erc"])
     had, linked = Counter(drc._what(v) for v in before["parity"]), set(re.findall(r'\(path "([^"]+)"\)', sch.board.read_text()))
     lacking = [r for r, d in before["net"].parts.items() if r not in added and not linked & set(d["path"])]  # the user's own, not on the board yet
@@ -1704,7 +1731,7 @@ def prove(sch: Schematic, board_text: str, sheets: dict[Path, str], added: dict[
     if own:
         (out.bad, out.notes), *rest = after["also"]
         if refill and rest[0] is None:
-            out.notes = [*out.notes, "the pours could not be filled again here to look at the thermal spokes: refill them in KiCad (B) and run DRC"]
+            out.notes = [*out.notes, "the pours could not be filled again here: the thermal spokes are not checked, and how wide a way the pours keep is reckoned, not measured. Refill them in KiCad (B) and run DRC"]
         elif refill:
             out.refilled = True
             out.bad = {**rest[0], **out.bad}
@@ -1733,7 +1760,30 @@ _REFILL = ("import sys, pcbnew; b = pcbnew.LoadBoard(sys.argv[2]); ok = pcbnew.Z
            "ok and pcbnew.SaveBoard(sys.argv[1], b, True)")
 
 
-def _refilled(board: Path, text: str, own: list[dict]) -> dict[int, str] | None:
+def _ways_left(p: Plan):
+    """Takes the board as KiCad refilled it, and writes down for each capacitor how wide a way the pours really keep past it. Returns {index: why not} for
+    those that leave a pour too narrow a way where its net has no pour to speak of on another layer."""
+    def look(there) -> dict[int, str]:
+        ctx, placer, bad = p.base.ctx, p.base.placer, {}
+        mover = placer._mover
+        for k, f in enumerate(p.fixes):
+            said = []
+            for net, layer in dict.fromkeys((c.net, c.layer) for c in [*f.cuts, *f.gaps]):
+                where = unary_union([c.geom() for c in [*f.cuts, *f.gaps] if (c.net, c.layer) == (net, layer)])
+                fills, terms = zip(*[mover._zone_fill(z, layer) for z in mover.all_zones if z.net == net and not z.keepout and layer in z.fills])
+                now = unary_union([q for z in there.zones if z.net == net and not z.keepout for q in z.fills.get(layer, ()) if q.dwithin(where, 2 * AROUND_MM)])
+                if lost := lost_there(fills, [t for ts in terms for t in ts], where, lambda _, win, now=now: now.intersection(win)):
+                    said.append(narrower_words(ctx, net, layer, *lost))
+                    before, left = lost
+                    if (left < CLEARLY * min(before, LEAST_LEFT_MM) or left < min(WIDE_MM, KEEP_SHARE * before)) and not any(
+                            l != layer and placer.ground_fill(l, net).intersection(here := Point(f.at).buffer(NEAR_MM, quad_segs=4)).area > here.area / 2 for l in placer.cu):
+                        bad[k] = f"once the pours are filled again: {said[-1]}"
+            f.keeps, f.measured = "; ".join(said), True
+        return bad
+    return look
+
+
+def _refilled(board: Path, text: str, own: list[dict], look=None) -> dict[int, str] | None:
     """What a refill of all pours does to the pads of the new capacitors: {index: the design rule it then breaks}. None if KiCad could not refill
     them here. Everything else about the copper is up to ``_rules_broken``."""
     from .fab_export import _kicad_python
@@ -1769,6 +1819,8 @@ def _refilled(board: Path, text: str, own: list[dict]) -> dict[int, str] | None:
                 continue
             if not any(p.dwithin(q.poly, 0.001) for z in there.zones if z.net == q.net for l in q.layers for p in z.fills.get(l, ())):
                 bad[k] = "once the pours are filled again: a pad has no copper that joins it"
+        if look:
+            bad = {**look(there), **bad}
     return bad
 
 
@@ -2051,7 +2103,7 @@ def accept(board: Path, setup, state: dict, only: set[str] | None = None, betwee
         sheets, blocks, libs = _blocks(sch, p.part, caps, names)
         own = [{"at": f.at, "reach": max([0.0, *(math.dist(f.at, v.at) - VIA_REACH for v in f.vias)]), "ids": {x.uuid for x in [*f.vias, *f.tracks]} | set(re.findall(r'\(uuid "([^"]+)"\)', text[slice(*_footprint_span(text, c["footprint"]))]))}
                for f, c in zip(p.fixes, caps)]
-        v = prove(sch, text, sheets, _expected(p.part, caps), build=p.build, own=own, refill=True)
+        v = prove(sch, text, sheets, _expected(p.part, caps), build=p.build, own=own, refill=_ways_left(p))
         if v.problems:
             raise Refused(f"KiCad does not agree with the change on a copy, so nothing was written: {'; '.join(v.problems[:3])}")
         if v.ok:

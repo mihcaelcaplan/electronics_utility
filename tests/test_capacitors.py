@@ -283,7 +283,6 @@ def test_each_that_fits_by_itself_is_offered(kicad, tmp_path):
     assert [c["findings"] for c in got["caps"] if c["status"] == "written"] == [[left["finding"]]] and not got["last"]["refused"]
 
 
-@pytest.mark.xfail(strict=True, reason='possible fault of the tool: it says that "+3V3 has no name in the schematic", though its label is there')
 def test_a_wire_with_two_names_is_reported_with_both(kicad, tmp_path):
     """In the schematic the supply's wire also carries the name of another net. Which of them a new symbol would join cannot be told, so
     none is added, and both names are given. Wrong: "net not found", and the user searches for a net that is plainly there."""
