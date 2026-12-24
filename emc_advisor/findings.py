@@ -12,6 +12,7 @@ from shapely.geometry import LineString, MultiLineString, Point, Polygon
 from shapely.ops import unary_union
 
 from . import at_connector
+from .coppers import kept
 from .board import Board, quiet_branches, via_layers
 from .roles import AGGRESSOR_WEIGHT, Isolation, NetRole, aggressor_weight, short_name
 from .stackup import PRIMARY_SHARE, PlaneInfo, StackupReport, reference_layers, reference_shares
@@ -161,6 +162,9 @@ def _small_hole(ring) -> bool:
     h = Polygon(ring)
     if h.area >= SMALL_VOID_MM2:
         return False
+    x0, y0, x1, y1 = h.bounds
+    if math.hypot(x1 - x0, y1 - y0) <= SMALL_VOID_SPAN_MM - 1e-6:
+        return True  # no side of the box round it, however turned, is longer than this
     r = h.minimum_rotated_rectangle
     xs, ys = r.exterior.coords.xy if r.geom_type == "Polygon" else ([0], [0])
     pts = list(zip(xs, ys))
@@ -272,8 +276,18 @@ class Context:
     def fill(self, layer: str, nets: frozenset | None = None):
         key = (layer, nets)
         if key not in self._fill_cache:
-            self._fill_cache[key] = self.board.zone_fill(layer, set(nets) if nets is not None else None)
+            nets = self._poured(layer) if nets is None else self._poured(layer) & nets
+            self._fill_cache[key] = kept(self.board, ("fill", layer, nets), lambda: self.board.zone_fill(layer, set(nets)))
         return self._fill_cache[key]
+
+    def _poured(self, layer: str) -> frozenset:
+        """The nets with a pour on ``layer``."""
+        return kept(self.board, ("poured", layer), lambda: frozenset(z.net for z in self.board.zones if not z.keepout and z.fills.get(layer)))
+
+    def closed(self, layer: str, nets: frozenset):
+        """The same with its small holes filled in, as far as they barely disturb a return current."""
+        key = ("closed", layer, self._poured(layer) & nets, SMALL_VOID_MM2, SMALL_VOID_SPAN_MM)
+        return kept(self.board, key, lambda: fill_small_holes(self.fill(layer, nets)))
 
     def near_reference(self, layer: str) -> str | None:
         """The adjacent layer that carries most of the return current (PRIMARY_SHARE or more), when
@@ -302,11 +316,29 @@ class Context:
         """
         if layer not in self._ref_cache:
             nets = frozenset(self.return_nets)
-            parts = [self.fill(l, nets) for l in self.reference_planes(layer)]
-            parts = [p for p in parts if not p.is_empty]
-            self._ref_cache[layer] = fill_small_holes(unary_union(parts)) if parts else Polygon()
-            shapely.prepare(self._ref_cache[layer])
+
+            def make():
+                parts = [g for l in self.reference_planes(layer) if not (g := self.fill(l, nets)).is_empty]
+                g = fill_small_holes(unary_union(parts)) if parts else Polygon()
+                shapely.prepare(g)
+                return g
+            self._ref_cache[layer] = kept(self.board, ("reference", *self.reference_key(layer)), make)
         return self._ref_cache[layer]
+
+    def reference_key(self, layer: str) -> tuple:
+        """What ``reference_copper`` consists of: equal means the same copper."""
+        nets = frozenset(self.return_nets)
+        return (tuple((l, self._poured(l) & nets) for l in self.reference_planes(layer)), SMALL_VOID_MM2, SMALL_VOID_SPAN_MM)
+
+    def reference_edge(self, layer: str):
+        """The edges of ``reference_copper``, those of its voids too."""
+        ref = self.reference_copper(layer)
+
+        def make():
+            g = ref.boundary
+            shapely.prepare(g)
+            return g
+        return kept(self.board, ("reference edge", *self.reference_key(layer)), make)
 
     def gap_pieces(self, line, layer: str, width: float, net: str, ref=None, ignore=None) -> list:
         """The stretches of ``line`` (a trace of ``width`` on ``layer``) not wholly over reference
@@ -318,7 +350,7 @@ class Context:
         the net's own antipads are not gaps; pieces under GAP_MIN_PIECE_MM are rounding."""
         from shapely.ops import substring
 
-        if ref is None:
+        if own := ref is None:
             ref = self.reference_copper(layer)
         if ignore is None:
             ignore = self.own_clearance_zone(net)
@@ -327,6 +359,8 @@ class Context:
             return [p for p in _line_pieces(unc) if p.length >= GAP_MIN_PIECE_MM]
         lines = [line]
         off = width / 2 - COVER_TOL_MM
+        if own and ref.covers(line) and (off <= 0 or not self.reference_edge(layer).dwithin(line, 2.0 * off + 0.01)):
+            return []  # by far the most common case: well inside, its edges too, even at a mitred corner
         if off > 0:
             for d in (off, -off):
                 try:
@@ -381,7 +415,7 @@ class Context:
                     g = self.fill(rl, frozenset({n}))
                     if g.is_empty:
                         continue
-                    g = fill_small_holes(g)
+                    g = self.closed(rl, frozenset({n}))
                     mine.append(g)
                     if cover is not None:
                         g = g.difference(cover)
@@ -407,7 +441,9 @@ class Context:
         best: dict = {}
         for rl, n, g in regions:
             for ln in lines:
-                hit = ln.intersection(g)
+                if not g.intersects(ln):
+                    continue
+                hit = ln if g.covers(ln) else ln.intersection(g)
                 if not hit.is_empty:
                     best[(rl, n)] = min(best.get((rl, n), math.inf), hit.distance(pt))
         if not best:
@@ -427,7 +463,7 @@ class Context:
                     for n in self.return_nets:
                         key = (cu[j], n)
                         if key not in self._closed_cache:
-                            g = fill_small_holes(self.fill(cu[j], frozenset({n})))
+                            g = self.closed(cu[j], frozenset({n}))
                             shapely.prepare(g)
                             self._closed_cache[key] = g
                         if self._closed_cache[key].contains(pt):
@@ -493,7 +529,7 @@ class Context:
             for l in self.reference_planes(layer):
                 for n in sorted({z.net for z in self.board.zones if z.net and not z.keepout and z.fills.get(l)}):
                     if n in self.unknown_pours:
-                        g = fill_small_holes(self.fill(l, frozenset({n})))
+                        g = self.closed(l, frozenset({n}))
                         if g.area >= OTHER_POUR_MIN_MM2:
                             out.append((n, g))
             self._other_cache[layer] = out
@@ -508,20 +544,23 @@ class Context:
         is already covered by the layer-change check; the next one is then returned."""
         import numpy as np
 
+        tracks = self.tracks_by_net.get(net, [])
+        if len({rn for l in {t.layer for t in tracks} for rn, _ in self.reference_nets_under(l)}) < 2:
+            return None  # nothing it could change to
         samples = []  # (frozenset of ref nets under the sample, length it stands for, xy, layer)
-        for t in self.tracks_by_net.get(net, []):
+        for t in tracks:
             ln = t.line
             n = max(2, int(ln.length / step) + 1)
-            pts = [ln.interpolate(i / (n - 1), normalized=True) for i in range(n)]
-            xs = np.array([p.x for p in pts])
-            ys = np.array([p.y for p in pts])
-            under = [set() for _ in pts]
+            pts = shapely.line_interpolate_point(ln, np.arange(n) / (n - 1), normalized=True)
+            xs, ys = shapely.get_x(pts), shapely.get_y(pts)
+            under = [set() for _ in range(n)]
             for rn, g in self.reference_nets_under(t.layer):
                 hit = shapely.contains_xy(g, xs, ys)
                 for i in np.nonzero(hit)[0]:
                     under[i].add(rn)
             seg = ln.length / n
-            samples += [(frozenset(u), seg, (pts[i].x, pts[i].y), t.layer) for i, u in enumerate(under) if u]
+            at = list(zip(xs.tolist(), ys.tolist()))
+            samples += [(frozenset(u), seg, at[i], t.layer) for i, u in enumerate(under) if u]
         pairs = []  # (layer or None, length over the shorter one, a, b), a the longer one
         for lay in [*sorted({s[3] for s in samples}), None]:
             lengths: dict[frozenset, float] = {}
@@ -546,7 +585,7 @@ class Context:
             if lay not in (None, t.layer):
                 continue
             for rn, g in self.reference_nets_under(t.layer):
-                lg = t.line.intersection(g).length
+                lg = 0.0 if not g.intersects(t.line) else t.line.length if g.covers(t.line) else t.line.intersection(g).length
                 if lg > 0:
                     per_net[rn] = per_net.get(rn, 0.0) + lg
         return {"pair": (sorted(a), sorted(b)), "lengths": per_net, "at": [at[0], at[1]]}

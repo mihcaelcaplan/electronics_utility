@@ -16,6 +16,7 @@ from shapely.ops import unary_union
 
 from . import barrier
 from .board import net_bridges, not_fitted, parse_ohms
+from .coppers import kept
 from .fixes import fence_cover
 from .findings import PIN_TO_INDUCTOR_MM, Context, Finding, Shape, line_shapes, poly_shapes, r3, saturate
 from .loops import _CONTROL_PIN, _DCDC_WORDS, _POWER_IN, _SUPPLY_PIN, _local_returns, _own_ground, _supply_pads, _sure_bulk, asks_for_cap, find_loops, get_loop, parse_farads
@@ -476,6 +477,8 @@ def _missing_planes(ctx: Context) -> tuple[list[Finding], set[str]]:
         ref = ctx.reference_copper(layer)
         others = [g for _, g in ctx.other_pours(layer)]
         known = unary_union([ref, *others]) if others else ref
+        if known.area >= BARE_COVER * _board_area(ctx.board):
+            continue  # a plane with slots: which traces cross them is worth saying net by net
         shapely.prepare(known)
         total, nets = 0.0, {}
         for net, tracks in ctx.tracks_by_net.items():
@@ -490,8 +493,6 @@ def _missing_planes(ctx: Context) -> tuple[list[Finding], set[str]]:
                     if g.length >= GAP_MIN_PIECE_MM:
                         nets.setdefault(net, []).append((t, g))
         open_mm = sum(g.length for ps in nets.values() for _, g in ps)
-        if known.area >= BARE_COVER * _board_area(ctx.board):
-            continue  # a plane with slots: which traces cross them is worth saying net by net
         if open_mm > BARE_SHARE * total and (ref.is_empty or (open_mm >= BARE_MIN_MM and len(nets) > 1)):
             bare[layer] = {"open": open_mm, "total": total, "nets": nets}
     if not bare:
@@ -1421,13 +1422,22 @@ def check_switch_node(ctx: Context) -> list[Finding]:
 # ---- 6. edges and decoupling ---------------------------------------------------------------
 
 
+def _plane_band(ctx: Context, layer: str, reach: float):
+    """The strip ``reach`` wide along the edges of ``layer``'s reference copper."""
+    def make():
+        band = ctx.reference_edge(layer).buffer(reach, quad_segs=4).intersection(ctx.reference_copper(layer))
+        shapely.prepare(band)
+        return band
+    return kept(ctx.board, ("edge band", *ctx.reference_key(layer), reach), make)
+
+
 def check_edge_decap(ctx: Context) -> list[Finding]:
     out = []
     board_band = None
     if ctx.board.outline is not None:
         board_band = ctx.board.outline.boundary.buffer(EDGE_MM, quad_segs=4)
         shapely.prepare(board_band)
-    plane_band: dict[str, object] = {}  # layer -> (reference copper, band along its edges)
+    plane_band: dict[str, object] = {}  # layer -> band along the edges of its reference copper
     for net, tracks in ctx.tracks_by_net.items():
         role = ctx.role(net)
         if role not in FAST_ROLES or role == "switch_node":
@@ -1445,13 +1455,11 @@ def check_edge_decap(ctx: Context) -> list[Finding]:
                 continue
             if t.layer not in plane_band:
                 h = ctx.height_to_ref(t.layer) or 0.2
-                band = ref.boundary.buffer(max(3 * h, 0.5), quad_segs=4).intersection(ref)
-                shapely.prepare(band)
-                plane_band[t.layer] = band
+                plane_band[t.layer] = _plane_band(ctx, t.layer, max(3 * h, 0.5))
             band = plane_band[t.layer]
             if not band.intersects(t.line):
                 continue
-            g = t.line.intersection(band)
+            g = t.line if band.covers(t.line) else t.line.intersection(band)
             if not ignore.is_empty:
                 g = g.difference(ignore)
             if g.length > 0.5:
@@ -2114,7 +2122,8 @@ def check_stitching(ctx: Context) -> list[Finding]:
         worst = float(min(d.max(), 99.0))
         joined = math.isfinite(d.max())
         shapes = poly_shapes(ov, None, "context")
-        far_area = unary_union([Point(x, y).buffer(0.75, quad_segs=2) for x, y in pts[far]]).buffer(-0.2).simplify(0.2)
+        far_area = kept(ctx.board, ("badly stitched", net, STITCH_MAX_MM),
+                        lambda: unary_union(shapely.buffer(shapely.points(pts[far]), 0.75, quad_segs=2)).buffer(-0.2).simplify(0.2))
         shapes += poly_shapes(far_area, None, "problem")
         out.append(
             Finding(
