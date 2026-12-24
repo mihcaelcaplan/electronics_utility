@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import ast
 import builtins
+import contextlib
 import dis
 import hashlib
 import importlib
@@ -491,7 +492,15 @@ def read_board(path: str, folder: str):
         b._read[sha.digest()] = kept.read_bytes()  # load_board finds it by the content of the file, as if it had just read it
     new = sha.digest() not in b._read
     try:
-        out = b.load_board(path, data)
+        try:
+            out = b.load_board(path, data)
+        except b.UnsupportedBoardFormat:
+            raise
+        except Exception:  # what was kept is spoilt, cut short for example: read the file itself
+            if new:
+                raise
+            b._read.pop(sha.digest(), None)
+            new, out = True, b.load_board(path, data)
     except b.UnsupportedBoardFormat as e:
         raise Refused(str(e))
     if new:
@@ -761,6 +770,10 @@ class _Hand:
         far.close()  # so that its end is seen here
         self.job, self.holds = None, []
 
+    def send(self, job) -> None:
+        with contextlib.suppress(BrokenPipeError, ConnectionResetError):  # it has just died: that shows when its answer is waited for
+            self.pipe.send(job)
+
 
 def sweep(boards: list[Path], settings: list[str], folder: Path, jobs: int, say=print, check: bool = False) -> dict:
     """Largest board first. As soon as one is read its settings run, in the process that holds it, while others are still being read. A process with
@@ -768,6 +781,7 @@ def sweep(boards: list[Path], settings: list[str], folder: Path, jobs: int, say=
     todo = [(s, read_setting(s)) for s in settings]
     always = {x for _, x in todo if reads_anew(x) or used_on_import(x)}
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    source = _source()
     t0, size = time.time(), {str(p): p.stat().st_size for p in {b.resolve() for b in boards}}
     out: dict = {"kicad": "not run", "fixes": "not planned", "boards": {}, "settings": {s: {} for s in settings}}
     names = _short(size)
@@ -785,18 +799,20 @@ def sweep(boards: list[Path], settings: list[str], folder: Path, jobs: int, say=
         elif unread:
             p = unread.pop(0)
             h.job = p, None
-            h.pipe.send((p, None))
+            h.send((p, None))
             return
         elif any(left.values()):
             p = max(left, key=lambda p: len(left[p]) * size[p])
         else:
             return
         h.job = p, left[p].pop(0)
-        h.pipe.send((p, todo[h.job[1]][1], todo[h.job[1]][1] in always, rows[p], states[p]))
+        h.send((p, todo[h.job[1]][1], todo[h.job[1]][1] in always, rows[p], states[p]))
 
     try:
         while True:
-            for h in hands:
+            for k, h in enumerate(hands):
+                if h.job is None and not h.process.is_alive():  # it died with nothing to do, so nothing is lost
+                    hands[k] = h = _Hand(ctx, folder, check)
                 if h.job is None:
                     give(h)
             busy = [h for h in hands if h.job is not None]
@@ -831,9 +847,14 @@ def sweep(boards: list[Path], settings: list[str], folder: Path, jobs: int, say=
                             out["settings"][text][p] = {"changes": [], "order": False, "cpu_s": 0.0, "sha": into[p]["sha"], "not_asked": True}
     finally:
         for h in hands:
-            h.process.terminate() if h.job is not None else h.pipe.send(None)
-    out["wall_s"] = time.time() - t0
+            h.process.terminate() if h.job is not None else h.send(None)
+    out["wall_s"], out["source_changed"] = time.time() - t0, _source() != source
     return out
+
+
+def _source() -> str:
+    """What the advisor's source says now. If that changes during a sweep, a difference may come from there and not from the setting."""
+    return hashlib.sha256(b"".join(f.name.encode() + f.read_bytes() for f in sorted((HOME / PACKAGE).glob("*.py")))).hexdigest()
 
 
 def _short(paths) -> dict[str, str]:
@@ -870,6 +891,8 @@ def report(out: dict) -> list[str]:
     lines += [f"Refused by the advisor, so in no count: {name(p)}: {why[:120]}" for p, why in no.items()]
     if bad:
         lines.append(f"NOT WORKED OUT, so in no count: {', '.join(map(name, bad))}")
+    if out["source_changed"]:
+        lines.append("DO NOT TRUST THIS: the source of the advisor was changed while the sweep ran. Start it again.")
     lines.append("KiCad was not run and no fixes were planned: nothing here was checked by KiCad.")
     return lines
 
@@ -904,7 +927,7 @@ def main() -> int:
     print("\n".join(report(out)))
     if o.json:
         o.json.write_text(json.dumps(out, indent=1))
-    return 1 if any("error" in r for r in [*out["boards"].values(), *(x for rs in out["settings"].values() for x in rs.values())]) else 0
+    return 1 if out["source_changed"] or any("error" in r for r in [*out["boards"].values(), *(x for rs in out["settings"].values() for x in rs.values())]) else 0
 
 
 if __name__ == "__main__":

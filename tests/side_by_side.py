@@ -115,7 +115,10 @@ def _lead(session, n: int) -> bool:
                 left.discard(what["done"])
                 give(k)
             else:
-                config.hook.pytest_runtest_logreport(report=config.hook.pytest_report_from_serializable(config=config, data=what))
+                report = config.hook.pytest_report_from_serializable(config=config, data=what)
+                if isinstance(report.longrepr, list):  # where and why a test was skipped: pytest -rs wants it as the tuple it was
+                    report.longrepr = tuple(report.longrepr)
+                config.hook.pytest_runtest_logreport(report=report)
             if session.shouldfail or session.shouldstop:  # -x, --maxfail
                 raise session.Failed(session.shouldfail or session.shouldstop)
         for i in sorted(left):

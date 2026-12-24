@@ -47,3 +47,35 @@ def test_a_sweep_says_what_an_edited_source_would_and_a_refused_board_stops_noth
             assert {i for i in was.keys() & now.keys() if was[i] != now[i]} == {i for i, c in told.items() if c not in ("new", "gone")}
             differ.append(was != now)
         assert any(differ)
+
+
+LOSE = """import multiprocessing, os, signal, sys, time
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import sweep
+if __name__ == "__main__":
+    keep, boards, names = Path(sys.argv[2]), [Path(p) for p in sys.argv[3:]], ["loops.LOCAL_CAP_MM=1.0", "checks.EDGE_MM=8.0"]
+    told = lambda o: ({p: b.get("sha", b) for p, b in o["boards"].items()}, {s: {p: r.get("sha", r) for p, r in rs.items()} for s, rs in o["settings"].items()})
+    want = told(sweep.sweep(boards, names, keep, 2, lambda x: None))
+    for f in keep.glob("*.board"):
+        f.write_bytes(f.read_bytes()[:999])
+    assert told(sweep.sweep(boards, names, keep, 2, lambda x: None)) == want, "a kept board that was cut short"
+    class Dying(sweep._Hand):
+        made = 0
+        def __init__(self, *a):
+            super().__init__(*a)
+            Dying.made += 1
+            if Dying.made == 1:  # it dies before it has anything to do
+                os.kill(self.process.pid, signal.SIGKILL)
+                self.process.join()
+    sweep._Hand = Dying
+    assert told(sweep.sweep(boards, names, keep, 2, lambda x: None)) == want and Dying.made > 2, "a process that died idle"
+"""
+
+
+def test_a_spoilt_memory_or_a_process_that_dies_idle_costs_nothing(tmp_path):
+    boards = [clock_board().save(tmp_path / "a", roles=CLOCK_ROLES), half_bridge().save(tmp_path / "b")]
+    script = tmp_path / "lose.py"
+    script.write_text(LOSE)
+    r = subprocess.run([sys.executable, script, HOME / "cloud", tmp_path / "keep", *boards], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
