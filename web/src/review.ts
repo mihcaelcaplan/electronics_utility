@@ -275,7 +275,7 @@ export class ReviewTab {
   private start(s: ReviewState): string {
     const other = s.running ? `<p class="aicheck">A review of ${esc(s.running.board)} is running. This one can start when it is done.</p>` : "";
     return `<div class="aibox"><h2>Have Claude review this board</h2>
-      <p>This computer measures the copper. Claude works out what the board does, asks for the measurements it needs, and hands in what it would change, up to ten things, the most important first. Then it goes through the rule checks and draws what it means. It cannot change the board.</p>
+      <p>This computer measures the copper. Claude works out what the board does, asks for the measurements it needs, and hands in what it would change, up to eight things, the most important first. Then it goes through the rule checks and draws what it means. It cannot change the board.</p>
       ${s.signin.ready ? `<p class="muted small">Uses ${esc(s.signin.how)}.</p>` : this.signin(s.signin)}
       ${s.consent ? `<p class="muted small">${esc(s.sends)} You agreed to this for this board.</p>` : `<label class="aiagree"><input type="checkbox" id="aiAgree" ${this.agreed ? "checked" : ""}/><span>${esc(s.sends)} I agree to that for this board.</span></label>`}
       ${other}<div class="row"><button class="btn primary" data-ai="start" ${!s.signin.ready || s.running || !(s.consent || this.agreed) ? "disabled" : ""}>Start the review</button>${s.review ? `<button class="btn" data-ai="keep">Keep the last one</button>` : ""}</div>

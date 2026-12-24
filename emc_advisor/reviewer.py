@@ -21,7 +21,7 @@ from .explore import Answer, Explorer, numbers, unproven, unseen
 from .quoting import prose
 
 MODEL, EFFORT = "claude-opus-5-6", "medium"
-MAX_FINDINGS, MAX_TURNS, MAX_USD, MAX_TOKENS = 10, 30, 3.0, 32000
+MAX_FINDINGS, MAX_TURNS, MAX_USD, MAX_TOKENS = 8, 30, 3.0, 32000
 HURRY = 0.7  # of the money or the turns: from here on it is told to hand in
 REFUSED_MOST = 3  # so often a review with unproven numbers is sent back; then it is taken, and they are marked on the page
 # dollars per million tokens: in, out, read from the cache, written to it
@@ -40,7 +40,7 @@ What counts as a finding
 - Look for what already does the job before you report something missing: another capacitor on the same rail, a plane pair, ground beside the trace, parts on a plug-in module.
 - Speak of the rail, the loop or the region. The same fault at eighteen parts is one finding.
 - One action that can be carried out: which part goes where or turns which way, which copper becomes a pour on which layer, which capacitor of what value across which pins. "Check the layout" is not an action.
-- Hand in every finding that is worth acting on, up to {MAX_FINDINGS}, ranked: what must be fixed first, then by how much the change improves the board. Do not fill the list: a weak finding at the end costs trust in those above it, and few or none is a valid result for a good board.
+- At most {MAX_FINDINGS}, the most important first. Fewer is better than padding, and none is a valid result for a good board.
 - If the board is not ready for a layout review (not routed, supplies that do not reach their parts), say so in `not_ready` and do not review placeholders.
 - There is no schematic or datasheet here. When a finding rests on something you recall or assume about a part, set confidence to "check" and say in `check` what the user has to look up.
 
