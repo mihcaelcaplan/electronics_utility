@@ -231,9 +231,12 @@ def keyhole(poly) -> list:
     holes.sort(key=lambda t: (t[0], t[1]))
     for x0, y0, h in holes:
         ax, ay = a[:, 0], a[:, 1]
-        bx, by = np.roll(ax, -1), np.roll(ay, -1)
-        k = np.flatnonzero(((ay <= y0) & (by > y0)) | ((by <= y0) & (ay > y0)))
-        xi = ax[k] + (y0 - ay[k]) * (bx[k] - ax[k]) / (by[k] - ay[k])
+        low = ay <= y0
+        k = np.flatnonzero(low[1:] != low[:-1])  # the edges that cross this height
+        if low[-1] != low[0]:
+            k = np.append(k, len(a) - 1)
+        to = (k + 1) % len(a)
+        xi = ax[k] + (y0 - ay[k]) * (ax[to] - ax[k]) / (ay[to] - ay[k])
         ok = xi <= x0 + 1e-12
         if not ok.any():  # cannot happen for a hole inside the outline; fall back to the nearest vertex
             i = int(np.argmin(_apart(ax, ay, (x0, y0))))
@@ -423,7 +426,15 @@ class Placer:
 
     def __init__(self, ctx: Context, rules: Rules):
         self.ctx, self.rules = ctx, rules
-        b = ctx.board
+        self.classes = class_clearances(ctx.board)
+        # the obstacles are the same for every plan, role and setting: they stay with the board
+        self._asked = ("obstacles", tuple(sorted(self.classes.items())))
+        self.__dict__.update(kept(ctx.board, self._asked, lambda: self._obstacles(ctx.board)))
+        self._ground: dict[tuple[str, str], object] = {}
+
+    def _obstacles(self, b: Board) -> dict:
+        """The attributes of a placer that depend on nothing but the board and its net classes; read only but for the memory in ``_told``."""
+        before = set(self.__dict__)
         self.cu = b.copper_layers
         self.span = (self.cu[0], self.cu[-1])
         geoms: dict[str, list] = {l: [] for l in self.cu}
@@ -462,7 +473,6 @@ class Placer:
                     for poly in polys:
                         add(l, poly, z.net, uid=z.uuid)
         self.drawn = {id(p.poly) for p in b.drawn}
-        self.classes = class_clearances(b)
         clear: dict[str, list] = {l: [self.class_clearance(n) for n in nets[l]] for l in self.cu}
         n_items = {l: len(geoms[l]) for l in self.cu}  # everything after these is pour fill
         for z in b.zones:
@@ -520,16 +530,15 @@ class Placer:
         self.no_tracks = {l: unary_union([g for g, on, no in areas if l in on and "tracks" in no]) for l in self.cu}
         self.bare_holes = [h for fp in b.footprints for h in fp.holes]  # non-plated: no copper around them to keep a track away
         self.outline = b.outline
-        self._inner: dict[float, object] = {}
         yards = [shapely.box(*fp.bbox) for fp in b.footprints if fp.bbox]
         self.courtyards = unary_union(yards) if yards else None
-        self._ground: dict[tuple[str, str], object] = {}
         # what is told of an item that is in the way: (kind, layer, net, part) -> its number, each item's number (-1: not asked yet) and uuid
         self._told: dict[tuple, int] = {}
         self._codes = {l: np.full(len(geoms[l]), -1) for l in self.cu}
         self._ids = {l: np.full(len(geoms[l]), "", dtype=object) for l in self.cu}
         self._pad_of = {id(p.poly): p for p in [*b.pads, *b.loose]}
         self._via_ids = {v.uuid for v in b.vias if v.uuid}
+        return {k: v for k, v in self.__dict__.items() if k not in before}
 
     def class_clearance(self, net: str) -> float:
         return self.classes.get(net, self.classes[""])
@@ -551,9 +560,8 @@ class Placer:
 
     def inner(self, R: float):
         """Board area where a via of radius ``R`` keeps the copper-to-edge clearance."""
-        if R not in self._inner:
-            self._inner[R] = self.outline.buffer(-(R + self.rules.edge), quad_segs=8) if self.outline is not None else None
-        return self._inner[R]
+        less = R + self.rules.edge
+        return kept(self.ctx.board, ("inside", less), lambda: self.outline.buffer(-less, quad_segs=8) if self.outline is not None else None)
 
     def region(self, center, reach: float, net: str, size: float, drill: float, extra: list[NewVia],
                fills_give_way: bool = False, ignore: frozenset = frozenset()):
@@ -610,16 +618,19 @@ class Placer:
         key = (layer, net, round(R, 4))
         cache = self.__dict__.setdefault("_pour_cache", {})
         if key not in cache:
-            by_gap: dict[float, list] = {}
-            idx = np.flatnonzero(self.big[layer])
-            for i, gap in zip(idx, self.gaps(layer, idx, net)):
-                if self.nets[layer][i] != net:
-                    by_gap.setdefault(round(float(gap), 6), []).append(self.geoms[layer][i])
-            u = shapely.union_all([shapely.union_all(g).buffer((R + gap) * ARC, quad_segs=8) for gap, g in by_gap.items()]) if by_gap else None
-            if u is not None:
-                shapely.prepare(u)
-            cache[key] = u
+            cache[key] = kept(self.ctx.board, ("grown pours", *self._asked, layer, net, R, self.rules.clearance), lambda: self._grow(layer, net, R))
         return cache[key]
+
+    def _grow(self, layer: str, net: str, R: float):
+        by_gap: dict[float, list] = {}
+        idx = np.flatnonzero(self.big[layer])
+        for i, gap in zip(idx, self.gaps(layer, idx, net)):
+            if self.nets[layer][i] != net:
+                by_gap.setdefault(round(float(gap), 6), []).append(self.geoms[layer][i])
+        u = shapely.union_all([shapely.union_all(g).buffer((R + gap) * ARC, quad_segs=8) for gap, g in by_gap.items()]) if by_gap else None
+        if u is not None:
+            shapely.prepare(u)
+        return u
 
     def _far_or_near(self, layer: str, net: str, R: float, x, y):
         """What ``_pours`` would say of a few centres, told from their distances alone; None where one of them lies too close to its edge to
@@ -1852,10 +1863,15 @@ def _ends_on(board: Board, net: str, layer: str, tracks: list) -> tuple:
     return shapes, np.array([p for p, _ in ends], dtype=float).reshape(-1, 2), dots([p for p, _ in ends], [r for _, r in ends], 6)
 
 
+def tracks_key(ctx: Context, net: str) -> tuple:
+    """Which tracks of a net count, for a key of ``kept``: () for all the board has. Printed antennas do not, and that the board alone does not tell."""
+    tracks = ctx.tracks_by_net.get(net, [])
+    return () if len(tracks) == len(ctx._all_tracks.get(net, [])) else tuple(map(id, tracks))
+
+
 def _zone_terminals(ctx: Context, net: str, layer: str, fill):
     """What the fill connects on its layer: pads, vias and track ends of the same net."""
-    tracks = ctx.tracks_by_net.get(net, [])  # without printed antennas, which the board alone does not tell: so they are in the key
-    shapes, ats, dots = kept(ctx.board, ("ends on", net, layer, tuple(map(id, tracks))), lambda: _ends_on(ctx.board, net, layer, tracks))
+    shapes, ats, dots = kept(ctx.board, ("ends on", net, layer, tracks_key(ctx, net)), lambda: _ends_on(ctx.board, net, layer, ctx.tracks_by_net.get(net, [])))
     if not shapely.is_prepared(fill):
         shapely.prepare(fill)
     on = np.concatenate([shapes[shapely.intersects(fill, shapes)], dots[shapely.contains_xy(fill, ats)]])
@@ -2034,11 +2050,14 @@ def plan_switch_trim(ctx: Context, f: Finding, placer: Placer, rejected: set[str
             for layer, polys in z.fills.items():
                 if len(polys) == 1:
                     layers.setdefault(layer, []).append(z)
-    variants, known, refused = [], {}, ""
+    known = kept(ctx.board, ("trims", net, tracks_key(ctx, net), MORE_RESISTANCE, THERMAL_RING_MM), dict)  # the board alone decides how far a pour may be trimmed
+    variants, refused = [], ""
     for half in (False, True):
         edits, trimmed, widths, spokes = [], {}, [], False
         for layer, zones in layers.items():
-            done = _trim_layer(ctx, net, layer, zones, half, known)
+            if ("done", layer, half) not in known:
+                known["done", layer, half] = _trim_layer(ctx, net, layer, zones, half, known)
+            done = known["done", layer, half]
             if done is None:
                 continue
             widths.append(done[1])

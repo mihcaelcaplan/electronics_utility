@@ -41,7 +41,7 @@ from . import barrier
 from .board import Track, via_layers
 from .findings import Context
 from .coppers import kept
-from .fixes import CUT_APART_MM, REACH_MAX_MM, RETURN_VIA_MM, NewVia, Placer, ZoneEdit, _ring_points, _zone_terminals, keyhole
+from .fixes import CUT_APART_MM, REACH_MAX_MM, RETURN_VIA_MM, NewVia, Placer, ZoneEdit, _ring_points, _zone_terminals, keyhole, tracks_key
 from .pour_room import Room, edge_narrowed, narrowed, parted
 from .roles import PLANE_GAP_ROLES
 from .way_width import polygons
@@ -157,8 +157,6 @@ class Mover:
         self.vias = {v.uuid: v for v in self.board.vias}
         self._saved: dict | None = None  # uuid -> track as saved
         self._bare: list | None = None  # non-plated holes: (centre, how far copper must stay from it)
-        self._fills: dict = {}  # (zone, layer) -> (fill, terminals); shared with overlays
-        self._tiles: dict = {}  # (zone, layer, i, j) -> the fill clipped to one tile of the board
 
     def overlay(self, moves: list["Move"]) -> "Mover":
         """This mover, seeing the board as these track moves leave it: moved segments where the
@@ -632,34 +630,37 @@ class Mover:
 
     def _copper(self, z, layer):
         """A zone's fill on a layer, as one shape; worked out once per board."""
-        key = (id(z), layer)
-        if (fill := self._fills.get(key)) is None:
-            fill = self._fills[key] = unary_union([p for p in z.fills[layer] if p is not None and not p.is_empty])
+        def make():
+            fill = unary_union([p for p in z.fills[layer] if p is not None and not p.is_empty])
             shapely.prepare(fill)
-        return fill
+            return fill
+
+        return kept(self.board, ("copper", id(z), layer), make)
 
     def _zone_fill(self, z, layer):
         """A zone's fill on a layer and what it connects there (pads, vias, track ends), worked out
         once per board: neither depends on where a trace is dragged."""
-        fill, key = self._copper(z, layer), ("ends", id(z), layer)
-        if (terms := self._fills.get(key)) is None:
-            terms = self._fills[key] = _zone_terminals(self.ctx, z.net, layer, fill) if not fill.is_empty else []
+        fill = self._copper(z, layer)
+
+        def make():
+            terms = _zone_terminals(self.ctx, z.net, layer, fill) if not fill.is_empty else []
             for t in terms:
                 shapely.prepare(t)
-        return fill, terms
+            return terms
+
+        return fill, kept(self.board, ("ends", id(z), layer, tracks_key(self.ctx, z.net)), make)
 
     TILE_MM, TILE_MARGIN_MM = 6.0, 4.0
 
     def _links(self, z, layer) -> list:
         """Where this zone's fill touches other pours of its net on the layer: they carry on its current."""
-        key = ("links", id(z), layer)
-        if (hit := self._fills.get(key)) is None:
+        def make():
             fill = self._copper(z, layer)
             others = [self._copper(o, layer) for o in self.all_zones if o is not z and o.net == z.net and not o.keepout and layer in o.fills]
-            hit = [g for o in others if not o.is_empty and fill.dwithin(o, TOUCH_MM)
-                   for g in polygons(fill.intersection(o.buffer(2 * TOUCH_MM, quad_segs=2)))]
-            self._fills[key] = hit
-        return hit
+            return [g for o in others if not o.is_empty and fill.dwithin(o, TOUCH_MM)
+                    for g in polygons(fill.intersection(o.buffer(2 * TOUCH_MM, quad_segs=2)))]
+
+        return kept(self.board, ("links", id(z), layer), make)
 
     def _parts_from(self, z, layer, ours, cut) -> bool:
         """Does ``cut`` take away the last touch between this zone (``ours``: its fill near the cut) and another pour of its net?"""
@@ -686,11 +687,7 @@ class Mover:
         box = (i * self.TILE_MM - m, j * self.TILE_MM - m, (i + 1) * self.TILE_MM + m, (j + 1) * self.TILE_MM + m)
         if not (box[0] <= x0 and box[1] <= y0 and x1 <= box[2] and y1 <= box[3]):
             return fill.intersection(win)
-        key = (id(z), layer, i, j)
-        tile = self._tiles.get(key)
-        if tile is None:
-            tile = self._tiles[key] = fill.intersection(shapely.box(*box))
-        return tile.intersection(win)
+        return kept(self.board, ("tile", id(z), layer, i, j), lambda: fill.intersection(shapely.box(*box))).intersection(win)
 
     def _fill_cuts(self, layer, net, lines, width, taken, extra: list[FillCut] = ()) -> tuple[list[FillCut], str]:
         """Cut other nets' pour fills back around the new copper, as a refill would.
