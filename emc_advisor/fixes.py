@@ -1853,8 +1853,8 @@ def _trim_layer(ctx: Context, net: str, layer: str, zones: list, half: bool, kno
         fixed = [t.line.buffer(t.width / 2) for t in ctx.tracks_by_net.get(net, []) if t.layer == layer] + ends
         # the short spokes of a thermal relief say nothing about the width of the pour behind them: the way counts from its ring on
         ways = Ways(unary_union([pour, *fixed, *ring]), ends)
-        known[layer] = (pour, ends, group, cap, stay, ring, fixed, ways, *(needed(ways, group, cap) if len(ends) > 1 else (None, None, None)))
-    pour, ends, group, cap, stay, ring, fixed, ways, need, _, same = known[layer]
+        known[layer] = (pour, ends, group, cap, stay, ring, fixed, ways, *(needed(ways, group, cap) if len(ends) > 1 else (None, None)))
+    pour, ends, group, cap, stay, ring, fixed, ways, need, same = known[layer]
     if len(ends) < 2:
         return no("the pour joins fewer than two pads, vias or traces")
     main = np.array([math.isinf(c) for c in cap])
@@ -1867,7 +1867,9 @@ def _trim_layer(ctx: Context, net: str, layer: str, zones: list, half: bool, kno
     least = (width + max(_inscribed_width(z.fills[layer][0]) for z in zones)) / 2 if half else 0.0
     if half and least < width * 1.05:
         return None
-    pairs, stay = links(ways, need), unary_union(stay)
+    if (made := known.get(("links", layer))) is None:
+        made = known["links", layer] = links(ways, need), unary_union(stay)
+    pairs, stay = made
     worth = lambda fill, gone: gone >= max(1.0, 0.1 * fill.area)  # noqa: E731
     sure = unary_union([at_least(ways, pairs, least), stay])
     little = lambda pairs: TRIM_SMALL if any(gone >= 0.1 * fill.area for fill, gone in pairs) else TRIM_LITTLE  # noqa: E731

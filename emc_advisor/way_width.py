@@ -30,39 +30,41 @@ class Ways:
     """The ways through ``copper`` between ``ends`` (pads, vias, track ends lying on it)."""
 
     def __init__(self, copper, ends: list):
-        self.copper, self.ends, self._at = copper, np.array(ends, dtype=object), {}
+        self.copper, self.ends, self._at, self._mid = copper, np.array(ends, dtype=object), {}, None
 
     def pieces(self, width: float) -> list:
         """The copper that a round piece this wide can reach, each connected part by itself."""
         return [q.buffer(width / 2 + SLACK_MM, quad_segs=16) for q in polygons(self.copper.buffer(-width / 2, quad_segs=16))]
 
     def joined(self, k: int):
-        """Which ends does copper of the k-th width join, each with each?"""
+        """Which ends does copper of the k-th width join, each with each? As ``pieces`` says; but only where the distance to an end leaves
+        it open are they drawn."""
         if (hit := self._at.get(k)) is None:
-            n = len(self.ends)
-            hit = np.zeros((n, n), dtype=bool)
-            for q in self.pieces(_width(k)):
+            n, w = len(self.ends), _width(k)
+            r, hit = w / 2 + SLACK_MM, np.zeros((n, n), dtype=bool)
+            for q in polygons(self.copper.buffer(-w / 2, quad_segs=16)):
                 shapely.prepare(q)
-                on = shapely.intersects(q, self.ends)
+                on = shapely.dwithin(q, self.ends, r * 0.998)  # drawn arcs lie up to 0.0012 r inside the true ones, and up to about 0.01 r outside
+                if (open_ := shapely.dwithin(q, self.ends, r * 1.03 + 1e-3) & ~on).any():
+                    on[open_] = shapely.intersects(q.buffer(r, quad_segs=16), self.ends[open_])
                 hit |= np.outer(on, on)
             self._at[k] = hit
         return hit
 
-    def widest(self):
-        """The number of the widest width that joins each two ends; -1 for none."""
+    def widest(self, most):
+        """The number of the widest width that joins each two ends, looked for only up to their ``most``; -1 for none."""
         out = np.where(self.joined(0), 0, -1)
         todo = [(0, GRID)]
         while todo:
             a, b = todo.pop()
-            if (self.joined(a) == self.joined(b)).all():
-                out[self.joined(b)] = np.maximum(out[self.joined(b)], b)
-                continue
             out[self.joined(b)] = np.maximum(out[self.joined(b)], b)
+            if not ((self.joined(a) != self.joined(b)) & (most > a)).any():
+                continue
             if b - a > 1:
                 m = (a + b) // 2
                 out[self.joined(m)] = np.maximum(out[self.joined(m)], m)
                 todo += [(a, m), (m, b)]
-        return out
+        return np.minimum(out, most)
 
     def keeps(self, need) -> bool:
         """Are all ends still joined by ways of at least the widths numbered ``need``?"""
@@ -73,26 +75,25 @@ def needed(ways: Ways, group: list, cap: list[float]):
     """The width (its number) that the way between each two ends must keep: the one it has today. Two exceptions, where that is
     far more than any current uses: an end takes no more than its ``cap`` (inf: no limit), and ends of one ``group``, such as the
     pads of one transistor, need among each other no more than the group's widest way to anything else."""
-    b = ways.widest()
     n = len(group)
     g = np.array(group)
     caps = np.array([GRID if math.isinf(c) else max(0, int(math.log(max(c, LEAST_MM) / LEAST_MM) / math.log(STEP))) for c in cap])
-    need = np.minimum(np.minimum(b, caps[:, None]), caps[None, :])
+    most = np.minimum(caps[:, None], caps[None, :])
     same = g[:, None] == g[None, :]
+    need = ways.widest(np.where(same, -1, most))  # between the groups first: it says how far to look within them
     for x in set(group):
         out = need[(g == x)][:, g != x]
         if out.size:
             i = np.flatnonzero(g == x)
-            need[np.ix_(i, i)] = np.minimum(need[np.ix_(i, i)], out.max())
-    need[np.arange(n), np.arange(n)] = -1
-    return need, b, same
+            most[np.ix_(i, i)] = np.minimum(most[np.ix_(i, i)], out.max())
+    most[np.arange(n), np.arange(n)] = -1
+    need = np.where(same, ways.widest(np.where(same, most, -1)), need)
+    return need, same
 
 
 def links(ways: Ways, need) -> list[tuple[int, int, int]]:
     """The pairs of ends (a, b, number of the width) whose ways join all ends as widely as ``need`` says."""
     n = len(ways.ends)
-    apart = shapely.distance(ways.ends[:, None], ways.ends[None, :])
-    pairs = sorted(((-int(need[i, j]), float(apart[i, j]), i, j) for i in range(n) for j in range(i + 1, n) if need[i, j] >= 0))
     home = list(range(n))
 
     def find(a: int) -> int:
@@ -102,16 +103,24 @@ def links(ways: Ways, need) -> list[tuple[int, int, int]]:
         return a
 
     out = []
-    for k, _, i, j in pairs:  # widest first: the way between any two ends then never runs over a narrower one than it needs
-        if find(i) == find(j):
-            continue
-        home[find(i)] = find(j)
-        out.append((i, j, -k))
+    a, b = np.triu_indices(n, 1)
+    for k in sorted({int(x) for x in need[a, b] if x >= 0}, reverse=True):  # widest first: the way between any two ends then never runs over a narrower one than it needs
+        root = np.array([find(x) for x in range(n)])
+        m = np.flatnonzero((need[a, b] == k) & (root[a] != root[b]))
+        i, j = a[m], b[m]
+        d = shapely.distance(ways.ends[i], ways.ends[j])
+        for x in np.lexsort((j, i, d)).tolist():
+            p, q = int(i[x]), int(j[x])
+            if find(p) != find(q):
+                home[find(p)] = find(q)
+                out.append((p, q, k))
     return out
 
 
 def _middles(ways: Ways) -> list:
-    return [e.representative_point().coords[0] for e in ways.ends]
+    if ways._mid is None:
+        ways._mid = [e.representative_point().coords[0] for e in ways.ends]
+    return ways._mid
 
 
 def at_least(ways: Ways, pairs: list, least: float):
