@@ -27,7 +27,7 @@ For each finding say one of:
 
 Their geometry is right; what they believe about parts and nets is often wrong. Be honest in both directions: do not call something harmless because it is ranked low, and do not call it worth a look to be on the safe side. If you do not know what a part or net does and it would matter, that is "look", with what has to be found out.
 
-Your review had room for five findings only. If you set one aside there because others mattered more, and not because it changes nothing, it is "look" here: never give advice under "skip".
+If you set one aside in your review because others mattered more, and not because it changes nothing, it is "look" here: never give advice under "skip".
 
 Findings with the same reason go together under it. The reason is read next to each of them: one short plain sentence that is true of every one, with no numbers you were not given. Use `measure` only where the answer would change what you say; most lists need none. Then hand in with `judge`, all findings at once.
 

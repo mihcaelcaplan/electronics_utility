@@ -988,6 +988,8 @@ button.qtext::before { font-size: 16px; }
 .ailist, .gradedlist { list-style: none; margin: 0; padding: 0; }
 .aicard, .gradedlist li { border-top: 1px solid var(--line); }
 .aicard.open { background: var(--panel-2); }
+.aihd { padding: 14px 14px 6px; }
+.aihd h3 { margin: 0; font-size: 13px; }
 .aihead { display: flex; gap: 10px; width: 100%; padding: 10px 14px; background: none; border: 0; text-align: left; cursor: pointer; }
 .aihead:hover, .aihead[aria-pressed="true"] { background: var(--panel-2); }
 .aibox .aihead { padding: 8px 0; }

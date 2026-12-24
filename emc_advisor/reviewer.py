@@ -1,4 +1,4 @@
-"""The AI review: a model reads the brief, asks for measurements, and hands in at most five findings.
+"""The AI review: a model reads the brief, asks for measurements, and hands in its findings, ranked.
 
 The division of work: this computer knows the geometry, the model knows engineering. The model never sees the board file and never computes a
 distance; it asks (``explore.py``), and what it states is held against the answers it cites. It can write nothing: no board, no decision.
@@ -21,7 +21,7 @@ from .explore import Answer, Explorer, numbers, unproven, unseen
 from .quoting import prose
 
 MODEL, EFFORT = "claude-opus-5-6", "medium"
-MAX_FINDINGS, MAX_TURNS, MAX_USD, MAX_TOKENS = 5, 30, 3.0, 32000
+MAX_FINDINGS, MAX_TURNS, MAX_USD, MAX_TOKENS = 10, 30, 3.0, 32000
 HURRY = 0.7  # of the money or the turns: from here on it is told to hand in
 REFUSED_MOST = 3  # so often a review with unproven numbers is sent back; then it is taken, and they are marked on the page
 # dollars per million tokens: in, out, read from the cache, written to it
@@ -40,7 +40,7 @@ What counts as a finding
 - Look for what already does the job before you report something missing: another capacitor on the same rail, a plane pair, ground beside the trace, parts on a plug-in module.
 - Speak of the rail, the loop or the region. The same fault at eighteen parts is one finding.
 - One action that can be carried out: which part goes where or turns which way, which copper becomes a pour on which layer, which capacitor of what value across which pins. "Check the layout" is not an action.
-- At most {MAX_FINDINGS}, the most important first. Fewer is better than padding, and none is a valid result for a good board.
+- Hand in every finding that is worth acting on, up to {MAX_FINDINGS}, ranked: what must be fixed first, then by how much the change improves the board. Do not fill the list: a weak finding at the end costs trust in those above it, and few or none is a valid result for a good board.
 - If the board is not ready for a layout review (not routed, supplies that do not reach their parts), say so in `not_ready` and do not review placeholders.
 - There is no schematic or datasheet here. When a finding rests on something you recall or assume about a part, set confidence to "check" and say in `check` what the user has to look up.
 
@@ -156,7 +156,8 @@ def faults(ex: Explorer, r: ReviewIn, about: Answer) -> tuple[list[str], dict[in
 def for_page(ex: Explorer, r: ReviewIn, loose: dict[int, list[str]], about: Answer) -> dict:
     """The review as the page and the files have it: names resolved, with what to draw."""
     known, found = {**ex.answers, "brief": about}, []
-    for i, f in enumerate(r.findings):
+    ranked = sorted(enumerate(r.findings), key=lambda x: x[1].importance != "must_fix")  # its own order within each kind
+    for k, (i, f) in enumerate(ranked, 1):
         nets, refs = [ex.net(n) for n in f.nets], [x.strip('"') for x in f.refs]
         shapes = [s for e in f.evidence for s in known[e].shapes]
         boxes = [shapely.union_all([p.poly for p in ex.parts[x].pads]).bounds for x in refs if ex.parts[x].pads]
@@ -169,7 +170,7 @@ def for_page(ex: Explorer, r: ReviewIn, loose: dict[int, list[str]], about: Answ
             shapes.append({"type": "line", "layer": None, "coords": [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]], "style": "context", "width": 0.12, "text": x})
         pts = [p for s in shapes for p in ([s["coords"]] if s["type"] in ("circle", "label") else s["coords"]) if len(p) == 2 and not isinstance(p[0], list)]
         xs, ys = [p[0] for p in pts], [p[1] for p in pts]
-        found.append({**f.model_dump(), "id": f"r{i + 1}", "refs": refs, "nets": nets, "tool_findings": [x.removeprefix("f:") for x in f.tool_findings], "shapes": shapes,
+        found.append({**f.model_dump(), "id": f"r{k}", "refs": refs, "nets": nets, "tool_findings": [x.removeprefix("f:") for x in f.tool_findings], "shapes": shapes,
                       "bbox": [min(xs), min(ys), max(xs), max(ys)] if pts else None, "unproven": loose.get(i, []),
                       "evidence": [{"id": e, "asked": known[e].asked, "text": known[e].text if e != "brief" else "the brief of the board"} for e in f.evidence]})
     titles = {f["id"]: f["title"] for f in ex.result["findings"]}

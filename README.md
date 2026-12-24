@@ -38,7 +38,7 @@ For frontend work, run `npm run dev` in `web/` (Vite on :5173, which proxies `/a
 
 ## The AI review
 
-The tab **Review**, first on the page. The checks and measurements run on this computer; Claude works out what the board is for, asks for what it needs to know, and hands in at most five things to change.
+The tab **Review**, first on the page. The checks and measurements run on this computer; Claude works out what the board is for, asks for what it needs to know, and hands in what it would change: up to ten findings, those that must be fixed first.
 
 1. **The brief.** A few thousand characters instead of the file: what is on each layer, the power parts with the net on each pin, every supply with its widths and its capacitors, connectors, what is not joined, and the findings of the rule checks.
 2. **Questions.** One tool, `measure`, takes many short lines at once: `rail: +BATT`, `loop: C3.1 Q1.5 Q1.3 C3.2`, `neck: U1.3 C1.1`, `gap: VIN | *`, `under: USB_DP`, `at: 31,12,5`, `area: In2.Cu,100,25,160,45`. It can also ask for a picture of a part of the board.

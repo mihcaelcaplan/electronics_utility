@@ -14,7 +14,7 @@ from emc_advisor.analysis import analyse  # noqa: E402
 from emc_advisor.brief import brief, explorer, main_ids  # noqa: E402
 from emc_advisor.explore import Answer, unseen  # noqa: E402
 from emc_advisor.review_routes import kept, make, store  # noqa: E402
-from emc_advisor.reviewer import MAX_TURNS, ReviewFailed, Run, review  # noqa: E402
+from emc_advisor.reviewer import MAX_TURNS, REFUSED_MOST, ReviewFailed, Run, review  # noqa: E402
 
 PIN = [("1", (0, 0), (1, 1), "A"), ("2", (0, 4), (1, 1), "B")]
 
@@ -199,6 +199,15 @@ def test_a_place_nobody_looked_at_is_sent_back_and_then_marked(bridge):
     blind = ("tool_use", [call("submit_review", handed(bridge, finding(action="Pour GND at x 1 to 9, y 1 to 9.")))])
     c, _, got = run_with(bridge, ASK, blind, blind, blind, blind)
     assert "x 1 to 9" in json.dumps(c.asked[2]["messages"][-1]["content"][0]) and got["findings"][0]["unproven"] == ["x 1 to 9, y 1 to 9"]
+
+
+def test_what_must_be_fixed_stands_first(bridge):
+    """In its own order otherwise, and with what could not be proven still at the finding that says it."""
+    fs = [finding(title="b", importance="worth_fixing", problem="It is 7.31 mm."), finding(title="c"), finding(title="a", importance="worth_fixing"), finding(title="d")]
+    hand = ("tool_use", [call("submit_review", handed(bridge, *fs))])
+    got = run_with(bridge, ASK, *[hand] * (REFUSED_MOST + 1))[2]["findings"]
+    assert [(f["id"], f["title"]) for f in got] == [("r1", "c"), ("r2", "d"), ("r3", "b"), ("r4", "a")]
+    assert [bool(f["unproven"]) for f in got] == [False, False, True, False]
 
 
 @pytest.mark.parametrize("bad", [{"refs": ["Q9"]}, {"nets": ["NOPE"]}, {"evidence": ["m7"]}, {"evidence": []}, {"action": " "}, {"tool_findings": ["f:nope"]}])

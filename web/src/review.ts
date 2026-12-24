@@ -275,7 +275,7 @@ export class ReviewTab {
   private start(s: ReviewState): string {
     const other = s.running ? `<p class="aicheck">A review of ${esc(s.running.board)} is running. This one can start when it is done.</p>` : "";
     return `<div class="aibox"><h2>Have Claude review this board</h2>
-      <p>This computer measures the copper. Claude works out what the board does, asks for the measurements it needs, and hands in at most five things to change. Then it goes through the rule checks and draws what it means. It cannot change the board.</p>
+      <p>This computer measures the copper. Claude works out what the board does, asks for the measurements it needs, and hands in what it would change, up to ten things, the most important first. Then it goes through the rule checks and draws what it means. It cannot change the board.</p>
       ${s.signin.ready ? `<p class="muted small">Uses ${esc(s.signin.how)}.</p>` : this.signin(s.signin)}
       ${s.consent ? `<p class="muted small">${esc(s.sends)} You agreed to this for this board.</p>` : `<label class="aiagree"><input type="checkbox" id="aiAgree" ${this.agreed ? "checked" : ""}/><span>${esc(s.sends)} I agree to that for this board.</span></label>`}
       ${other}<div class="row"><button class="btn primary" data-ai="start" ${!s.signin.ready || s.running || !(s.consent || this.agreed) ? "disabled" : ""}>Start the review</button>${s.review ? `<button class="btn" data-ai="keep">Keep the last one</button>` : ""}</div>
@@ -308,7 +308,9 @@ export class ReviewTab {
         : this.dismissing === f.id
           ? `<form id="aiDismiss" class="aiend"><label class="small muted" for="aiWhy">Why not?${live ? ` The ${live === 1 ? "finding" : `${live} findings`} in the rule checks ${live === 1 ? "is" : "are"} waived with it.` : ""}</label><div class="row"><input id="aiWhy" value="${esc(this.draft)}" autocomplete="off" maxlength="300"/><button class="btn primary">Save</button><button type="button" class="btn" data-ai="nodismiss">Cancel</button></div></form>`
           : `<div class="aiend"><button class="btn sm" data-ai="dismiss">Not doing this…</button></div>`;
-      return `<li class="aicard ${on ? "open" : ""} ${off ? "aioff" : ""}"><button class="aihead" data-r="${esc(f.id)}" aria-expanded="${on}"><span class="ain">${i + 1}</span><span><span class="aititle">${esc(f.title)}</span><span class="aitags">${off ? `<span class="tag">${off.there ? "Waived" : "Not doing"}</span>` : ""}${tags(f)}</span></span></button>${on ? `<div class="aibody">${pics}${body(f, links)}${end}</div>` : ""}</li>`;
+      const first = !i || r.findings[i - 1].importance !== f.importance, same = r.findings.filter((x) => x.importance === f.importance).length;
+      const head = first ? `<li class="aihd"><h3>${f.importance === "must_fix" ? "Must fix" : "Worth fixing"} <span class="muted">${same}</span></h3></li>` : "";
+      return `${head}<li class="aicard ${on ? "open" : ""} ${off ? "aioff" : ""}"><button class="aihead" data-r="${esc(f.id)}" aria-expanded="${on}"><span class="ain">${i + 1}</span><span><span class="aititle">${esc(f.title)}</span><span class="aitags">${off ? `<span class="tag">${off.there ? "Waived" : "Not doing"}</span>` : ""}${tags(f)}</span></span></button>${on ? `<div class="aibody">${pics}${body(f, links)}${end}</div>` : ""}</li>`;
     }).join("");
     // set aside for want of room, and later called worth a look, is not skipped
     const skips = r.set_aside.map((x) => ({ ...x, reason: r.verdicts?.[x.id]?.reason || x.reason, verdict: r.verdicts?.[x.id]?.verdict ?? "skip" })).filter((x) => x.verdict === "skip");
