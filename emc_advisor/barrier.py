@@ -17,6 +17,7 @@ from shapely.geometry import Point, Polygon, box
 from shapely.ops import nearest_points, unary_union
 
 from .board import Board, Footprint, net_bridges, not_fitted, parse_ohms, via_layers
+from .coppers import kept
 from .roles import (OPEN_OHM, Isolation, NetRole, Straddler, _isolator_kind, _two_pin_links, is_connector, is_ic, part_kind)
 
 KNOWN = ("transformer", "optocoupler", "digital isolator", "isolated converter")
@@ -314,14 +315,22 @@ def joining_words(k: dict) -> str:
 
 def _copper(ctx, nets: set[str]) -> dict[str, list]:
     """{layer: [(shape, net)]}: every piece of copper of these nets, on inner layers too."""
-    b, out = ctx.board, defaultdict(list)
-    for t in b.tracks:
-        if t.net in nets:
-            out[t.layer].append((t.line.buffer(t.width / 2, quad_segs=8), t.net))
-    for v in b.vias:
-        if v.net in nets:
-            for l in via_layers(b, v):
-                out[l].append((Point(v.at).buffer(v.size / 2, quad_segs=8), v.net))
+    return kept(ctx.board, ("pieces", frozenset(nets)), lambda: _pieces(ctx.board, nets))
+
+
+def _whole(ctx, nets: set[str]) -> dict[str, object]:
+    """{layer: all copper of these nets as one shape}"""
+    return {l: kept(ctx.board, ("circuit", l, frozenset(n for _, n in gs)), lambda: unary_union([g for g, _ in gs])) for l, gs in _copper(ctx, nets).items()}
+
+
+def _pieces(b, nets: set[str]) -> dict[str, list]:
+    out = defaultdict(list)
+    tracks, vias = [t for t in b.tracks if t.net in nets], [v for v in b.vias if v.net in nets]
+    for t, g in zip(tracks, shapely.buffer([t.line for t in tracks], [t.width / 2 for t in tracks], quad_segs=8)):
+        out[t.layer].append((g, t.net))
+    for v, g in zip(vias, shapely.buffer(shapely.points([v.at for v in vias]) if vias else [], [v.size / 2 for v in vias], quad_segs=8)):
+        for l in via_layers(b, v):
+            out[l].append((g, v.net))
     for p in b.pads:
         if p.net in nets:
             for l in p.layers:
@@ -344,7 +353,7 @@ def closest(ctx, pair: dict) -> dict | None:
         return None
     # at the pads of a part that is there to bridge the gap, that part sets the distance: name it, and look elsewhere too
     parts, at_part, there = {f.ref: f for f in ctx.board.footprints if f.ref in {*pair["parts"], *(x["ref"] for x in pair.get("across", ()))}}, "", at
-    whole, elsewhere, left_out = (ca, cb), None, []
+    elsewhere, left_out = None, []
     while there and (own := next((f for f in parts.values() if _at_pads(f, a, b, there)), None)):
         at_part = at_part or own.ref
         left_out.append(own.ref)
@@ -354,7 +363,7 @@ def closest(ctx, pair: dict) -> dict | None:
     if elsewhere and elsewhere["gap_mm"] < at["gap_mm"] + 0.1:  # just as close without that part: it is not what sets the distance
         at_part, elsewhere, left_out = "", None, []
     out = at | {"at_part": at_part, "left_out": left_out, "elsewhere": {q: elsewhere[q] for q in ("gap_mm", "layer", "at", "nets")} if elsewhere else None}
-    whole = [{l: unary_union([g for g, _ in gs]) for l, gs in c.items()} for c in whole]
+    whole = [_whole(ctx, a), _whole(ctx, b)]
     cu = ctx.board.copper_layers
     out["overlap_mm2"] = {f"{l} and {m}": round(area) for l, m in zip(cu, cu[1:])
                           if (area := sum(x[l].intersection(y[m]).area for x, y in (whole, whole[::-1]) if l in x and m in y)) >= 1}
@@ -470,8 +479,15 @@ def check_isolation(ctx) -> list:
 
 def _by_domain(ctx) -> list[dict]:
     if ctx._iso_copper is None:
-        ctx._iso_copper = [{l: unary_union([g for g, _ in gs]) for l, gs in _copper(ctx, d).items()} for d in ctx.isolation.domains]
+        ctx._iso_copper = [_whole(ctx, d) for d in ctx.isolation.domains]
     return ctx._iso_copper
+
+
+def round_others(ctx, others: list[int], keep: float):
+    """The copper of the circuits ``others`` on all layers, seen from above, and ``keep`` around it."""
+    nets = [frozenset(ctx.isolation.domains[i]) for i in others]
+    return kept(ctx.board, ("round", tuple(nets), keep),
+                lambda: unary_union([g for d in nets for g in _whole(ctx, d).values()]).buffer(keep, quad_segs=8))
 
 
 def smallest_gap(ctx) -> float:
@@ -499,8 +515,8 @@ def wall(ctx, net: str, keep: float | None = None):
     if keep is None:
         keep = max([smallest_gap(ctx)] + [min(k["pad_gap_mm"], KEEP_MM) for k in getattr(iso, "known", ()) if any(mine in g for g in k["domains"])])
     if (mine, keep) not in ctx._barriers:
-        away = [g for i, d in enumerate(_by_domain(ctx)) if i != mine for g in d.values()]
-        zone = [unary_union(away).buffer(keep, quad_segs=8)] if away else []
+        away = [i for i, d in enumerate(_by_domain(ctx)) if i != mine and d]
+        zone = [round_others(ctx, away, keep)] if away else []
         under = {s.ref for s in iso.straddlers}
         zone += [box(*fp.bbox) for fp in ctx.board.footprints if fp.ref in under and fp.bbox and len(fp.pads) > 2]
         ctx._barriers[mine, keep] = unary_union(zone) if zone else Polygon()

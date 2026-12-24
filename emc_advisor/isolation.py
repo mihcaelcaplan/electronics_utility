@@ -151,28 +151,29 @@ def may_join(ctx, a: str, b: str, value: float | None = None) -> dict | None:
     return None
 
 
-def _others(ctx, a: str, b: str) -> tuple[list, list]:
-    """(copper, bodies) of the other side, seen from above."""
+def _others(ctx, a: str, b: str) -> tuple[list | None, list]:
+    """(its circuits, bodies) of the other side, seen from above; None for the circuits where that side may be anywhere."""
     iso = ctx.isolation
     if iso.status == "none":
         return [], []
     mine = side_of(ctx, a)
     if mine is None or mine != side_of(ctx, b):
-        return [barrier._EVERYWHERE], []
+        return None, []
     groups = _groups(ctx)
-    copper = [g for d, layers in enumerate(barrier._by_domain(ctx)) if groups[d] != mine for g in layers.values()]
+    circuits = [d for d, layers in enumerate(barrier._by_domain(ctx)) if groups[d] != mine and layers]
     bodies = []
     for fp in ctx.board.footprints:
         on = {side_of(ctx, p.net) for p in fp.pads if p.net} - {None}
         if on and mine not in on and fp.bbox:
             bodies.append(box(*fp.bbox))
-    return copper, bodies
+    return circuits, bodies
 
 
 def other_side(ctx, a: str, b: str):
     """The copper and the parts of the other side, on all layers, without a distance. Empty without isolation."""
     def make():
-        copper, bodies = _others(ctx, a, b)
+        circuits, bodies = _others(ctx, a, b)
+        copper = [barrier._EVERYWHERE] if circuits is None else [g for d in circuits for g in barrier._by_domain(ctx)[d].values()]
         out = unary_union([*copper, *bodies]) if copper or bodies else Polygon()
         shapely.prepare(out)
         return out
@@ -185,10 +186,10 @@ def forbidden(ctx, a: str, b: str, own=()):
     other high-voltage nets. ``own``: the nets of the capacitor's own loop, which it has to be beside; no clearance is kept for them here
     beyond the board's rules."""
     def make():
-        copper, bodies = _others(ctx, a, b)
-        out = [unary_union(copper).buffer(KEEP_MM, quad_segs=8)] if copper else []
+        circuits, bodies = _others(ctx, a, b)
+        out = [unary_union([barrier._EVERYWHERE]).buffer(KEEP_MM, quad_segs=8)] if circuits is None else [barrier.round_others(ctx, circuits, KEEP_MM)] if circuits else []
         out += bodies
-        if copper:
+        if circuits != []:
             under = {s.ref for s in ctx.isolation.straddlers if len({_groups(ctx)[d] for d in s.domains}) > 1}
             out += [box(*fp.bbox) for fp in ctx.board.footprints if fp.ref in under and fp.bbox and len(fp.pads) > 2]
         barrier.rings(ctx, a)

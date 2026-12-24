@@ -14,6 +14,7 @@ from shapely.ops import unary_union
 
 from .board import Board, format_warning, load_board, net_bridges, via_layers
 from . import barrier
+from .coppers import kept
 from .checks import ALL_CHECKS, ROLE_WORDS, SURE, cable_connectors
 from .drc import newer_than_cli
 from .fixes import Rejected, clear_places, plan_fixes
@@ -195,6 +196,10 @@ def unfilled_zones(board: Board) -> list[tuple]:
     ``area`` is the outline less what other zones there may rightly take (higher-priority outlines,
     keepouts and existing fill). A zone left with little room is not reported, and neither is one that
     no pad or via of its net touches: KiCad removes such islands, so its empty fill is real."""
+    return kept(board, ("unfilled", UNFILLED_MIN_MM2, UNFILLED_MIN_SHARE), lambda: _unfilled_zones(board))
+
+
+def _unfilled_zones(board) -> list[tuple]:
     out = []
     any_fill = any(any(z.fills.values()) for z in board.zones if not z.keepout and not z.graphic)
 
@@ -208,7 +213,7 @@ def unfilled_zones(board: Board) -> list[tuple]:
         if z.keepout or not z.net or z.outline is None:
             continue
         for layer in z.layers:
-            if z.fills.get(layer):
+            if z.fills.get(layer) or any_fill and not connected(z, layer):
                 continue
             taken = [o.outline.buffer(0) for o in board.zones if o is not z and layer in o.layers and o.outline is not None
                      and o.net != z.net and (o.keepout or o.priority > z.priority)]
@@ -216,8 +221,14 @@ def unfilled_zones(board: Board) -> list[tuple]:
             want = z.outline.buffer(0)
             if board.outline is not None:
                 want = want.intersection(board.outline)
+            least, rest = max(UNFILLED_MIN_MM2, UNFILLED_MIN_SHARE * want.area), want
+            for p in sorted(taken, key=lambda p: -p.area)[:8]:  # the largest alone often leave too little, and uniting them all is slow
+                if rest.area >= least:
+                    rest = rest.difference(p)
+            if rest.area < least:
+                continue
             free = want.difference(unary_union(taken)) if taken else want
-            if free.area >= max(UNFILLED_MIN_MM2, UNFILLED_MIN_SHARE * want.area) and (not any_fill or connected(z, layer)):
+            if free.area >= least:
                 out.append((z, layer, free))
     return out
 
