@@ -157,7 +157,7 @@ def test_the_far_side_of_its_own_inductor(tmp_path):
     The inductor delivers the output's current smoothly; the pad there only watches the voltage. Its input, 12 mm from the next
     capacitor, is where the pulses are drawn. Wrong: the output capacitor is asked to move to the feedback pin."""
     b = Pcb()
-    b.part("U1", "BUCK", "Package_TO_SOT_SMD:TSOT-23-6", (20, 15), [(n, at, (.6, .6), net) for n, at, net in (("1", (0, 0), "+3V3"), ("2", (0, 2), "+12V"), ("3", (0, 4), "GND"), ("4", (2, 0), "BUCK_SW"))])
+    b.part("U1", "BUCK", "Package_TO_SOT_SMD:TSOT-23-6", (20, 15), [(n, at, (.6, .6), net, "", "") for n, at, net in (("1", (0, 0), "+3V3"), ("2", (0, 2), "+12V"), ("3", (0, 4), "GND"), ("4", (2, 0), "BUCK_SW"))])
     b.part("L1", "4.7uH", "Inductor_SMD:L_1210", (26, 15), [("1", (-1.5, 0), (1, 2), "BUCK_SW"), ("2", (1.5, 0), (1, 2), "+3V3")])
     b.cap("C1", (20 - 12 - 0.8, 15), "GND", "+3V3", "22u").cap("C2", (20 - 12 - 0.8, 17), "GND", "+12V", "10u")
     for l in b.layers[1:-1]:
@@ -257,3 +257,53 @@ def test_a_switch_in_the_return_line(app, tmp_path):
     assert loop["measured"]["length"] == pytest.approx(round_trip((14 + .8, 12), (18, 10), (22, 10), (20, 15), (20, 17), (14 - .8, 12)), abs=0.02)
     res = analyse(tmp_path / "board.kicad_pcb")[1]
     assert not [f["title"] for f in res["findings"] if f["metric_name"].startswith("pin to")]
+
+
+# ---- what the symbol does not settle --------------------------------------------------------------------
+
+
+def notes(res: dict) -> str:
+    return " ".join(w["message"] for w in res["warnings"] if w["message"].startswith("Left out of the decoupling check"))
+
+
+@pytest.mark.parametrize("lines_to", ["connector", "parts"])
+def test_plain_pins_and_the_board(tmp_path, lines_to):
+    """A filter array and a controller can be drawn alike: supply pins typed as such, every other pin passive. The board tells them
+    apart. A filter array stands in the lines of a connector; a controller's pins lead to resistors and capacitors, and it draws
+    switching current like any chip, here 12 mm from its capacitor. Wrong: a controller is passed over in silence. And where the
+    tool does pass a part over on such evidence, it has to say so: the evidence is good, not proof."""
+    names = ("A_IN", "A_EXT", "B_IN", "B_EXT") if lines_to == "connector" else ("COMP", "RT", "SS", "CS")
+    pads = [("1", (0, 0), (.6, .6), "+3V3", "VCC", "power_in"), ("2", (0, 2), (.6, .6), "GND", "GND", "power_in")]
+    pads += [(str(i + 3), (2, 2 * i), (.6, .6), n, n, "passive") for i, n in enumerate(names)]
+    b = board(("U1", "PART", SOIC, (20, 15), pads))
+    b.parts[-1].at = (20 - 12, 15)
+    if lines_to == "connector":
+        b.part("J1", "Conn_01x02", "Connector_PinHeader_2.54mm:PinHeader_1x02", (32, 15), [("1", (0, 0), (1.7, 1.7), "A_EXT", "", "passive", 1.0), ("2", (0, 2.54), (1.7, 1.7), "B_EXT", "", "passive", 1.0)])
+    else:
+        for i, n in enumerate(names):
+            b.part(*resistor(f"R{i + 1}", (30, 8 + 3 * i), n, "GND", "10k"))
+    res = run(b, tmp_path)
+    assert bool(caps_asked(res)) is (lines_to == "parts")
+    assert ("U1" in notes(res)) is (lines_to == "connector")
+
+
+@pytest.mark.parametrize("divider_on, told", [("+3V3", set()), ("+12V", {"+3V3"}), (None, set())])
+def test_which_way_a_converter_runs(tmp_path, divider_on, told):
+    """A converter without pin names, both switches inside: an inductor from its switch pin to +3V3, a pad on +3V3, 12 mm from the
+    next capacitor there, and one on +12V.
+    Run one way it steps 12 V down and the pad on +3V3 only watches the output; run the other way it steps 3.3 V up and that pad
+    is its input. The power path is the same circuit both ways. The feedback divider is not: it hangs on the output. So with a
+    divider on +3V3 that pad needs no capacitor, with one on +12V it is an input 12 mm from its capacitor, and with none the tool
+    cannot know and has to say so. Wrong: a step-up's input capacitor is never looked at, and nobody is told."""
+    b = Pcb()
+    pads = [("1", (0, 0), "+3V3"), ("2", (0, 2), "+12V"), ("3", (0, 4), "GND"), ("4", (2, 0), "CONV_SW"), ("5", (2, 2), "CONV_FB")]
+    b.part("U1", "CONV", "Package_TO_SOT_SMD:TSOT-23-6", (20, 15), [(n, at, (.6, .6), net, "", "") for n, at, net in pads])  # a file without pin names or types
+    b.part("L1", "4.7uH", "Inductor_SMD:L_1210", (26, 15), [("1", (-1.5, 0), (1, 2), "CONV_SW"), ("2", (1.5, 0), (1, 2), "+3V3")])
+    b.cap("C1", (20 - 12 - 0.8, 15), "GND", "+3V3", "22u").cap("C2", (18.6, 17), "GND", "+12V", "10u")  # the +12V pad has its capacitor beside it
+    if divider_on:
+        b.part(*resistor("R1", (26, 22), divider_on, "CONV_FB", "100k")).part(*resistor("R2", (30, 22), "CONV_FB", "GND", "22k"))
+    for l in b.layers[1:-1]:
+        b.pour("GND", l)
+    res = run(b, tmp_path)
+    assert {f["nets"][0] for f in res["findings"] if f["check"] in ("edge_decap", "hot_loop") and f["metric_name"].startswith("pin to")} == told
+    assert ("U1.1" in notes(res)) is (divider_on is None)
