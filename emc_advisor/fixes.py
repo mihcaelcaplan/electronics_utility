@@ -1467,6 +1467,8 @@ def _no_io_via(ctx: Context, placer: Placer, pad, rejected: set[str], no: dict, 
         why = (f" would have to cut the {ctx.name(pour['net'])} pour on {pour['layer']}, and that pour stays as it is: {cutter.room.pour(pour['net'])}" if pour else
                " does not" + (f": in its way {'are' if len(inway) > 1 else 'is'} {blocked_words(ctx, inway)}" if inway else ""))
         return out | {"at": list(no["track"]), "blocked_by": inway, "only_pours": False, "reason": f"a via fits {near} {name}, but the short track to it{why}"}
+    if "detour" in no:
+        return out | {"at": list(no["detour"]), "only_pours": False, "reason": f"a via fits {near} {name}, but the copper of that pad leads to it only by a detour, no shorter than the way it has now"}
     if "copper" in no:
         return out | {"reason": f"a via fits {near} {name}, but there is no {ctx.name(pad.net)} copper under it on another layer"}
     ats = _io_tries(placer, pad, size)
@@ -1482,6 +1484,8 @@ def _no_io_via(ctx: Context, placer: Placer, pad, rejected: set[str], no: dict, 
 CUT_TRIES = 24  # own choice: spots tried for a pour cut at one pad, each well apart from the last
 CUT_APART_MM = 0.25
 CUT_GAIN_MM = 1.0  # own choice: another net's pour is only cut for a via that shortens the pad's way to ground by this much
+VIA_GAIN_MM = 0.5  # own choice: a via beside a ground pad shortens the way along its copper by at least this, or it is not worth its hole
+DETOUR_APART_MM = 0.25
 SHARE_MM = 0.3  # own choice: how much farther from its pad a via may stand for each other pad it serves too
 
 
@@ -1524,8 +1528,12 @@ def _io_via(placer: Placer, pad, layer: str, others: list[str], taken: list[NewV
             no: dict, way_now=None) -> tuple[NewVia, NewTrack | None] | None:
     """The nearest legal ground via for this pad, and the track to it if no pour joins them. With a ``cutter`` other nets' pours give way,
     but only for a clear gain over ``way_now()``, the way this pad has to a via now.
+    A via that the pad's own copper reaches only by a detour is none: the way to it has to be clearly shorter than the one there is.
     ``no`` keeps the first legal spot that was not taken for want of "copper" to lead to, or of a "track" to it."""
+    from .checks import SHARED_WAY_MM, copper_ways, ground_holes
+
     net, rules, way = pad.net, placer.rules, None
+    ctx, most = placer.ctx, None
     x0, y0, x1, y1 = pad.poly.bounds
     for size, drill in [(rules.via_size, rules.via_drill)] + [tuple(a) for a in rules.alternates]:
         R = size / 2
@@ -1564,8 +1572,11 @@ def _io_via(placer: Placer, pad, layer: str, others: list[str], taken: list[NewV
                 lands |= shapely.contains_xy(placer.ground_fill(l, net), xs, ys)
             order = order[lands[order]]
         refused: list = []
+        detours: list = []
         for i in order:
             if refused and min(math.hypot(xs[i] - x, ys[i] - y) for x, y in refused) < CUT_APART_MM:
+                continue
+            if detours and min(math.hypot(xs[i] - x, ys[i] - y) for x, y in detours) < DETOUR_APART_MM:
                 continue
             v = _pick(placer, xs[i : i + 1], ys[i : i + 1], np.array([0.0]), net, size, drill, rejected, others)
             if v is None:
@@ -1579,6 +1590,15 @@ def _io_via(placer: Placer, pad, layer: str, others: list[str], taken: list[NewV
                     no.setdefault("track", v.at)
                     continue
                 if tr.key in rejected:
+                    continue
+            else:
+                if most is None:
+                    most = min([SHARED_WAY_MM, *(w - VIA_GAIN_MM for w in copper_ways(ctx, pad, ground_holes(ctx, net, layer), SHARED_WAY_MM + VIA_GAIN_MM)[:1])])
+                if not copper_ways(ctx, pad, np.array([Point(v.at).buffer(R)], dtype=object), most):
+                    no.setdefault("detour", v.at)
+                    detours.append((xs[i], ys[i]))
+                    if len(detours) >= CUT_TRIES:
+                        break
                     continue
             if cutter is not None and not cutter.cut(v):
                 refused.append((xs[i], ys[i]))

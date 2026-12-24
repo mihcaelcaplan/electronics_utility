@@ -107,6 +107,7 @@ class Footprint:
     side: str  # "F" or "B"
     pads: list[Pad] = field(default_factory=list)
     bbox: tuple[float, float, float, float] | None = None  # from courtyard, else pads
+    drawn: tuple[float, float, float, float] | None = None  # of a part without a courtyard: the box round what is drawn of it on silkscreen and fab layer
     holes: list = field(default_factory=list)  # non-plated holes: [((x, y), radius), ...]
     rings: list[Pad] = field(default_factory=list)  # copper around non-plated holes: no net and no pin, so not among ``pads``
     net_tie: bool = False  # the footprint joins nets on purpose (net_tie_pad_groups)
@@ -169,6 +170,7 @@ class Board:
     part_keepouts: list = field(default_factory=list)
     drawn: list[Pad] = field(default_factory=list)  # copper drawn without a net, texts too: see ``loose``
     mask: tuple[float, float] = (0.0, 0.0)  # the narrowest strip of solder mask the board setup allows, and how far the openings reach past the pads
+    area: object = None  # all that Edge.Cuts encloses, every piece of a panel, also where a gap in the drawing is too wide for ``outline``; None: nothing
     mask_open: list = field(default_factory=list)  # [(mask layer, shape, what it is)]: where the solder mask is open and no pad's copper is the reason
 
     # --- convenience --------------------------------------------------------
@@ -491,21 +493,30 @@ def _parse_footprint(node: list, copper: list[str], net_names: dict[str, str]) -
             )
         )
     # bounding box: courtyard if present, else pads
-    crt = []
+    crt, seen = [], []
     for kind in ("fp_line", "fp_rect", "fp_poly", "fp_circle", "fp_arc"):
         for g in children(node, kind):
-            if str(value(g, "layer", "")).endswith("CrtYd"):
+            on = str(value(g, "layer", ""))
+            if on.endswith("CrtYd"):
                 for key in ("start", "end", "center", "mid"):
                     p = xy(child(g, key))
                     if p:
                         crt.append(p)
                 crt.extend(_pts(child(g, "pts")))
-    if crt:
-        pts = [(at[0] + _rot(x, y, fp_angle)[0], at[1] + _rot(x, y, fp_angle)[1]) for x, y in crt]
+            elif on.endswith((".SilkS", ".Fab")):
+                seen.append(g)
+
+    def box_of(points) -> tuple[float, float, float, float]:
+        pts = [(at[0] + _rot(x, y, fp_angle)[0], at[1] + _rot(x, y, fp_angle)[1]) for x, y in points]
         xs, ys = [p[0] for p in pts], [p[1] for p in pts]
-        fp.bbox = (min(xs), min(ys), max(xs), max(ys))
+        return min(xs), min(ys), max(xs), max(ys)
+
+    if crt:
+        fp.bbox = box_of(crt)
     elif fp.pads:
         fp.bbox = unary_union([p.poly for p in fp.pads]).bounds
+        if shape := [p for g in seen for p in _drawn_shape(g)[1]]:
+            fp.drawn = box_of(shape)
     return fp
 
 
@@ -589,9 +600,10 @@ def _join_ends(lines: list, tol: float) -> list:
     return out
 
 
-def _outline(root: list, pads: list | None = None) -> Polygon | None:
-    """The board area from Edge.Cuts, or None when the drawing does not close. With ``pads``, an area
-    that misses most of them is not the board (a closed cut-out inside a broken outline)."""
+AREA_JOIN_MM = 0.2  # own choice: to tell which parts lie beside the board, its outline may have gaps up to this
+
+
+def _all_edge_lines(root: list) -> list:
     lines = _edge_lines(root)
     for fp in children(root, "footprint"):
         at_node = child(fp, "at")
@@ -603,6 +615,22 @@ def _outline(root: list, pads: list | None = None) -> Polygon | None:
             return (at[0] + r[0], at[1] + r[1])
 
         lines.extend(_edge_lines(fp, tf))
+    return lines
+
+
+def _area(lines: list, pads: list) -> object:
+    """Everything the outline encloses, cut-outs included. None if that is less than a quarter of the pads: then it is not the board."""
+    for tol in (0.0, *OUTLINE_JOIN_MM, AREA_JOIN_MM):
+        merged = shapely.set_precision(unary_union(_join_ends(lines, tol) if tol else lines), 1e-3)
+        faces = [Polygon(f.exterior) for f in shapely.ops.polygonize(merged) if f.area > 0]
+        if faces and pads and sum(shapely.intersects_xy(area := unary_union(faces), *np.array([p.at for p in pads]).T)) >= 0.25 * len(pads):
+            return area
+    return None
+
+
+def _outline(lines: list, pads: list | None = None) -> Polygon | None:
+    """The board area from Edge.Cuts, or None when the drawing does not close. With ``pads``, an area
+    that misses most of them is not the board (a closed cut-out inside a broken outline)."""
     if not lines:
         return None
     for tol in (0.0, *OUTLINE_JOIN_MM):
@@ -1207,6 +1235,7 @@ def _board(path: Path, root: list) -> Board:
     nets = sorted({n for n in net_names.values() if n} | {t.net for t in tracks if t.net} | {p.net for f in footprints for p in f.pads if p.net}
                   | {v.net for v in vias if v.net} | {z.net for z in zones if z.net})  # KiCad 10 files have no net table
 
+    edges = _all_edge_lines(root)
     return Board(
         path=path,
         version=str(value(root, "version", "")),
@@ -1216,7 +1245,8 @@ def _board(path: Path, root: list) -> Board:
         vias=vias,
         footprints=footprints,
         zones=zones,
-        outline=_outline(root, [p for f in footprints for p in f.pads]),
+        outline=_outline(edges, [p for f in footprints for p in f.pads]),
+        area=_area(edges, [p for f in footprints for p in f.pads]) if edges else None,
         thickness=fvalue(child(root, "general") or [], "thickness", 1.6),
         stackup=_stackup(root),
         netclasses={},

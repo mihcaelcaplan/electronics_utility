@@ -27,6 +27,7 @@ from shapely.ops import unary_union
 from .analysis import _CHECK_NAMES, _fill_check, build_context, file_fingerprint
 from .board import Board, load_board
 from .checks import _check_decoupling, check_connector, check_io_ground, check_return_via, check_switch_node, check_via_current
+from . import unfinished
 from .compare import NEAR_MM, STITCH_NOISE_MM2, TINY_SHARE, Baseline, _by_uuid, compare, match_names, stale_fills
 from .copper_path import of_loops
 from .drc import rules_key
@@ -706,7 +707,7 @@ def quick_checks(ctx, base: Baseline, go=lambda: True) -> tuple[dict, list[dict]
     missing, no_planes, _ = _fill_check(ctx)
     held = bool(missing or no_planes or stale_fills(ctx.board, 1))
     checks = [c for c in LOCAL if not held or c not in (check_switch_node, check_return_via)]
-    found = [{**f.to_dict(), "decision": None} for c in checks if go() for f in c(ctx)]
+    found = [{**f.to_dict(), "decision": None} for c in checks if go() for f in unfinished.judged(ctx, c(ctx))]
     names = {c.__name__.removeprefix("check_") for c in checks}
     old = {**base.result, "findings": [f for f in base.result["findings"] if f["check"] in names or f["key"].startswith("decap:")]}
     d = compare(old, {**base.result, "findings": found, "roles": {n: {**r.to_dict(), "display": ctx.name(n)} for n, r in ctx.roles.items()}}, base.board, ctx.board, False, [])

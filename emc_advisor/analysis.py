@@ -21,7 +21,7 @@ from .fixes import Rejected, clear_places, plan_fixes
 from .findings import Context, Finding, list_summary, rank
 from .presets import presets_for
 from .project import Setup, load_setup, refused_roles, settle, setup_notes, sidecar_path
-from . import under_line
+from . import under_line, unfinished
 from .roles import (FAST_ROLES, antenna_tracks, apply_user_roles, connector_candidates, infer_roles, is_ic, part_kind,
                     reference_nets)
 from .slots import refine
@@ -391,6 +391,9 @@ def coverage(ctx: Context, no_planes: bool, missing: dict, failed: set[str]) -> 
         limit("return_gap", "partial", "no ground net")
         warn("no_ground", "error", "No ground net was found. Switching loops, return vias, decoupling, I/O grounds and ground stitching could not be checked.",
              "Set the ground net's role in setup.")
+    for code, severity, text, do, why in unfinished.notes(board):
+        limit("hot_loop switch_node io_ground" + (" decoupling" if code == "parts_outside" else ""), "withheld" if code == "not_routed" else "partial", why)
+        warn(code, severity, text, do)
     if board.outline is None:
         limit("edge", "partial", "no closed board outline")
         warn("no_outline", "warning", "The board outline (Edge.Cuts) is missing or does not close, so distances to the board edge were not checked.",
@@ -508,6 +511,7 @@ def analyse(
         except Exception as e:  # a broken check must not hide the others
             errors.append({"check": check.__name__, "error": f"{type(e).__name__}: {e}", "trace": traceback.format_exc(limit=4)})
         timings[check.__name__] = round(time.perf_counter() - t, 3)
+    findings = unfinished.judged(ctx, findings)
     if missing and not no_planes:
         real = [f for f in findings if not _needs_missing_copper(ctx, f, missing)]
         held = len(findings) - len(real)
@@ -524,6 +528,7 @@ def analyse(
     timings["check_slots"] = round(time.perf_counter() - t, 3)
     cover, cover_warnings = coverage(ctx, no_planes, missing, {e["check"].removeprefix("check_") for e in errors})
     warnings += [*cover_warnings, *setup_notes(path)]
+    warnings.sort(key=lambda w: w["code"] not in ("not_routed", "partly_routed", "parts_outside"))  # what makes the rest of the page mean less comes first
     waived = set(setup.waivers)
     rank([f for f in findings if f.id not in waived], setup.enclosure)
     for f in findings:
@@ -549,6 +554,7 @@ def analyse(
 
         esd = usb_esd.places(ctx, [f for f in findings if f.id not in waived]) if fixes else {}
         plans = clear_places(plans, esd, rejected, again, {f.id: f.turn for f in findings}) if plans else plans
+        esd = usb_esd.settle(ctx, [f for f in findings if f.id not in waived], esd, plans)
         for f in findings:
             f.shapes = f.shapes + usb_esd.shapes(esd.get(f.id))
     except Exception as e:
