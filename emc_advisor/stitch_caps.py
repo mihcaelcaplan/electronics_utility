@@ -478,7 +478,7 @@ class Fix:
 
     def said(self, ctx) -> list[str]:
         """What to know about it besides ``worse``."""
-        return [*([f"{'with every pour filled again' if self.measured else 'the pours give way, reckoned on the fills as saved'}: {self.keeps}"] if self.keeps else []), *self.notes,
+        return [*([f"{'with every pour filled again' if self.measured else 'the pours give way; only an estimate on the fills as saved, after a refill it can be clearly less'}: {self.keeps}"] if self.keeps else []), *self.notes,
                 *([f"after a refill (B) its pad on {ctx.name(self.starved)} may get too few thermal spokes; that is an estimate, KiCad has not checked it yet"] if self.starved else [])]
 
     @property

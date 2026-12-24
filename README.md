@@ -321,7 +321,7 @@ Early and under test. It has been tried on public KiCad boards, and its findings
 
 - **On 30 public boards it had not seen before** (the version before this one): three reviewers judged 44 of 85 main findings worth acting on, 24 true but minor and 17 wrong; 6 came with advice that would have done harm. It found 49 of 83 switching loops.
 - **Since then** the causes were worked on, on those same boards, so these numbers say less about new ones: it finds 59 of their 74 switching loops (power modules with the loop inside no longer count), and none of the 81 findings graded for this version came with harmful advice. A test on boards kept back until now is still to come.
-- **In the real KiCad**, on 118 public boards: where fixes were offered and could be checked, writing them caused no new error that KiCad reports, and undoing them gave back the same file. On 24 boards the fixes could not be checked at first; most of the causes on our side are mended.
+- **In the real KiCad**, on 118 public boards: fixes were written on 69, with no new error that KiCad reports and no connection torn, and undoing them gave back the same file. 31 had nothing to write. On 18 the fixes could not be checked, and the tool says why: most were saved by another version of KiCad, or already break so many rules that KiCad cuts its list short.
 
 So check every suggestion, and the power stages, yourself. Apply changes to a copy of your board first.
 
