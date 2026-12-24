@@ -167,6 +167,7 @@ class Board:
     part_keepouts: list = field(default_factory=list)
     drawn: list[Pad] = field(default_factory=list)  # copper drawn without a net, texts too: see ``loose``
     mask: tuple[float, float] = (0.0, 0.0)  # the narrowest strip of solder mask the board setup allows, and how far the openings reach past the pads
+    mask_open: list = field(default_factory=list)  # [(mask layer, shape, what it is)]: where the solder mask is open and no pad's copper is the reason
 
     # --- convenience --------------------------------------------------------
 
@@ -729,6 +730,73 @@ def _drawn_loose(root: list, copper: list[str], net_names: dict[str, str]) -> li
     return out
 
 
+MASKS = ("F.Mask", "B.Mask")
+
+
+def _mask_openings(root: list, copper: list[str]) -> list[tuple[str, Polygon, str]]:
+    """(mask layer, shape, what it is) of everything that opens the solder mask and is not the opening of a pad's own copper: shapes, texts,
+    text boxes and zones on a mask layer, of the board or of a part, and pads that lie on a mask layer but on no copper. Copper under such
+    an opening is left bare; KiCad reports it as a bridge when the copper is of two nets.
+
+    A text counts as the area it covers, not letter by letter: what KiCad drew of it (``render_cache``) with a line round it, or
+    else the box of ``_text_room``."""
+    out: list[tuple[str, Polygon, str]] = []
+
+    def on(g: list, key: str = "layers") -> list[str]:
+        named = [str(x) for x in (child(g, key) or ["", value(g, "layer", "")])[1:]]
+        return [m for m in MASKS if m in named or "*.Mask" in named or "F&B.Mask" in named]
+
+    def read(node: list, prefix: str, ref: str, val: str, at: tuple[float, float], turn: float) -> None:
+        whose = f"in {ref}" if ref else "on the board"
+        for g in node:
+            if not isinstance(g, list) or not g or not isinstance(g[0], str):
+                continue
+            kind = str(g[0]).removeprefix(prefix)
+            if g[0] == "zone":  # stored in board coordinates, also in a part
+                fills = [Polygon(pts) for f in children(g, "filled_polygon") if len(pts := _pts(child(f, "pts"))) >= 3]
+                edge = _pts(child(child(g, "polygon") or [], "pts"))
+                polys = fills or ([Polygon(edge)] if len(edge) >= 3 else [])
+                if child(g, "keepout") is None:
+                    out.extend((m, q, f"a zone {whose}") for m in on(g) for p in polys for q in _valid_polys(p))
+                continue
+            if g[0] == "pad" and prefix == "fp_":
+                size, pat = child(g, "size"), child(g, "at")
+                if size is None or pat is None or _resolve_layers([str(x) for x in (child(g, "layers") or [])[1:]], copper) or not on(g):
+                    continue  # a pad with copper: its opening is its own
+                x, y = _rot(float(pat[1]), float(pat[2]), turn)
+                poly = _transform(_pad_local_poly(str(g[3]), float(size[1]), float(size[2]), g), float(pat[3]) if len(pat) > 3 else 0.0, (at[0] + x, at[1] + y))
+                out.extend((m, q, f"a mask opening of {ref}") for m in on(g) for q in _valid_polys(poly))
+                continue
+            if not str(g[0]).startswith((prefix, "property")) or not (masks := on(g)):
+                continue
+            if kind in ("text", "property"):
+                text = str(g[1] if prefix == "gr_" else g[2]).replace("${REFERENCE}", ref).replace("${VALUE}", val)
+                if not (room := _text_room(g, text)):
+                    continue
+                x, y = _rot(*xy(child(g, "at")), turn)
+                cached = [p for c in children(g, "render_cache") for q in children(c, "polygon") for p in _pts(child(q, "pts"))]
+                # the cache is in board coordinates, and there for a font of the computer's own, whose width nothing else here tells
+                shapes = _valid_polys(shapely.MultiPoint(cached).convex_hull if len(cached) >= 3 else _transform(room[0], room[1], (at[0] + x, at[1] + y)))
+            elif kind == "text_box":
+                s, e = xy(child(g, "start")), xy(child(g, "end"))
+                pts = [s, (e[0], s[1]), e, (s[0], e[1]), s] if s and e else _pts(child(g, "pts"))
+                shapes = [_transform(p, turn, at) for p in _filled_polys(pts, 0.0)] if len(pts) >= 4 else []
+            else:
+                width, pts, filled = _drawn_shape(g)
+                if len(pts) < (4 if filled else 2) or not filled and (width <= 0 or LineString(pts).length == 0):
+                    continue
+                shape = _filled_polys(pts, width) if filled else _valid_polys(LineString(pts).buffer(width / 2 + (0.005 if len(pts) > 5 else 0), quad_segs=8))
+                shapes = [_transform(p, turn, at) for p in shape]
+            what = f"a text {whose}" if kind in ("text", "property", "text_box") else f"a shape drawn {whose}"
+            out.extend((m, p, what) for m in masks for p in shapes if not p.is_empty)
+
+    read(root, "gr_", "", "", (0.0, 0.0), 0.0)
+    for f in children(root, "footprint"):
+        at, names = child(f, "at"), {str(p[1]): str(p[2]) for p in children(f, "property")} | {str(t[1]).capitalize(): str(t[2]) for t in children(f, "fp_text")}
+        read(f, "fp_", names.get("Reference", ""), names.get("Value", ""), (float(at[1]), float(at[2])), float(at[3]) if len(at) > 3 else 0.0)
+    return out
+
+
 def _drawn_copper(root: list, copper: list[str], net_names: dict[str, str]) -> tuple[list[Track], list[Zone]]:
     """Graphics on a copper layer that have a net: (lines and outlines as tracks, filled shapes as fills of that net).
 
@@ -1151,6 +1219,7 @@ def _board(path: Path, root: list) -> Board:
         part_keepouts=part_keepouts,
         drawn=_drawn_loose(root, copper, net_names),
         mask=tuple(fvalue(child(root, "setup") or [], k, 0.0) for k in ("solder_mask_min_width", "pad_to_mask_clearance")),
+        mask_open=_mask_openings(root, copper),
     )
 
 

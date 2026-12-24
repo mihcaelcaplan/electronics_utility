@@ -16,6 +16,9 @@ violations of one kind at which it stops listing them, since a new one could the
 because a via joined up the pour. The addition beside it is held responsible. If none is near, or the error
 comes back after that one was replaced, the cause is found by trying parts of the set (``_find_cause``).
 
+**What is new is counted.** ``new_since`` states the rule: an error that names what was written is new, and of the others as many are
+old as the board had before, kind by kind and item by item. KiCad repeats an old error word for word for new copper under a mask opening.
+
 KiCad 9's CLI does not refill zones, so new ground vias are checked against the existing
 fills; refilling in KiCad after applying only pulls other nets' pours away from them. It does not
 compare pours with the board edge either: that is measured here.
@@ -670,8 +673,6 @@ def _judge(report: dict, board_path: Path, text: str, vias, tracks, zones, moves
     """``text``: the board that KiCad's ``report`` is about."""
     from shapely.geometry import Point, Polygon
 
-    from .fab_rules import DRC_TOL, _margin, new_items
-
     result = {x.key: _verdict(build) for x in [*vias, *tracks, *zones]}
     result.update({m.id: _verdict(build) for m in moves})
     by_uuid = {x.uuid: x for x in [*vias, *tracks]}
@@ -684,18 +685,13 @@ def _judge(report: dict, board_path: Path, text: str, vias, tracks, zones, moves
     is_open = lambda i: i.get("type") == "unconnected_items"  # noqa: E731
     if zones or moves or any(is_open(i) or (i.get("severity") == "error" or not i.get("fab")) and i.get("type") not in NOT_OURS and not any(x.get("uuid") in by_uuid for x in i.get("items", [])) for i in items):
         before = baseline(board_path, build)
-        new = {id(i) for i in new_items(items, before)}
+        new = {id(i) for i in new_since(items, before, set(by_uuid))}
         # KiCad names other pairs of an open net from run to run, new copper among them: what is new there is a higher count.
         # What it takes no count of, _hold_torn does
         opens = Counter(_nets(i) for i in items if is_open(i))
         opens.subtract(Counter(_nets(i) for i in before if is_open(i)))
         items = [i for i in items if not (is_open(i) and opens[_nets(i)] <= 0)]
-        # KiCad makes up ids, anew each run, for items whose own are missing, repeated or no uuid: compare by what and where too
-        had: dict[tuple, float] = {}
-        for i in before:
-            had[_what(i)] = min(had.get(_what(i), math.inf), _margin(i))
-        fresh = lambda i: _margin(i) < had.get(_what(i), math.inf) - DRC_TOL  # noqa: E731
-        unnamed = {id(i) for i in items if id(i) in new and fresh(i) and i.get("type") not in NOT_OURS
+        unnamed = {id(i) for i in items if id(i) in new and i.get("type") not in NOT_OURS
                    # where KiCad cut the list of a warning short, which ones it lists can change by itself
                    and (i.get("severity") == "error" or not i.get("fab") and i.get("type") not in report.get("cut_warnings", []))}
     for item in items:
@@ -714,7 +710,13 @@ def _judge(report: dict, board_path: Path, text: str, vias, tracks, zones, moves
                     hit.append(z)
         if not hit and not mids and id(item) in unnamed:
             hit, mids, away = _nearest(item, vias, tracks, zones, moves)
-            if item.get("severity") == "error":
+            if item.get("type") == "solder_mask_bridge":
+                # KiCad names the opening and copper that lay under it before, by a text's anchor or a track's end: no place to measure
+                # from. What we put under an opening is at fault; if nothing, the cause has to be searched for
+                hit, mids, away = _bared(board_path, vias, tracks), set(), math.inf
+            if hit and math.isinf(away):
+                pass
+            elif item.get("severity") == "error":
                 if away > NEAR_MM or _what(item) in (again or {}):
                     if orphans is None:
                         raise DrcUnavailable(f"KiCad reports a new error that names none of the proposed changes: {item.get('description')}")
@@ -753,6 +755,55 @@ def warning_line(verdicts) -> str:
     for v in verdicts:
         total.update(v.get("warned") or {})
     return ", ".join(f"{n} new {_WARNING_WORDS.get(t, str(t).replace('_', ' '))} warning{'s' if n != 1 else ''}" for t, n in total.most_common())
+
+
+def new_since(items: list[dict], before: list[dict], added=frozenset()) -> list[dict]:
+    """The violations in ``items`` that the board did not have ``before``, in their order. ``added``: the uuids of what was just written.
+
+    1. A violation that names something just written is new, whatever else it names and whatever was reported before.
+    2. Any other is old only if one of ``before`` answers for it: one of the same kind, on the same items, that was no nearer to its
+       limit. The same items are those with the same ids or, as KiCad makes up ids anew each run for items whose own are missing,
+       repeated or no uuid, with the same words at the same places.
+    3. Each one of ``before`` answers for one violation only. Where there was one and there are three alike now, two are new: KiCad
+       reports a mask opening over copper of two nets with the opening and a track that was there all along, once more for each via
+       put under it, and never names the via.
+
+    Open connections are named by other ends from run to run: of those a caller counts the nets as well."""
+    from .fab_rules import DRC_TOL, _margin
+
+    had: dict[tuple, list] = {}  # what a violation is known by -> those of before: [how near to the limit, has it answered for one]
+    for v in before:
+        old = [_margin(v), False]
+        for k in _known_by(v):
+            had.setdefault(k, []).append(old)
+    new = set()
+    for v in sorted(items, key=_margin):  # the worst first: whatever answers for it may answer for any after it just as well
+        if not added.isdisjoint(i.get("uuid") for i in v.get("items", [])):
+            new.add(id(v))
+            continue
+        old = next((o for k in _known_by(v) for o in had.get(k, ()) if not o[1] and o[0] <= _margin(v) + DRC_TOL), None)
+        if old is None:
+            new.add(id(v))
+        else:
+            old[1] = True
+    return [v for v in items if id(v) in new]
+
+
+def _known_by(item: dict) -> tuple:
+    """A violation by its kind and the ids it names, and by its kind and what lies where."""
+    return ("ids", item.get("type"), tuple(sorted(i.get("uuid", "") for i in item.get("items", [])))), ("what", *_what(item))
+
+
+def _bared(board_path: Path, vias, tracks) -> list:
+    """The new vias and tracks with copper under a solder mask opening that is no pad's (``Board.mask_open``)."""
+    from shapely.geometry import LineString, Point
+
+    board = _as_it_is(board_path, hashlib.sha1(board_path.read_bytes()).hexdigest())
+    grow = max(board.mask[1], 0.0)
+    open_ = {m: shapely.union_all([g.buffer(grow) for side, g, _ in board.mask_open if side == m]) for m in ("F.Mask", "B.Mask")}
+    both = shapely.union_all(list(open_.values()))
+    out = [v for v in vias if both.intersects(Point(v.at).buffer(v.size / 2))]
+    return out + [t for t in tracks if (m := t.layer.replace(".Cu", ".Mask")) in open_ and open_[m].intersects(LineString([t.start, t.end]).buffer(t.width / 2))]
 
 
 def _nets(item: dict) -> tuple:
