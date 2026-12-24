@@ -1,17 +1,57 @@
-"""Real-KiCad check of the public boards in boards.tsv, one after another (or -j N at a time).
+"""Real-KiCad check of the public boards in boards.tsv, as many steps side by side as the computer has room for (or -j N).
 
     python cloud/check_boards.py OUT PART [-j N] [slug ...]      PART: 1, 2, 3 or all
 
 For each board, in a copy of its own: fetch it with its project and rules files, open it in the running advisor, wait until
 KiCad has checked every fix offered, accept all that passed, write them to the board, let kicad-cli check the board as it
 was and as it is now, and roll back. One JSON file per board in OUT, and one line on the screen. A board that fails or runs
-out of time is reported as such, never as passed. What is done already is skipped, so it can be started again."""
-import collections, concurrent.futures, contextlib, csv, hashlib, json, os, pathlib, re, shutil, signal, socket, subprocess, sys, tempfile, time, traceback, urllib.error, urllib.request
+out of time is reported as such, never as passed. What is done already is skipped, so it can be started again.
+
+The steps of a board overlap with each other and with those of other boards: KiCad checks the board as it was while the advisor
+reads it, and the advisor goes on to the next board while KiCad checks what was written. Each step that keeps a core busy takes
+one of N seats. A board that is nearly done goes first, so that few are open at a time."""
+import collections, concurrent.futures, contextlib, csv, hashlib, itertools, json, multiprocessing, os, pathlib, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time, traceback, urllib.error, urllib.request
 
 from emc_advisor import kicad_run
 
 HERE = pathlib.Path(__file__).resolve().parent
 LIMIT = 25 * 60  # seconds for the advisor's own check of one board
+GB_A_SEAT = 3  # own choice: an advisor or a KiCad with a large board; a creepage rule takes 7, so of those only one runs at a time
+
+
+class Seats:
+    """N of them. The next free one goes to whoever is nearest to the end of a board: ``turn()`` says how near, 0 is nearest."""
+
+    def __init__(self, n):
+        self.free, self.cond, self.waiting, self.count = n, threading.Condition(), {}, itertools.count()
+
+    @contextlib.contextmanager
+    def one(self, turn, took, name):
+        me = next(self.count)
+        with self.cond:
+            self.waiting[me] = turn
+            self.cond.wait_for(lambda: self.free and min(self.waiting, key=lambda k: (self.waiting[k](), k)) == me)
+            del self.waiting[me]
+            self.free -= 1
+            self.cond.notify_all()
+        t = time.time()
+        try:
+            yield
+        finally:
+            took[name] = round(time.time() - t, 1)
+            with self.cond:
+                self.free += 1
+                self.cond.notify_all()
+
+    def look_again(self):
+        """Someone's turn has changed."""
+        with self.cond:
+            self.cond.notify_all()
+
+
+def room():
+    cores = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else max(1, (os.cpu_count() or 2) // 2)
+    return max(1, min(cores, int(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30 / GB_A_SEAT)))
 
 
 def fetch(url, path):
@@ -31,8 +71,7 @@ def fetch(url, path):
 
 
 def kicad(pcb, out):
-    p = subprocess.run(["kicad-cli", "pcb", "drc", "--format", "json", "--units", "mm", "--severity-all", "--all-track-errors", "-o", str(out), str(pcb)],
-                       capture_output=True, text=True, timeout=1200)
+    p = kicad_run.run(["kicad-cli", "pcb", "drc", "--format", "json", "--units", "mm", "--severity-all", "--all-track-errors", "-o", str(out), str(pcb)], 1200)
     if p.returncode or not out.exists():
         raise RuntimeError(f"kicad-cli failed on {pcb.name}: {(p.stderr or p.stdout)[-300:]}")
     d = json.loads(out.read_text())
@@ -112,20 +151,11 @@ def torn(before, after):
     return found
 
 
-def check(row, out):
-    t0, r = time.time(), {"slug": row["slug"], "state": "failed", "why": ""}
-    work = pathlib.Path(tempfile.mkdtemp(prefix=f"b-{row['slug']}-"))
-    server = None
+def advise(pcb, work, r, t0):
+    """The advisor checks the board, accepts what passed, writes it and rolls it back. True if there is something written to compare, in
+    ``work/after``; else ``r`` says why not."""
+    before, server = pcb.read_bytes(), None
     try:
-        board = work / "board"
-        board.mkdir()
-        pcb = board / urllib.request.unquote(row["url"].split("?")[0].rsplit("/", 1)[1])
-        if not fetch(row["url"], pcb):
-            raise RuntimeError("the board is no longer at its address")
-        if hashlib.sha256(pcb.read_bytes()).hexdigest() != row["sha256"]:
-            raise RuntimeError("the file is not the one we know (sha256 differs)")
-        r["project_files"] = [e for e in (".kicad_pro", ".kicad_dru") if fetch(row["url"].split("?")[0][:-10] + e, pcb.with_suffix(e))]
-        before = pcb.read_bytes()
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
@@ -152,7 +182,7 @@ def check(row, out):
                 continue
             if st.get("refused"):
                 r["state"], r["why"] = "not checked", "refused: " + st["refused"]["reason"]
-                return r
+                return False
             calm = calm + 1 if st.get("open") and st["check"]["state"] != "running" and not st["writing"] else 0
         r["check"], r["check_s"] = st["check"], round(time.time() - t0, 1)
         a = call("/api/analysis")
@@ -164,30 +194,73 @@ def check(row, out):
         good = [f for f in fixes if f["preview"]["drc"] == "passed"]
         if st["check"]["state"] not in ("done", "error"):
             r["state"], r["why"] = "not checked", st["check"]["message"]
-            return r
+            return False
         if r["not_passed"] and not good:
             r["state"], r["why"] = "not checked", r["not_passed"][0]["why"]
-            return r
+            return False
         if not good:
             r["state"] = "nothing to write"
-            return r
+            return False
         for f in good:
             call("/api/decide", {"id": f["id"], "action": "accept"})
         rec = call("/api/batch/apply", {"target": "board"})["record"]
         r["written"], r["held_back"] = rec["counts"], [h["reason"][:200] for h in rec["held_back"]]
         after = work / "after"
-        shutil.copytree(board, after)
+        shutil.copytree(pcb.parent, after)
         call("/api/batch/rollback", {"batch_id": rec["id"]})
         r["undo_exact"] = pcb.read_bytes() == before
+        return True
+    finally:
+        if server and server.poll() is None:
+            os.killpg(server.pid, signal.SIGTERM)
+            try:
+                server.wait(20)
+            except subprocess.TimeoutExpired:
+                os.killpg(server.pid, signal.SIGKILL)
+
+
+def check(row, out, seats, kicads, looks):
+    """``kicads``: threads for the KiCad runs; ``looks``: processes for ``torn``, which would hold up all the other boards in this one."""
+    t0, r = time.time(), {"slug": row["slug"], "state": "failed", "why": "", "steps_s": {}}
+    work = pathlib.Path(tempfile.mkdtemp(prefix=f"b-{row['slug']}-"))
+    took, first, early, near = r["steps_s"], None, kicad_run.Run(), [2]
+    try:
+        board = work / "board"
+        board.mkdir()
+        pcb = board / urllib.request.unquote(row["url"].split("?")[0].rsplit("/", 1)[1])
+        if not fetch(row["url"], pcb):
+            raise RuntimeError("the board is no longer at its address")
+        if hashlib.sha256(pcb.read_bytes()).hexdigest() != row["sha256"]:
+            raise RuntimeError("the file is not the one we know (sha256 differs)")
+        r["project_files"] = [e for e in (".kicad_pro", ".kicad_dru") if fetch(row["url"].split("?")[0][:-10] + e, pcb.with_suffix(e))]
+        slow = any("creepage" in f.read_text(errors="replace") for f in board.glob("*.kicad_dru"))  # such a run can take 7 GB: one at a time, also with the advisor's
+
+        def run(job, turn, name, of, to):  # the seat before the creepage lock: who holds the lock never waits for a seat
+            with seats.one(turn, took, name), job, kicad_run.one_at_a_time("creepage") if slow else contextlib.nullcontext():
+                job.check()
+                return kicad(of, to)
+
+        asit = work / "as-it-was"  # a copy: the advisor writes to the board and takes it back meanwhile
+        shutil.copytree(board, asit)
+        with seats.one(lambda: 1, took, "advisor"):
+            first = kicads.submit(run, early, lambda: near[0], "kicad_before", asit / pcb.name, work / "a0.json")
+            t0 = time.time()
+            if not advise(pcb, work, r, t0):
+                return r
+        near[0] = 0
+        seats.look_again()
+        after = work / "after"
         keep = out / "keep" / row["slug"]
         shutil.rmtree(keep, ignore_errors=True)
-        shutil.copytree(board, keep / "before")
+        shutil.copytree(asit, keep / "before")
         shutil.copytree(after, keep / "after")
-        slow = any("creepage" in f.read_text(errors="replace") for f in board.glob("*.kicad_dru"))  # such a run can take 7 GB: one at a time, also with the advisor's
-        with kicad_run.one_at_a_time("creepage") if slow else contextlib.nullcontext(), concurrent.futures.ThreadPoolExecutor(1 if slow else 2) as two:
-            x0, x1 = two.submit(kicad, pcb, work / "a0.json"), two.submit(kicad, after / pcb.name, work / "a1.json")
-            (a0, d0), (a1, d1) = x0.result(), x1.result()
-        r["torn"] = torn(pcb, after / pcb.name)
+        second = kicads.submit(run, kicad_run.Run(), lambda: 0, "kicad_after", after / pcb.name, work / "a1.json")
+        try:
+            with seats.one(lambda: 0, took, "torn"):
+                r["torn"] = looks.submit(torn, asit / pcb.name, after / pcb.name).result()
+        finally:
+            concurrent.futures.wait([second])
+        (a0, d0), (a1, d1) = first.result(), second.result()
         p0, p1 = places(d0), places(d1)
         r["new_errors"] = [v for k, vs in p1.items() for v in vs[len(p0.get(k, [])):]]
         r["at_limit"] = {k: [a0[k], a1[k]] for k in sorted(a0 | a1) if max(a0[k], a1[k]) >= cap(k)}
@@ -204,12 +277,11 @@ def check(row, out):
         r["trace"] = traceback.format_exc()[-1500:]
         return r
     finally:
-        if server and server.poll() is None:
-            os.killpg(server.pid, signal.SIGTERM)
-            try:
-                server.wait(20)
-            except subprocess.TimeoutExpired:
-                os.killpg(server.pid, signal.SIGKILL)
+        if first:  # no KiCad goes on for a board that is over
+            early.stop("the board is over")
+            near[0] = 0
+            seats.look_again()
+            concurrent.futures.wait([first])
         r["seconds"] = round(time.time() - t0, 1)
         (out / f"{row['slug']}.json").write_text(json.dumps(r, indent=1))
         if r["state"] != "failed":
@@ -218,7 +290,7 @@ def check(row, out):
 
 
 if __name__ == "__main__":
-    args, jobs = sys.argv[1:], 1
+    args, jobs = sys.argv[1:], room()
     if "-j" in args:
         i = args.index("-j")
         jobs = int(args[i + 1])
@@ -227,7 +299,9 @@ if __name__ == "__main__":
     out.mkdir(parents=True, exist_ok=True)
     rows = [x for x in csv.DictReader(open(HERE / "boards.tsv"), delimiter="\t") if args[1] in ("all", x["part"]) and (not args[2:] or x["slug"] in args[2:])]
     todo = [x for x in rows if not (out / f"{x['slug']}.json").exists()]
-    with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
-        list(pool.map(lambda x: check(x, out), todo))
+    seats, spawn = Seats(jobs), multiprocessing.get_context("spawn")
+    # one board more than seats: its files are there when a seat is free
+    with concurrent.futures.ThreadPoolExecutor(jobs + 1) as pool, concurrent.futures.ThreadPoolExecutor(2 * jobs + 2) as kicads, concurrent.futures.ProcessPoolExecutor(jobs, mp_context=spawn) as looks:
+        list(pool.map(lambda x: check(x, out, seats, kicads, looks), todo))
     done = [json.loads((out / f"{x['slug']}.json").read_text()) for x in rows]
     print(len(done), "boards:", dict(collections.Counter(d["state"] for d in done)))

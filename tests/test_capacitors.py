@@ -78,7 +78,7 @@ def test_a_capacitor_that_cannot_go_into_both_goes_into_neither(kicad, tmp_path,
     f = finding(kicad.open(board), "return_via")
     kicad.checked()
     job(kicad, "/api/caps/plan", {"ids": [f["id"]]})
-    want = board.read_text()
+    want, whole = board.read_text(), sch.read_bytes()
     if trouble == "KiCad crashes":
         kicad.kicad("crash")
     elif trouble == "the schematic is broken":
@@ -91,12 +91,19 @@ def test_a_capacitor_that_cannot_go_into_both_goes_into_neither(kicad, tmp_path,
     # a locked schematic is only noticed once the board has been written
     with locked(sch) if trouble == "the schematic cannot be written" else contextlib.nullcontext():
         kicad.call("POST", "/api/caps/accept", {"ids": [f["id"]]})
-        for _ in range(6000):
+        calm = 0
+        for _ in range(6000):  # with a broken schematic the desk only says that it is broken: then what counts is that nobody is writing for a while
             code, got = kicad.call("GET", "/api/caps")
-            if code != 200 or not got["job"]:
+            calm = calm + 1 if code != 200 and not kicad.ok("GET", "/api/status")["writing"] else 0
+            if calm > 20 or code == 200 and not got["job"]:
                 break
             time.sleep(0.1)
     assert board.read_text() == want and sch.read_bytes() == drawn
+    if trouble == "the schematic is broken":  # it can say now whether the job has ended; it must not run on into the next test
+        sch.write_bytes(whole)
+        while kicad.ok("GET", "/api/caps")["job"]:
+            time.sleep(0.1)
+        assert board.read_text() == want and sch.read_bytes() == whole
 
 
 # ---- what a new capacitor is ------------------------------------------------------------------------------------
@@ -296,7 +303,7 @@ def test_a_wire_with_two_names_is_reported_with_both(kicad, tmp_path):
 STRIP = [(16, 14.2), (24, 14.2), (24, 14.95), (16, 14.95)]  # the ground pad of the nearest place would hang on one spoke in it
 
 
-@pytest.mark.skipif(not KICAD_PYTHON.exists(), reason="KiCad's own Python is needed to fill the pours")
+@pytest.mark.skipif(not KICAD_PYTHON, reason="KiCad's own Python is needed to fill the pours")
 def test_every_pad_keeps_its_spokes_when_kicad_fills_again(kicad, tmp_path):
     """The project wants two thermal spokes per pad (KiCad's default). Whatever the stored fill shows, after the next refill (B) every new
     pad has them. Wrong: the user's next check is full of errors that this tool made."""
@@ -312,12 +319,12 @@ def test_every_pad_keeps_its_spokes_when_kicad_fills_again(kicad, tmp_path):
 def test_spokes_that_could_not_be_checked_are_named(tmp_path):
     """Without KiCad's Python the pours cannot be filled again, so nobody knows. The capacitor may be added, but the page says it."""
     with serving(tmp_path, python=False) as app:
-        app.kicad("real")
+        app.kicad("real, of another version")
         got = add(app, capacitor_project(tmp_path / "p", capacitor_pcb().via("GND", (23.5, 14.57)).pour("GND", "F.Cu", STRIP, spokes=True)))
         assert got["last"]["status"] == "written" and any("spokes" in n and ("could not" in n or "estimate" in n) for n in got["last"]["notes"]), got["last"]
 
 
-@pytest.mark.skipif(not KICAD_PYTHON.exists(), reason="KiCad's own Python is needed to fill the pours")
+@pytest.mark.skipif(not KICAD_PYTHON, reason="KiCad's own Python is needed to fill the pours")
 @pytest.mark.parametrize("neck", [(20.4, 21.8), (20, 22), (19, 22.2)])
 @pytest.mark.parametrize("vias", [[(20, 15)], [(20, 11), (20, 19)]], ids=["one", "two"])
 def test_a_supply_keeps_a_wide_way_past_the_new_capacitors(kicad, tmp_path, vias, neck):

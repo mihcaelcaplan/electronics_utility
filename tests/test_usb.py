@@ -26,6 +26,7 @@ def socket(seed: int) -> Pcb:
     b.part("U1", "STM32F103C8T6", "Package_QFP:LQFP-48", (30, 15), [(n, (0 if k < 4 else 4, 2 * k if k < 4 else k - 5), (.4, .6), net, pin, kind) for k, (n, net, pin, kind) in enumerate(pins)])
     b.track("USB_DP", "F.Cu", (3, 15), (30, 15)).track("USB_DM", "F.Cu", (3, 17), (30, 17)).via("GND", (5, 12)).track("GND", "F.Cu", (3, 12), (5, 12))
     b.pour("GND", "In1.Cu").pour("GND", "In2.Cu")
+    have = {l: b.items(l) for l in b.layers}
     for k in range(rng.randint(8, 40)):
         for _ in range(40):
             x, y, n = rng.uniform(5, 16), rng.uniform(9, 23), Pcb()
@@ -36,8 +37,9 @@ def socket(seed: int) -> Pcb:
                 n.cap(f"C{k}", (x, y), f"S{k}", "GND", turn=rng.choice((0, 90)))
             else:
                 n.track(f"S{k}", rng.choice(("F.Cu", "B.Cu")), (x, y), (x + rng.uniform(-6, 6), y + rng.uniform(-3, 3)))
-            if all(o == net or g.distance(s) > .25 for l in b.layers for net, g in n.items(l) for o, s in b.items(l)):
+            if all(o == net or g.distance(s) > .25 for l in b.layers for net, g in n.items(l) for o, s in have[l]):
                 b.parts, b.tracks, b.vias = b.parts + n.parts, b.tracks + n.tracks, b.vias + n.vias
+                have = {l: have[l] + n.items(l) for l in b.layers}
                 break
     return b
 
@@ -51,12 +53,13 @@ def place(tmp_path, seed):
     return got[0], copper(board.read_text())
 
 
-def test_there_is_room_where_the_square_is(tmp_path):
+@pytest.mark.parametrize("seeds", [range(k, k + 3) for k in (0, 3, 6, 9)], ids=str)
+def test_there_is_room_where_the_square_is(tmp_path, seeds):
     """Nothing else has a pad inside the square, a part of the size it names keeps the clearance to every other net there, joins the two data
     lines and ground, and the new ground via keeps clear of everything on all layers. Wrong: the user buys the part, and it does not
     fit or shorts a line."""
     found = 0
-    for seed in range(12):
+    for seed in seeds:
         p, items = place(tmp_path, seed)
         if p["status"] != "found":
             assert p["text"] and not p["square"], seed  # and it says why
@@ -79,17 +82,19 @@ def test_there_is_room_where_the_square_is(tmp_path):
         ids = {c.uid for c in new if c.uid != "old"}
         assert not clashes(rest + [c for c in new if c.uid != "old"], ids, CLEARANCE), seed
         assert math.dist(p["square"]["at"], (3, 16)) < 12
-    assert found >= 4  # else there is nothing to see here
+    assert found  # else there is nothing to see here
 
 
 def test_a_socket_that_is_walled_in_gets_a_no(tmp_path):
     """No square is drawn where nothing fits: vias of other nets stand every mm around the socket."""
     b = socket(0)
     b.parts, b.vias, b.tracks = b.parts[:2], b.vias[:1], b.tracks[:3]
+    have = [g for l in b.layers for net, g in b.items(l) if net != "GND"]
+    line = b.items("F.Cu")[2][1]
     for x in range(16):
         for y in range(22):
             at = (1.5 + x, 5 + y)
-            if all(net == "GND" or Point(at).distance(g) > .55 for l in b.layers for net, g in b.items(l)) and math.dist(at, (5, 12)) > .9 and Point(at).distance(b.items("F.Cu")[2][1]) > .55:
+            if all(Point(at).distance(g) > .55 for g in have) and math.dist(at, (5, 12)) > .9 and Point(at).distance(line) > .55:
                 b.via(f"W{x}_{y}", at)
     res = analyse(b.save(tmp_path, roles={"GND": "ground", "+3V3": "power"}))[1]
     (p,) = (p for f in res["findings"] if (p := f.get("esd_place")) and p["status"] != "see")

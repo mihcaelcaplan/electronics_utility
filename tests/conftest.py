@@ -24,7 +24,22 @@ import pytest
 
 REAL = shutil.which("kicad-cli") or next((str(p) for p in Path("/Applications").glob("KiCad*/KiCad.app/Contents/MacOS/kicad-cli")), "")
 FRAMEWORKS = Path(REAL).resolve().parent.parent / "Frameworks"
-KICAD_PYTHON = FRAMEWORKS / "Python.framework/Versions/Current/bin/python3"  # the one that can load boards; only macOS has it there
+
+
+def _kicad_python() -> Path | None:
+    """The Python that can load boards: on macOS in the app, on Linux the ``python3`` beside kicad-cli or the system's, if it has KiCad's module
+    in the same version."""
+    if not REAL or sys.platform == "darwin":
+        p = FRAMEWORKS / "Python.framework/Versions/Current/bin/python3"
+        return p if REAL and p.exists() else None
+    mine = subprocess.run([REAL, "version"], capture_output=True, text=True).stdout.strip()
+    for p in (Path(REAL).parent / "python3", Path(REAL).resolve().parent / "python3", Path("/usr/bin/python3"), Path(shutil.which("python3") or "/none")):
+        if p.exists() and mine and mine in subprocess.run([str(p), "-I", "-c", "import pcbnew; print(pcbnew.GetBuildVersion())"], capture_output=True, text=True).stdout:
+            return p
+    return None
+
+
+KICAD_PYTHON = _kicad_python()
 FAKE = """#!{python}
 import json, os, sys, time
 how = open({mode!r}).read().strip()
@@ -43,6 +58,8 @@ if how.startswith("real, one gap more than ") and "drc" in sys.argv:  # once any
         got["unconnected_items"] += got["unconnected_items"][:1]
         json.dump(got, open(out, "w"))
     sys.exit(code)
+if how == "real, of another version" and sys.argv[1:] == ["version"]:  # than the Python on this computer, which is then of no use
+    print("9.0.98"); sys.exit(0)
 if how.startswith("real"):
     os.execv({real!r}, [{real!r}, *sys.argv[1:]])
 if sys.argv[1:] == ["version"]:
@@ -136,11 +153,16 @@ def finding(res: dict, check: str) -> dict:
 
 @contextlib.contextmanager
 def serving(d: Path, python: bool = True):
-    """A server of its own. ``python``: KiCad's own Python lies beside its command line, as in the real app."""
+    """A server of its own. ``python``: KiCad's own Python lies where it does in a real installation. Without it, let KiCad be "real, of
+    another version" too: on Linux the tool also looks in the system."""
     mode, fake = d / "mode", d / "KiCad.app/Contents/MacOS/kicad-cli"
     fake.parent.mkdir(parents=True)
-    if python and KICAD_PYTHON.exists():
+    if python and KICAD_PYTHON and sys.platform == "darwin":
         (fake.parent.parent / "Frameworks").symlink_to(FRAMEWORKS)
+    elif python and KICAD_PYTHON:
+        beside = fake.parent / "python3"
+        beside.write_text(f'#!/bin/sh\nexec "{KICAD_PYTHON}" "$@"\n')
+        beside.chmod(0o755)
     mode.write_text("nothing")
     fake.write_text(FAKE.format(python=sys.executable, mode=str(mode), real=REAL))
     fake.chmod(0o755)

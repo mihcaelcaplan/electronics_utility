@@ -321,7 +321,7 @@ def test_two_batches_that_cut_the_same_pour(kicad, tmp_path, first):
     if first == "newer":  # in the order of an undo
         assert now == was
         return
-    if KICAD_PYTHON.exists():
+    if KICAD_PYTHON:
         refill(board)
         old = tmp_path / "old" / board.name
         old.parent.mkdir()
