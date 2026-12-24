@@ -20,6 +20,10 @@ def show(r: dict) -> None:
         print("   Rests on: " + "; ".join(f"{e['id']} {e['asked']}" for e in f["evidence"]))
     for x in r["set_aside"]:
         print(f"\n- set aside: {x['title']}: {x['reason']}")
+    if look := sum(v["verdict"] == "look" for v in r["verdicts"].values()):
+        print(f"\nOf the rule checks' other findings, {look} deserve a look too: open the board in the advisor to see which.")
+    if r.get("unfinished"):
+        print(f"\nThe rule checks' other findings and the drawings are not complete. {r['unfinished']}")
     print(f"\nNot checked: {r['not_checked']}")
     cost = "cost not known" if r["usd"] is None else f"${r['usd']:.2f}"
     print(f"{r['turns']} turns, {r['questions']} questions ({r['unanswered']} without an answer), {r['seconds']} s, {cost}, tokens {r['tokens']}")

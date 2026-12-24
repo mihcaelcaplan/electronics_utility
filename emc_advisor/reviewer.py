@@ -102,6 +102,7 @@ class Run:
     usd: float | None = 0.0
     tokens: dict = field(default_factory=lambda: {"in": 0, "out": 0, "cache_read": 0, "cache_write": 0})
     stop: bool = False
+    phase: str = "review"  # then "rules" and "draw", when the review itself is on the page already
     on_step: Callable[[], None] = lambda: None
 
     def step(self, kind: str, text: str) -> None:
@@ -114,10 +115,6 @@ class Run:
             self.tokens[k] += v
         price = PRICES.get(model)
         self.usd = None if price is None or self.usd is None else self.usd + sum(n * p for n, p in zip((got["in"], got["out"], got["cache_read"], got["cache_write"]), price)) / 1e6
-
-    def spent(self, most_usd: float) -> float:
-        """The share that is used up, of the money or the turns."""
-        return max(self.turns / MAX_TURNS, (self.usd or 0) / most_usd)
 
 
 # ---- what is handed in -----------------------------------------------------------------------------------
@@ -236,6 +233,7 @@ def tools_for(ex: Explorer, run: Run, box: dict, about: Answer) -> list:
         box["refused"] = box.get("refused", 0) + 1
         if wrong or loose and box["refused"] <= REFUSED_MOST:
             say = wrong + [f"finding {i + 1}: {', '.join(ns)} stand{'s' if len(ns) == 1 else ''} in none of the answers it cites: cite the right one, measure it (a place with area:), or leave it out" for i, ns in loose.items()]
+            run.step("sent back", "; ".join(say))
             raise ValueError("Not taken yet:\n" + "\n".join(f"- {x}" for x in say))
         box["review"] = for_page(ex, review, loose, about)
         return "Taken."
@@ -247,18 +245,25 @@ def review(ex: Explorer, client, run: Run, model: str = MODEL, effort: str = EFF
     """The finished review. Raises ``Stopped`` or ``ReviewFailed``; the SDK's own errors pass through."""
     text = brief(ex)
     about, box = Answer("brief", "brief", text, numbers=numbers(text)), {}
-    tools = {t.name: t for t in tools_for(ex, run, box, about)}
-    messages: list = [{"role": "user", "content": f"Review this board.\n\n<brief>\n{text}\n</brief>"}]
     run.step("read", f"the brief of the board, {len(text) / 1000:.1f} thousand characters")
+    talk(client, run, SYSTEM, tools_for(ex, run, box, about), f"Review this board.\n\n<brief>\n{text}\n</brief>", lambda: "review" in box, "submit_review", model, effort, most_usd)
+    return box["review"]
+
+
+def talk(client, run: Run, system: str, tools: list, text: str, handed_in: Callable[[], bool], by: str, model: str, effort: str, most_usd: float) -> None:
+    """One conversation, until ``handed_in`` with the tool ``by``. The money is that of the whole run, the turns are its own."""
+    named, first = {t.name: t for t in tools}, run.turns
+    messages: list = [{"role": "user", "content": text}]
     asked_to_end = 0
     while True:
         if run.stop:
             raise Stopped
-        if run.turns >= MAX_TURNS or (run.usd or 0) >= most_usd:
-            raise ReviewFailed(f"It used up its limit ({run.turns} turns, {'$%.2f' % run.usd if run.usd is not None else 'cost not known'}) without handing in a review. Nothing was changed.")
+        turns = run.turns - first
+        if turns >= MAX_TURNS or (run.usd or 0) >= most_usd:
+            raise ReviewFailed(f"It used up its limit ({run.turns} turns, {'$%.2f' % run.usd if run.usd is not None else 'cost not known'}) without handing in a result. Nothing was changed.")
         try:
             with client.beta.messages.stream(
-                model=model, max_tokens=MAX_TOKENS, system=SYSTEM, tools=[t.to_dict() for t in tools.values()], messages=messages,
+                model=model, max_tokens=MAX_TOKENS, system=system, tools=[t.to_dict() for t in tools], messages=messages,
                 output_config={"effort": effort}, cache_control={"type": "ephemeral"}, betas=["server-side-fallback-2026-07-01"], fallbacks="default",
             ) as stream:
                 for _ in stream:
@@ -277,18 +282,18 @@ def review(ex: Explorer, client, run: Run, model: str = MODEL, effort: str = EFF
         messages.append({"role": "assistant", "content": got.content})
         calls = [b for b in got.content if b.type == "tool_use"]
         if got.stop_reason == "tool_use" and calls:
-            results = [_answer(tools, b) for b in calls]
-            if "review" in box:
-                return box["review"]
-            if run.spent(most_usd) >= HURRY:
-                results.append({"type": "text", "text": "Your budget is nearly used up. Hand in now with submit_review, with what you have measured."})
+            results = [_answer(named, b) for b in calls]
+            if handed_in():
+                return
+            if max((run.turns - first) / MAX_TURNS, (run.usd or 0) / most_usd) >= HURRY:
+                results.append({"type": "text", "text": f"Your budget is nearly used up. Hand in now with {by}, with what you have."})
             messages.append({"role": "user", "content": results})
             continue
         # it stopped without handing in, or was cut off in the middle of a call, which then must not run
         asked_to_end += 1
         if asked_to_end > 2:
-            raise ReviewFailed(f"It ended without handing in a review ({got.stop_reason}).")
-        say = "Hand in the review now with submit_review." if got.stop_reason != "max_tokens" else "Your answer was cut off. Be brief, and hand in with submit_review."
+            raise ReviewFailed(f"It ended without handing in a result ({got.stop_reason}).")
+        say = f"Hand in now with {by}." if got.stop_reason != "max_tokens" else f"Your answer was cut off. Be brief, and hand in with {by}."
         messages.append({"role": "user", "content": [*({"type": "tool_result", "tool_use_id": b.id, "is_error": True, "content": "cut off, not run"} for b in calls), {"type": "text", "text": say}]})
 
 

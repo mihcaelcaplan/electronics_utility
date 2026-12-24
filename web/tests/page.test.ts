@@ -14,7 +14,7 @@ Object.assign(globalThis, { window: { addEventListener() {} }, document: { activ
 const { ruleTags } = await import("../src/fab.ts");
 const { counts, neighbour } = await import("../src/nav.ts");
 const { seenLine } = await import("../src/kline.ts");
-const { mainList, notesList } = await import("../src/lists.ts");
+const { mainList, notesList, sorted } = await import("../src/lists.ts");
 const { MORE_SUPPLIES, netTint } = await import("../src/nettint.ts");
 
 const rules = (project: string, fab: string) => ({ project, fab, reason: "KiCad crashed", notes: [], rejected: [], warned: "" }) as never;
@@ -51,6 +51,23 @@ test("every finding is in one of the two lists, unless the user set it aside or 
   const a = { findings } as never;
   assert.deepEqual([...mainList(a), ...notesList(a)].map((x) => x.id).sort(), ["a", "b", "e"]);
   assert.ok(!mainList(a).some((x) => notesList(a).includes(x)));
+});
+
+test("Claude's word moves rows but loses none, and never outranks what the user did or an older file", () => {
+  const f = (id: string, list: string, more = {}) => ({ id, list, check: "return_via", key: id, decision: null, ...more });
+  const findings = [f("part", "main"), f("skip", "main"), f("raised", "main"), f("chosen", "main", { decision: "accepted" }), f("unjudged", "main"), f("group", "main", { group: { members: [{ id: "group" }, { id: "partner" }] } }),
+    f("partner", "main", { group: { members: [] } }), f("low", "notes"), f("look", "notes"), f("waived", "main", { decision: "waived" })];
+  const a = { findings } as never, skip = { verdict: "skip", finding: "", reason: "slow" };
+  const said = { raised: ["raised"], stale: false, verdicts: { part: { verdict: "part", finding: "r1", reason: "" }, skip, raised: skip, chosen: skip, group: skip, partner: { verdict: "look", finding: "", reason: "x" }, low: skip, look: { verdict: "look", finding: "", reason: "x" } } } as never;
+  const ids = (s: ReturnType<typeof sorted>) => Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v.map((x) => x.id)]));
+  const got = ids(sorted(a, said));
+  assert.deepEqual(got, { up: ["part", "raised", "chosen", "unjudged", "group", "partner"], look: ["look"], low: ["skip"], notes: ["low"] });
+  const all = [...mainList(a), ...notesList(a)].map((x) => x.id).sort();
+  assert.deepEqual(Object.values(got).flat().sort(), all);
+  for (const none of [null, { ...(said as object), stale: true } as never]) {
+    const s = ids(sorted(a, none));
+    assert.deepEqual([s.up, s.low, s.look], [mainList(a).map((x) => x.id), [], []]);
+  }
 });
 
 test("Next and Previous lead through the whole list and back", () => {

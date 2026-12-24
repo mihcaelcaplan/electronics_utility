@@ -7,6 +7,8 @@ export interface Shape {
   style: "problem" | "context" | "fix" | "measure";
   width: number;
   text: string;
+  hatch?: boolean; // copper that goes, or room to keep free
+  also?: boolean; // another place with the same fault: a dot, at any zoom
 }
 
 /** Where a protection part for a USB connector could go. A place only: nothing is written. */

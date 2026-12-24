@@ -8,14 +8,14 @@ import { fabLine, Gerbers, openFab, Ordering, ruleNotes, ruleTags } from "./fab"
 import { apart, seenLine, waitLine, type Sync } from "./kline";
 import { netTint, OTHER } from "./nettint";
 import { BoardView, layerColor } from "./render";
-import { drawnOf, faultOf, inMain, mainList, memberName, membersOf, noteTypes, partsOf, rowKey, rowOf, titleOf, together, typeOf, undecided } from "./lists";
+import { drawnOf, faultOf, inMain, mainList, memberName, membersOf, noteTypes, partsOf, rowKey, rowOf, sorted, titleOf, together, typeOf, undecided, wordOn } from "./lists";
 import { LoopScreen } from "./loops";
 import { Moves, planeHtml } from "./moves";
 import { counts as tabCounts, Nav, neighbour, tabForKey, TABS, type Tab } from "./nav";
 import { Pieces } from "./pieces";
 import { QuestionBlock } from "./questions";
 import { GradedTab } from "./graded";
-import { ReviewTab } from "./review";
+import { canDraw, drawn as sketchOf, ReviewTab, sides, sketchNote, type Side } from "./review";
 import { ROLE_LABEL, SetupFlow, type Step } from "./setup";
 import { moveOf } from "./step";
 import type { Analysis, BoardGeom, CheckProgress, Finding, Pointer, SetupPatch, Shape, Status, Step as NextStep } from "./types";
@@ -126,12 +126,69 @@ const review = new ReviewTab(
   {
     show: (f, zoom) => nav.tab === "review" && view.setFinding(f, zoom),
     static: (id) => analysis?.findings.find((f) => f.id === id),
-    openStatic: (id) => (analysis?.findings.some((f) => f.id === id) ? select(id, true) : toast("That finding is gone: the board was saved since.")),
+    openStatic: (id) => (analysis?.findings.some((f) => f.id === id) ? samePlace(() => select(id)) : toast("That finding is gone: the board was saved since.")),
+    openRules: () => (goTab("problems"), select(null)),
+    decideStatic: async (ids, action, reason) => {
+      const all = [...new Set(ids.flatMap((id) => { const f = analysis?.findings.find((x) => x.id === id); return f ? faultOf(analysis!, f).map((m) => m.id) : []; }))];
+      if (all.length) await decideOn(all[0], action, reason, all);
+    },
     toast: (m, k) => toast(m, k),
-    onChange: () => renderTabs(),
+    onChange: () => {
+      renderTabs();
+      const s = review.state, now = JSON.stringify([s?.review?.at, s?.stale, s?.raised, s?.review?.verdicts, s?.review?.findings.map((f) => !!f.drawn)]);
+      if (now !== saidWas) (saidWas = now), renderFindings();
+    },
   },
   $("v-review"),
 );
+let saidWas = ""; // what Claude had said when the list was drawn last
+let sketch: Side | null = null; // Claude's drawing on the page of a rule finding, instead of the rule's own marks
+let lowOpen = false; // the rows that Claude would skip are unfolded
+
+/** The rows as the list has them. */
+const rows = (a: Analysis) => sorted(a, review.said);
+/** The main list, with what Claude would skip at its end. */
+const ranked = (a: Analysis) => { const r = rows(a); return [...r.up, ...r.low]; };
+
+/** The finding of the review that a rule finding is part of. */
+function ofReview(row: Finding | null | undefined) {
+  const v = row && analysis ? wordOn(analysis, row, review.said) : null;
+  return v?.verdict === "part" ? review.finding(v.finding) : undefined;
+}
+
+/** From one list to the other: the board stays as it is, unless the place is not on the screen. */
+function samePlace(go: () => void) {
+  const was = view.camera();
+  go();
+  view.look(was);
+  const b = view.shown?.bbox;
+  if (b && !view.sees(b)) view.zoomTo(b);
+}
+
+/** What Claude says to a row, in a word. */
+function wordTag(row: Finding): string {
+  const v = wordOn(analysis!, row, review.said), old = review.said?.stale;
+  if (!v) return "";
+  const n = (review.state?.review?.findings.findIndex((f) => f.id === v.finding) ?? -1) + 1;
+  const text = v.verdict === "part" ? `Review ${n || "?"}` : v.verdict === "look" ? "Claude would look" : "Claude would skip";
+  return `<span class="tag ai${old ? " off" : ""}" title="${esc((old ? "Said before you saved the board. " : "") + (v.reason || (v.verdict === "part" ? "The same fault as this finding of the review" : "")))}">${text}${old ? "?" : ""}</span>`;
+}
+
+/** What Claude says to the open problem, with the way to the review and its drawings. */
+function wordBlock(row: Finding): string {
+  const s = review.said, v = wordOn(analysis!, row, s);
+  if (!s) return "";
+  const old = s.stale ? ` <span class="tag off">before you saved the board</span>` : "";
+  if (!v) return `<div class="aiword muted small">${s.stale ? "Claude has not seen this one: the board was saved after the review." : "Claude did not judge this one."}</div>`;
+  if (v.verdict === "part") {
+    const f = ofReview(row), n = review.state!.review!.findings.indexOf(f!) + 1;
+    if (!f) return "";
+    const pics = f.drawn ? `<div class="seg-group"><button class="seg ${sketch ? "" : "on"}" data-sketch="" aria-pressed="${!sketch}">The rule's marks</button>${sides(f, sketch, "data-sketch")}</div>${sketchNote(f, sketch)}` : "";
+    return `<div class="aiword"><div><b>Part of finding ${n} of the review:</b> <button class="linkbtn" data-airev="${esc(f.id)}">${esc(f.title)}</button>${old}</div>${pics}</div>`;
+  }
+  const up = s.raised.includes(row.id), main = inMain(row) && !s.stale;
+  return `<div class="aiword"><div><b>Claude would ${v.verdict === "look" ? "look at this" : "skip this"}:</b> ${esc(v.reason)}${old}</div>${v.verdict === "skip" && main ? `<div class="small">${up ? `You moved it back up. <button class="linkbtn" data-raise="">Move it down again</button>` : `<button class="linkbtn" data-raise="1">Move it back up</button>`}</div>` : ""}</div>`;
+}
 const graded = new GradedTab(
   {
     show: (f, zoom) => nav.tab === "tests" && view.setFinding(f, zoom),
@@ -204,8 +261,8 @@ function renderTabs() {
   if (!a) return void (bar.hidden = true);
   const b = a.batch, s = a.fab.order?.summary;
   const n = tabCounts({
-    review: review.state ? { found: review.state.review?.findings.length ?? 0, stale: review.state.stale, failed: !!review.state.error } : undefined,
-    main: mainList(a).length,
+    review: review.state ? { found: review.waiting, stale: review.state.stale, failed: !!review.state.error } : undefined,
+    main: rows(a).up.length + rows(a).look.length,
     loops: loopScreen.counted,
     waiting: stitch.waiting + (moves.dropped.length + lostMoves.length ? 1 : 0),
     failed: !!batchResult && !batchResult.ok,
@@ -343,6 +400,7 @@ function onBoard(): Finding | null {
   if (nav.tab === "review") return review.shown;
   if (nav.tab === "tests") return graded.shown;
   if (nav.tab !== "problems") return null;
+  if (sketch && canDraw(ofReview(analysis?.findings.find((x) => x.id === selected)), sketch)) return sketchOf(ofReview(analysis!.findings.find((x) => x.id === selected)), sketch);
   if (gone) {
     const caps = stitch.placed(gone.group.map((f) => f.id)), box = together(gone.group).bbox;
     return { nets: [], shapes: caps, bbox: box } as unknown as Finding;
@@ -621,7 +679,7 @@ function guessesBehindMain(a: Analysis): { step: Step; text: string }[] {
   const askedRefs = new Set(open.filter((q) => q.kind === "connector").flatMap((q) => q.refs));
   const nets = new Map<string, number[]>(), conns = new Map<string, number[]>();
   const add = (m: Map<string, number[]>, k: string, n: number) => m.set(k, [...new Set([...(m.get(k) ?? []), n])]);
-  mainList(a).forEach((row, i) => {
+  ranked(a).forEach((row, i) => {
     for (const f of membersOf(a, row)) {
       for (const n of f.nets) {
         const x = a.roles[n];
@@ -1152,7 +1210,7 @@ function problemRow(row: Finding, n: number): string {
   return `<li class="finding ${n ? "" : "isnote"}" data-id="${row.id}"><button class="row" data-problem="${row.id}">
       <span class="rank" ${n ? 'title="Place in the main list"' : ""}>${n || "·"}</span>
       <span class="ftitle"><span class="t">${esc(titleOf(analysis!, row))}</span>
-        <span class="meta">${parts.length ? `<span class="metric">${parts.length} things here</span>` : `<span class="metric">${metricLine(row)}</span>${alsoLine(row, group)}`}${layerChips(group)}${badgeOf(group)}${stitch.tag(group)}${guessed(row)}</span></span>
+        <span class="meta">${parts.length ? `<span class="metric">${parts.length} things here</span>` : `<span class="metric">${metricLine(row)}</span>${alsoLine(row, group)}`}${layerChips(group)}${wordTag(row)}${badgeOf(group)}${stitch.tag(group)}${guessed(row)}</span></span>
     </button></li>`;
 }
 
@@ -1222,6 +1280,7 @@ function entryPage(row: Finding, parts: Finding[]): string {
   const name = (p: Finding) => (faultOf(analysis!, p).length > 1 && p.group?.title) || p.title;
   return `${pageNav(row.id, -1)}<h2>${esc(titleOf(analysis!, row))}</h2>
     <div class="meta">${layerChips(all)}${badgeOf(all)}</div>
+    ${wordBlock(row)}
     ${asking.card(row)}
     <div class="card"><ul class="eparts">${parts.map((p) => `<li class="${undecided(p) ? "" : "aside"}"><input type="checkbox" data-part="${p.id}" aria-label="${esc(name(p))}" ${undecided(p) ? "checked" : ""}/><button class="linkbtn" data-member="${p.id}">${esc(name(p))}</button>${partTag(p)}</li>`).join("")}</ul>
       <div class="capacts">${open.length ? `<button class="btn primary" data-act="accept-parts" ${waits ? 'disabled title="Waiting for the check"' : ""}>Accept ${plural(open.length, "fix", "fixes")} <kbd>a</kbd></button>` : ""}${kept.length ? `<button class="btn" data-act="unaccept-parts">${open.length ? `Do not write the ${kept.length} accepted` : `Do not write ${kept.length > 1 ? "them" : "it"}`}</button>` : ""}
@@ -1249,6 +1308,7 @@ function problemPage(row: Finding, n: number): string {
     ${member && !parts.length ? `<div class="mtitle">${esc(f.title)}</div>` : ""}
     <p class="pnum">${metricLine(f, true)}</p>
     <div class="meta">${member ? "" : alsoLine(row, group)}${layerChips(member ? [f] : group)}${badgeOf(member ? [f] : group)}${guessed(f)}</div>
+    ${wordBlock(row)}
     ${parts.length ? "" : memberPicker(row, group)}
     ${asking.card(row)}
     ${loop ? `<div class="loopref small"><span>${f.extra!.loop === "confirmed" || loopScreen.yours(loop as string) ? "You confirmed this path." : f.extra!.loop === "note" ? "You said its length is fine." : f.extra!.loop === "estimate" ? "No path was found: this is an estimate." : "The tool guessed this path."}</span>${toConfirm ? "" : `<button class="btn" data-act="loop">Check the loop <kbd>l</kbd></button>`}</div>` : ""}
@@ -1274,7 +1334,8 @@ function guessedHere(f: Finding): string {
 /** The rows of the list, in order: the main list, then the less important ones of the type you opened. */
 function visibleFindings(): Finding[] {
   if (!analysis) return [];
-  return [...mainList(analysis), ...(noteTypes(analysis).find((t) => t.type === openNoteType)?.findings ?? [])];
+  const r = rows(analysis);
+  return [...r.up, ...r.look, ...(lowOpen || r.low.some((f) => f.id === selected) ? r.low : []), ...(noteTypes(analysis, r.notes).find((t) => t.type === openNoteType)?.findings ?? [])];
 }
 
 function renderDismissed() {
@@ -1309,7 +1370,7 @@ function updateGhosts() {
   for (const f of analysis.findings) {
     if (!f.preview) continue;
     const accepted = f.decision === "accepted";
-    const isSel = !gone && shown.has(f.id) && (undecided(f) || f.id === (member ?? selected));
+    const isSel = !gone && !sketch && shown.has(f.id) && (undecided(f) || f.id === (member ?? selected));
     if (!accepted && !isSel) continue;
     if (isSel && showBefore) continue;
     const p = f.preview;
@@ -1318,7 +1379,7 @@ function updateGhosts() {
     const v = p.variants[p.chosen];
     if (v) for (const e of v.edits) trims.push({ fill: e.fill, removed: e.removed, outline: e.outline, accepted });
   }
-  if (!showBefore) {
+  if (!showBefore && !sketch) {
     const c = stitch.copper(drawnIds());
     for (const v of c.vias) g.push({ at: v.at, size: v.size, drill: v.drill, accepted: false });
     for (const t of c.tracks) tracks.push({ ...t, accepted: false });
@@ -1395,7 +1456,7 @@ function renderFindings() {
     renderCoverage();
     return;
   }
-  const main = mainList(a);
+  const main = ranked(a);
   if (paged) {
     const fresh = setHtml(page, row ? problemPage(row, main.indexOf(row) + 1) : gonePage());
     if (fresh) bindWaiver();
@@ -1403,15 +1464,17 @@ function renderFindings() {
     shownPage = selected ?? "gone";
   } else shownPage = "";
   if (!inUse(list, renderFindings)) {
-    const types = noteTypes(a), nNotes = types.reduce((n, t) => n + t.findings.length, 0);
+    const { up, look, low, notes } = rows(a), types = noteTypes(a, notes), nNotes = types.reduce((n, t) => n + t.findings.length, 0);
     if (!types.some((t) => t.type === openNoteType)) openNoteType = null;
     const open = types.find((t) => t.type === openNoteType);
-    $("count").textContent = main.length ? "Look at these first" : "Problems";
+    $("count").textContent = up.length ? "Look at these first" : "Problems";
     const notesHtml = nNotes
       ? `<li class="notehead"><h3>Less important <span class="muted">${nNotes}, each says why it is not above</span></h3>
         <div class="ntypes">${types.map((t) => `<button class="ntype" data-notes="${t.type}" aria-expanded="${t === open}">${esc(t.title)} <b>${t.findings.length}</b></button>`).join("")}</div></li>`
       : "";
-    setHtml(list, (main.length ? main.map((f, i) => problemRow(f, i + 1)).join("") : nothingFound(a)) + notesHtml + (open ? open.findings.map((f) => problemRow(f, 0)).join("") : ""));
+    const lookHtml = look.length ? `<li class="notehead"><h3>Claude would look at ${look.length === 1 ? "this" : "these"} too <span class="muted">${look.length}, ranked low by the rules</span></h3></li>${look.map((f) => problemRow(f, 0)).join("")}` : "";
+    const lowHtml = low.length ? `<li class="notehead"><button class="lowhead" data-low aria-expanded="${lowOpen}"><h3>Claude would skip ${low.length === 1 ? "this" : "these"} <span class="muted">${low.length} of the main list</span></h3><span class="go">${lowOpen ? "Hide" : "Show"}</span></button></li>${lowOpen ? low.map((f, i) => problemRow(f, up.length + i + 1)).join("") : ""}` : "";
+    setHtml(list, (up.length ? up.map((f, i) => problemRow(f, i + 1)).join("") : low.length ? `<li class="notehead muted">Nothing in the main list that Claude would act on. That is not an approval.</li>` : nothingFound(a)) + lookHtml + lowHtml + notesHtml + (open ? open.findings.map((f) => problemRow(f, 0)).join("") : ""));
   }
   renderCoverage();
   renderDismissed();
@@ -1429,6 +1492,7 @@ function openWaiver(id: string) {
 }
 
 $("findings").addEventListener("click", (e) => {
+  if ((e.target as HTMLElement).closest("[data-low]")) return (lowOpen = !lowOpen), renderFindings();
   const b = (e.target as HTMLElement).closest<HTMLElement>("[data-notes]");
   if (b) (openNoteType = openNoteType === b.dataset.notes ? null : b.dataset.notes!), renderFindings();
 });
@@ -1452,6 +1516,15 @@ $("probPage").addEventListener("click", (e) => {
     return;
   }
   if (d.to) return openProblem(d.to);
+  if (d.airev) return samePlace(() => (goTab("review", { from: selected }), review.select(d.airev!, false)));
+  if (d.raise != null && selected) return void review.raise(selected, !!d.raise);
+  if (d.sketch != null) {
+    sketch = (d.sketch || null) as Side | null;
+    const b = onBoard();
+    view.setFinding(b, !!b?.bbox && !view.sees(b.bbox));
+    updateGhosts();
+    return renderFindings();
+  }
   if (d.member != null) {
     member = d.member || null;
     showBefore = false;
@@ -1526,6 +1599,7 @@ function select(id: string | null, zoom = false) {
   gone = null;
   if (row?.id !== selected) {
     showBefore = false;
+    sketch = null;
     waiving = null;
   }
   selected = row?.id ?? null;

@@ -43,6 +43,10 @@ The tab **Review**, first on the page. The checks and measurements run on this c
 1. **The brief.** A few thousand characters instead of the file: what is on each layer, the power parts with the net on each pin, every supply with its widths and its capacitors, connectors, what is not joined, and the findings of the rule checks.
 2. **Questions.** One tool, `measure`, takes many short lines at once: `rail: +BATT`, `loop: C3.1 Q1.5 Q1.3 C3.2`, `neck: U1.3 C1.1`, `gap: VIN | *`, `under: USB_DP`, `at: 31,12,5`, `area: In2.Cu,100,25,160,45`. It can also ask for a picture of a part of the board.
 3. **The review.** Each finding names parts and nets that exist, cites the answers it rests on, and says what to do. A number in mm, mm² or % that no cited answer holds is sent back; one that stays is marked **Not measured** on the page. So is a place in the advice, written as a point or as a rectangle, that no cited answer looked at. Every finding in the main list of the rule checks is either taken up or set aside with a reason.
+4. **The rule checks.** Then Claude goes through every finding of the rule checks it did not take over, also those ranked low, and says *would look* or *would skip*, with the reason. It decides nothing: in the tab Rule checks each finding carries its word, what it would skip goes into a group at the end of the main list, from which you can move it back up, and what it would look at comes right after the main list. Its word on borderline findings can differ from one review to the next. After you save the board, its word is marked as older and moves nothing.
+5. **The drawings.** Last, it draws each of its findings: the problem as it is, and the change. It names parts, pins and nets, and the geometry is worked out here, so it cannot show copper that is not there; what lies in the way of new copper is said beside the picture. It sees its own pictures and corrects them. They are sketches: KiCad has not checked them, and they cannot be written to the board.
+
+The review is on the page as soon as it is handed in; if steps 4 or 5 fail or are stopped, it stays. All of it counts towards the same limit. **Not doing this…** on a finding asks for a reason, and waives the findings of the rule checks behind it with the same reason; a finding whose rule findings you waived counts as decided too.
 
 It cannot write to a board. Where a finding is also one of the rule checks, a link leads there, to its drawn fix if it has one. It judges EMC, current, clearance, connection and manufacturing. An AI wrote it: it can be wrong, and an empty list is no approval.
 
@@ -66,6 +70,17 @@ The tab **Tests** is there in a checkout of this repository, which holds the gra
 ```
 
 Reviews and marks are in `review-results/`.
+
+To try a change to the review or to the drawings on the graded boards, with Claude Code on a Claude subscription instead of the API (`claude auth login --claudeai`):
+
+```
+.venv/bin/python cloud/blind/tune.py run NAME --reps 3          # what the graders found, and how much of it the review finds
+.venv/bin/python cloud/blind/tune.py compare OLD NEW
+.venv/bin/python cloud/blind/tune_draw.py run NAME --from base  # does somebody who sees only the pictures understand the finding?
+.venv/bin/python cloud/blind/tune_draw.py compare OLD NEW
+```
+
+`compare` says when a difference cannot be told from chance.
 
 ## What it does
 
@@ -305,8 +320,10 @@ Some fixes are a new path, not a small push; for slots and reference-plane probl
 | `emc_advisor/analysis.py` | One full run, packaged for the web view |
 | `emc_advisor/brief.py`, `explore.py`, `picture.py` | The board in a few thousand characters; the questions Claude may ask and their measured answers; a drawing of a part of the board |
 | `emc_advisor/reviewer.py`, `signin.py` | The conversation with Claude, its limits, and what a review must hold; the sign-in |
+| `emc_advisor/oversee.py`, `drawing.py`, `illustrate.py` | What Claude says to the rule checks; its marks turned into geometry and held against the board; the conversation in which it draws |
 | `emc_advisor/review_routes.py`, `cli_review.py`, `web/src/review.ts` | The review over HTTP, in a terminal and on the page |
 | `emc_advisor/graded.py`, `web/src/graded.ts`, `cloud/blind/review_graded.py` | The graded boards: the tab Tests, and reviewing many of them |
+| `cloud/blind/tune.py`, `tune_draw.py`, `by_code.py` | One change to the review or the drawings against what there was before; Claude Code as the reviewer |
 | `emc_advisor/server.py` | FastAPI: `/api/open`, `/api/analysis`, `/api/board`, `/api/status`, `/api/planes/pieces`, `/api/setup`, `/api/check/retry`, `/api/check/cancel`, `/api/loops*`, `/api/questions/*`, `/api/decide`, `/api/batch/*`, `/api/kicad/*` |
 | `emc_advisor/feed.py` | What changed since an agent last looked, in blocks: `/api/feed`, `/api/feed/local`, `/api/pointer` |
 | `emc_advisor/items.py`, `pace.py` | The edits of a saved file item by item; how a full analysis gives way to a newer save |

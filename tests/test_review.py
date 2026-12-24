@@ -51,6 +51,34 @@ def test_a_pour_that_keeps_its_distance_does_not_join(tmp_path):
     assert "NOT JOINED" in ex.ask("neck: J1.1 J2.1")
 
 
+def test_an_answer_does_not_depend_on_what_was_asked_before(tmp_path):
+    """Work on a net is kept between questions. Ways of two nets asked in turn, there and back, are as if each were the first question."""
+    b = two().track("A", "F.Cu", (5, 5), (12, 5), width=1).track("A", "B.Cu", (12, 5), (18, 5), width=0.4).track("A", "F.Cu", (18, 5), (25, 5), width=1).via("A", (12, 5)).via("A", (18, 5))
+    b.part("J3", "x", "Connector:X", (35, 5), PIN).track("A", "F.Cu", (25, 5), (35, 5), width=0.7).track("B", "F.Cu", (5, 9), (25, 9), width=0.5)
+    asks = ["neck: J1.1 J2.1", "neck: J1.2 J2.2", "neck: J2.1 J3.1", "neck: J3.1 J1.1"]
+    strip = lambda text: text.partition("] ")[2]  # noqa: E731
+    ex, alone = look(tmp_path, b), []
+    result = ex.result
+    for x in asks:
+        alone.append(strip(explorer(next(tmp_path.glob("*.kicad_pcb")), result).ask(x)))
+    got = [strip(ex.ask(x)) for x in asks]
+    assert got == alone and "0.40 mm" in got[0] and "0.50 mm" in got[1] and "0.70 mm" in got[2]
+
+
+@pytest.mark.parametrize("thin", [0.3, 0.8, 3.1, 6.0])
+def test_a_very_large_net_is_measured_nearly_as_well_and_says_so(tmp_path, monkeypatch, thin):
+    """Its width is never overstated, at most 3 % low, and the same whatever was asked before."""
+    from emc_advisor import explore
+
+    b = two().track("A", "F.Cu", (5, 5), (10, 5), width=8).track("A", "F.Cu", (10, 5), (20, 5), width=thin).track("A", "F.Cu", (20, 5), (25, 5), width=8)
+    ex = look(tmp_path, b)
+    monkeypatch.setattr(explore, "MANY", 1)
+    text = ex.ask("neck: J1.1 J2.1")
+    got = float(text.split("widest way ")[1].split(" mm")[0])
+    assert 0.965 * thin - 0.01 <= got <= thin + 0.01 and "up to 3% more" in text
+    assert ex.ask("neck: J2.1 J1.1").partition("widest way ")[2][:7] == text.partition("widest way ")[2][:7]
+
+
 def test_the_vias_on_the_way_are_counted(tmp_path):
     b = two().track("A", "F.Cu", (5, 5), (12, 5), width=1).track("A", "B.Cu", (12, 5), (18, 5), width=1).track("A", "F.Cu", (18, 5), (25, 5), width=1).via("A", (12, 5)).via("A", (18, 5))
     text = look(tmp_path, b).ask("neck: J1.1 J2.1")
@@ -288,11 +316,11 @@ def test_every_question_is_kept_also_when_the_review_fails(tmp_path):
     c = Claude(asks, done, asks, 500)
     client = anthropic.Anthropic(api_key="sk-ant-api-test", base_url=c.url, max_retries=0)
     try:
-        assert make(path, result, client, Run())["unanswered"] == 1
+        assert make(path, result, client, Run(), go_on=False)["unanswered"] == 1
         good = kept(store(path))
         assert [x.get("ok", x.get("same_as")) for x in good["log"]["asked"]] == [True, False, "m1"] and not good["log"]["error"]
         with pytest.raises(anthropic.APIStatusError):
-            make(path, result, client, Run())
+            make(path, result, client, Run(), go_on=False)
     finally:
         c.close()
     bad = kept(store(path))

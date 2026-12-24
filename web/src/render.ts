@@ -539,6 +539,12 @@ export class BoardView {
     return { fitted: this.fitted, scale: this.scale, ox: this.ox, oy: this.oy };
   }
 
+  /** Is all of this on the screen, and large enough to be seen? */
+  sees(b: number[]): boolean {
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight, x0 = b[0] * this.scale + this.ox, y0 = b[1] * this.scale + this.oy, x1 = b[2] * this.scale + this.ox, y1 = b[3] * this.scale + this.oy;
+    return x0 >= 0 && y0 >= 0 && x1 <= w && y1 <= h && Math.max(x1 - x0, y1 - y0) >= Math.min(w, h) / 6;
+  }
+
   look(c: ReturnType<BoardView["camera"]>) {
     if (c.fitted) return this.fit();
     Object.assign(this, c);
@@ -1155,11 +1161,27 @@ export class BoardView {
           for (const ring of sh.coords) for (const [x, y] of ring) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
           const big = (x1 - x0) * (y1 - y0) > 400;
           ctx.globalAlpha = (style === "measure" ? 0.12 : style === "context" ? 0.2 : 0.4) * (big ? 0.45 : 1);
-          ctx.fill(p, "evenodd");
+          if (sh.hatch) {
+            // hatched: copper that goes must not look like copper that comes
+            ctx.save();
+            ctx.clip(p, "evenodd");
+            ctx.globalAlpha = 0.8;
+            ctx.lineWidth = 1.5 * px;
+            const gap = Math.max(9 * px, (x1 - x0 + y1 - y0) / 400), h = y1 - y0;
+            ctx.beginPath();
+            for (let x = x0; x < x1 + h; x += gap) ctx.moveTo(x, y0), ctx.lineTo(x - h, y1);
+            ctx.stroke();
+            ctx.restore();
+          } else ctx.fill(p, "evenodd");
           ctx.globalAlpha = (style === "context" ? 0.6 : 1) * (big ? 0.5 : 1);
           ctx.lineWidth = (big ? 0.8 : 1.5) * px;
           if (style === "measure") ctx.setLineDash([5 * px, 4 * px]);
           ctx.stroke(p);
+        } else if (sh.type === "circle" && sh.also) {
+          circle(ctx, sh.coords, 6 * px);
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = look.problem;
+          ctx.fill();
         } else if (sh.type === "circle") {
           const p = new Path2D();
           p.arc(sh.coords[0], sh.coords[1], sh.width, 0, Math.PI * 2);
@@ -1172,7 +1194,7 @@ export class BoardView {
           ctx.lineWidth = 1.5 * px;
           ctx.stroke(p);
         } else if (sh.type === "label") {
-          this.labels.push({ x: sh.coords[0], y: sh.coords[1], text: straight(sh.text), col: STYLE.problem });
+          this.labels.push({ x: sh.coords[0], y: sh.coords[1], text: straight(sh.text), col: look[style] });
         }
       }
     }

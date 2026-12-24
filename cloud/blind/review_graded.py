@@ -50,7 +50,7 @@ def main() -> int:
             break
         run = Run()
         try:
-            r = make(pathlib.Path(paths[s]), analyse(paths[s])[1], client, run, effort=a.effort, most_usd=min(MAX_USD, a.most_usd - spent))
+            r = make(pathlib.Path(paths[s]), analyse(paths[s])[1], client, run, effort=a.effort, most_usd=min(MAX_USD, a.most_usd - spent), go_on=False)
             print(f"{s}: {len(r['findings'])} findings, {r['questions']} questions, {r['turns']} turns, ${r['usd']:.2f}, {r['seconds']} s")
             done += 1
         except ReviewFailed as e:

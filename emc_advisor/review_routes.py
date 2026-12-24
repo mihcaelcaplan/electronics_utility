@@ -8,13 +8,15 @@ import json
 import threading
 import time
 from pathlib import Path
+from typing import Literal
 
 from fastapi import HTTPException
 from pydantic import BaseModel
 
-from . import graded
+from . import graded, illustrate, oversee
+from .oversee import from_review
 from .quoting import prose
-from .reviewer import EFFORT, MAX_USD, MODEL, Run, ReviewFailed, Stopped, review
+from .reviewer import EFFORT, MAX_USD, MODEL, Run, ReviewFailed, Stopped, review, talk
 from .signin import SignIn, in_words
 from .writer import atomic_write
 
@@ -36,15 +38,21 @@ def kept(p: Path) -> dict:
         return {}
 
 
-def keep(p: Path, **change) -> dict:
-    now = {**kept(p), **change}
-    p.parent.mkdir(exist_ok=True)
-    atomic_write(p, json.dumps(now, indent=1, ensure_ascii=False) + "\n")
-    return now
+_writing = threading.Lock()  # the user may decide on a finding while the reviewer still draws
 
 
-def make(path: Path, result: dict, client, run: Run, model: str = MODEL, effort: str = EFFORT, most_usd: float = MAX_USD) -> dict:
-    """One review from start to file."""
+def keep(p: Path, change=None, /, **more) -> dict:
+    """Change what is kept. ``change``: a function of what is there now, for a change that depends on it."""
+    with _writing:
+        was = kept(p)
+        now = {**was, **(change(was) if change else {}), **more}
+        p.parent.mkdir(exist_ok=True)
+        atomic_write(p, json.dumps(now, indent=1, ensure_ascii=False) + "\n")
+        return now
+
+
+def make(path: Path, result: dict, client, run: Run, model: str = MODEL, effort: str = EFFORT, most_usd: float = MAX_USD, go_on: bool = True) -> dict:
+    """One review from start to file. ``go_on``: then it also goes through the rule checks' other findings, and draws its own."""
     from .brief import explorer
 
     t0 = time.time()
@@ -60,11 +68,49 @@ def make(path: Path, result: dict, client, run: Run, model: str = MODEL, effort:
     except Exception as e:
         keep(store(path), log=log(type(e).__name__))  # the last finished review stays
         raise
-    out = {**got, "sha1": result["board"]["fingerprint"]["sha1"], "at": time.time(), "seconds": round(time.time() - t0), "model": model, "effort": effort, "turns": run.turns,
-           "usd": None if run.usd is None else round(run.usd, 3), "tokens": run.tokens, "questions": sum(s["kind"] == "measure" for s in run.steps),
-           "unanswered": sum(not x.get("ok", True) for x in ex.log)}
-    keep(store(path), review=out, marks={}, log=log())  # marks belong to the findings they were made on
+    out = {**got, "verdicts": from_review(got), "sha1": result["board"]["fingerprint"]["sha1"], "at": time.time(), "model": model, "effort": effort}
+
+    def used() -> dict:
+        return {"seconds": round(time.time() - t0), "turns": run.turns, "usd": None if run.usd is None else round(run.usd, 3), "tokens": dict(run.tokens),
+                "questions": sum(s["kind"] == "measure" for s in run.steps), "unanswered": sum(not x.get("ok", True) for x in ex.log)}
+
+    out |= used()
+    keep(store(path), review=out, marks={}, dismissed={}, raised=[], log=log())  # what was decided belongs to the findings it was decided on
+    for phase, step in (("rules", _judge), ("draw", _draw)) if go_on else ():
+        run.phase = phase
+        try:
+            step(ex, client, run, out, model, effort, most_usd)
+        except Stopped:
+            out["unfinished"] = "You stopped it before it was through."
+        except Exception as e:  # the review stands without it
+            out["unfinished"] = f"It did not get through: {prose(e, limit=200) if isinstance(e, ReviewFailed) else in_words(e)}"
+        out |= used()
+        keep(store(path), review=out, log=log())
+        if "unfinished" in out:
+            break
     return out
+
+
+def _judge(ex, client, run: Run, out: dict, model: str, effort: str, most_usd: float) -> None:
+    """Its word on the findings of the rule checks that the review did not deal with."""
+    said = out["verdicts"]
+    if todo := oversee.left(ex, said):
+        tools, done = oversee.judging(ex, run, out, todo, said)
+        talk(client, run, oversee.SYSTEM, tools, oversee.told(ex, out, todo), done, "judge", model, effort, most_usd)
+
+
+def _draw(ex, client, run: Run, out: dict, model: str, effort: str, most_usd: float) -> None:
+    """A picture of the problem and one of the change, for each finding. What was drawn is kept also when it does not get to the end."""
+    if not out["findings"]:
+        return
+    drawn, ended = {}, []
+    tools = illustrate.tools_for(ex, out["findings"], drawn, run.step, lambda: ended.append(1))
+    try:
+        talk(client, run, illustrate.SYSTEM, tools, illustrate.told(out["findings"]), lambda: bool(ended), "done", model, effort, most_usd)
+    finally:
+        for f in out["findings"]:
+            if d := drawn.get(f["id"]):
+                f["drawn"] = {side: {"marks": d[side], "shapes": d["shapes"][side], "bbox": illustrate.extent(d["shapes"][side])} for side in ("problem", "fix")} | {"faults": d["faults"]}
 
 
 class StartReq(BaseModel):
@@ -82,6 +128,14 @@ class MarkReq(BaseModel):
     covers: list[int] = []
 
 
+class SayReq(BaseModel):
+    """dismiss | restore: a finding of the review; raise | lower: one of the rule checks that Claude would skip, back up or down again."""
+
+    action: Literal["dismiss", "restore", "raise", "lower"]
+    id: str
+    reason: str = ""
+
+
 def add_routes(app, the_state, _require, signin: SignIn | None = None) -> None:
     signin = signin or SignIn()
     now: dict = {"run": None, "path": None, "error": "", "failed": None, "since": 0.0}
@@ -93,9 +147,11 @@ def add_routes(app, the_state, _require, signin: SignIn | None = None) -> None:
         path, result = _require()
         got, run = kept(store(path)), now["run"]
         last = got.get("review")
-        return {"signin": signin.state(), "consent": bool(got.get("consent")), "sends": SENDS, "review": last, "stale": bool(last) and last["sha1"] != result["board"]["fingerprint"]["sha1"],
+        if last and "verdicts" not in last:  # made before it went through the whole list
+            last["verdicts"] = from_review(last)
+        return {"signin": signin.state(), "consent": bool(got.get("consent")), "sends": SENDS, "review": last, "dismissed": got.get("dismissed", {}), "raised": got.get("raised", []), "stale": bool(last) and last["sha1"] != result["board"]["fingerprint"]["sha1"],
                 "error": now["error"] if now["failed"] == path else "", "limit_usd": MAX_USD,
-                "running": run and {"here": now["path"] == path, "board": now["path"].stem, "since": now["since"], "turns": run.turns, "usd": run.usd, "steps": run.steps[-40:], "stopping": run.stop}}
+                "running": run and {"here": now["path"] == path, "board": now["path"].stem, "since": now["since"], "turns": run.turns, "usd": run.usd, "phase": run.phase, "steps": run.steps[-40:], "stopping": run.stop}}
 
     @app.post("/api/review/start")
     def start(req: StartReq):
@@ -134,6 +190,26 @@ def add_routes(app, the_state, _require, signin: SignIn | None = None) -> None:
         if now["run"]:
             now["run"].stop = True
         return {"stopping": bool(now["run"])}
+
+    @app.post("/api/review/decide")
+    def decide_on(req: SayReq):
+        """What the user makes of the review. It is kept with it, and ends with it: another review has other findings."""
+        path, _ = _require()
+        reason = req.reason.strip()
+
+        def change(was: dict) -> dict:
+            r, gone, up = {"verdicts": from_review(was["review"]), **was["review"]} if was.get("review") else {}, dict(was.get("dismissed", {})), [x for x in was.get("raised", []) if x != req.id]
+            if req.id not in ({f["id"] for f in r.get("findings", [])} if req.action in ("dismiss", "restore") else r.get("verdicts", {})):
+                raise HTTPException(404, "the review has no such finding")
+            gone.pop(req.id, None)
+            if req.action == "dismiss":
+                if not reason:
+                    raise HTTPException(422, "say in a few words why")
+                gone[req.id] = {"reason": reason[:500], "at": time.time()}
+            return {"dismissed": gone} if req.action in ("dismiss", "restore") else {"raised": up + [req.id] * (req.action == "raise")}
+
+        now_ = keep(store(path), change)
+        return {"dismissed": now_.get("dismissed", {}), "raised": now_.get("raised", [])}
 
     @app.post("/api/review/signin")
     def sign_in():

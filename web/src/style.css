@@ -1008,3 +1008,20 @@ button.qtext::before { font-size: 16px; }
 .gradedlist [aria-current="true"] { font-weight: 700; }
 .aitable { border-collapse: collapse; font-size: 12.5px; margin: 8px 0; }
 .aitable th, .aitable td { text-align: left; padding: 4px 12px 4px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+
+/* Claude's word on the rule checks, and its drawings */
+.tag.ai { color: #c9b8ff; border-color: #4a3f7a; }
+.tag.ai.off { opacity: 0.6; border-style: dashed; }
+.aiword { margin: 10px 0; padding: 8px 12px; border: 1px solid #3a3360; border-radius: 8px; background: #1a1830; }
+.aiword.muted { background: none; border-color: var(--line); }
+.aiword .seg-group, .aipics .seg-group { margin: 8px 0 0; display: flex; flex-wrap: wrap; }
+.aiword .linkbtn, .ailinks .linkbtn { text-align: left; }
+.aipics { margin: 0 0 10px; }
+.ailinks { margin: 10px 0; }
+.ailinks > div { margin-top: 4px; }
+.aiend { margin: 12px 0 4px; }
+.aiend input { flex: 1; min-width: 160px; padding: 6px 8px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+.aibody .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.aioff .aititle { color: var(--muted); font-weight: 500; }
+.seg:disabled { opacity: 0.45; cursor: default; }
+.lowhead { display: flex; width: 100%; align-items: center; justify-content: space-between; padding: 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }

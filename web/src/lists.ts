@@ -35,13 +35,35 @@ export function typeOf(a: Analysis, f: Finding): string {
   return f.check !== "edge_decap" ? f.check : f.key.startsWith("decap:") ? "decap" : "edge";
 }
 
+/** What Claude says to a finding of the rule checks. part: the same fault as one of its own findings. It decides nothing. */
+export interface Verdict { verdict: "part" | "look" | "skip"; finding: string; reason: string }
+/** ``raised``: rows it would skip that you moved back up. ``stale``: said about an older file. */
+export interface Said { verdicts: Record<string, Verdict>; raised: string[]; stale: boolean }
+
+/** Its word on a row: on all that the row stands for. "skip" only if that is said of every one of them. */
+export function wordOn(a: Analysis, row: Finding, said: Said | null): Verdict | null {
+  if (!said) return null;
+  const all = membersOf(a, row).filter((m) => m === row || !m.merged_into).map((m) => said.verdicts[m.id]);
+  return all.find((v) => v?.verdict === "part") ?? all.find((v) => v?.verdict === "look") ?? (all.every(Boolean) ? all[0] : null) ?? null;
+}
+
+/** The rows as the page has them, each in one place. up: the main list. look: ranked low, but Claude would look. low: Claude would skip, and
+ *  you neither moved it back up nor chose its fix. What was said about an older file moves nothing. */
+export function sorted(a: Analysis, said: Said | null): { up: Finding[]; look: Finding[]; low: Finding[]; notes: Finding[] } {
+  const word = (f: Finding) => (said?.stale ? null : wordOn(a, f, said)?.verdict);
+  const main = mainList(a), notes = notesList(a);
+  const isLow = (f: Finding) => word(f) === "skip" && !said!.raised.includes(f.id) && !membersOf(a, f).some((m) => m.decision === "accepted");
+  const isLook = (f: Finding) => word(f) === "look";
+  return { up: main.filter((f) => !isLow(f)), low: main.filter(isLow), look: notes.filter(isLook), notes: notes.filter((f) => !isLook(f)) };
+}
+
 export interface NoteType { type: string; title: string; findings: Finding[] }
 
-export function noteTypes(a: Analysis): NoteType[] {
+export function noteTypes(a: Analysis, rows = notesList(a)): NoteType[] {
   const titles = new Map(a.lists?.notes.by_type.map((t) => [t.type, t.title]));
   const own: Record<string, string> = { at_connector: "Several things at one connector", cap: "Needs a capacitor", decap: "Decoupling", edge: "Runs near an edge" };
   const by = new Map<string, NoteType>();
-  for (const f of notesList(a)) {
+  for (const f of rows) {
     const type = typeOf(a, f);
     if (!by.has(type)) by.set(type, { type, title: titles.get(type) ?? own[type] ?? f.check_title, findings: [] });
     by.get(type)!.findings.push(f);
