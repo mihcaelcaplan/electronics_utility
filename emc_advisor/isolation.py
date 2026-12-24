@@ -160,7 +160,7 @@ def _others(ctx, a: str, b: str) -> tuple[list | None, list]:
     if mine is None or mine != side_of(ctx, b):
         return None, []
     groups = _groups(ctx)
-    circuits = [d for d, layers in enumerate(barrier._by_domain(ctx)) if groups[d] != mine and layers]
+    circuits = [i for i, d in enumerate(iso.domains) if groups[i] != mine and barrier._copper(ctx, d)]
     bodies = []
     for fp in ctx.board.footprints:
         on = {side_of(ctx, p.net) for p in fp.pads if p.net} - {None}

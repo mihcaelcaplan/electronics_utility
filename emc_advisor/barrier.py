@@ -11,6 +11,7 @@ import re
 from collections import defaultdict
 from dataclasses import dataclass, field
 
+import numpy as np
 import shapely
 from shapely import STRtree
 from shapely.geometry import Point, Polygon, box
@@ -383,13 +384,23 @@ def _without(copper: dict[str, list], fp: Footprint) -> dict[str, list]:
     return {l: [(h, n) for g, n in gs if not (h := g.difference(area) if g.intersects(area) else g).is_empty] if l in on else gs for l, gs in copper.items()}
 
 
+def _pairs(ga: list, gb: list) -> tuple:
+    """(which of ``ga``, the one of ``gb`` nearest to it, their distance), for all that may be the closest pair. Looks close by first."""
+    tree = STRtree(gb)
+    for reach in (1.0, 5.0, None):
+        (i, j), d = tree.query_nearest(ga, max_distance=reach, return_distance=True, all_matches=False)
+        if len(d) and (reach is None or d.min() < reach - 1e-3):
+            break
+    return i, j, d
+
+
 def _nearest(ctx, ca: dict[str, list], cb: dict[str, list]) -> dict | None:
     best, by_layer = None, {}
     for l in ctx.board.copper_layers:
         if not ca.get(l) or not cb.get(l):
             continue
         ga, gb = [g for g, _ in ca[l]], [g for g, _ in cb[l]]
-        (i, j), d = STRtree(gb).query_nearest(ga, return_distance=True, all_matches=False)
+        i, j, d = _pairs(ga, gb)
         k = int(d.round(6).argmin())
         by_layer[l] = round(float(d[k]), 2)
         if best is None or d[k] < best[0] - 1e-6:
@@ -485,16 +496,32 @@ def _by_domain(ctx) -> list[dict]:
 
 def round_others(ctx, others: list[int], keep: float):
     """The copper of the circuits ``others`` on all layers, seen from above, and ``keep`` around it."""
-    nets = [frozenset(ctx.isolation.domains[i]) for i in others]
-    return kept(ctx.board, ("round", tuple(nets), keep),
-                lambda: unary_union([g for d in nets for g in _whole(ctx, d).values()]).buffer(keep, quad_segs=8))
+    nets = frozenset(n for i in others for n in ctx.isolation.domains[i])
+
+    def make():
+        shapes = [_solid(g, keep) for gs in _copper(ctx, nets).values() for g, _ in gs]
+        # most traces, vias and pads lie within a pour, seen from above, and add nothing
+        area, tree, idle = shapely.area(shapes), STRtree(shapes), np.zeros(len(shapes), dtype=bool)
+        for k in np.flatnonzero(area >= 20).tolist():
+            inside = tree.query(shapes[k], predicate="covers")
+            idle[inside[area[inside] < area[k]]] = True
+        return unary_union([g for g, out in zip(shapes, idle) if not out]).buffer(keep, quad_segs=8)
+    return kept(ctx.board, ("round", nets, keep), make)
+
+
+def _solid(g, keep: float):
+    """``g`` without the holes that close anyway when it grows by ``keep``."""
+    if not len(g.interiors):
+        return g
+    x0, y0, x1, y1 = shapely.bounds(shapely.get_rings(g)[1:]).T
+    return Polygon(g.exterior, [r for r, small in zip(g.interiors, np.minimum(x1 - x0, y1 - y0) <= 1.9 * keep) if not small])
 
 
 def smallest_gap(ctx) -> float:
     """The smallest distance between copper of two circuits on one layer, as the board is now."""
     if ctx._iso_gap is None:
-        cu = _by_domain(ctx)
-        ctx._iso_gap = min((cu[i][l].distance(cu[j][l]) for i in range(len(cu)) for j in range(i) for l in cu[i] if l in cu[j]), default=0.0)
+        cu = [{l: [g for g, _ in gs] for l, gs in _copper(ctx, d).items() if gs} for d in ctx.isolation.domains]
+        ctx._iso_gap = min((float(_pairs(cu[i][l], cu[j][l])[2].min()) for i in range(len(cu)) for j in range(i) for l in cu[i] if l in cu[j]), default=0.0)
     return ctx._iso_gap
 
 
@@ -515,7 +542,7 @@ def wall(ctx, net: str, keep: float | None = None):
     if keep is None:
         keep = max([smallest_gap(ctx)] + [min(k["pad_gap_mm"], KEEP_MM) for k in getattr(iso, "known", ()) if any(mine in g for g in k["domains"])])
     if (mine, keep) not in ctx._barriers:
-        away = [i for i, d in enumerate(_by_domain(ctx)) if i != mine and d]
+        away = [i for i, d in enumerate(iso.domains) if i != mine and _copper(ctx, d)]
         zone = [round_others(ctx, away, keep)] if away else []
         under = {s.ref for s in iso.straddlers}
         zone += [box(*fp.bbox) for fp in ctx.board.footprints if fp.ref in under and fp.bbox and len(fp.pads) > 2]
