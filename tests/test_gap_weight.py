@@ -197,3 +197,46 @@ def test_a_held_fix_can_be_read_by_a_reviewer_and_by_nobody_else(tmp_path, capsy
     out = capsys.readouterr().out
     (line,) = [ln for ln in out.splitlines() if "Fill the void" in ln]
     assert "FIX ONCE CONFIRMED" in line and "hidden from the user" in line and "fill copper" in line
+
+
+# ---- a pin's name is one witness -------------------------------------------------------------------------
+
+
+def bus(net: str, pins=("SCL", "SDA"), pulled=True) -> Board:
+    """``net`` runs from U1 to LCD1 over the slot, on the pin called ``pins[0]`` at both ends; the parts' ``pins[1]`` share a
+    second line beside it. With ``pulled``, each line has 4.7 kΩ to the supply."""
+    b = Board()
+    for ref, x in (("U1", 10), ("LCD1", 30)):
+        b.part(ref, "MCU" if ref == "U1" else "Display", "Package_SO:SOIC-8", (x, 15), [("1", (0, 0), (0.6, 0.6), net, pins[0], "bidirectional"), ("4", (0, -3), (0.6, 0.6), "OTHER", pins[1], "bidirectional"),
+                                                                                         ("2", (0, 5), (0.6, 0.6), "GND", "GND", "power_in"), ("3", (0, 7), (0.6, 0.6), "+3V3", "VDD", "power_in")])
+        b.track("GND", "F.Cu", (x, 20), (x, 21)).via("GND", (x, 21)).cap(f"C{ref}", (x + 2, 22), "+3V3", "GND").track("+3V3", "F.Cu", (x, 22), (x + 1.2, 22))
+        b.track("GND", "F.Cu", (x + 2.8, 22), (x + 4, 22)).via("GND", (x + 4, 22))
+    b.track(net, "F.Cu", (10, 15), (30, 15)).track("OTHER", "F.Cu", (10, 12), (30, 12))
+    for i, (n, y) in enumerate(((net, 15), ("OTHER", 12))) if pulled else ():
+        b.part(f"R{i + 1}", "4k7", "Resistor_SMD:R_0603_1608Metric", (33, y), [("1", (-0.8, 0), (0.8, 0.9), n), ("2", (0.8, 0), (0.8, 0.9), "+3V3")])
+        b.track(n, "F.Cu", (30, y), (32.2, y)).track("+3V3", "F.Cu", (33.8, y), (35, y)).via("+3V3", (35, y))
+    b.pour("GND", "In1.Cu", holes=[corners(SLOT)]).pour("+3V3", "In2.Cu")
+    return b
+
+
+def test_an_spi_clock_that_reaches_a_pin_called_scl_stays_fast(tmp_path):
+    """Many SPI displays label their clock and data pins SCL and SDA. The net is called SPI_SCK and nothing pulls it up:
+    one pin's label on one part is a single witness, and the board contradicts it. Wrong: the clock of an SPI bus over a
+    slot is filed as a slow line."""
+    f = one(run(bus("SPI_SCK", pulled=False), tmp_path), "SPI_SCK")
+    assert f["list"] == "main" and "i2c" not in (f["list_reason"] + f["explanation"]).lower()
+
+
+def test_a_pull_up_alone_does_not_make_a_named_clock_an_i2c_line(tmp_path):
+    """Even with pull-ups on both lines, a net that calls itself an SPI clock is not overruled by the label of a pin.
+    Wrong: a pulled-up clock is dropped from the main list on the word of one footprint."""
+    assert one(run(bus("SPI_SCK"), tmp_path), "SPI_SCK")["list"] == "main"
+
+
+def test_both_halves_of_a_pulled_up_bus_make_an_i2c_line(tmp_path):
+    """Clock and data pins of the same two parts, each line with a pull-up to the supply, and no name that says otherwise:
+    an open-drain bus that rises through 4.7 kΩ cannot be fast. Without the pull-ups the pins' labels stand alone, and
+    the line keeps its place. Wrong: either every I2C bus is in the main list, or a label decides alone."""
+    f = one(run(bus("IO5"), tmp_path), "IO5")
+    assert f["list"] == "notes" and "R1" in f["list_reason"]
+    assert one(run(bus("IO5", pulled=False), tmp_path / "bare"), "IO5")["list"] == "main"

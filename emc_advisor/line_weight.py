@@ -3,10 +3,13 @@
 A gap finding is true whenever the plane next to a trace is missing. Whether it is worth a board change depends on more:
 
 - **What is on the line.** A net is called fast from a pin or a name ("IO5", "MOSI", "TX_..."). A push button, a capacitor of a
-  nanofarad or more to ground, an indicator LED or a relay coil cannot follow a fast edge; an I2C pin, a reset or enable pin
-  and a 32 kHz crystal say what the line is for; and a line with a single chip on it and nothing to talk to carries no data.
-  Such a line is slow whatever its pin is called. ``slow_signs`` reads that from the parts on the net, and on the net behind
-  a series resistor. A role the user confirmed is never second-guessed; "nothing to talk to" counts only while the role is a
+  nanofarad or more to ground, an indicator LED or a relay coil cannot follow a fast edge; a 32 kHz crystal says what the
+  line is for; and a line with a single chip on it and nothing to talk to carries no data. Such a line is slow whatever its
+  pin is called. ``slow_signs`` reads that from the parts on the net, and on the net behind a series resistor.
+  A pin's name alone is one witness, and often a wrong one (an SPI display labels its pins SCL and SDA): an I2C pin or a
+  reset or enable pin counts only with a pull resistor on the line, which the board shows and a name does not, and never
+  when another pin on the line or the net's own name says clock or data. I2C needs both halves: the part's other bus pin
+  must sit on a pulled-up net too. A role the user confirmed is never second-guessed; "nothing to talk to" counts only while the role is a
   guess, and a net on a transformer is left alone (it is no signal line at all; ``under_line.transformers_on``).
 - **Ground close below.** Where the plane next to the trace is open but ground lies under the whole width of the trace on a
   layer a little farther down, the return current has a plane: the loop gets higher by that distance, it does not go round
@@ -39,6 +42,8 @@ MINOR_SHARE = 0.1  # own choice: a data line with less than this share of its le
 
 _I2C_PIN = re.compile(r"^(?:I2C\d*_?)?(?:SCL|SDA|SCK_?I2C|SDA_?I2C)\d*$|I2C", re.I)
 _STATIC_PIN = re.compile(r"^[~{/#]*N?(?:RST|RESET|RES|RSTN|EN|ENABLE|SHDN|SHUTDOWN|PWDN|PWRDN|DISABLE|DIS|BOOT\d?|PG|PGOOD|STBY|STANDBY|SLEEP|WAKE|WAKEUP)[}#]*(?:_?[NB])?$", re.I)
+_BUSY = re.compile(r"(?:^|[^A-Z])(?:S?CLK\d*|SCK\d*|SCLK\d*|MOSI|MISO|SDI|SDO|DIN|DOUT|COPI|CIPO|SPI\w*|QSPI\w*|D[+-]|TX\d*|RX\d*|MCLK|BCLK|LRCLK?|WCLK|XTAL\w*|OSC\w*)(?:$|[^A-Z])", re.I)  # a pin or net name that says clock or data
+PULL_MIN_OHM = 1e3  # own choice: from here a resistor to a supply or to ground holds a level; below it, it terminates
 _32K = re.compile(r"32[.,]?768|(?<!\d)32\s*k(?:Hz)?", re.I)
 
 _SWITCH = re.compile(r"^(?:SW|S|BTN|BUT|KEY|PB|TACT)$")
@@ -59,10 +64,11 @@ def _kind(fp) -> str:
 
 
 def _talks(fp) -> bool:
-    """Could this part send or receive data: a chip, a module, a connector, an oscillator. Not a passive, a switch or a test point."""
+    """Could this part send or receive data: a chip, a module, a display, a connector, an oscillator. Not a passive, a
+    transistor, a switch or a test point. A part of a kind the tool does not know counts: it may be a module."""
     if _kind(fp) in ("R", "C", "L", "FB", "D", "Q", "switch", "led", "relay", "T") or fp.prefix in ("TP", "JP", "NT", "H", "MH", "F"):
         return False
-    return len(fp.pads) > 1 and (is_ic(fp) or is_connector(fp) or fp.prefix in ("Y", "X", "XTAL", "OSC", "J", "P", "CN", "CON", "USB", "M", "MOD", "A"))
+    return len(fp.pads) > 2 or (len(fp.pads) == 2 and (is_ic(fp) or is_connector(fp) or fp.prefix in ("Y", "X", "XTAL", "OSC")))  # a part of an unknown kind may talk
 
 
 def _line(ctx, net: str) -> tuple[list[tuple[str, object, object]], list[str]]:
@@ -83,6 +89,27 @@ def _line(ctx, net: str) -> tuple[list[tuple[str, object, object]], list[str]]:
     return out, nets
 
 
+def _pulled(ctx, net: str, up: bool = False) -> str:
+    """The resistor that pulls ``net`` to a supply (or, unless ``up``, to ground), or ''."""
+    to = ctx.power_nets if up else ctx.return_nets
+    for fp in ctx.board.footprints:
+        if part_kind(fp) == "R" and len(fp.pads) == 2 and not not_fitted(fp) and {p.net for p in fp.pads} & {net} and ({p.net for p in fp.pads} - {net}) & to:
+            if (ohms := parse_ohms(fp.value)) is not None and ohms >= PULL_MIN_OHM:
+                return fp.ref
+    return ""
+
+
+def _i2c_bus(ctx, fp, pad) -> str:
+    """The pull-up of this line if it is half of an I2C bus on ``fp``: pulled up itself, and the part's other bus pin on a
+    net that is pulled up as well. '' otherwise."""
+    name = (pad.pinfunction or "").upper()
+    if not (mine := _pulled(ctx, pad.net, up=True)):
+        return ""
+    half = "SDA" if "SCL" in name or "SCK" in name else "SCL" if "SDA" in name else ""
+    other = [q for q in fp.pads if q is not pad and q.net and q.net != pad.net and half and half in (q.pinfunction or "").upper()]
+    return mine if other and all(_pulled(ctx, q.net, up=True) for q in other) else ""
+
+
 def slow_signs(ctx, net: str) -> list[str]:
     """What on the line says that it cannot be fast, in words; empty when nothing does or the role is not a guess."""
     from .checks import SURE  # the limit below which a role is a guess
@@ -93,6 +120,8 @@ def slow_signs(ctx, net: str) -> list[str]:
     pads, nets = _line(ctx, net)
     if any(_kind(fp) == "T" for _, fp, _ in pads):
         return []
+    # a name on this line that says clock or data silences the signs that rest on a pin's name
+    busy = bool(_BUSY.search(ctx.name(net))) or any(_BUSY.search(p.pinfunction or "") and not _I2C_PIN.search(p.pinfunction or "") for n, _, p in pads if n == net)
     signs, seen = [], set()
     for n, fp, p in pads:
         if fp.ref in seen:
@@ -113,12 +142,10 @@ def slow_signs(ctx, net: str) -> list[str]:
             signs.append(f"{fp.value} in series ({fp.ref})")
         elif fp.prefix in ("Y", "X", "XTAL") and _32K.search(fp.value):
             signs.append(f"a 32 kHz crystal ({fp.ref})")
-        elif _32K.search((p.pinfunction or "").replace("_", " ")):
-            signs.append(f"a 32 kHz pin ({fp.ref}.{p.pinfunction})")
-        elif n == net and _I2C_PIN.search(p.pinfunction or ""):
-            signs.append(f"an I2C pin ({fp.ref}.{p.pinfunction})")
-        elif _STATIC_PIN.match(p.pinfunction or "") and _talks(fp):
-            signs.append(f"a reset or enable pin ({fp.ref}.{p.pinfunction})")
+        elif n == net and not busy and _I2C_PIN.search(p.pinfunction or "") and (pull := _i2c_bus(ctx, fp, p)):
+            signs.append(f"an I2C pin ({fp.ref}.{p.pinfunction}) with its pull-up ({pull})")
+        elif not busy and _STATIC_PIN.match(p.pinfunction or "") and _talks(fp) and (pull := _pulled(ctx, n)):
+            signs.append(f"a reset or enable pin ({fp.ref}.{p.pinfunction}) held by {pull}")
         else:
             continue
         seen.add(fp.ref)
