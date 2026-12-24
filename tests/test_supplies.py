@@ -570,3 +570,27 @@ def test_a_little_past_the_limit(tmp_path, out, main):
     placed(b, (20 - 4 - 0.3 - 0.4 - 0.8, 15))
     (f,) = [f for f in run(b, tmp_path)["findings"] if f["check"] == "edge_decap" and "U1.VDD" in f["title"]]
     assert f["metric_value"] == pytest.approx(6.0, abs=0.05) and f["folded"] is not main
+
+
+@pytest.mark.parametrize("name, main", [("VIN", False), ("VCC", True)])
+def test_an_input_that_a_switch_inside_hands_on(tmp_path, name, main):
+    """A power bank's chip: the coil leads to the battery and the pulses run at VOUT, where a capacitor stands. The charging input goes
+    through a switch inside, so its far capacitor is a note. VCC is what a chip runs on: that stays in the main list. Wrong: a charging
+    input called a fault, or a real supply waved through with it."""
+    pins = [("VBUS", name, "power_in"), ("KEY", "KEY", "input"), GND, ("VBAT", "BAT", "input"), ("LX", "SW", "output"), ("+5V", "VOUT", "output")]
+    b = board(("U1", "CHARGER", SOIC, (12, 12), [(str(i + 1), (i % 3 * 1.27, 0 if i < 3 else 5), (.6, .6), *p) for i, p in enumerate(pins)]))
+    b.part("L1", "10uH", "Inductor_SMD:L_1210", (24, 22), [("1", (-1.5, 0), (1, 2), "LX"), ("2", (1.5, 0), (1, 2), "VBAT")])
+    b.cap("C2", (34, 22), "VBAT", "GND", "22u").cap("C3", (30, 4), "VBUS", "GND", "10u").cap("C4", (18, 17), "+5V", "GND", "22u")
+    got = {f["subject"]: f for f in run(b, tmp_path)["findings"] if f["check"] == "edge_decap"}
+    assert got[f"U1.{name}"]["folded"] is not main
+
+
+def test_a_finished_module_is_no_linear_regulator(tmp_path):
+    """The same four pins on a regulator and on a converter module. The regulator can oscillate without a capacitor; the module has its
+    capacitors and its coil on it. Wrong: the module called a linear regulator, or the regulator's missing capacitor waved through."""
+    pins = [("+12V", "VIN", "power_in"), GND, ("+5V", "VOUT", "power_out"), ("GND", "GND", "power_out")]
+    for value, main in (("LDO", True), ("MP1584 Module", False)):
+        (tmp_path / value).mkdir()
+        b = board(far_chip(pins, value), ("J1", "12V in", "Connector_PinHeader_2.54mm:PinHeader_1x02", (30, 8), [("1", (0, 0), (1, 1), "+12V"), ("2", (0, 2.5), (1, 1), "GND")]), resistor("R2", (30, 20), "+5V", "GND", "1k"))
+        (f,) = [f for f in run(b, tmp_path / value)["findings"] if f["check"] == "edge_decap" and f["subject"] == "U1.VIN"]
+        assert f["folded"] is not main and ("linear" in f["explanation"]) == main

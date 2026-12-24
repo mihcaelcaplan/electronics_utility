@@ -18,6 +18,7 @@ import re
 
 from shapely.geometry import Point
 
+from . import unfinished
 from .board import not_fitted, parse_ohms
 from .loops import _SUPPLY_PIN
 from .roles import FAST_ROLES, _SENSE_OUT_PIN, is_connector, is_return_pin, is_thermal_pin, part_kind, part_words, pin_name
@@ -86,11 +87,12 @@ def no_chip(fp) -> str | None:
 
 
 def unplaced(ctx, fp) -> str | None:
-    """Why a part is parked and not placed yet, so that a distance to it says nothing, or None: it lies off the board; or, where the
-    outline is not known, no copper at all reaches it on a board that has tracks."""
-    edge = ctx.board.outline
-    if edge is not None:
-        return None if not fp.pads or any(edge.intersects(Point(p.center)) for p in fp.pads) else "outside the board's outline"
+    """Why a part is parked and not placed yet, so that a distance to it says nothing, or None: it lies beside the board (unfinished.py);
+    or, where the outline is not known, no copper at all reaches it on a board that has tracks."""
+    if fp.ref in unfinished.look(ctx.board).outside:
+        return "outside the board's outline"
+    if ctx.board.outline is not None:
+        return None
     if len(ctx.board.tracks) < ROUTED_TRACKS or any(_touched(ctx, p) for p in fp.pads if p.net):
         return None
     return "not connected by any copper, on a board whose outline is not closed"
@@ -232,6 +234,14 @@ def module(fp) -> bool:
     return bool(set(part_words(f"{fp.value} {fp.lib_id}")) & _MODULE_WORDS)
 
 
+def path_input(fp, pin, loops: list) -> bool:
+    """The input of a charger or power bank whose converter works behind it: a switch inside the chip hands this input on to another pin,
+    and there the switched current is drawn. The board shows it: the chip has a battery pin, all its switching loops (``loops``) are found
+    and have their capacitors, and none of them uses this input."""
+    return (bool(re.match(r"^(?:VIN|VBUS|VAC|ACIN|DCIN|VCHG)\d?$", pin_name(pin).split("/")[0], re.I)) and any(re.match(r"^V?BATT?P?\d?(?:$|_)", n) for n in _names(fp))
+            and bool(loops) and all(l.ring and not l.missing and pin.net not in l.nets for l in loops))
+
+
 def power_switch(ctx, fp) -> bool:
     """A load switch, USB power switch or electronic fuse: an input, an output, a pin that only such a part has, nothing that regulates."""
     names = _names(fp)
@@ -267,9 +277,10 @@ def _weakly_fed(ctx, fp, pin) -> float | None:
     return min(ohms) if ohms and FEED_OHM[0] <= min(ohms) <= FEED_OHM[1] else None
 
 
-def quiet(ctx, fp, pin, d: float | None, limit: float, siblings: list[float], rail: list[float], own_plane: bool) -> str | None:
+def quiet(ctx, fp, pin, d: float | None, limit: float, siblings: list[float], rail: list[float], own_plane: bool, loops: list = ()) -> str | None:
     """Why a true finding about this pin is not worth a change (a clause that follows "a note: "), or None. ``d``: the distance to its
-    capacitor, None if there is none. ``siblings``: the distances of the chip's other pins of the same supply and name; ``rail``: of all its other pins on that supply."""
+    capacitor, None if there is none. ``siblings``: the distances of the chip's other pins of the same supply and name; ``rail``: of all its other pins on that supply; ``loops``: the
+    switching loops of this chip."""
     names = _names(fp)
     if ohm := _weakly_fed(ctx, fp, pin):
         return f"it is fed through {ohm:g} ohm and nothing else, so it draws a few milliamps at most"
@@ -285,6 +296,8 @@ def quiet(ctx, fp, pin, d: float | None, limit: float, siblings: list[float], ra
         return "the logic supply of a gate driver; the gate current comes from VCC and VB"
     if power_switch(ctx, fp) and re.match(r"^(?:P_?)?V?IN\d?$", pin_name(pin), re.I) and not (d is not None and not own_plane and _bare_plug(ctx, fp)):
         return "a power switch passes a slow current on and draws none that changes fast"
+    if path_input(fp, pin, loops):
+        return "the chip hands this input on through a switch inside, and draws its switched current at another pin, which has its capacitor"
     live = _lively(ctx, _signals(ctx, fp))
     if not live and (why := _slow_part(ctx, fp, names)):
         return why

@@ -2014,7 +2014,9 @@ def _caps_behind(ctx: Context, fp, net: str, returns: set[str]) -> tuple[str, ob
 
 
 def _linear_regulator(ctx: Context, fp) -> bool:
-    """A small regulator by its pins: an input and an output, and nothing on it that switches."""
+    """A small regulator by its pins: an input and an output, and nothing on it that switches. A finished module switches inside."""
+    if supply_need.module(fp):
+        return False
     alts = {a.upper() for p in fp.pads for a in pin_name(p).split("/")}
     return (len({p.number for p in fp.pads}) <= 8 and any(re.match(r"^(?:VO|VOUT|OUT)\d?$", a) for a in alts) and any(re.match(r"^(?:VI|VIN|IN)\d?$", a) for a in alts)
             and (any(p.pintype == "power_out" for p in fp.pads) or len({p.number for p in fp.pads}) == 3) and not any(ctx.role(p.net) == "switch_node" for p in fp.pads))
@@ -2062,7 +2064,8 @@ def _why_quiet(ctx: Context, fp, pick: tuple, on_net: list, linear: bool) -> str
     if linear:  # it can oscillate without its capacitor: with none at all it keeps its place in the list
         return "a linear regulator draws no switching current" if cap else None
     rest = [x for x in on_net if x[3] is not p]
-    return _light_load(ctx, fp) or supply_need.quiet(ctx, fp, p, d if cap else None, DECAP_WARN_MM, [x[0] for x in rest if pin_name(x[3]) == pin_name(p)], [x[0] for x in rest], _into_plane(ctx, p))
+    return _light_load(ctx, fp) or supply_need.quiet(ctx, fp, p, d if cap else None, DECAP_WARN_MM, [x[0] for x in rest if pin_name(x[3]) == pin_name(p)], [x[0] for x in rest], _into_plane(ctx, p),
+                                                    [l for l in find_loops(ctx).loops if l.owner == fp.ref])
 
 
 UNFED_CONFIDENCE = 0.5  # own choice: a supply pin that nothing feeds is a fault or a pull-up source; the board does not say which
