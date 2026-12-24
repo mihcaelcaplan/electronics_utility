@@ -2042,7 +2042,16 @@ def _trim_layer(ctx: Context, net: str, layer: str, zones: list, half: bool, kno
     could = [(f, f.difference(sure).area) for z in zones for f in z.fills[layer]]
     if not any(worth(*c) for c in could):
         return no(little(could))  # spare the long way
-    keep = unary_union([*corridors(ways, pairs, least), stay])
+    if (firm := known.get(("firm", layer))) is None:
+        # the same on the copper as it is, spokes and gaps of a thermal relief included: with the gaps filled, a way seems to lead through them
+        bare = Ways(unary_union([pour, *fixed]), ends)
+        must, _ = needed(bare, group, cap)
+        firm = known["firm", layer] = bare, must, links(bare, must)
+    bare, must, more = firm
+    strips = corridors(ways, pairs, least)
+    if not Ways(unary_union([*strips, stay, *fixed]).intersection(bare.copper), ends).keeps(must):
+        strips += corridors(bare, more, least)
+    keep = unary_union([*strips, stay])
     out, rest = [], [q for z in ctx.board.zones if z.net == net and not z.keepout and z not in zones for q in z.fills.get(layer, []) if q is not None]
     apart, could = False, []
     for z in zones:
@@ -2057,7 +2066,7 @@ def _trim_layer(ctx: Context, net: str, layer: str, zones: list, half: bool, kno
     left = unary_union([*rest, *[n for _, _, n in out], *fixed])
     if not out:
         return no("the smaller pour would come apart" if apart else little(could))
-    if not Ways(unary_union([left, *ring]), ends).keeps(need):
+    if not Ways(unary_union([left, *ring]), ends).keeps(need) or not Ways(left, ends).keeps(must):
         return no("no smaller shape was found that keeps every way as wide as it is today")
     carry = sorted({x for x, m in zip(group, main) if m})
     carry = [[e for e, x in zip(ends, group) if x == who] for who in carry]

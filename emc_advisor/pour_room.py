@@ -6,6 +6,7 @@ The cut itself, and whether KiCad's refill would strand a pad, is ``moves.Mover.
 from __future__ import annotations
 
 import math
+from functools import cache
 
 import numpy as np
 import shapely
@@ -25,6 +26,7 @@ LOOK_MM = 2.5  # ways up to this wide are looked at close to the cut first,
 PLAIN = 600  # if the copper there has more corners than this: a plain piece is asked as a whole just as fast
 ROUND_MM = 0.6  # with at least this much copper round what the cut takes away
 WIDTHS = (5.0, 4.0, 3.0, 2.5, 2.0, 1.5, 1.25, 1.0, 0.75, 0.5, 0.35, 0.25)  # the widths measured, widest first
+FINE = tuple(sorted({*(round(0.25 * 1.05**k, 2) for k in range(65)), 1.0, 3.0, 6.0}))  # up to 6 mm, twice WIDE_MM: the steps of 5 % that decide near a limit
 ORDER = (1.0, 5.0, 2.5, 4.0, 2.0, 3.0, 1.5, 1.25, 0.75, 0.5, 0.35, 0.25)  # and the order they are tried in: what decides most often first
 
 
@@ -43,10 +45,6 @@ def _together(parts: list, ends: list, width: float) -> np.ndarray:
 
 def _narrow(before: float, left: float) -> bool:
     return left < min(before, LEAST_LEFT_MM) or left < WIDE_MM and left < KEEP_SHARE * before
-
-
-def _below(width: float) -> float:
-    return next((w for w in WIDTHS if w < width), 0.0)
 
 
 def _core(copper, w: float):
@@ -132,33 +130,77 @@ class Ladder:
         return old, _together(self._where("after", w)[1], ends, w)
 
     def measure(self, ends: list) -> tuple[float, float, bool]:
-        """(how wide the pour is where it is cut, how wide a way it keeps past the cut, True), up to 5 mm, in steps. ``ends`` are the places there
-        that it has to join: pads, vias, and where the copper goes on. As soon as it is certain that this is too narrow:
-        (at least this wide before, less than this wide after, False)."""
-        lost, safe, every = [], 0.0, None
-        for w in ORDER:
-            if w <= safe:
-                continue
+        """(how wide the pour is where it is cut, how wide a way it keeps past the cut, True), each at least so wide, up to 5 mm. ``ends`` are the places
+        there that it has to join: pads, vias, and where the copper goes on. As soon as it is certain that this is too narrow:
+        (at least this wide before, less than this wide after, False).
+
+        ``WIDTHS`` come first. Where the rule could still say either between two of them, the steps of ``FINE`` in between decide."""
+        lost: dict[float, np.ndarray] = {}  # width -> which two ends had a way so wide and have none now
+        kept, every = {0.0}, None  # the widths at which nothing is lost
+        joined = cache(lambda w: self._joined(w, ends))
+
+        def look(w: float) -> bool:
+            """Is a way ``w`` wide lost?"""
+            nonlocal every
+            if w in lost or w in kept:
+                return w in lost
             if self._passed(w, ends):
+                kept.add(w)
+                return False
+            old, new = joined(w)
+            if (gone := old & ~new).any():
+                lost[w] = gone
+                return True
+            if every is None:
+                every = _together(self._where("before", WIDTHS[-1])[1], ends, WIDTHS[-1])
+            kept.update({w} if (every & ~new).any() else {x for x in FINE + WIDTHS if x <= w})  # what is joined at all is joined this wide, so narrower too
+            return False
+
+        def pairs() -> list[tuple]:
+            """(at least before, less than before, at least after, less than after), for every two ends that lose a way; an end with itself: how wide the copper is that reaches it"""
+            out = set()
+            for i, j in np.argwhere(np.triu(np.logical_or.reduce(list(lost.values())))).tolist() if lost else ():
+                mine = [w for w in lost if lost[w][i, j]]
+                rest = (kept | set(lost)) - set(mine)
+                out.add((max(mine), min((w for w in rest if w > max(mine)), default=math.inf), max(w for w in rest if w < min(mine)), min(mine)))
+            return sorted(out)
+
+        def certain() -> tuple | None:
+            return next(((b, a, False) for b, _, _, a in pairs() if a <= LEAST_LEFT_MM or a <= min(WIDE_MM, KEEP_SHARE * b)), None)
+
+        def halve(low: float, high: float) -> bool:
+            between = [w for w in FINE if low < w < high]
+            if between:
+                look(between[len(between) // 2])
+            return bool(between)
+
+        for w in ORDER:
+            if look(w) and (no := certain()):
+                return no
+        for low, high in zip(WIDTHS[1:], WIDTHS):  # under 1 mm nothing may be lost, between the steps either
+            steps = [low, *(w for w in FINE if low < w < high), high]
+            if high > LEAST_LEFT_MM or all(w in kept or self._passed(w, ends) for w in steps[1:-1]):
                 continue
-            old, new = self._joined(w, ends)
-            if (old & ~new).any():
-                lost.append(w)
-                # wider ways may be lost too, and narrower ones: that only makes it worse
-                if _narrow(max(lost), _below(min(lost))):
-                    return max(lost), min(lost), False
-            else:
-                if every is None:
-                    every = _together(self._where("before", WIDTHS[-1])[1], ends, WIDTHS[-1])
-                if not (every & ~new).any():
-                    safe = w  # what is joined at all is joined this wide, so narrower too
+            todo = [(0, len(steps) - 1)]
+            while todo:  # a loss shows at the widest step that a way had: find those steps, and look there
+                a, b = todo.pop()
+                if b - a > 1 and (joined(steps[a])[0] & ~joined(steps[b])[0]).any():
+                    m = (a + b) // 2
+                    if look(steps[m]):
+                        return certain()
+                    todo += [(a, m), (m, b)]
+        while True:  # each round halves a step
+            if no := certain():
+                return no
+            if not any(a < min(WIDE_MM, KEEP_SHARE * b1) and (halve(a, a1) or halve(b, b1)) for b, b1, a, a1 in pairs()):
+                break
         if lost:
-            return max(lost), _below(min(lost)), True
-        far = lambda which, w: (self._beside(w)[1 if which == "before" else 2] if w <= self.look else math.inf if (g := self._where(which, w)[0]).is_empty else g.distance(self.cut))  # noqa: E731
-        near = [w for w in WIDTHS if self._reaches(w)]
-        there = next((w for w in near if far("before", w) <= w / 2), 0.0)
-        beside = next((w for w in near if far("after", w) <= w / 2 + 0.05), 0.0)
-        return max(there, beside), beside, True
+            b, _, a, _ = min(pairs(), key=lambda p: (p[2] >= min(WIDE_MM, KEEP_SHARE * p[0]), p[2], -p[0]))
+            return b, a, True
+        # every way there was is there still, or another as wide; what is told is the widest that ran where the cut is
+        far = lambda w: (self._beside(w)[1] if w <= self.look else math.inf if (g := self._where("before", w)[0]).is_empty else g.distance(self.cut))  # noqa: E731
+        there = next((w for w in WIDTHS if self._reaches(w) and far(w) <= w / 2), 0.0)
+        return there, there, True
 
 
 def parted(before, after, ends: list) -> bool:
@@ -361,11 +403,11 @@ class Room:
         if not exact:
             return f"the {name} pour would keep a way less than {left:g} mm wide there (now {before:g} mm or more)", 0.0, 0.0
         if _narrow(before, left):
-            return f"the {name} pour would keep a way only {left:g} mm wide there, of {before:g} mm", 0.0, 0.0
+            return f"the {name} pour would keep a way only about {left:g} mm wide there, of {before:g} mm", 0.0, 0.0
         return "", before, left
 
     def words(self, cuts: list) -> str:
-        """"+3V3 on In2.Cu keeps a way 3 mm wide past it (5 mm before)", for the narrowest of each pour."""
+        """"+3V3 on In2.Cu keeps a way at least 3 mm wide past it (at least 5 mm before)", for the narrowest of each pour."""
         worst: dict[tuple, tuple] = {}
         for c in cuts:
             if (known := self.left.get((c.zone_uuid, c.layer, repr(c.rings)))) is None:
@@ -374,5 +416,5 @@ class Room:
             if not before:
                 continue  # it leads nowhere
             worst[net, c.layer] = min(worst.get((net, c.layer), (99.0, 99.0)), (left, before))
-        most = lambda w: f"{w:g} mm" + (" or more" if w >= WIDTHS[0] else "")  # noqa: E731
-        return "; ".join(f"{self.ctx.name(n)} on {l} keeps a way {most(left)} wide past it ({most(before)} before)" for (n, l), (left, before) in sorted(worst.items()))
+        most = lambda w: f"{min(w, WIDTHS[0]):g} mm"  # noqa: E731
+        return "; ".join(f"{self.ctx.name(n)} on {l} keeps a way at least {most(left)} wide past it (at least {most(before)} before)" for (n, l), (left, before) in sorted(worst.items()))
