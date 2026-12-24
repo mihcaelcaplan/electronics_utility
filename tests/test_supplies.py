@@ -307,3 +307,49 @@ def test_which_way_a_converter_runs(tmp_path, divider_on, told):
     res = run(b, tmp_path)
     assert {f["nets"][0] for f in res["findings"] if f["check"] in ("edge_decap", "hot_loop") and f["metric_name"].startswith("pin to")} == told
     assert ("U1.1" in notes(res)) is (divider_on is None)
+
+
+# ---- names that say fast data and mean something else ----------------------------------------------------
+
+
+def roles_of(b: Pcb, folder) -> dict[str, str]:
+    return {n: r["role"] for n, r in run(b, folder)["roles"].items()}
+
+
+def controller(*lines) -> tuple:
+    """A module with eight port pins IO0 to IO7, on the nets given (the rest unconnected), a supply and a ground."""
+    nets = dict(lines)
+    pads = [("1", (0, 0), (.6, .6), "+3V3", "VDD", "power_in"), ("2", (0, 2), (.6, .6), "GND", "GND", "power_in")]
+    pads += [(str(i + 3), (2 + i % 4 * 2, 2 * (i // 4)), (.6, .6), nets.get(f"IO{i}", ""), f"IO{i}", "bidirectional") for i in range(8)]
+    return "U1", "MODULE", SOIC, (20, 15), pads
+
+
+def test_a_port_pin_says_where_a_line_starts(tmp_path):
+    """IO2 is the name of a place on a controller, not of what runs there. A battery's voltage measured on IO2 is no data line,
+    and neither is a push-button on a net called IO0 after its pin. A memory's four pins IO0 to IO3 are another matter: they
+    are its data lines, and say so. Wrong: a ferrite is advised against on a battery lead, "to spare the fast pair"."""
+    b = board(controller(("IO2", "LIPO+"), ("IO0", "IO0"), ("IO4", "QD0")))
+    b.part("J1", "Conn_01x02", "Connector_JST:JST_PH_B2B-PH-K_1x02", (32, 8), [("1", (0, 0), (1.2, 1.7), "LIPO+", "", "passive", 0.75), ("2", (2, 0), (1.2, 1.7), "GND", "", "passive", 0.75)])
+    b.part("SW1", "SW_Push", "Button_Switch_SMD:SW_SPST", (32, 20), [("1", (-2, 0), (1, 1), "IO0"), ("2", (2, 0), (1, 1), "GND")])
+    b.part("U2", "W25Q32", SOIC, (30, 15), [("1", (0, 0), (.6, .6), "QD0", "IO0", "bidirectional"), ("2", (0, 2), (.6, .6), "GND", "GND", "power_in"), ("3", (0, 4), (.6, .6), "+3V3", "VCC", "power_in")])
+    got = roles_of(b, tmp_path)
+    assert got["LIPO+"] != "fast_digital" and got["IO0"] != "fast_digital"
+    assert got["QD0"] == "fast_digital"
+
+
+def test_no_data_without_a_chip(tmp_path):
+    """A data line has somebody who sends or receives. A net with a transformer winding, a transistor's drain and a clamp diode on
+    it, and neither a chip nor a connector, is a power stage, whatever it is called. Wrong: ground copper is advised under a
+    switching node at 400 V because its name begins with TX."""
+    b = board(chip(), fet("Q1", (30, 15), "GATE", "GND", "TX_PL"))
+    b.part("T1", "Transformer", "Transformer_SMD:Transformer", (36, 15), [("1", (0, 0), (1, 1), "TX_PL"), ("2", (0, 3), (1, 1), "TX_PH"), ("3", (4, 0), (1, 1), "SEC_A"), ("4", (4, 3), (1, 1), "SEC_B")])
+    assert roles_of(b, tmp_path)["TX_PL"] != "fast_digital"
+
+
+def test_a_bus_reset_is_slow(tmp_path):
+    """The reset line of a bus changes when the device is started, not with every bit. Wrong: a return via is asked for a line
+    that moves once a day."""
+    b = board(controller(("IO5", "SPI_RST_EPD"), ("IO6", "SPI_MOSI")))
+    b.part("J1", "Conn_01x02", "Connector_PinHeader_2.54mm:PinHeader_1x02", (32, 15), [("1", (0, 0), (1.7, 1.7), "SPI_RST_EPD", "", "passive", 1.0), ("2", (0, 2.54), (1.7, 1.7), "SPI_MOSI", "", "passive", 1.0)])
+    got = roles_of(b, tmp_path)
+    assert got["SPI_RST_EPD"] == "slow_digital" and got["SPI_MOSI"] == "fast_digital"

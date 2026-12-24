@@ -691,6 +691,34 @@ def _named_by_signal(net: str, name: str, pins: list[Pad], backed: set[str]) -> 
     return bool(mine) and all(p.pintype in _SIGNAL_TYPES for p in mine)
 
 
+_BARE_PORT = re.compile(r"^(?:GP)?IO_?\d+$", re.I)
+_RESET_WORD = re.compile(r"(?:^|_)N?(?:RST|RESET)N?(?:_|$)", re.I)
+
+
+def _port_names(pads: list[Pad], fp_by_ref: dict[str, Footprint]) -> set[str]:
+    """The names, without a leading GP, that the pins on a net bear as port pins: IO2 or GPIO2 on a chip with more than four such
+    pins. A memory's IO0 to IO3 are its data lines; a controller's IO0 to IO48 are places where a line starts."""
+    out = set()
+    for p in pads:
+        fp = fp_by_ref.get(p.footprint)
+        mine = [a for a in _clean(p.pinfunction).split("/") if _BARE_PORT.match(a)]
+        if mine and fp is not None and _many_ports(fp):
+            out |= {re.sub(r"^GP", "", a, flags=re.I).upper() for a in mine}
+    return out
+
+
+@_once
+def _many_ports(fp: Footprint) -> bool:
+    return len({a for q in fp.pads for a in _clean(q.pinfunction).split("/") if _BARE_PORT.match(a)}) > 4
+
+
+def _no_data_name(name: str, ports: set[str]) -> bool:
+    """Names that match a fast data pattern and say no such thing: a port pin's name, on the pin or copied to the net (IO2 says
+    where a line starts, not what it carries: a battery's voltage is measured on such a pin), and a bus's reset line
+    (SPI_RST_EPD), which a later pattern takes as the slow line it is."""
+    return bool(_BARE_PORT.match(name) and re.sub(r"^GP", "", name, flags=re.I).upper() in ports or _RESET_WORD.search(name))
+
+
 def _strapped_switch(fp: Footprint, net: str) -> bool:
     """Does a chip's switch pin sit on its own supply input? Then the pin is unused, or is an open collector fed from
     that supply: the net is the supply, and nothing on it switches."""
@@ -1277,6 +1305,7 @@ def infer_roles(board: Board) -> dict[str, NetRole]:
         if role is None and (name or pin_named):
             pin_alts = [a for f in pinfuncs if f not in unsure for a in f.split("/")]
             # a pin's name on a signal pin is no word about the net, neither as the net's name nor as the pin's
+            ports = _port_names(ic_pins, fp_by_ref)
             no_supply = _named_by_signal(net, name, ic_pins, backed)
             supply_alts = pin_alts if net in backed else [a for p in ic_pins if p.pintype not in _SIGNAL_TYPES and (f := _clean(p.pinfunction)) and f not in unsure for a in f.split("/")]
             for alts, own in ((list(dict.fromkeys([name, _norm(name)])) if name else [], True), (pin_alts, False)):
@@ -1309,6 +1338,8 @@ def infer_roles(board: Board) -> dict[str, NetRole]:
                         alts = [a for a in alts if not _CLOCK_CAPABLE.search(a)]
                     if r == "power":
                         hit = None if own and no_supply else next((a for a in alts if (own or a in supply_alts) and pattern.match(a)), None)
+                    elif r == "fast_digital":  # a net with neither a chip nor a connector on it carries no data, whatever it is called (TX_PL on a winding and a drain)
+                        hit = None if own and not (ic_pins or connectors) else next((a for a in alts if pattern.search(a) and not _no_data_name(a, ports)), None)
                     else:
                         hit = next((a for a in alts if pattern.search(a)), None)
                     if hit:
