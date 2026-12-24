@@ -14,7 +14,7 @@ import shapely
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
-from . import barrier
+from . import barrier, supply_need
 from .board import net_bridges, not_fitted, parse_ohms
 from .coppers import kept
 from .fixes import fence_cover
@@ -1655,6 +1655,8 @@ def _plug_in_board(fp) -> bool:
     if set(re.findall(r"[a-z]+", f"{fp.value} {fp.lib_id}".lower())) & _BOARD_WORDS:
         return True
     names = {pin_name(p).upper().lstrip("+") for p in fp.pads}
+    if {"VSYS", "3V3_EN", "RUN"} <= names:  # the pins of a Raspberry Pi Pico and of the boards built like it, also when soldered flat
+        return True
     volts = {m.group(1) for n in names if (m := _VOLTAGE_PIN.match(n))}
     return len(volts) > 1 or bool(volts) and len(names) >= 10 and bool(names & {"VBUS", "VSYS", "VBAT", "VIN"}) and 2 * len({p.number for p in fp.pads if p.kind == "thru_hole"}) > len({p.number for p in fp.pads})  # pin rows, also with a pad beside each hole; a soldered module has at most thermal holes
 
@@ -1671,7 +1673,7 @@ def _served_pins(ctx: Context, fp) -> list:
     pads = [p for p in _supply_pads(ctx, fp) if not (p.net == com and re.match(r"^COM\d?$", pin_name(p), re.I)) and p.net not in floats and not _STRAP_PIN.match(p.pinfunction or "") and not is_return_pin(p) and not is_status_pin(p)
             and (converter and _CONVERTER_IN.match(pin_name(p)) or not is_sense_input(fp, p))
             and (len(ctx.pads_by_net.get(p.net, [])) > 1 or ctx.tracks_by_net.get(p.net))
-            and not (loose and p.pinfunction and not _SUPPLY_PIN.match(p.pinfunction) and not says_supply(p))]
+            and not (loose and p.pinfunction and not _SUPPLY_PIN.match(p.pinfunction) and not says_supply(p)) and not supply_need.denies_supply(ctx, fp, p)]
     if converter:
         return pads
     others = [p for p in fp.pads if p.net in ctx.power_nets and not _VBUS_PIN.match(p.pinfunction or "") and not _CONTROL_PIN.match(p.pinfunction or "")
@@ -1933,22 +1935,34 @@ def _supply_caps(ctx: Context, net: str, returns: set[str]) -> tuple[list, list]
     """([(capacitor, its pad on ``net``)] that lead to one of ``returns``, the same for those that lead elsewhere). Also
     capacitors with more than two pads, such as large film and electrolytic ones, as long as they join two nets."""
     good, other = [], []
+    damped = returns | supply_need.ground_ends(ctx, returns)
     # the same supply on the other side of a link or a current shunt: a capacitor there still serves the pin. A larger resistor makes a filter with one on the pin's side
     nets = {net} | _through(ctx, net, "R", LINK_OHM) - returns
     for fp in ctx.board.footprints:
         if part_kind(fp) != "C" or not_fitted(fp) or not (pad := _pad_on(fp, nets)):
             continue
         ends = {q.net for q in fp.pads if q.net} - {pad.net}
-        if (parse_farads(fp.value) or 1.0) >= DECAP_MIN_F and len(ends) == 1:
-            (good if ends & returns else other).append((fp, pad))
+        if supply_need.feedthrough(fp, pad.net, returns):  # made for this, so its small value counts
+            good.append((fp, pad))
+        elif (parse_farads(fp.value) or 1.0) >= DECAP_MIN_F and len(ends) == 1:
+            (good if ends & damped else other).append((fp, pad))
     return good, other
+
+
+def _caps_behind(ctx: Context, fp, net: str, returns: set[str]) -> tuple[str, object, list]:
+    """(what stands in the supply line, that part, the capacitors behind it) for a pin whose own net has no capacitor to its return."""
+    kind, found = supply_need.behind(ctx, fp, net)
+    for part, far in found:
+        if caps := _supply_caps(ctx, far, returns)[0]:
+            return kind, part, caps
+    return kind, found[0][0] if found else None, []
 
 
 def _linear_regulator(ctx: Context, fp) -> bool:
     """A small regulator by its pins: an input and an output, and nothing on it that switches."""
     alts = {a.upper() for p in fp.pads for a in pin_name(p).split("/")}
     return (len({p.number for p in fp.pads}) <= 8 and any(re.match(r"^(?:VO|VOUT|OUT)\d?$", a) for a in alts) and any(re.match(r"^(?:VI|VIN|IN)\d?$", a) for a in alts)
-            and any(p.pintype == "power_out" for p in fp.pads) and not any(ctx.role(p.net) == "switch_node" for p in fp.pads))
+            and (any(p.pintype == "power_out" for p in fp.pads) or len({p.number for p in fp.pads}) == 3) and not any(ctx.role(p.net) == "switch_node" for p in fp.pads))
 
 
 _GATE_PIN = re.compile(r"^(?:\d?(?:A|B|C|Y|OE|EN|IN|OUT)\d?|NC|\d*)$", re.I)  # a logic gate or buffer; a charger's STAT or a regulator's FB is not
@@ -1986,6 +2000,16 @@ def _light_load(ctx: Context, fp) -> str | None:
     return None
 
 
+def _why_quiet(ctx: Context, fp, pick: tuple, on_net: list, linear: bool) -> str | None:
+    """Why the distance of this pin is only worth a note, or None. ``pick`` and ``on_net``: what _check_decoupling measured for the pin
+    and for all pins of the chip on its net."""
+    d, cap, p = pick[0], pick[1], pick[3]
+    if linear:  # it can oscillate without its capacitor: with none at all it keeps its place in the list
+        return "a linear regulator draws no switching current" if cap else None
+    rest = [x for x in on_net if x[3] is not p]
+    return _light_load(ctx, fp) or supply_need.quiet(ctx, fp, p, d if cap else None, DECAP_WARN_MM, [x[0] for x in rest if pin_name(x[3]) == pin_name(p)], [x[0] for x in rest], _into_plane(ctx, p))
+
+
 UNFED_CONFIDENCE = 0.5  # own choice: a supply pin that nothing feeds is a fault or a pull-up source; the board does not say which
 LOCAL_SUPPLY_CONFIDENCE = 0.5  # own choice: a capacitor that is there but far, on one part's own supply behind a diode or a switch, ranks below the same on a rail
 ASK_SUPPLY_SEVERITY = 0.3  # own choice: a question, below every measured distance
@@ -2018,7 +2042,7 @@ def _supply_questions(ctx: Context, fp) -> list[Finding]:
         return out
     for p in fp.pads:
         r = ctx.roles.get(p.net)
-        if (p.pintype != "power_in" or r is None or r.role != "other" or r.confirmed or p.net in seen or not p.pinfunction or says_supply(p) or is_thermal_pin(p)
+        if (p.pintype != "power_in" or supply_need.answers_itself(ctx, fp, p) or r is None or r.role != "other" or r.confirmed or p.net in seen or not p.pinfunction or says_supply(p) or is_thermal_pin(p)
                 or is_return_pin(p) or is_status_pin(p) or _CHIP_GND_PIN.match(pin_name(p)) or _STRAP_PIN.match(pin_name(p)) or _CONTROL_PIN.match(pin_name(p))
                 or _supply_caps(ctx, p.net, ctx.ground_nets | _own_ground(ctx, fp))[0] or not (feeds := _feeds(ctx, fp, p.net))):
             continue
@@ -2049,9 +2073,13 @@ def _check_decoupling(ctx: Context) -> list[Finding]:
     for fp in ctx.board.footprints:
         if not is_ic(fp) or fp.prefix in ("RN", "RM", "VP", "ESD") or TVS_HINT.search(f"{fp.value} {fp.lib_id}") or not_fitted(fp):
             continue  # arrays, terminals and clamps draw no switching current
-        if is_connector(fp) or fp.prefix in ("FPC", "FFC") or _plug_in_board(fp):
+        if is_connector(fp) or fp.prefix in ("FPC", "FFC") or _plug_in_board(fp) or supply_need.no_chip(fp):
             continue  # a debug header draws nothing; a plugged-in board has its own regulator and capacitors
         named = any(p.pinfunction for p in fp.pads)
+        if why := supply_need.unplaced(ctx, fp):
+            if any(p.net in ctx.power_nets for p in fp.pads):
+                ctx.not_checked.append({"check": "decoupling", "ref": fp.ref, "reason": f"{why}: not placed yet, so no distance was measured"})
+            continue
         if not named and not any(p.net in ctx.ground_nets for p in fp.pads):
             continue  # nothing says that this part has a supply: an optocoupler, a switch
         if why := _passive_network(ctx, fp):
@@ -2071,14 +2099,25 @@ def _check_decoupling(ctx: Context) -> list[Finding]:
             good, other = _supply_caps(ctx, p.net, returns)
             if not good and (more := _chip_grounds(fp) - returns):  # a capacitor to another ground pin of the same chip, such as its PLL's
                 good, other = _supply_caps(ctx, p.net, more)
+            through = None
+            if not good:
+                kind, part, more = _caps_behind(ctx, fp, p.net, returns)
+                if kind == "coil":  # a switching node, or a choke that keeps radio signals out of the supply: a capacitor here would do harm, whatever the pin is called
+                    ctx.not_checked.append({"check": "decoupling", "ref": f"{fp.ref}.{pin_name(p) or p.number}", "reason": f"behind the inductor {part.ref}, where no capacitor belongs; look at the one on its other side by eye"})
+                    continue
+                good, through = more, part if more else None
             caps = [(min(p.poly.distance(q.poly) for q in c.pads if q.net == cs.net), c, cs) for c, cs in good]
             if not caps and not named:
                 continue  # without pin names, a power net alone does not make this a supply pin
             if not caps and not (_chip_grounds(fp) | _own_ground(ctx, fp) | _own_returns(fp, p) or any(q.net in ctx.ground_nets for q in fp.pads)):
                 continue  # no ground pin either: too little is known to say that something is missing
             d, cap, cpad = min(caps, key=lambda x: x[0]) if caps else (math.inf, None, None)
-            by_net.setdefault(p.net, []).append((d, cap, cpad, p, other))
-        small, corner, picks = len(fp.pads) <= SMALL_CHIP_PADS, None if named else _corner_supply(ctx, fp), []
+            if cap and (why := supply_need.unplaced(ctx, cap)):
+                ctx.not_checked.append({"check": "decoupling", "ref": f"{fp.ref}.{pin_name(p) or p.number}", "reason": f"its nearest capacitor, {cap.ref}, is {why}: not placed yet"})
+                continue
+            by_net.setdefault(p.net, []).append((d, cap, cpad, p, other, through))
+        # pins, not pads: the holes in the pad under a chip are drawn as pads too
+        small, corner, picks = len({p.number for p in fp.pads}) <= SMALL_CHIP_PADS, None if named else _corner_supply(ctx, fp), []
         for pins in by_net.values():
             # a small chip has one supply per net and pin name, and one capacitor serves all its pins; without pin names, which of
             # them is the supply is not known. A large chip needs a capacitor near each, so there the worst one counts
@@ -2090,13 +2129,14 @@ def _check_decoupling(ctx: Context) -> list[Finding]:
             picks += [(min(g, key=lambda x: x[0]), sorted({x[3].number for x in g}, key=lambda n: (len(n), n))) for g in groups.values()]
         if picks and _pass_element(ctx, fp):
             picks = [min(picks, key=lambda x: x[0][0])]
-        worst, alike = max(picks, key=lambda x: x[0][0]) if picks else (None, [])
-        if worst is None or worst[0] <= DECAP_WARN_MM:
+        far = [x for x in picks if x[0][0] > DECAP_WARN_MM]
+        if not far:
             continue
-        d, cap, cpad, p, other = worst
         linear = _linear_regulator(ctx, fp)
-        # a linear regulator can oscillate without its capacitor: with none at all it keeps its place in the list
-        quiet = ("a linear regulator draws no switching current" if cap else None) if linear else _light_load(ctx, fp)
+        # one finding for a chip: the worst pin that matters. A far pin that does not (the backup supply) must not hide it
+        why_quiet = {id(x[0][3]): _why_quiet(ctx, fp, x[0], by_net[x[0][3].net], linear) for x in far}
+        (d, cap, cpad, p, other, through), alike = max(far, key=lambda x: (why_quiet[id(x[0][3])] is None, x[0][0]))
+        quiet = why_quiet[id(p)]
         back = _named_return(ctx, fp, p, cap)  # a floating side: a capacitor to the board's ground would bridge it
         unsure = not named and len(alike) > 1
         pin = f"{fp.ref}.{p.pinfunction or ('/'.join(alike) if unsure else p.number)}"
@@ -2116,7 +2156,7 @@ def _check_decoupling(ctx: Context) -> list[Finding]:
         unfed = [] if cap else _only_kilohms(ctx, fp, p)
         if cap:
             title = f"Nearest {what} for {pin} is {d:.1f} mm away"
-            text = (f"The closest capacitor on {ctx.name(p.net)} to {pin} is {cap.ref} ({cap.value}), {'behind a link or shunt on ' + ctx.name(cpad.net) + ', ' if cpad.net != p.net else ''}{d:.1f} mm away "
+            text = (f"The closest capacitor on {ctx.name(p.net)} to {pin} is {cap.ref} ({cap.value}), {f'behind {through.ref} ({through.value}) on ' + ctx.name(cpad.net) + ', ' if through else 'behind a link or shunt on ' + ctx.name(cpad.net) + ', ' if cpad.net != p.net else ''}{d:.1f} mm away "
                     f"(warning above {DECAP_WARN_MM:.0f} mm, error above {DECAP_ERR_MM:.0f} mm). ")
             owner = next((o.ref for o in ctx.board.footprints if o.ref != fp.ref and is_ic(o)
                           and any(q.net == p.net and q.poly.distance(cpad.poly) < d for q in o.pads)), None)
@@ -2144,7 +2184,7 @@ def _check_decoupling(ctx: Context) -> list[Finding]:
         out.append(Finding(
             check="edge_decap", key=f"decap:{fp.ref}:{p.net}", title=title,
             explanation=text + ("" if unfed else "A linear regulator draws no switching current, but without a capacitor close by it can oscillate." if linear else
-                                f"This is {quiet}: a capacitor close by is good practice, but little depends on it." if quiet else
+                                f"A capacitor close by is good practice, but little depends on it here: {quiet}." if quiet else
                                 f"{whose} then {'run through the plane that the via at the pin reaches' if _into_plane(ctx, p) else 'run through long supply copper'}, over a larger area."),
             metric_name="pin to decoupling cap", metric_value=round(d, 1) if cap else 99.0, metric_unit="mm", threshold=DECAP_WARN_MM,
             severity=min(1.0, 0.3 + 0.7 * saturate(min(d, 99.0) - DECAP_WARN_MM, DECAP_ERR_MM - DECAP_WARN_MM)),

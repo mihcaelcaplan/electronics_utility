@@ -267,6 +267,7 @@ Some fixes are a new path, not a small push; for slots and reference-plane probl
 | `emc_advisor/findings.py` | Finding model, shared geometry context, ranking |
 | `emc_advisor/checks.py` | The checks, with thresholds and their sources at the top |
 | `emc_advisor/loops.py` | Hot loops: recognised, checked against your answers, measured, with parts moved |
+| `emc_advisor/supply_need.py` | The capacitor check's three questions about a pin: is it a supply (its name is one witness, the other pins and the net are asked for more), where is its capacitor (also behind a bead, or through a small resistor to ground; never at an inductor's switching end), and does it matter (a true distance at an amplifier, a sensor, a gate, a power switch, a module or a backup supply is a note with that reason) |
 | `emc_advisor/copper_path.py` | How long a hot loop is along the copper, measured in the background |
 | `emc_advisor/questions.py`, `asking.py` | Which open questions would change the main list, and what an answer did; the background search and the text for the page |
 | `emc_advisor/analysis.py` | One full run, packaged for the web view |

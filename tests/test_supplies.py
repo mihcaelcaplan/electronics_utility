@@ -431,3 +431,142 @@ def test_a_part_that_only_gives_supplies(tmp_path, supply_type, found):
     res = run(b, tmp_path)
     assert bool(caps_asked(res)) is found
     assert ("U1" in notes(res)) is not found
+
+
+# ---- is it a supply, where is its capacitor, does it matter ----------------------------------------------------
+
+
+def far_chip(pins, value="CHIP", lib=SOIC, ref="U1", at=(20, 15)) -> tuple:
+    """A chip whose first pin is a supply on +3V3, with ``pins``: (net, name, type), 1.5 mm apart in a column."""
+    return ref, value, lib, at, [(str(i), (0, 1.5 * i), (.6, .6), *p) for i, p in enumerate(pins, 1)]
+
+
+def placed(b: Pcb, at) -> Pcb:
+    """The board with C1, the capacitor of +3V3, somewhere else."""
+    next(p for p in b.parts if p.ref == "C1").at = at
+    return b
+
+
+def in_main(res: dict) -> list[str]:
+    return [f["title"] for f in res["findings"] if f["check"] == "edge_decap" and not f["folded"]]
+
+
+GND = ("GND", "GND", "power_in")
+VDD = ("+3V3", "VDD", "power_in")
+
+
+@pytest.mark.parametrize("pins", [
+    [("SHUNT_12V", "IN_N", "power_in"), ("+12V", "IN_P", "input")],
+    [("M39_5V", "IN_HS1", "passive"), ("OUT_A", "GATE", "passive")],
+    [("SIG_5V", "VIN+", "passive"), ("SIGN_5V", "VIN-", "passive")],
+    [("AC_5V", "VIN", "passive"), ("ACP_5V", "VIP", "passive")],
+    [("IMEAS_5V", "VIOUT", "passive"), ("LINE", "IP+", "passive")],
+    [("DC_IN_40V", "INOUT2", "passive"), ("DIV_IN_40V", "INOUT1", "passive")],
+], ids=lambda p: p[0][1])
+def test_a_name_that_only_begins_like_a_supply(tmp_path, pins):
+    """A chip runs on one supply (VDD here, served). A shunt's sense input, a logic input, either half of a differential pair and an
+    analog output have a voltage in the net's name or a V in the pin's, and carry a signal: 100 nF from there to ground shorts it
+    at every frequency that matters. Wrong: any capacitor asked for at such a pin."""
+    b = board(far_chip([VDD, GND, *pins]), resistor("R9", (32, 20), pins[0][0], "SOURCE", "18"))
+    placed(b, (20.8 - 3, 16.5))
+    assert not caps_asked(run(b, tmp_path))
+
+
+@pytest.mark.parametrize("far_side, found", [("supply", False), ("switch", True)])
+def test_no_capacitor_where_an_inductor_begins(tmp_path, far_side, found):
+    """An inductor holds its current. Between it and a pin is either the pin's own switch, or a choke that keeps a radio signal out of the
+    supply; a capacitor there is charged and shorted every cycle, or kills the signal. The supply is the inductor's end with the capacitor.
+    The input of a step-up converter looks alike: there the far end switches, this end is the supply, and its missing capacitor counts.
+    Wrong: 100 nF on a switching node; or silence about a converter without any input capacitor."""
+    if far_side == "supply":
+        b = board(far_chip([VDD, GND, ("CORE_LX", "VIN_LDO_OUT", "power_in")]), ("L1", "2.2uH", "Inductor_SMD:L_1210", (26, 20), [("1", (-1, 0), (1, 1), "CORE_LX"), ("2", (1, 0), (1, 1), "VCORE")]))
+        b.cap("C2", (30, 20), "VCORE", "GND", "1u")
+        placed(b, (20.8 - 3, 16.5))
+    else:
+        b = board(far_chip([("VBATT", "VIN", "power_in"), GND, ("SWN", "SW", "passive"), ("FB", "FB", "input")]),
+                  ("L1", "2.2uH", "Inductor_SMD:L_1210", (26, 20), [("1", (-1, 0), (1, 1), "VBATT"), ("2", (1, 0), (1, 1), "SWN")]),
+                  ("D1", "SS14", "Diode_SMD:D_SMA", (32, 20), [("1", (-1, 0), (1, 1), "+3V3", "K"), ("2", (1, 0), (1, 1), "SWN", "A")]))
+    res = run(b, tmp_path)
+    assert any(set(f["nets"]) & {"CORE_LX", "VBATT"} and f["check"] in ("edge_decap", "hot_loop") for f in res["findings"]) is found
+
+
+def test_a_capacitor_that_is_there_in_another_form(tmp_path):
+    """Three ways a chip has its capacitor without two pads on its supply and ground: through one ohm to ground (damped against ringing), behind
+    a ferrite bead, and as a feedthrough capacitor that the supply runs through. All stand 3 mm from the pin, inside the limit. Wrong: "no capacitor at all"."""
+    pads = lambda n: far_chip([(n, "VDD", "power_in"), GND, ("OUT", "OUT", "output")])  # noqa: E731
+    damped = Pcb().part(*pads("+5V")).cap("C1", (17, 16.5), "DAMP", "+5V", "10u").part(*resistor("R1", (13, 16.5), "GND", "DAMP", "1"))
+    bead = Pcb().part(*pads("VDD_F")).part("FB1", "600R@100MHz", "Inductor_SMD:L_0603", (17, 13), [("1", (-.8, 0), (.8, .9), "+5V"), ("2", (.8, 0), (.8, .9), "VDD_F")]).cap("C1", (17, 16.5), "GND", "+5V")
+    through = Pcb().part(*pads("VDD_F")).part("C1", "100p", "Capacitor_SMD:C_Feedthrough", (17, 16.5), [("1", (-1, 0), (.6, .6), "+5V"), ("2", (0, 0), (.6, .6), "GND"), ("3", (1, 0), (.6, .6), "VDD_F")])
+    for i, b in enumerate((damped, bead, through)):
+        for l in b.layers[1:-1]:
+            b.pour("GND", l)
+        assert not caps_asked(run(b, tmp_path / str(i))), i
+
+
+@pytest.mark.parametrize("why, value, pins", [
+    ("backup", "MCU", [("COIN", "VBAT", "power_in"), GND, VDD, ("A", "PA1", "bidirectional")]),
+    ("amplifier", "OPAMP", [("+3V3", "V+", "power_in"), GND, ("A", "+", "input"), ("B", "-", "input"), ("B", "", "output")]),
+    ("sensor", "TEMP", [VDD, GND, ("TEMP1", "OUT", "output")]),
+    ("gate", "BUFFER", [("+3V3", "VCC", "power_in"), GND, ("HPD_IN", "A", "input"), ("HPD_OUT", "Y", "output"), ("GND", "OE", "input")]),
+    ("power switch", "LOADSW", [("+3V3", "IN", "power_in"), GND, ("PORT", "OUT", "power_out"), ("LIM", "ILIM", "passive"), ("ON", "EN", "input")]),
+    ("module", "RADIO_MODULE", [VDD, GND, ("A", "TXD", "output"), ("B", "RXD", "input"), ("C", "CTS", "input"), ("D", "RTS", "output")]),
+    ("", "MCU", [VDD, GND, ("SCK", "SCK", "output"), ("B", "RXD", "input"), ("C", "CTS", "input"), ("D", "RTS", "output"), ("E", "PB7", "bidirectional")]),
+], ids=lambda x: x if isinstance(x, str) else "")
+def test_a_true_distance_that_is_worth_no_change(tmp_path, why, value, pins):
+    """The voltage a missing capacitor costs is the copper's inductance times how fast the pin's current changes. A backup supply draws
+    microamps, an amplifier or a sensor a steady current, a power switch passes on what its load takes, a module has its capacitors
+    inside: the finding stays, as a note that says why. A controller in the same place, 8 mm from its capacitor, stays in the main list.
+    Wrong: the main list filled with parts that nobody would change; or the note without its reason."""
+    b = board(far_chip(pins, value), *[resistor(f"R{i}", (34, 8 + 3 * i), n, f"FAR{i}", "33") for i, n in enumerate(sorted({p[0] for p in pins} - {"+3V3", "GND", "COIN"}), 1)])
+    b.part("J1", "Conn_01x02", "Connector_PinHeader_2.54mm:PinHeader_1x02", (34, 4), [("1", (0, 0), (1.5, 1.5), "COIN" if why == "backup" else "X1"), ("2", (2.54, 0), (1.5, 1.5), "GND")])
+    placed(b, (20.8 - 3, 19.5) if why == "backup" else (20 - 8.8 - .7, 16.5))
+    res = run(b, tmp_path)
+    (f,) = [f for f in res["findings"] if f["check"] == "edge_decap"]
+    assert f["folded"] is bool(why)
+    if why:
+        assert f["list_reason"].lower() in f["explanation"].lower() and f["list_reason"] != "a supply pin without a capacitor close by"
+
+
+def test_a_pin_that_does_not_matter_hides_none_that_does(tmp_path):
+    """A chip gets one line. Its backup supply has no capacitor at all, its main supply one 8 mm away: the main one is the fault, though the
+    other is "worse". Wrong: only the backup pin is named, and as a note at that."""
+    b = board(far_chip([("COIN", "VBAT", "power_in"), GND, VDD, ("SCK", "SCK", "output")], "MCU"))
+    b.part("J1", "Conn_01x02", "Connector_PinHeader_2.54mm:PinHeader_1x02", (34, 4), [("1", (0, 0), (1.5, 1.5), "COIN"), ("2", (2.54, 0), (1.5, 1.5), "GND")])
+    assert [t for t in in_main(run(placed(b, (20 - 8.8 - .7, 19.5)), tmp_path)) if "U1.VDD" in t]
+
+
+def test_a_part_beside_the_board_is_not_measured(tmp_path):
+    """Parts wait beside the outline until they are placed. A distance to one of them is where somebody dropped it. Wrong: advice to move
+    a capacitor that has no place yet. Said, not passed over in silence."""
+    b = placed(board(far_chip([VDD, GND, ("SCK", "SCK", "output")])), (-10, 15))
+    res = run(b, tmp_path)
+    assert not caps_asked(res) and "not placed yet" in notes(res)
+
+
+def test_no_placeholder_is_shown_as_a_distance(tmp_path, capsys):
+    """Where no capacitor exists there is no distance. Wrong: the report says "99.0 mm" on a board 50 mm wide."""
+    from emc_advisor.__main__ import main
+
+    b = board(far_chip([("+5V", "VDD", "power_in"), GND, ("SCK", "SCK", "output")]))
+    b.part("J1", "Conn_01x02", "Connector_PinHeader_2.54mm:PinHeader_1x02", (34, 4), [("1", (0, 0), (1.5, 1.5), "+5V"), ("2", (2.54, 0), (1.5, 1.5), "GND")])
+    assert "U1.VDD has no decoupling cap at all" in in_main(run(b, tmp_path))
+    main(["report", str(next(tmp_path.glob("*.kicad_pcb"))), "--all"])
+    out = capsys.readouterr().out
+    assert "has no decoupling cap at all" in out and "99.0 mm" not in out
+
+
+@pytest.mark.parametrize("out, main", [("SCK", False), ("SW", True)])
+def test_a_little_past_the_limit(tmp_path, out, main):
+    """A chip of 30 pins with two of one supply, one 4 mm from the capacitor, the other 6 mm. In a logic chip the pins are joined inside
+    and the near one takes the pulses: a note. In a chip that switches a load each supply pin carries its own output's current: main
+    list. Wrong: a board change asked for one millimetre; or a power stage waved through."""
+    pads = [("1", (0, 0), (.6, .6), "+3V3", "VDD", "power_in"), ("2", (2, 0), (.6, .6), "+3V3", "VDD", "power_in"), ("3", (0, 3), (.6, .6), "GND", "GND", "power_in"), ("4", (3, 3), (.6, .6), out, out, "output")]
+    pads += [(str(i), (i % 5, 4 + i // 5), (.6, .6), f"IO{i}", f"PB{i}", "bidirectional") for i in range(5, 31)]
+    if main:
+        pads.append(("31", (7, 3), (.6, .6), "+12V", "PVIN", "power_in"))  # the switch draws from here, through C3
+    b = board(("U1", "DRIVER", "Package_QFP:LQFP-30", (20, 15), pads))
+    b.part("L1", "10uH", "Inductor_SMD:L_1210", (32, 18), [("1", (-1, 0), (1, 1), out), ("2", (1, 0), (1, 1), "+1V8")]) if main else b.part(*resistor("R1", (32, 18), out, "SCK_FAR", "33"))
+    b.cap("C2", (38, 18), "+1V8", "GND", "10u").cap("C3", (28.6, 15), "+12V", "GND", "10u")
+    placed(b, (20 - 4 - 0.3 - 0.4 - 0.8, 15))
+    (f,) = [f for f in run(b, tmp_path)["findings"] if f["check"] == "edge_decap" and "U1.VDD" in f["title"]]
+    assert f["metric_value"] == pytest.approx(6.0, abs=0.05) and f["folded"] is not main
