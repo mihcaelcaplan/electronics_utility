@@ -22,7 +22,7 @@ from .findings import PIN_TO_INDUCTOR_MM, Context, Finding, Shape, line_shapes, 
 from .loops import LINK_OHM, _CONTROL_PIN, _OUTPUT_SIDE, _DCDC_WORDS, _POWER_IN, _SUPPLY_PIN, _local_returns, _own_ground, _supply_pads, _sure_bulk, asks_for_cap, find_loops, get_loop, parse_farads
 from .loops import check_hot_loop as _hot_loops
 from .via_current import check_via_current
-from .roles import SHUNT_OHM, _BST_PIN, _SIGNAL_TYPES, _SW_PIN, is_thermal_pin, says_supply, _USB_PIN, _AMP_SUPPLY_PIN, _BOOT_PIN, _GATE_HIGH_PIN, _GATE_LOW_PIN, _HIGH_SUPPLY_PIN, _MOTOR_PIN, _REGULATOR_PIN, _is_rail_name, _pin_names, _transistors, is_connector, is_return_pin, is_sense_input, is_status_pin, pin_name, FAST_ROLES, OVERLAP_VICTIM_ROLES, PLANE_GAP_ROLES, SENSITIVE_ROLES, is_ic, part_kind, part_words, short_name
+from .roles import SHUNT_OHM, supply_by_its_pin, _BST_PIN, _SIGNAL_TYPES, _SW_PIN, is_thermal_pin, says_supply, _USB_PIN, _AMP_SUPPLY_PIN, _BOOT_PIN, _GATE_HIGH_PIN, _GATE_LOW_PIN, _HIGH_SUPPLY_PIN, _MOTOR_PIN, _REGULATOR_PIN, _is_rail_name, _pin_names, _transistors, is_connector, is_return_pin, is_sense_input, is_status_pin, pin_name, FAST_ROLES, OVERLAP_VICTIM_ROLES, PLANE_GAP_ROLES, SENSITIVE_ROLES, is_ic, part_kind, part_words, short_name
 from .stackup import PRIMARY_SHARE, reference_layers, reference_shares
 
 # thresholds ---------------------------------------------------------------------
@@ -1739,6 +1739,8 @@ def _no_supply(ctx: Context, fp, pin) -> str | None:
         # an inductor leads here from another pin of this chip, on a net that holds no voltage: the chip switches that end. A pin
         # with a name that says no supply watches what the inductor delivers (FB, SRP)
         return UNKNOWN_SIDE if side == "unknown" else "on the far side of the chip's own inductor: its output or feedback"
+    if rest and all(part_kind(o) == "R" and (parse_ohms(o.value) or 0.0) >= DIVIDER_OHM for o in rest if not not_fitted(o)) and any(not not_fitted(o) for o in rest):
+        return "fed through a kilohm or more and nothing else: no supply current can run there, whatever the pin is called"
     if _SUPPLY_PIN.match(pin.pinfunction or "") or not rest:
         return None
     far = {o.ref: {p.net for p in o.pads if p.net} - {pin.net} for o in rest}
@@ -1915,6 +1917,7 @@ def _light_load(ctx: Context, fp) -> str | None:
     return None
 
 
+LOCAL_SUPPLY_CONFIDENCE = 0.5  # own choice: a capacitor that is there but far, on one part's own supply behind a diode or a switch, ranks below the same on a rail
 ASK_SUPPLY_SEVERITY = 0.3  # own choice: a question, below every measured distance
 
 
@@ -2067,7 +2070,7 @@ def _check_decoupling(ctx: Context) -> list[Finding]:
                                 f"{whose} then {'run through the plane that the via at the pin reaches' if _into_plane(ctx, p) else 'run through long supply copper'}, over a larger area."),
             metric_name="pin to decoupling cap", metric_value=round(d, 1) if cap else 99.0, metric_unit="mm", threshold=DECAP_WARN_MM,
             severity=min(1.0, 0.3 + 0.7 * saturate(min(d, 99.0) - DECAP_WARN_MM, DECAP_ERR_MM - DECAP_WARN_MM)),
-            confidence=0.7, nets=[p.net], refs=[fp.ref] + ([cap.ref] if cap else []), layers=p.layers[:1],
+            confidence=LOCAL_SUPPLY_CONFIDENCE if cap and supply_by_its_pin(ctx.roles.get(p.net)) else 0.7, nets=[p.net], refs=[fp.ref] + ([cap.ref] if cap else []), layers=p.layers[:1],
             item_uuids=_uuids([p] + ([cpad] if cap else [])), shapes=shapes,
             fix=advice,
             fix_kind="suggest", aggressor=0.5, subject=pin, extra={**({} if cap else {"not_measured": "no such capacitor on the board"}), **({"quiet": quiet} if quiet else {})},

@@ -14,6 +14,15 @@ collected once and without those three places:
 
 and one verdict from them: "yes" (two witnesses agree), "ask" (one witness and a feed), "no", or "unnamed" (the part has no pin names: no
 pin can be a witness, only the net). It reads boards and writes OUT/pins.tsv, OUT/disagree.tsv and a summary; it changes nothing.
+
+What it found, on 114 of the 118 boards in cloud/boards.tsv (four are KiCad 5 files), 14,622 chip pins:
+    before the fix it led to (main f7b2a95): 358 pins where the table's "yes" and "served today" differ: table yes and tool no 197, tool yes
+    and table no or ask 25, tool yes on parts without pin names 136. Of 70 read (all 25, and 45 of the 197 at random): table right 24,
+    tool right 30, unclear 16. So the table was NOT built into the tool: where the tool is right it knows things three witnesses do not
+    (clamp arrays, VBUS pins that only sense, op-amp inputs called IN+, plug-in boards, negative supply pins).
+    19 of the 45 had one cause, a pin whose name and type both say supply on a net the roles did not call one; roles.py hears those
+    two witnesses now. After that: 323 differ (163, 25, 135).
+Run it again to see whether the three places have drifted apart: a jump in either count is where to look.
 Board files are data: run it with python -I, from outside their folder."""
 import collections, csv, pathlib, re, sys
 

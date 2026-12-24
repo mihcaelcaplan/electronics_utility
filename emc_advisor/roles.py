@@ -675,11 +675,40 @@ def _backed_supplies(board: Board, grounds: set[str]) -> set[str]:
     return out | {n for _, a, b in _two_pin_links(board, {"L", "FB"}) for n in (a, b)}
 
 
+_DOUBTFUL_SUPPLY_NAME = re.compile(r"^(?:IN(?!\d?$)|[A-Z]?V_?(?:SNS|SENSE|SET|SEL|REF|MON|EN|SYNC|SD)|[ADPS]?(?:GND|VSS))", re.I)
+
+
+def _witnesses(p: Pad, net: str, backed: set[str]) -> tuple[bool, bool, bool]:
+    """The three witnesses for "this pin is a supply pin, and its net a supply": the pin's name, the pin's type, and the net itself.
+    THE RULE, said here once for both of its uses below: two witnesses make a supply, one does not. One alone was how a gate
+    drive typed "power input" became a supply (``_one_sided``); two that were not heard was how a regulator's input on a net
+    named after a diode was never looked at (``_sure_supply_pin``). A name counts only where it leaves no doubt: IN is also a
+    signal's name (INT, INH, IN+), so of that family only IN and IN1 count; VSNS, VSET, VSEL and VREF begin like supplies and look at
+    one or set one; PVSS is a ground."""
+    name = pin_name(p).split("/")[0]
+    return says_supply(p) and not _DOUBTFUL_SUPPLY_NAME.match(name), p.pintype == "power_in", net in backed
+
+
 def _one_sided(net: str, pins: list[Pad], backed: set[str]) -> bool:
     """Is the only word for a supply the label of one part's pins, and only half of it: the type "power input" under a name
     that says something else (ACDRV, IP+, MGTRREF), with nothing on the net to back it? Such a pin made its net a supply, and the
     net then made the pin a supply pin: two guesses that held each other up (measured on the grades: six such findings, all wrong)."""
     return net not in backed and len({p.footprint for p in pins}) == 1 and not any(says_supply(p) for p in pins)
+
+
+BY_ITS_PIN = "supply pin"  # how the reason of such a role begins
+
+
+def supply_by_its_pin(role: NetRole | None) -> bool:
+    """Is this net a supply on the word of one pin's name and type, with no name of its own? What is found there is real, but it
+    is the supply of one part behind a diode, a switch or a resistor, mostly a small one."""
+    return role is not None and role.source == "pin" and role.reason.startswith(BY_ITS_PIN)
+
+
+def _sure_supply_pin(net: str, pins: list[Pad], backed: set[str]) -> Pad | None:
+    """A pin on this net whose name and type both say supply. That makes the net a supply whatever it is called: KiCad names a
+    net after any pad on it (Net-(D1-Pad1) at a regulator's input behind a diode), and a designer after what feeds it."""
+    return next((p for p in pins if all(_witnesses(p, net, backed)[:2]) and not is_status_pin(p) and not is_return_pin(p) and not is_thermal_pin(p)), None)
 
 
 def _named_by_signal(net: str, name: str, pins: list[Pad], backed: set[str]) -> bool:
@@ -1253,7 +1282,7 @@ def infer_roles(board: Board) -> dict[str, NetRole]:
             if hit:
                 role = NetRole(net, *hit)
         if role is None:
-            pwr_pins = [p for p in ic_pins if (p.pintype == "power_in" or _POWER.match((p.pinfunction or "").split("/")[0]))
+            pwr_pins = [p for p in ic_pins if (p.pintype == "power_in" or _POWER.match(pin_name(p).split("/")[0]))  # pin_name: V_{CC} is VCC
                         and not is_status_pin(p)]
             if pwr_pins and (_one_sided(net, pwr_pins, backed) or all(is_thermal_pin(p) or is_return_pin(p) for p in pwr_pins)):
                 pwr_pins = []  # a label alone, or the pad under the chip: no word about the net
@@ -1349,6 +1378,10 @@ def infer_roles(board: Board) -> dict[str, NetRole]:
                 if role is not None:
                     break
 
+        # two witnesses on the pin, where the rules above found no supply: they left the net without a role, or guessed one from a
+        # name that is a pad's or a pin's (Net-(D1-Pad1), IN, EN) or the designer's word for what feeds it (V_IN_F)
+        if (role is None or role.source == "name" and role.role in ("analog", "slow_digital") and role.confidence <= 0.6) and (sure := _sure_supply_pin(net, ic_pins, backed)):
+            role = NetRole(net, "power", 0.7, "pin", f"{BY_ITS_PIN} {sure.footprint}.{pin_name(sure)}: its name and its type both say so")
         if role is None and cls and (m := _IMPEDANCE_CLASS.search(cls)):
             role = NetRole(net, "fast_digital", 0.5, "netclass", f"net class '{cls}' sets an impedance ({m.group(0)}), so the net is probably fast")
         if role is None:

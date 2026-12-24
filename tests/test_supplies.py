@@ -353,3 +353,50 @@ def test_a_bus_reset_is_slow(tmp_path):
     b.part("J1", "Conn_01x02", "Connector_PinHeader_2.54mm:PinHeader_1x02", (32, 15), [("1", (0, 0), (1.7, 1.7), "SPI_RST_EPD", "", "passive", 1.0), ("2", (0, 2.54), (1.7, 1.7), "SPI_MOSI", "", "passive", 1.0)])
     got = roles_of(b, tmp_path)
     assert got["SPI_RST_EPD"] == "slow_digital" and got["SPI_MOSI"] == "fast_digital"
+
+
+# ---- two witnesses make a supply ---------------------------------------------------------------------------
+
+
+def regulator(pin: str, kind: str, net: str) -> Pcb:
+    """A regulator whose input pad (20, 15) sits on ``net`` behind a diode from +12V; its output has a capacitor beside it."""
+    b = Pcb().part("U1", "REG", SOIC, (20, 15), [("1", (0, 0), (.6, .6), net, pin, kind), ("2", (0, 2), (.6, .6), "GND", "GND", "power_in"), ("3", (0, 4), (.6, .6), "+3V3", "OUT", "power_out")])
+    b.part("D1", "1N5819", "Diode_SMD:D_SOD-123", (26, 15), [("1", (-1.6, 0), (.9, 1.2), net, "K"), ("2", (1.6, 0), (.9, 1.2), "+12V", "A")])
+    b.cap("C1", (18.6, 19), "GND", "+3V3", "1u").cap("C9", (36, 15), "+12V", "GND", "10u")
+    for l in b.layers[1:-1]:
+        b.pour("GND", l)
+    return b
+
+
+@pytest.mark.parametrize("pin, kind, found", [("VIN", "power_in", True), ("V_{IN}", "power_in", True), ("IN", "power_in", True), ("INH", "power_in", False), ("ACDRV", "power_in", False), ("VIN", "input", False)])
+def test_name_and_type_make_a_supply_pin(tmp_path, pin, kind, found):
+    """A regulator's input behind a diode: KiCad names the net after the diode's pad, so the net says nothing (Net-(D1-Pad1)). The pin does, twice:
+    it is called VIN (or IN, or V_{IN} in KiCad's subscript) and typed "power input". Two witnesses make a supply, and this one has
+    no capacitor at all: its nearest is behind the diode. One witness does not: a name that is also a signal's (INH) or says
+    something else (ACDRV) under the type, or the name on a pin typed "input". Wrong: the regulator that oscillates for want of
+    its input capacitor is the one pin the check never looks at; or every pin typed in haste asks for a capacitor."""
+    got = caps_asked(run(regulator(pin, kind, "Net-(D1-Pad1)"), tmp_path))
+    assert bool(got) is found
+    if found:
+        assert next(iter(got.values()))["title"].endswith("has no decoupling cap at all")
+
+
+def test_a_far_capacitor_on_a_parts_own_supply_ranks_lower(tmp_path):
+    """The same distance, 12 mm, to the capacitor of a board's rail and to that of one part's own supply behind a diode. Both are
+    found. The rail feeds many parts and its copper runs across the board; the other is one part's corner. The second must not
+    rank above the first. Wrong: a new kind of finding pushes the old ones out of the short list."""
+    scores = {}
+    for net in ("+5V", "Net-(D1-Pad1)"):
+        b = regulator("VIN", "power_in", net).cap("C2", (20 - 12 - 0.8, 15), "GND", net, "1u")
+        (f,) = caps_asked(run(b, tmp_path / net.strip("+")[:3])).values()
+        assert f["metric_value"] == pytest.approx(12 - 0.7, abs=0.05)
+        scores[net] = f["score"]
+    assert scores["Net-(D1-Pad1)"] < scores["+5V"]
+
+
+def test_a_pin_fed_through_kilohms_draws_nothing(tmp_path):
+    """A pin called AVCC and typed as a supply, fed through 100 kilohms and nothing else: at 1 mA that resistor drops 100 V, so
+    no supply current runs there, and a capacitor would decouple nothing. Wrong: "no capacitor at all" where the fault, if there
+    is one, is the resistor."""
+    b = board(chip(("4", "Net-(R1-Pad2)", "AVCC", "power_in")), resistor("R1", (26, 12), "+3V3", "Net-(R1-Pad2)", "100k"))
+    assert not caps_asked(run(b, tmp_path))
