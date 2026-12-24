@@ -1196,10 +1196,13 @@ def _cut_variant(ctx: Context, cutter: PourCuts | None, placed: list[NewVia], af
     nets = " and ".join(sorted({ctx.name(e.net) for e in edits}))
     width = max(v.size for v in placed if cutter.cuts.get(v.key)) + 2 * cutter.mover.placer.rules.clearance
     left = cutter.room.words([c for cs in cutter.cuts.values() for c in cs])
-    return [{"label": "Pour cut back", "width": round(width, 2), "edits": edits, "after": after,
+    placer = cutter.mover.placer
+    out = [{"label": "Pour cut back", "width": round(width, 2), "edits": edits, "after": after,
              "saved": round(sum(e.old_area - e.new_area for e in edits), 2),
              "note": f"The {nets} pour gives way around the new via(s), as KiCad's own zone refill would. " + (f"{left}. " if left else "") + "KiCad's DRC checks "
-                     "this cut fill, not a refilled board: refill zones (B) after applying, then run DRC"}], (
+                     "this cut fill, not a refilled board: refill zones (B) after applying, then run DRC"}]
+    placer.__dict__.setdefault("_told_widths", []).append((out[0], cutter, left))
+    return out, (
         f". The {nets} pour is cut back around it" + (f" ({left})" if left else "") + ": refill zones in KiCad (B) after applying")
 
 
@@ -2215,6 +2218,11 @@ def plan_fixes(ctx: Context, findings: list[Finding], rejected: set[str], choice
             plan.after = var["after"]
         taken += plan.vias
         plans[f.id] = plan
+    # a plan was told before the ones after it were made: what it says of a pour must hold with all of them accepted
+    for var, cutter, said in placer.__dict__.get("_told_widths", []):
+        plan = next((p for p in plans.values() if any(v is var for v in p.variants)), None)
+        if plan and said and (now := cutter.room.words([c for cs in cutter.cuts.values() for c in cs], prior)) != said:
+            var["note"], plan.summary = var["note"].replace(said, now), plan.summary.replace(said, now)
     return plans
 
 

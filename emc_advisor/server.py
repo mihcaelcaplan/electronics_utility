@@ -1681,7 +1681,8 @@ def _apply_batch(req: ApplyReq, step):
         raise HTTPException(409, "KiCad DRC is still checking the moves; try again in a few seconds")
     if any(m.drc == "failed" for m in moves):
         raise HTTPException(409, "some moves break a rule; undo them in the batch list first. Nothing was written.")
-    move_zones = {z.zone_uuid for z in merged_zone_edits(state.mover().ctx.board, moves)} if moves else set()
+    # the net and layer: neighbouring pours of one net carry each other's current, so what both take from them adds up
+    move_pours = {(z.net, z.layer) for z in merged_zone_edits(state.mover().ctx.board, moves)} if moves else set()
     if lost := next((f for f in chosen if f["preview"]["drc"] == "unavailable"), None):
         raise HTTPException(409, f"some of these fixes could not be checked: {lost['preview']['rules']['reason']} Nothing was written.")
     if any(f["preview"]["drc"] != "passed" for f in chosen):
@@ -1695,8 +1696,8 @@ def _apply_batch(req: ApplyReq, step):
         owner: dict[str, set[str]] = {}
         for f in list(chosen):
             p = f["preview"]
-            if any(z.zone_uuid in move_zones for z in _zones_of(p)):
-                # a fix reshaping a pour that a move also cuts: one would undo the other
+            if any((z.net, z.layer) in move_pours for z in _zones_of(p)):
+                # a fix reshaping a pour that a move also cuts: one would undo the other, or both halve one way
                 held.append({"finding_id": f["id"], "title": f["title"], "reason": "reshapes a pour that an approved move also changes"})
                 chosen.remove(f)
                 continue

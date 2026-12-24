@@ -55,4 +55,4 @@ def test_the_look_close_to_a_cut_says_what_the_whole_window_says(monkeypatch):
                 answers.append(ladder.measure([*[e for e in ends if e.intersects(old)], *rim]))
             assert answers[0] == answers[1]
             said.add(answers[0])
-    assert len(said) > 4  # not one answer for all
+    assert len(said) > 3  # not one answer for all

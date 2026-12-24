@@ -6,6 +6,7 @@ The cut itself, and whether KiCad's refill would strand a pad, is ``moves.Mover.
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 from functools import cache
 
 import numpy as np
@@ -27,7 +28,7 @@ PLAIN = 600  # if the copper there has more corners than this: a plain piece is 
 ROUND_MM = 0.6  # with at least this much copper round what the cut takes away
 WIDTHS = (5.0, 4.0, 3.0, 2.5, 2.0, 1.5, 1.25, 1.0, 0.75, 0.5, 0.35, 0.25)  # the widths measured, widest first
 FINE = tuple(sorted({*(round(0.25 * 1.05**k, 2) for k in range(65)), 1.0, 3.0, 6.0}))  # up to 6 mm, twice WIDE_MM: the steps of 5 % that decide near a limit
-ORDER = (1.0, 5.0, 2.5, 4.0, 2.0, 3.0, 1.5, 1.25, 0.75, 0.5, 0.35, 0.25)  # and the order they are tried in: what decides most often first
+ORDER = (1.0, 2.5, 2.0, 3.0, 1.5, 1.25, 0.75, 0.5, 0.35, 0.25)  # and the order they are tried in: what decides most often first. Where 3 mm stay, no more is asked
 
 
 def _polys(g) -> list:
@@ -59,11 +60,14 @@ class Ladder:
 
     Most answers are found right beside the cut, in a small piece of the copper (``near``, without ``prior`` taken off), see ``_passed``."""
 
-    def __init__(self, core, win, prior: list, before, cut, near):
+    def __init__(self, core, win, prior: list, before, cut, near, seen: dict | None = None, each: tuple = (), grown: dict | None = None):
         self.core, self.win, self.prior, self.cut, self.gone = core, win, unary_union(prior), cut, before.intersection(cut)
-        self.look = LOOK_MM if shapely.get_num_coordinates(near) > PLAIN else 0.0
+        # several cuts lie far apart, up to the edge of the window: there is no "close by" then
+        self.look = LOOK_MM if shapely.get_num_coordinates(near) > PLAIN and shapely.get_num_geometries(cut) == 1 else 0.0
         self.near = near.intersection(box(*cut.bounds).buffer(LOOK_MM * 1.5 + 0.1, join_style="mitre")) if self.look else None
         self._made: dict[tuple, tuple] = {}
+        self.each, self._grown = each, {} if grown is None else grown  # the cuts one by one, and (which, width) -> it, so much wider: many windows ask for the same
+        self.seen = {} if seen is None else seen  # {width: (where a way can run before, its parts)}, for all that is asked of this window
 
     def _beside(self, w: float) -> tuple:
         """The core close to the cut: ([(a part of it that the cut takes from, what stays of it)], how far the core is from the cut, and after the cut)."""
@@ -80,7 +84,7 @@ class Ladder:
             if away > w / 2:
                 hit = [], away, away
             else:
-                take = self._near_cut(w)
+                take = self.near_cut(w)
                 left = here.difference(take)
                 hit = [(q, _polys(q.difference(take))) for q in _polys(here) if q.intersects(take)], away, math.inf if left.is_empty else left.distance(self.cut)
             self._made["beside", w] = hit
@@ -103,21 +107,30 @@ class Ladder:
         close = [e for e in ends if e.dwithin(self.cut, w + 0.1)] if parts else []
         return not any(q.dwithin(e, w / 2 + 0.01) and not left[0].dwithin(e, w / 2 + 0.01) for q, left in parts for e in close)
 
-    def _near_cut(self, w: float):
+    def near_cut(self, w: float):
         """What the cut takes from the middles of ways ``w`` wide."""
         if (hit := self._made.get(("near", w))) is None:
-            hit = self._made["near", w] = self.cut.buffer(w / 2 - 1e-4, quad_segs=4)
+            wide = []
+            for g in self.each or [self.cut]:
+                if (one := self._grown.get((g.wkb, w))) is None:
+                    one = self._grown[g.wkb, w] = g.buffer(w / 2 - 1e-4, quad_segs=4)
+                wide.append(one)
+            hit = self._made["near", w] = unary_union(wide) if len(wide) > 1 else wide[0]
         return hit
 
     def _where(self, which: str, w: float) -> tuple:
         """(where the middle of a way ``w`` wide can run, its parts)"""
-        if (hit := self._made.get((which, w))) is None:
+        if (hit := (self._made.get((which, w)) if which == "after" or not self.prior.is_empty else self.seen.get(w))) is None:
             if which == "after":
-                g = self._where("before", w)[0].difference(self._near_cut(w))
+                g = self._where("before", w)[0].difference(self.near_cut(w))
             else:
                 g = self.core(w).intersection(_core(self.win, w))
                 g = g if self.prior.is_empty else g.difference(self.prior.buffer(w / 2 - 1e-4, quad_segs=4))
-            hit = self._made[which, w] = (g, _polys(g))
+            hit = (g, _polys(g))
+            if which == "after" or not self.prior.is_empty:
+                self._made[which, w] = hit
+            else:
+                self.seen[w] = hit
         return hit
 
     def _joined(self, w: float, ends: list) -> tuple[np.ndarray, np.ndarray]:
@@ -130,9 +143,9 @@ class Ladder:
         return old, _together(self._where("after", w)[1], ends, w)
 
     def measure(self, ends: list) -> tuple[float, float, bool]:
-        """(how wide the pour is where it is cut, how wide a way it keeps past the cut, True), each at least so wide, up to 5 mm. ``ends`` are the places
-        there that it has to join: pads, vias, and where the copper goes on. As soon as it is certain that this is too narrow:
-        (at least this wide before, less than this wide after, False).
+        """(how wide a way the cut takes, how wide a way it keeps instead, True), each at least so wide, up to 6 mm; (inf, inf, True) if it takes none.
+        ``ends`` are the places there that the pour has to join: pads, vias, and where the copper goes on. As soon as it is certain that this is too
+        narrow: (at least this wide before, less than this wide after, False).
 
         ``WIDTHS`` come first. Where the rule could still say either between two of them, the steps of ``FINE`` in between decide."""
         lost: dict[float, np.ndarray] = {}  # width -> which two ends had a way so wide and have none now
@@ -157,16 +170,16 @@ class Ladder:
             return False
 
         def pairs() -> list[tuple]:
-            """(at least before, less than before, at least after, less than after), for every two ends that lose a way; an end with itself: how wide the copper is that reaches it"""
+            """(at least before, less than before, at least after, less than after, are they two), for every two ends that lose a way; an end with itself: how wide the copper is that reaches it"""
             out = set()
             for i, j in np.argwhere(np.triu(np.logical_or.reduce(list(lost.values())))).tolist() if lost else ():
                 mine = [w for w in lost if lost[w][i, j]]
                 rest = (kept | set(lost)) - set(mine)
-                out.add((max(mine), min((w for w in rest if w > max(mine)), default=math.inf), max(w for w in rest if w < min(mine)), min(mine)))
+                out.add((max(mine), min((w for w in rest if w > max(mine)), default=math.inf), max(w for w in rest if w < min(mine)), min(mine), i != j))
             return sorted(out)
 
         def certain() -> tuple | None:
-            return next(((b, a, False) for b, _, _, a in pairs() if a <= LEAST_LEFT_MM or a <= min(WIDE_MM, KEEP_SHARE * b)), None)
+            return next(((b, a, False) for b, _, _, a, _ in pairs() if a <= LEAST_LEFT_MM or a <= min(WIDE_MM, KEEP_SHARE * b)), None)
 
         def halve(low: float, high: float) -> bool:
             between = [w for w in FINE if low < w < high]
@@ -192,15 +205,13 @@ class Ladder:
         while True:  # each round halves a step
             if no := certain():
                 return no
-            if not any(a < min(WIDE_MM, KEEP_SHARE * b1) and (halve(a, a1) or halve(b, b1)) for b, b1, a, a1 in pairs()):
+            if not any(a < min(WIDE_MM, KEEP_SHARE * b1) and (halve(a, a1) or halve(b, b1)) for b, b1, a, a1, _ in pairs()):
                 break
         if lost:
-            b, _, a, _ = min(pairs(), key=lambda p: (p[2] >= min(WIDE_MM, KEEP_SHARE * p[0]), p[2], -p[0]))
+            two = [p for p in pairs() if p[4]] or pairs()
+            b, _, a, _, _ = min(two, key=lambda p: (p[2] >= min(WIDE_MM, KEEP_SHARE * p[0]), p[2], -p[0]))
             return b, a, True
-        # every way there was is there still, or another as wide; what is told is the widest that ran where the cut is
-        far = lambda w: (self._beside(w)[1] if w <= self.look else math.inf if (g := self._where("before", w)[0]).is_empty else g.distance(self.cut))  # noqa: E731
-        there = next((w for w in WIDTHS if self._reaches(w) and far(w) <= w / 2), 0.0)
-        return there, there, True
+        return math.inf, math.inf, True  # every way there was is there still, or another as wide
 
 
 def parted(before, after, ends: list) -> bool:
@@ -297,23 +308,35 @@ def _worst(old, new, ends: list) -> tuple[float, float] | None:
     if not len(less):
         return None
     i, j = min(less.tolist(), key=lambda p: (after[p[0], p[1]], -before[p[0], p[1]]))
-    size = lambda k: round(TOLD[k], 1 if TOLD[k] >= 1 else 2) if k >= 0 else 0.0  # noqa: E731
+    size = lambda k: math.floor(TOLD[k] * (n := 10 if TOLD[k] >= 1 else 100) + 1e-6) / n if k >= 0 else 0.0  # noqa: E731  # rounded down: no more than is there
     return size(before[i, j]), size(after[i, j])
+
+
+@dataclass
+class Answer:
+    why: str = ""  # why the cut may not be made
+    before: float = math.inf  # the way it takes, at least so wide, and the one that is left; inf: it takes none, see ``Room._tell``
+    left: float = math.inf
+    asked: tuple = ()
+    leads: bool = True  # to anywhere
 
 
 class Room:
     """The rule for ``fixes.PourCuts``: why these cuts may not be made ("" if they may), and the widths left by those that may.
 
+    A cut is always looked at together with the others planned near it, and against the board as saved: else each could halve what the last one left.
+    What you moved ``by_hand`` may break the rule already; then nothing that takes a way more is added there.
+
     With ``careful`` (a via beside a connector) only a quiet supply gives way at all. Without (the return via of a fast line) every pour
     may, and copper that leads nowhere needs no width."""
 
-    def __init__(self, ctx, mover, careful: bool = True):
-        self.ctx, self.mover, self.careful = ctx, mover, careful
-        # (zone, layer, rings of the cut) -> (net, before, left); kept for the plans that share a via
-        self.left: dict[tuple, tuple] = mover.__dict__.setdefault("_ways_left", {})
-        # (the cut, the cuts near it) -> (why not, before, left): the fills never change, and plans are made again when KiCad turns one down
+    def __init__(self, ctx, mover, careful: bool = True, by_hand: bool = False):
+        self.ctx, self.mover, self.careful, self.by_hand = ctx, mover, careful, by_hand
+        # (zone, layer, rings of the cut) -> its last answer; kept for the plans that share a via
+        self.left: dict[tuple, Answer] = mover.__dict__.setdefault("_ways_left", {})
+        # (the cut, the cuts near it) -> its answer: the fills never change, and plans are made again when KiCad turns one down
         store = ctx.__dict__.setdefault("_room_known", {})
-        self.known: dict[tuple, tuple] = store.setdefault((type(mover).__name__, careful), {})
+        self.known: dict[tuple, Answer] = store.setdefault((type(mover).__name__, careful, by_hand), {})
         self.tiles: dict[tuple, tuple] = store.setdefault(type(mover).__name__, {})  # (net, layer, x, y) -> (its copper round there, {width: its core})
         if not careful:
             return
@@ -342,7 +365,11 @@ class Room:
     def __call__(self, cuts: list, have: list) -> str:
         if self.careful and (why := next(filter(None, (self.pour(c.net) or self._fast_near(c) for c in cuts)), "")):
             return why
-        return next(filter(None, (self._too_narrow(c, have) for c in cuts)), "")
+        if why := next(filter(None, (self._too_narrow(c, [*have, *(o for o in cuts if o is not c)]) for c in cuts)), ""):
+            return why
+        # and in the windows of those planned before: they look at other ends
+        near = [p for p in have if any((p.net, p.layer) == (c.net, c.layer) and c.geom().dwithin(p.geom().centroid, AROUND_MM) for c in cuts)]
+        return next(filter(None, ("" if self._too_narrow(p, have) else self._too_narrow(p, [*have, *cuts]) for p in near)), "")
 
     def _fast_near(self, c) -> str:
         ts, tree = self.fast.get(c.layer, ([], None))
@@ -357,20 +384,49 @@ class Room:
     def _too_narrow(self, c, have: list) -> str:
         g = c.geom()
         win = Point(g.centroid).buffer(AROUND_MM, quad_segs=8)
-        prior = [q for p in have if p.net == c.net and p.layer == c.layer and (q := p.geom()).intersects(win)]
+        prior = [q for p in have if p is not c and p.net == c.net and p.layer == c.layer and (q := p.geom()).intersects(win)]
         key = (c.net, c.layer, g.wkb, tuple(sorted(q.wkb for q in prior)))
         if (known := self.known.get(key)) is None:
-            known = self.known[key] = self._measure(c, g, win, prior)
-        why, before, left = known
-        if not why:
-            self.left[c.zone_uuid, c.layer, repr(c.rings)] = (c.net, before, left)
-        return why
+            known = self.known[key] = self._judge(c, g, win, prior)
+        if not known.why:
+            self.left[c.zone_uuid, c.layer, repr(c.rings)] = known
+        return known.why
 
-    def _measure(self, c, g, win, prior: list) -> tuple[str, float, float]:
+    def _judge(self, c, g, win, prior: list) -> Answer:
+        out = self._measure(c, [g, *prior], g, win, [])
+        if not out.why or not prior:
+            return out
+        if self.by_hand and self._measure(c, prior, g, win, []).why and (alone := self._measure(c, [g], g, win, prior)).before == math.inf and not alone.why:
+            return alone
+        return Answer(f"{out.why}, together with the other cuts planned there")
+
+    def _measure(self, c, each: list, g, win, prior: list) -> Answer:
+        """What the cuts ``each`` do to the ways in ``win`` round ``g``, with ``prior`` gone before."""
         name = self.ctx.name(c.net)
+        fills, terms, ways, old = self._ways(c, each, g, win, prior)
+        new = old.difference(ways.cut)
+        split = len([q for q in _polys(new) if q.area > 1e-3]) > len([q for q in _polys(old) if q.area > 1e-3])
+        if split and self.careful:
+            return Answer(f"the cut would split the {name} pour")
+        rim = _polys(old.difference(Point(g.centroid).buffer(AROUND_MM - 0.5, quad_segs=8)))
+        here = [t for t in terms if t.intersects(win) and t.intersects(old)]
+        before, left, exact = ways.measure([*here, *rim])
+        if not self.careful and (split or not exact or _narrow(before, left)):
+            ends = [*here, *leads_on(list(fills), terms, win.buffer(-0.25), rim)]
+            if len(ends) < 2:
+                return Answer(leads=False)  # a dead end
+            if parted(old, new, ends):
+                return Answer(f"the cut would leave the {name} pour on {c.layer} no way through there, only one round farther than {AROUND_MM:g} mm")
+            before, left, exact = ways.measure(ends)
+        if not exact:
+            return Answer(f"the {name} pour would keep a way less than {left:g} mm wide there (now {before:g} mm or more)")
+        if _narrow(before, left):
+            return Answer(f"the {name} pour would keep a way only about {left:g} mm wide there, of {before:g} mm")
+        return Answer("", before, left, (c, each, g, win, prior))
+
+    def _ways(self, c, each: list, g, win, prior: list) -> tuple:
         zones = [z for z in self.mover.all_zones if z.net == c.net and not z.keepout and c.layer in z.fills]
         fills, terms = zip(*[self.mover._zone_fill(z, c.layer) for z in zones]) if zones else ((), ())
-        terms = [t for ts in terms for t in ts]
         x, y = (math.floor(v / TILE_MM) * TILE_MM for v in g.centroid.coords[0])
         near, cores = self.tiles.get((c.net, c.layer, x, y)) or (None, None)
         if near is None:
@@ -382,39 +438,67 @@ class Room:
                 cores[w] = _core(near, w)
             return cores[w]
 
-        old = near.intersection(win)
+        old, cut = near.intersection(win), unary_union(each) if len(each) > 1 else each[0]
         if prior:
             old = old.difference(unary_union(prior))
-        new = old.difference(g)
-        split = len([q for q in _polys(new) if q.area > 1e-3]) > len([q for q in _polys(old) if q.area > 1e-3])
-        if split and self.careful:
-            return f"the cut would split the {name} pour", 0.0, 0.0
-        rim = _polys(old.difference(Point(g.centroid).buffer(AROUND_MM - 0.5, quad_segs=8)))
-        here = [t for t in terms if t.intersects(win) and t.intersects(old)]
-        ways = Ladder(core, win, prior, old, g, near)
-        before, left, exact = ways.measure([*here, *rim])
-        if not self.careful and (split or not exact or _narrow(before, left)):
-            ends = [*here, *leads_on(list(fills), terms, win.buffer(-0.25), rim)]
-            if len(ends) < 2:
-                return "", 0.0, 0.0  # a dead end
-            if parted(old, new, ends):
-                return f"the cut would leave the {name} pour on {c.layer} no way through there, only one round farther than {AROUND_MM:g} mm", 0.0, 0.0
-            before, left, exact = ways.measure(ends)
-        if not exact:
-            return f"the {name} pour would keep a way less than {left:g} mm wide there (now {before:g} mm or more)", 0.0, 0.0
-        if _narrow(before, left):
-            return f"the {name} pour would keep a way only about {left:g} mm wide there, of {before:g} mm", 0.0, 0.0
-        return "", before, left
+        return fills, [t for ts in terms for t in ts], Ladder(core, win, prior, old, cut, near, cores.setdefault(g.centroid.coords[0], {}), each, self.tiles.setdefault("grown", {})), old
 
-    def words(self, cuts: list) -> str:
-        """"+3V3 on In2.Cu keeps a way at least 3 mm wide past it (at least 5 mm before)", for the narrowest of each pour."""
+    def _tell(self, a: Answer) -> None:
+        """The widths as they are told: of the widest way right beside the cut, or of one that the cut takes, if less is left of that. Only for what is
+        told: it takes longer than the rule."""
+        c, each, g, win, prior = a.asked
+        fills, terms, ways, old = self._ways(c, each, g, win, prior)
+        at, mid = g.intersection(old), g.centroid  # what goes: part of the cut may lie beside the pour
+        here = [t for t in terms if t.intersects(win) and t.intersects(old)]
+        rim = leads_on(list(fills), terms, win.buffer(-0.25), _polys(old.difference(mid.buffer(AROUND_MM - 0.5, quad_segs=8))))
+
+        def middles(w: float):
+            """Where a way so wide can run before the cut, to a little beyond the window: there it shows whether it goes on so wide."""
+            key = "beyond", w, tuple(p.wkb for p in prior)
+            if key not in ways.seen:
+                around = mid.buffer(AROUND_MM + 0.5 + w / 2, quad_segs=8)
+                copper = unary_union([f.intersection(around) for f in fills if f.intersects(around)])
+                ways.seen[key] = _core(copper.difference(unary_union(prior)) if prior else copper, w)
+            return ways.seen[key]
+
+        def widest(cut: bool) -> float:
+            """The widest way right beside the cut that joins two places: pads and vias, or where the pour goes on. A wide patch that only narrower
+            copper leads to is no way."""
+            copper = old.difference(ways.cut) if cut else old
+            for w in WIDTHS:
+                close = _core(copper.intersection(at.buffer(w + 0.2)), w)  # a quick no: is there so wide a spot beside the cut at all?
+                if close.is_empty or not close.dwithin(at, w / 2 + (0.06 if cut else 0.01)):
+                    continue
+                for q in _polys(middles(w).difference(ways.near_cut(w)) if cut else middles(w)):
+                    if not q.dwithin(at, w / 2 + (0.05 if cut else 0.0)):
+                        continue
+                    places = len(_polys(unary_union([t for t in here if q.dwithin(t, w / 2 + 0.01)])))
+                    out = [o for o in _polys(q.difference(mid.buffer(AROUND_MM, quad_segs=8))) if any(o.dwithin(r, w / 2 + 0.01) for r in rim)]
+                    broad = any(math.dist(o.bounds[:2], o.bounds[2:]) > AROUND_MM for o in out)  # on more than one side
+                    if places + len(out) + broad >= 2:
+                        return w
+            return 0.0
+
+        beside = widest(True)
+        if beside and beside <= a.left:
+            a.left, a.before = beside, max(beside, widest(False))
+        elif a.before == math.inf:
+            a.left, a.before = 0.0, widest(False)
+        a.asked = ()
+
+    def words(self, cuts: list, have: list = ()) -> str:
+        """"+3V3 on In2.Cu keeps a way at least 3 mm wide past it (at least 5 mm before)", for the narrowest of each pour; with ``have``, when those
+        cuts are made too."""
         worst: dict[tuple, tuple] = {}
         for c in cuts:
-            if (known := self.left.get((c.zone_uuid, c.layer, repr(c.rings)))) is None:
-                continue  # a via shared with a plan of another kind, which does not measure this
-            net, before, left = known
-            if not before:
-                continue  # it leads nowhere
-            worst[net, c.layer] = min(worst.get((net, c.layer), (99.0, 99.0)), (left, before))
+            if have:
+                self._too_narrow(c, list(have))
+            if (known := self.left.get((c.zone_uuid, c.layer, repr(c.rings)))) is None or not known.leads:
+                continue  # a via shared with a plan of another kind, which does not measure this; or the copper leads nowhere
+            if known.asked:
+                self._tell(known)
+            if known.before:
+                worst[c.net, c.layer] = min(worst.get((c.net, c.layer), (99.0, 99.0)), (known.left, known.before))
         most = lambda w: f"{min(w, WIDTHS[0]):g} mm"  # noqa: E731
-        return "; ".join(f"{self.ctx.name(n)} on {l} keeps a way at least {most(left)} wide past it (at least {most(before)} before)" for (n, l), (left, before) in sorted(worst.items()))
+        return "; ".join(f"{self.ctx.name(n)} on {l} " + (f"keeps a way at least {most(left)} wide past it" if left else "keeps its ways round it, but none right beside it")
+                         + f" (at least {most(before)} before)" for (n, l), (left, before) in sorted(worst.items()))

@@ -2,9 +2,10 @@
 removed copper of a proposal, held against the board's own description. ``test_files.py`` does the same with written files."""
 
 import math
+import re
 
 import pytest
-from boards import CLEARANCE, CLOCK_ROLES, SCATTER_ROLES, Copper, buck, copper, isolated_board, scatter, supply_strip, usb_board
+from boards import CLEARANCE, CLOCK_ROLES, SCATTER_ROLES, Copper, buck, copper, isolated_board, scatter, supply_lane, supply_patch, supply_strip, usb_board
 from copper_sums import Grid, clashes
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
@@ -87,6 +88,38 @@ def test_a_pour_that_gives_way_stays_wide_enough(tmp_path, above, below):
         left = pour.difference(removed(p).get("F.Cu", Polygon()))
         now = Grid(left).width(*ends)
         assert now >= min(was, max(1.0, was / 2)) - 0.1, (was, now)  # a grid of 0.1 mm
+
+
+def supply_ways(b, folder, **setup) -> tuple[float, list, list[float], list[float], str]:
+    """(the width of the supply's way from capacitor to capacitor, the proposals that cut its pour, its width with each of them alone and then with
+    all, the widths they state, what they say)."""
+    text, ps = proposals(b, folder, **setup)
+    ends = [g for _, q, _, g in b.pads() if q.net == "+5V"]
+    pour = unary_union([c.shape for c in copper(text) if c.net == "+5V" and c.what == "pour"])
+    ps = [p for p in ps if "F.Cu" in removed(p)]
+    cuts = [removed(p)["F.Cu"] for p in ps]
+    now = [Grid(pour.difference(g)).width(*ends) for g in [*cuts, unary_union(cuts)]]
+    said = " ".join(p["variants"][0]["note"] for p in ps)
+    return Grid(pour).width(*ends), ps, now, [float(x) for x in re.findall(r"keeps a way at least ([\d.]+) mm", said)], said
+
+
+@pytest.mark.parametrize("wide", [3.8, 4.0, 4.4])
+def test_fixes_accepted_together_leave_a_pour_wide_enough(tmp_path, wide):
+    """The rule for one via holds for all that are accepted, against the board as saved, and so does what each of them says is
+    left. Wrong: two fixes, each harmless, take the supply's way down to a third."""
+    was, ps, now, stated, said = supply_ways(supply_lane(wide), tmp_path, roles={**CLOCK_ROLES, "CLK0": "clock", "CLK1": "clock", "S": "slow_digital"})
+    assert ps and min(now[:-1]) < was - 0.5  # else there is nothing to see here
+    assert now[-1] >= min(was, max(1.0, was / 2)) - 0.1, (was, now)
+    assert len(stated) == len(ps) and max(stated) <= now[-1] + 0.1, (now, said)
+
+
+@pytest.mark.parametrize("neck", [1.2, 2.2])
+def test_a_stated_width_is_that_of_a_way(tmp_path, neck):
+    """What is said to be left of a pour leads somewhere, and is as wide as that. Wrong: "a way 4 mm wide" for a patch that hangs on
+    a neck of one."""
+    was, ps, now, stated, said = supply_ways(supply_patch(neck), tmp_path, roles=CLOCK_ROLES)
+    assert ps and was < neck + 0.1
+    assert stated and max(stated) <= now[-1] + 0.1, (now, said)
 
 
 BUCKS = [((11.2, 12.3), (25, 4), (25, 24), (11.2, 15.5)),  # a fan; then a straight way with a flap below, a corner, a wedge

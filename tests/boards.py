@@ -349,6 +349,35 @@ def supply_strip(above=4.0, below=4.0, x=(12, 28)) -> Pcb:
     return b
 
 
+def supply_lane(wide: float) -> Pcb:
+    """A +5V lane ``wide`` mm high between the vias of two clocks. Tracks leave each via's ground via no place but in the lane, across
+    from the other's: both together take twice as much of it."""
+    b = Pcb()
+    for l in b.layers[1:-1]:
+        b.pour("GND", l)
+    top, bottom = 15 - wide / 2, 15 + wide / 2
+    b.pour("+5V", "F.Cu", [(4, top), (36, top), (36, bottom), (4, bottom)])
+    for ref, x in (("C1", 5), ("C2", 35)):
+        b.part(ref, "10u", "Capacitor_SMD:C_0603_1608Metric", (x, 15), [("1", (0, 0), (.6, .6), "+5V"), ("2", (0, -8), (.6, .6), "GND")])
+    for k, y, out in ((0, top, -1), (1, bottom, 1)):
+        b.via(f"CLK{k}", (20, y)).track(f"CLK{k}", "F.Cu", (20, y), (20, y + 5 * out)).track(f"CLK{k}", "B.Cu", (20, y), (20, y + 6 * out))
+        for side in (-1, 1):
+            b.track("S", "B.Cu", (20 + 3 * side, y - .4 * out), (20 + .65 * side, y - .4 * out))
+            for d in (.7, 1.3, 1.9, 2.5):
+                b.track("S", "F.Cu", (20 + 3 * side, y + d * out), (20 + .4 * side, y + d * out))
+    return b
+
+
+def supply_patch(neck: float) -> Pcb:
+    """The clock board with a +5V patch of 9 x 12 mm on top round the clock's via. Only necks ``neck`` mm high lead to it, from a capacitor on each side."""
+    b = clock_board()
+    a, z = 21.5 - neck / 2, 21.5 + neck / 2
+    b.pour("+5V", "F.Cu", [(3, a), (15.5, a), (15.5, 11), (24.5, 11), (24.5, a), (37, a), (37, z), (24.5, z), (24.5, 23), (15.5, 23), (15.5, z), (3, z)])
+    for ref, x in (("C1", 4), ("C2", 36)):
+        b.part(ref, "10u", "Capacitor_SMD:C_0603_1608Metric", (x, 21.5), [("1", (0, 0), (.6, .6), "+5V"), ("2", (0, 4), (.6, .6), "GND")])
+    return b
+
+
 def isolated_board() -> Pcb:
     """Two circuits joined only by an optocoupler. Inside, their planes come closer than their copper on the outside, 5.5 mm.
     On the right a clock whose via (30, 4) wants a ground via."""

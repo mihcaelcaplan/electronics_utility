@@ -399,7 +399,7 @@ class Mover:
             if isinstance(r, Move):
                 return r
             why[s] = r
-        common = max(set(why.values()), key=list(why.values()).count) if why else "no room"
+        common = max(dict.fromkeys(why.values()), key=list(why.values()).count) if why else "no room"
         raise ValueError(f"no legal spot for this trace near where you dropped it ({common})")
 
     def _try_track(self, t, s: float, req: float, taken, mid: str, push: bool):
@@ -880,7 +880,7 @@ class Mover:
         if any(x.net in nets and math.dist(x.at, c) <= RETURN_VIA_MM
                and all(any(pl.ground_fill(l, x.net).contains(Point(x.at)) for l in side) for side in join) for x in planned):
             return None, [], ""
-        rules, room, narrow = pl.rules, Room(ctx, self, careful=False), []
+        rules, room, narrow = pl.rules, Room(ctx, self, careful=False, by_hand=True), []
         sizes = [(rules.via_size, rules.via_drill)] + [tuple(a) for a in rules.alternates]
         moved = NewVia(tuple(c), v.size, v.drill, v.net, tuple(v.layers))
         others = [moved] + [x for m in taken for x in m.new_vias]
@@ -911,7 +911,7 @@ class Mover:
                         gcuts += cc
                     if why or gcuts and any(math.dist(q, p) < CUT_APART_MM for p in narrow):
                         continue
-                    if gcuts and room(gcuts, [*(x for m in taken for x in m.fill_cuts), *cuts]):
+                    if gcuts and room(gcuts, [*taken_from_pours(taken), *cuts]):
                         narrow.append(q)
                         continue
                     conn = [l for l in refs if pl.ground_fill(l, net).contains(Point(q))]
@@ -1038,17 +1038,23 @@ class Mover:
             note += f"; copper {fill.area:.1f} → {new_fill.area:.1f} mm²" if not fill.is_empty else ""
             return Move(mid, "zone", layer, z.net, round(req, 3), s, note, [[list(c) for c in z.outline.exterior.coords]],
                         [[list(c) for c in out.exterior.coords]], zone=ze)
-        common = max(set(why.values()), key=list(why.values()).count) if why else "no room"
+        common = max(dict.fromkeys(why.values()), key=list(why.values()).count) if why else "no room"
         raise ValueError(f"cannot pull this edge back ({common})")
 
 
 _NARROWER = re.compile(r"; narrower: [^;·]*")
 
 
+def taken_from_pours(moves: list["Move"]) -> list[FillCut]:
+    """All that these moves take from pours, a plane edge pulled back included."""
+    pulled = [FillCut(m.zone.zone_uuid, m.zone.layer, m.zone.net, m.zone.removed, 0.0) for m in moves if m.zone is not None and m.zone.removed]
+    return [c for m in moves for c in m.fill_cuts] + pulled
+
+
 def with_widths(mover: "Mover", m: "Move", taken: list["Move"] = ()) -> "Move":
     """The move, with a sentence in its note for every pour that it leaves a narrower way than the saved board has. ``taken``: the moves before it."""
     note = _NARROWER.sub("", m.note)
-    prior = [c for t in taken for c in t.fill_cuts]
+    prior = taken_from_pours(taken)
     said = []
     if m.zone is not None and (z := mover.zones.get(m.zone.zone_uuid)) is not None and m.zone.fill:
         said.append(edge_narrowed(mover, z, m.zone, prior))
