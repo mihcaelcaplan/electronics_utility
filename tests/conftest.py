@@ -7,10 +7,12 @@ exist: no test can touch a KiCad that is running on this computer.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import shutil
 import socket
+import stat
 import subprocess
 import sys
 import time
@@ -21,6 +23,8 @@ from pathlib import Path
 import pytest
 
 REAL = shutil.which("kicad-cli") or next((str(p) for p in Path("/Applications").glob("KiCad*/KiCad.app/Contents/MacOS/kicad-cli")), "")
+FRAMEWORKS = Path(REAL).resolve().parent.parent / "Frameworks"
+KICAD_PYTHON = FRAMEWORKS / "Python.framework/Versions/Current/bin/python3"  # the one that can load boards; only macOS has it there
 FAKE = """#!{python}
 import json, os, sys, time
 how = open({mode!r}).read().strip()
@@ -103,6 +107,26 @@ class App:
         return res
 
 
+ROOT = hasattr(os, "geteuid") and os.geteuid() == 0  # whom no file mode keeps out
+
+
+@contextlib.contextmanager
+def locked(path: Path):
+    """Nobody can write this file, or anything new into this folder, not even root on Linux: "locked" in the Finder, ``chattr +i`` there."""
+    if hasattr(os, "chflags"):
+        change = lambda on: os.chflags(path, stat.UF_IMMUTABLE if on else 0)  # noqa: E731
+    else:
+        change = lambda on: subprocess.run(["chattr", "+i" if on else "-i", str(path)], check=True, capture_output=True)  # noqa: E731
+    try:
+        change(True)
+    except (OSError, subprocess.CalledProcessError) as e:
+        pytest.skip(f"a file cannot be locked here: {e}")
+    try:
+        yield
+    finally:
+        change(False)
+
+
 def finding(res: dict, check: str) -> dict:
     """The only finding of this check."""
     got = [f for f in res["findings"] if f["check"] == check]
@@ -110,10 +134,13 @@ def finding(res: dict, check: str) -> dict:
     return got[0]
 
 
-@pytest.fixture(scope="session")
-def server(tmp_path_factory):
-    d = tmp_path_factory.mktemp("server")
-    mode, fake = d / "mode", d / "kicad-cli"
+@contextlib.contextmanager
+def serving(d: Path, python: bool = True):
+    """A server of its own. ``python``: KiCad's own Python lies beside its command line, as in the real app."""
+    mode, fake = d / "mode", d / "KiCad.app/Contents/MacOS/kicad-cli"
+    fake.parent.mkdir(parents=True)
+    if python and KICAD_PYTHON.exists():
+        (fake.parent.parent / "Frameworks").symlink_to(FRAMEWORKS)
     mode.write_text("nothing")
     fake.write_text(FAKE.format(python=sys.executable, mode=str(mode), real=REAL))
     fake.chmod(0o755)
@@ -123,17 +150,25 @@ def server(tmp_path_factory):
     env = {**os.environ, "KICAD_CLI": str(fake), "KICAD_API_SOCKET": f"ipc://{d}/none.sock", "PYTHONPATH": str(Path(__file__).parent.parent)}
     log = open(d / "log", "w")
     p = subprocess.Popen([sys.executable, "-m", "emc_advisor", "serve", "--port", str(port)], env=env, stdout=log, stderr=log)
-    app = App(f"http://127.0.0.1:{port}", mode)
-    for _ in range(1200):
-        try:
-            app.call("GET", "/api/status")
-            break
-        except OSError:
-            assert p.poll() is None, (d / "log").read_text()
-            time.sleep(0.05)
-    yield app
-    p.terminate()
-    p.wait(20)
+    try:
+        app = App(f"http://127.0.0.1:{port}", mode)
+        for _ in range(1200):
+            try:
+                app.call("GET", "/api/status")
+                break
+            except OSError:
+                assert p.poll() is None, (d / "log").read_text()
+                time.sleep(0.05)
+        yield app
+    finally:
+        p.terminate()
+        p.wait(20)
+
+
+@pytest.fixture(scope="session")
+def server(tmp_path_factory):
+    with serving(tmp_path_factory.mktemp("server")) as app:
+        yield app
 
 
 @pytest.fixture
@@ -148,3 +183,18 @@ def kicad(server):
         pytest.skip("kicad-cli is not installed")
     server.kicad("real")
     return server
+
+
+def refill(board: Path) -> None:
+    """Let KiCad fill all pours again, as B does in its editor."""
+    run = "import sys, pcbnew\nb = pcbnew.LoadBoard(sys.argv[1])\npcbnew.ZONE_FILLER(b).Fill(b.Zones())\npcbnew.SaveBoard(sys.argv[1], b)\n"
+    subprocess.run([str(KICAD_PYTHON), "-I", "-c", run, str(board)], check=True, capture_output=True, timeout=120)
+
+
+def drc(board: Path, *more: str) -> dict:
+    """KiCad's own report on a board."""
+    out = board.with_suffix(".report.json")
+    subprocess.run([REAL, "pcb", "drc", "--format", "json", "--severity-all", *more, "-o", str(out), str(board)], check=True, capture_output=True, timeout=300)
+    got = json.loads(out.read_text())
+    out.unlink()
+    return got

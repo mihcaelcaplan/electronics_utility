@@ -51,6 +51,7 @@ class Pour:
     outline: list
     holes: list = field(default_factory=list)  # polygons without copper, whatever is in them
     filled: bool = True
+    spokes: bool = False  # pads of its net are joined by thermal spokes; the fill written here has none, let KiCad fill it
 
 
 def _n(v: float) -> str:
@@ -85,9 +86,9 @@ class Pcb:
         self.vias.append((net, at, size, drill))
         return self
 
-    def pour(self, net, layer, outline=None, holes=(), filled=True) -> "Pcb":
+    def pour(self, net, layer, outline=None, holes=(), filled=True, spokes=False) -> "Pcb":
         x0, y0, x1, y1 = Polygon(self.outline).bounds
-        self.pours.append(Pour(net, layer, list(outline or [(x0 + .5, y0 + .5), (x1 - .5, y0 + .5), (x1 - .5, y1 - .5), (x0 + .5, y1 - .5)]), list(holes), filled))
+        self.pours.append(Pour(net, layer, list(outline or [(x0 + .5, y0 + .5), (x1 - .5, y0 + .5), (x1 - .5, y1 - .5), (x0 + .5, y1 - .5)]), list(holes), filled, spokes))
         return self
 
     def moved(self, turn: int = 0, mirror: bool = False, by=(0.0, 0.0), rename=None) -> "Pcb":
@@ -165,7 +166,7 @@ class Pcb:
             out.append(f'\t(via\n\t\t(at {xy(at)})\n\t\t(size {_n(size)})\n\t\t(drill {_n(drill)})\n\t\t(layers "F.Cu" "B.Cu")\n\t\t(net {num[net]})\n\t\t{uid()}\n\t)\n')
         ring = lambda pts, ind: f"{ind}(pts\n" + "".join(f"{ind}\t(xy {xy(p)})\n" for p in pts) + f"{ind})\n"  # noqa: E731
         for z in self.pours:
-            out.append(f'\t(zone\n\t\t(net {num[z.net]})\n\t\t(net_name "{z.net}")\n\t\t(layer "{z.layer}")\n\t\t{uid()}\n\t\t(hatch edge 0.5)\n\t\t(connect_pads yes\n\t\t\t(clearance {_n(CLEARANCE)})\n\t\t)\n\t\t(min_thickness 0.2)\n'
+            out.append(f'\t(zone\n\t\t(net {num[z.net]})\n\t\t(net_name "{z.net}")\n\t\t(layer "{z.layer}")\n\t\t{uid()}\n\t\t(hatch edge 0.5)\n\t\t(connect_pads{'' if z.spokes else ' yes'}\n\t\t\t(clearance {_n(CLEARANCE)})\n\t\t)\n\t\t(min_thickness 0.2)\n'
                        f"\t\t(filled_areas_thickness no)\n\t\t(fill{' yes' if z.filled else ''}\n\t\t\t(thermal_gap 0.3)\n\t\t\t(thermal_bridge_width 0.3)\n\t\t)\n\t\t(polygon\n{ring(z.outline, chr(9) * 3)}\t\t)\n")
             for g in self.fill(z) if z.filled else []:
                 out.append(f'\t\t(filled_polygon\n\t\t\t(layer "{z.layer}")\n{ring(_keyholed(g), chr(9) * 3)}\t\t)\n')
@@ -408,33 +409,96 @@ SCATTER_ROLES = {"GND": "ground", "+5V": "power", **{f"CLK{k}": "clock" for k in
 CLOCK_ROLES = {"CLK": "clock", "GND": "ground", "+5V": "power"}
 
 
-def capacitor_project(folder: Path) -> Path:
-    """The clock over a GND plane on one side and a +3V3 plane on the other: its return needs a capacitor beside the via. The only
-    one, C1, is 11 mm away. With a schematic that holds C1, so that board and schematic belong together."""
+FP = "Capacitor_SMD:C_0402_1005Metric"
+_FONT = "(effects (font (size 1.27 1.27)))"
+
+
+def _id(n: int) -> str:
+    return f"aaaaaaaa-0000-4000-8000-{n:012d}"
+
+
+def _field(k, v, x=0.0, y=0.0) -> str:
+    return f'\t\t(property "{k}" "{v}"\n\t\t\t(at {x} {y} 0)\n\t\t\t{_FONT}\n\t\t)\n'
+
+
+def cap_symbol(name="Device:C", unit="C", in_bom="yes", footprint="") -> str:
+    """The definition of a capacitor, as a sheet keeps it. ``unit``: the name its units go by."""
+    pin = lambda n, y, turn: f'(pin passive line (at 0 {y} {turn}) (length 2.794) (name "~" {_FONT}) (number "{n}" {_FONT}))'  # noqa: E731
+    return (f'\t\t(symbol "{name}"\n\t\t\t(pin_numbers (hide yes))\n\t\t\t(pin_names (offset 0.254))\n\t\t\t(exclude_from_sim no)\n\t\t\t(in_bom {in_bom})\n\t\t\t(on_board yes)\n'
+            + "".join(_field(k, v) for k, v in (("Reference", "C"), ("Value", "C"), ("Footprint", footprint), ("Datasheet", "~"), ("Description", "Unpolarized capacitor")))
+            + f'\t\t\t(symbol "{unit}_0_1"\n\t\t\t\t(polyline (pts (xy -2.032 -0.762) (xy 2.032 -0.762)) (stroke (width 0.508) (type default)) (fill (type none)))\n'
+            '\t\t\t\t(polyline (pts (xy -2.032 0.762) (xy 2.032 0.762)) (stroke (width 0.508) (type default)) (fill (type none)))\n\t\t\t)\n'
+            f'\t\t\t(symbol "{unit}_1_1"\n\t\t\t\t{pin(1, 3.81, 270)}\n\t\t\t\t{pin(2, -3.81, 90)}\n\t\t\t)\n\t\t)\n')
+
+
+class Sheet:
+    """One sheet of a schematic of the project "board"."""
+
+    def __init__(self, n: int, name: str = "board", libs: str = ""):
+        self.n, self.name, self.libs, self.items, self.subs = n, name, libs, [], []
+        self.path = f"/{_id(n)}"
+        self._ids = iter(range(n * 1000, n * 1000 + 999))
+
+    def label(self, net, x, y) -> "Sheet":
+        self.items.append(f'\t(global_label "{net}"\n\t\t(shape input)\n\t\t(at {x} {y} 0)\n\t\t{_FONT}\n\t\t(uuid "{_id(next(self._ids))}")\n\t)\n')
+        return self
+
+    def cap(self, ref, a, b, x=50.8, y=50.8, dnp="no", in_bom="yes", lib_name="", footprint=FP, uid=0) -> "Sheet":
+        """A capacitor between two nets, each named by a label at its pin."""
+        name = f'\t\t(lib_name "{lib_name}")\n' if lib_name else ""
+        self.items.append(
+            f'\t(symbol\n{name}\t\t(lib_id "Device:C")\n\t\t(at {x} {y} 0)\n\t\t(unit 1)\n\t\t(exclude_from_sim no)\n\t\t(in_bom {in_bom})\n\t\t(on_board yes)\n\t\t(dnp {dnp})\n\t\t(uuid "{_id(uid or next(self._ids))}")\n'
+            + "".join(_field(k, v, x + 2.2, y - .8) for k, v in (("Reference", ref), ("Value", "100n"), ("Footprint", footprint), ("Datasheet", "~"), ("Description", "")))
+            + "".join(f'\t\t(pin "{p}"\n\t\t\t(uuid "{_id(next(self._ids))}")\n\t\t)\n' for p in "12")
+            + f'\t\t(instances\n\t\t\t(project "board"\n\t\t\t\t(path "{self.path}"\n\t\t\t\t\t(reference "{ref}")\n\t\t\t\t\t(unit 1)\n\t\t\t\t)\n\t\t\t)\n\t\t)\n\t)\n')
+        return self.label(a, x, y - 3.81).label(b, x, y + 3.81)
+
+    def used(self, x0, y0, x1, y1) -> "Sheet":
+        """A drawn box with lines in it: no room there."""
+        for k in range(int((y1 - y0) // 5) + 1):
+            self.items.append(f'\t(rectangle\n\t\t(start {x0} {y0})\n\t\t(end {x1} {y0 + 5 * k})\n\t\t(stroke (width 0) (type default))\n\t\t(fill (type background))\n\t\t(uuid "{_id(next(self._ids))}")\n\t)\n')
+        return self
+
+    def sub(self, child: "Sheet", x, y) -> "Sheet":
+        self.subs.append(child)
+        child.path = f"{self.path}/{_id(child.n * 10**6 + len(self.subs))}"
+        self.items.append(f'\t(sheet\n\t\t(at {x} {y})\n\t\t(size 20 10)\n\t\t(stroke (width 0.15) (type solid))\n\t\t(fill (color 0 0 0 0.0))\n\t\t(uuid "{child.path.rsplit("/", 1)[1]}")\n'
+                          + _field("Sheetname", child.name, x, y - 1) + _field("Sheetfile", f"{child.name}.kicad_sch", x, y + 11)
+                          + f'\t\t(instances\n\t\t\t(project "board"\n\t\t\t\t(path "{self.path}"\n\t\t\t\t\t(page "{child.n}")\n\t\t\t\t)\n\t\t\t)\n\t\t)\n\t)\n')
+        return self
+
+    def save(self, folder: Path) -> Path:
+        f = folder / f"{self.name}.kicad_sch"
+        top = '\t(sheet_instances\n\t\t(path "/"\n\t\t\t(page "1")\n\t\t)\n\t)\n' if self.path.count("/") == 1 else ""
+        f.write_text(f'(kicad_sch\n\t(version 20250114)\n\t(generator "eeschema")\n\t(generator_version "9.0")\n\t(uuid "{_id(self.n)}")\n\t(paper "A4")\n\t(lib_symbols{chr(10) + self.libs + chr(9) if self.libs else ""})\n'
+                     + "".join(self.items) + top + "\t(embedded_fonts no)\n)\n")
+        for s in self.subs:
+            s.save(folder)
+        return f
+
+
+def capacitor_pcb(vias=((20, 15),), fp=FP) -> Pcb:
+    """The clock over a GND plane on one side and a +3V3 plane on the other: its return needs a capacitor beside each of its vias. The
+    only one, C1, is far from them."""
     b = Pcb()
-    fp = "Capacitor_SMD:C_0402_1005Metric"
     b.part("C1", "100n", fp, (28, 23), [("1", (-.48, 0), (.56, .62), "+3V3"), ("2", (.48, 0), (.56, .62), "GND")])
     for x, net in ((26.5, "+3V3"), (29.5, "GND")):
         b.track(net, "F.Cu", (28 + (.48 if x > 28 else -.48), 23), (x, 23)).via(net, (x, 23))
-    b.via("CLK", (20, 15)).track("CLK", "F.Cu", (10, 15), (20, 15)).track("CLK", "B.Cu", (20, 15), (30, 15))
-    b.pour("GND", "In1.Cu").pour("+3V3", "In2.Cu")
-    board = b.save(folder, roles=CLOCK_ROLES | {"+3V3": "power"}, parts={"stitch_cap": {"lib_id": "Device:C", "value": "100n", "footprint": fp}})
-    root, sym = "aaaaaaaa-0000-4000-8000-000000000001", "aaaaaaaa-0000-4000-8000-000000000002"
-    board.write_text(board.read_text().replace('\t\t(at 28 23 0)\n', f'\t\t(at 28 23 0)\n\t\t(path "/{sym}")\n\t\t(sheetname "/")\n\t\t(sheetfile "board.kicad_sch")\n', 1))
-    font = "(effects (font (size 1.27 1.27)))"
-    pin = lambda n, y, turn: f'(pin passive line (at 0 {y} {turn}) (length 2.794) (name "~" {font}) (number "{n}" {font}))'  # noqa: E731
-    field_ = lambda k, v, x, y: f'\t\t(property "{k}" "{v}"\n\t\t\t(at {x} {y} 0)\n\t\t\t{font}\n\t\t)\n'  # noqa: E731
-    lib = ('\t\t(symbol "Device:C"\n\t\t\t(pin_numbers (hide yes))\n\t\t\t(pin_names (offset 0.254))\n\t\t\t(exclude_from_sim no)\n\t\t\t(in_bom yes)\n\t\t\t(on_board yes)\n'
-           + "".join(field_(k, v, 0, 0) for k, v in (("Reference", "C"), ("Value", "C"), ("Footprint", ""), ("Datasheet", "~"), ("Description", "Unpolarized capacitor")))
-           + '\t\t\t(symbol "C_0_1"\n\t\t\t\t(polyline (pts (xy -2.032 -0.762) (xy 2.032 -0.762)) (stroke (width 0.508) (type default)) (fill (type none)))\n'
-           '\t\t\t\t(polyline (pts (xy -2.032 0.762) (xy 2.032 0.762)) (stroke (width 0.508) (type default)) (fill (type none)))\n\t\t\t)\n'
-           f'\t\t\t(symbol "C_1_1"\n\t\t\t\t{pin(1, 3.81, 270)}\n\t\t\t\t{pin(2, -3.81, 90)}\n\t\t\t)\n\t\t)\n')
-    label = lambda net, y, k: f'\t(global_label "{net}"\n\t\t(shape input)\n\t\t(at 50.8 {y} 0)\n\t\t{font}\n\t\t(uuid "aaaaaaaa-0000-4000-8000-00000000001{k}")\n\t)\n'  # noqa: E731
-    board.with_suffix(".kicad_sch").write_text(
-        f'(kicad_sch\n\t(version 20250114)\n\t(generator "eeschema")\n\t(generator_version "9.0")\n\t(uuid "{root}")\n\t(paper "A4")\n\t(lib_symbols\n{lib}\t)\n'
-        + label("+3V3", 46.99, 1) + label("GND", 54.61, 2)
-        + f'\t(symbol\n\t\t(lib_id "Device:C")\n\t\t(at 50.8 50.8 0)\n\t\t(unit 1)\n\t\t(exclude_from_sim no)\n\t\t(in_bom yes)\n\t\t(on_board yes)\n\t\t(dnp no)\n\t\t(uuid "{sym}")\n'
-        + "".join(field_(k, v, 53, 50) for k, v in (("Reference", "C1"), ("Value", "100n"), ("Footprint", fp), ("Datasheet", "~"), ("Description", "")))
-        + '\t\t(pin "1"\n\t\t\t(uuid "aaaaaaaa-0000-4000-8000-000000000021")\n\t\t)\n\t\t(pin "2"\n\t\t\t(uuid "aaaaaaaa-0000-4000-8000-000000000022")\n\t\t)\n'
-        f'\t\t(instances\n\t\t\t(project "board"\n\t\t\t\t(path "/{root}"\n\t\t\t\t\t(reference "C1")\n\t\t\t\t\t(unit 1)\n\t\t\t\t)\n\t\t\t)\n\t\t)\n\t)\n\t(sheet_instances\n\t\t(path "/"\n\t\t\t(page "1")\n\t\t)\n\t)\n\t(embedded_fonts no)\n)\n')
+    for n, (x, y) in enumerate(vias):
+        net = f"CLK{n or ''}"
+        b.via(net, (x, y)).track(net, "F.Cu", (x - 10, y), (x, y)).track(net, "B.Cu", (x, y), (x + 10, y))
+    return b.pour("GND", "In1.Cu").pour("+3V3", "In2.Cu")
+
+
+def capacitor_project(folder: Path, pcb: Pcb | None = None, sheet: Sheet | None = None, c1: Sheet | None = None, fp: str = FP) -> Path:
+    """``capacitor_pcb`` with a schematic that holds C1, so that board and schematic belong together. ``c1``: the sheet it is on, if not the main one."""
+    pcb = pcb or capacitor_pcb()
+    sheet = sheet or Sheet(1, libs=cap_symbol()).cap("C1", "+3V3", "GND", uid=2)
+    roles = {"GND": "ground", "+3V3": "power", **{v[0]: "clock" for v in pcb.vias if v[0].startswith("CLK")}}
+    board = pcb.save(folder, roles=roles, parts={"stitch_cap": {"lib_id": "Device:C", "value": "100n", "footprint": fp}})
+    at = c1 or sheet
+    path = "/".join(["", *at.path.split("/")[2:], _id(2)])
+    where = ("/", "board.kicad_sch") if at is sheet else (f"/{at.name}/", f"{at.name}.kicad_sch")
+    board.write_text(board.read_text().replace("\t\t(at 28 23 0)\n", f'\t\t(at 28 23 0)\n\t\t(path "{path}")\n\t\t(sheetname "{where[0]}")\n\t\t(sheetfile "{where[1]}")\n', 1))
+    sheet.save(folder)
     return board

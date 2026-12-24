@@ -5,12 +5,11 @@ import json
 import sys
 
 import pytest
-from boards import Pcb
-from conftest import REAL
+from boards import Pcb, copper
+from conftest import REAL, drc as report
 from shapely.geometry import box
 
 from emc_advisor import drc
-from emc_advisor.board import load_board
 from emc_advisor.fixes import NewVia, ZoneEdit
 
 pytestmark = [pytest.mark.kicad, pytest.mark.skipif(not REAL, reason="kicad-cli is not installed")]
@@ -30,6 +29,32 @@ if "drc" in sys.argv:
     json.dump(got, open(out, "w"))
 sys.exit(code)
 """
+
+
+def cut(board, *xy) -> ZoneEdit:
+    """The board's only pour without what lies in this box."""
+    ((zone, pour),) = ((c.uid, c.shape) for c in copper(board.read_text()) if c.what == "pour")
+    left = pour.difference(box(*xy))
+    rings = [list(g.exterior.coords) for g in getattr(left, "geoms", [left])]
+    return ZoneEdit(zone_uuid=zone, layer="F.Cu", net="VCC", outline=[], fill=rings[0], more_fills=rings[1:], removed=[list(box(*xy).intersection(pour).exterior.coords)],
+                    old_area=0, new_area=0, width=0)
+
+
+@pytest.mark.parametrize("what", ["hole", "square", "via"])
+@pytest.mark.parametrize("overlap, ok", [(.1, True), (.02, True), (.0005, False), (-.05, False)])
+def test_a_trimmed_pour_need_not_reach_the_middle_of_a_pad(tmp_path, what, overlap, ok):
+    """VCC has an open end elsewhere. A trim leaves the pour on the edge of a round pad, a square one or a via: that is joined, for KiCad too. If it
+    only touches by a rounding, or not at all, it is not. Wrong: every trim on an unfinished board is refused, or a hair of copper passes."""
+    b = Pcb(layers=2).pour("VCC", "F.Cu", [(2, 2), (28, 2), (28, 8), (2, 8)])
+    b.part("P1", "x", "t:t", (6, 5), [("1", (0, 0), (.8, .8), "VCC")]).part("P3", "x", "t:t", (6, 20), [("1", (0, 0), (.8, .8), "VCC")])
+    if what == "via":
+        b.via("VCC", (26, 5), size=.8, drill=.4).track("VCC", "B.Cu", (26, 5), (34, 5)).part("P2", "x", "t:t", (34, 5), [("1", (0, 0), (.8, .8), "VCC")], side="B.Cu")
+    else:
+        b.part("P2", "x", "t:t", (26, 5), [("1", (0, 0), (.8, .8), "VCC", "", "passive", .4 if what == "hole" else 0)])
+    board = b.save(tmp_path, roles={"VCC": "power"})
+    assert len(report(board)["unconnected_items"]) == 1
+    (got,) = drc.verify(board, [], [], [cut(board, 25.6 + overlap, 0, 30, 10)]).values()
+    assert got["ok"] == ok, got["errors"]
 
 
 @pytest.mark.parametrize("how", ["as it is", "the same as before", "warnings only", "none, as the project asks", "cut short"])
@@ -54,16 +79,7 @@ def test_what_was_joined_stays_joined_whatever_kicad_lists(tmp_path, monkeypatch
     monkeypatch.setenv("KICAD_CLI", str(fake))
     drc.baseline(board)  # the first look, at the board as it is
 
-    (zone,) = load_board(board).zones
-    (pour,) = zone.fills["F.Cu"]
-
-    def cut(*xy):
-        left = pour.difference(box(*xy))
-        rings = [list(g.exterior.coords) for g in getattr(left, "geoms", [left])]
-        return ZoneEdit(zone_uuid=zone.uuid, layer="F.Cu", net="VCC", outline=[], fill=rings[0], more_fills=rings[1:], removed=[list(box(*xy).intersection(pour).exterior.coords)],
-                        old_area=0, new_area=0, width=0)
-
-    via, tear, trim = NewVia(at=(15, 13), size=.6, drill=.3, net="VCC", layers=("F.Cu", "B.Cu")), cut(14, 5, 15, 11), cut(14, 9, 15, 11)
+    via, tear, trim = NewVia(at=(15, 13), size=.6, drill=.3, net="VCC", layers=("F.Cu", "B.Cu")), cut(board, 14, 5, 15, 11), cut(board, 14, 9, 15, 11)
     if how == "cut short":  # so many that a new one could go unseen: nothing is judged at all
         with pytest.raises(drc.DrcUnavailable):
             drc.verify(board, [via], [], [tear])

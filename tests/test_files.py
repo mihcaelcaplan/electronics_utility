@@ -1,11 +1,12 @@
 """What happens to the user's files? A board is weeks of work. The tool may write to it only when asked, only what it announced,
 and must be able to take that back exactly."""
 
+import contextlib
 import json
 
 import pytest
 from boards import CLEARANCE, CLOCK_ROLES, buck, clock_board, copper, half_bridge, supply_strip, usb_board
-from conftest import finding
+from conftest import KICAD_PYTHON, ROOT, finding, locked, refill
 from copper_sums import broken_or_shorted, clashes
 from shapely.geometry import Point
 
@@ -77,6 +78,8 @@ def test_a_spoilt_setup_file_is_neither_lost_nor_in_the_way(app, tmp_path, how, 
     """The setup file is shared in git and may come back broken, while it still holds waivers and what a roll back needs. The
     board opens, nothing is written, and the page names the file. The first thing that is saved then leaves the old content
     whole beside it, and the page says where. Wrong: months of answers vanish at a click."""
+    if how == "not readable" and ROOT:
+        pytest.skip("root can read every file")
     board = half_bridge().save(tmp_path)
     side = sidecar(board)
     side.write_bytes(SPOILT[how])
@@ -284,7 +287,45 @@ def test_a_write_that_cannot_be_recorded_does_not_happen(kicad, tmp_path):
     was = board.read_bytes()
     board.parent.chmod(0o555)
     try:
-        code, _ = kicad.call("POST", "/api/batch/apply", {"target": "board"})
+        with locked(board.parent) if ROOT else contextlib.nullcontext():
+            code, _ = kicad.call("POST", "/api/batch/apply", {"target": "board"})
         assert code >= 400 and board.read_bytes() == was
     finally:
         board.parent.chmod(0o755)
+
+
+@pytest.mark.kicad
+@pytest.mark.parametrize("first", ["older", "newer"])
+def test_two_batches_that_cut_the_same_pour(kicad, tmp_path, first):
+    """Two ground vias, written one after the other, each through the same +5V pour. Whichever batch is rolled back first, the other one's via
+    keeps its gap in the pour. After both the board is as it was, or lacks a little of the pour where KiCad's next refill (B) puts it back. Wrong: taking back one fix fills the pour over
+    the via of the other, a short between supply and ground."""
+    b = supply_strip(4, 4, (4, 36))
+    b.via("CLK2", (29, 13)).track("CLK2", "F.Cu", (29, 13), (33, 13)).track("CLK2", "B.Cu", (29, 13), (33, 13))
+    board = b.save(tmp_path, roles=CLOCK_ROLES | {"CLK2": "clock"})
+    was = board.read_text()
+    kicad.open(board)
+    records = []
+    for net in ("CLK", "CLK2"):
+        f = next(f for f in kicad.checked()["findings"] if f["check"] == "return_via" and f["nets"][0] == net)
+        assert f["preview"]["drc"] == "passed" and f["preview"]["variants"]  # it cuts the pour
+        kicad.ok("POST", "/api/decide", {"id": f["id"], "action": "accept"})
+        records.append(write(kicad))
+    both = board.read_text()
+    for n, record in enumerate(records if first == "older" else records[::-1]):
+        roll_back(kicad, record)
+        now = board.read_text()
+        assert not broken_or_shorted(was, now)
+        assert not clashes(copper(now), {c.uid for c in copper(now) if c.what == "via"}, CLEARANCE)
+        assert len([c for c in copper(now) if c.what == "via"]) == len([c for c in copper(both) if c.what == "via"]) - n - 1
+    if first == "newer":  # in the order of an undo
+        assert now == was
+        return
+    if KICAD_PYTHON.exists():
+        refill(board)
+        old = tmp_path / "old" / board.name
+        old.parent.mkdir()
+        old.write_text(was)
+        refill(old)
+        area = lambda f: {c.uid: c.shape.area for c in copper(f.read_text())}  # noqa: E731
+        assert area(board) == pytest.approx(area(old), abs=0.2)  # a via's gap is 0.7 mm²

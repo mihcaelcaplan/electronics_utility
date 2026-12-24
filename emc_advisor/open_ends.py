@@ -4,8 +4,9 @@ KiCad does not say so for sure. It lists one open connection per gap between the
 a net that has gaps already, one part torn off and two others joined leave the number as it was, and the names can stay the same as well; a
 project can tell KiCad to ignore open connections, or the user to exclude one. So what was joined is compared here, whatever KiCad lists.
 
-Two things count as joined where they touch. On a net with gaps (``strict``) they must also stay joined where the end or middle of one lies on
-the other, as KiCad has it."""
+Two tracks, vias or pads count as joined where they touch. On a net with gaps (``strict``) they must also stay joined where the end or middle of
+one lies on the other, as KiCad has it. A pour is joined to one of them wherever their copper overlaps, whether it reaches the middle or not:
+KiCad 9.0.1 takes 0.1 um for that. Here it has to be ``GRAZE_MM``, because a pour that a cut leaves touching by a rounding is no connection."""
 
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ from shapely.geometry import Point, Polygon
 from .board import Board, via_layers
 
 TOUCH_MM = 1e-3  # coordinates in a file are rounded
+GRAZE_MM = 0.01  # own choice
 
 
 def _copper(board: Board, net: str) -> list[tuple]:
@@ -52,14 +54,19 @@ def _joined(copper: list[tuple], by_ends: bool) -> dict[tuple, int]:
         return i
 
     if copper:
+        pour = [c[0] is None for c in copper]
         tree = shapely.STRtree([c[2] for c in copper])
+        core = [i for i, p in enumerate(pour) if not p]
+        for k, j in zip(*tree.query([copper[i][2].buffer(-GRAZE_MM) for i in core], predicate="intersects")):
+            if pour[j] and copper[core[k]][1] & copper[j][1]:
+                part[find(core[k])] = find(j)
         if by_ends:
             probes = [(i, e) for i, c in enumerate(copper) for e in c[3]]
             pairs = ((probes[k][0], j) for k, j in zip(*tree.query([e for _, e in probes], predicate="dwithin", distance=TOUCH_MM))) if probes else ()
         else:
             pairs = zip(*tree.query([c[2] for c in copper], predicate="dwithin", distance=TOUCH_MM))
         for i, j in pairs:
-            if copper[i][1] & copper[j][1]:
+            if pour[i] == pour[j] and copper[i][1] & copper[j][1]:
                 part[find(i)] = find(j)
     return {c[0]: find(i) for i, c in enumerate(copper) if c[0]}
 

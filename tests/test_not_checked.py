@@ -3,7 +3,7 @@
 import time
 
 import pytest
-from boards import CLOCK_ROLES, clock_board
+from boards import CLOCK_ROLES, clock_board, copper
 from conftest import finding
 
 
@@ -61,6 +61,32 @@ def test_stop_means_stop(app, tmp_path):
         start()
     assert state() == "running"
     app.ok("POST", "/api/check/cancel")
+
+
+@pytest.mark.kicad
+def test_stop_with_moves_waiting(kicad, tmp_path):
+    """A trace was dragged and waits for KiCad, which hangs. After Stop the move is "not checked", with the reason, and stays so. It is not
+    written either while KiCad gives no answer. "Check again" then checks it. Wrong: it counts as fine because nobody objected, or waits for ever."""
+    b = clock_board([(20, 16)]).track("DATA", "F.Cu", (12, 11), (28, 11))
+    board = b.save(tmp_path, roles=CLOCK_ROLES)
+    was = board.read_bytes()
+    kicad.kicad("hangs")
+    kicad.open(board)
+    seg = next(c for c in copper(was.decode()) if c.net == "DATA")
+    kicad.ok("POST", "/api/moves/plan", {"kind": "track", "uuid": seg.uid, "grab": [20, 11], "drop": [20, 9]})
+    move = lambda: kicad.ok("GET", "/api/moves")["moves"][0]  # noqa: E731
+    assert move()["drc"] == "pending"
+    kicad.ok("POST", "/api/check/cancel")
+    for _ in range(4):
+        assert move()["drc"] == "unchecked" and move()["drc_notes"]
+        assert kicad.ok("GET", "/api/status")["check"]["state"] == "unavailable"
+        time.sleep(0.2)
+    kicad.kicad("nothing")
+    assert kicad.call("POST", "/api/batch/apply", {"target": "board"})[0] >= 400 and board.read_bytes() == was
+    kicad.kicad("real")
+    kicad.ok("POST", "/api/check/retry")
+    kicad.checked()
+    assert move()["drc"] == "passed" and board.read_bytes() == was
 
 
 def test_a_board_newer_than_kicad(app, tmp_path):
