@@ -255,3 +255,19 @@ def test_a_move_by_hand_says_what_all_planned_moves_leave(app, tmp_path):
         undo(first)
     y = 14.6 - .3 - CLEARANCE  # the lane's copper ends here, above the via
     assert both[0] == both[1] and both[0]["via"] <= (y - 12) * 1.01 < alone["via"] <= (y - 10) * 1.01
+
+
+@pytest.mark.parametrize("side", ["F.Mask", "B.Mask"])
+def test_no_via_under_a_mask_opening_that_is_no_pads(tmp_path, side):
+    """Where a shape or a text is drawn in the solder mask, the mask is open and all copper under it lies bare. A via's ring is copper on both
+    sides of the board. So two places where the tool wants a via are given such an opening, one of each sort, and it must then keep every
+    ring out of both. Wrong: a bare ring in the middle of a logo, tinned with it, and joined by solder to whatever else the logo bares."""
+    b = scatter(21)
+    first = [v for p in proposals(b, tmp_path / "plain", roles=SCATTER_ROLES)[1] for v in p["vias"]]
+    (x, y), (s, t) = first[0]["at"], max((v["at"] for v in first), key=lambda at: math.dist(at, first[0]["at"]))
+    h, word = 1.5, "HHHH"  # each letter is as high as the font and they stand side by side: the middle 0.6 of the line is covered for sure
+    shape, letters = box(x - 1, y - 1, x + 1, y + 1), box(s - 0.3 * len(word) * h, t - h / 2, s + 0.3 * len(word) * h, t + h / 2)
+    b.opening(side, list(shape.exterior.coords)[:-1]).label(side, (s, t), word, h)
+    ps = proposals(b, tmp_path / "open", roles=SCATTER_ROLES)[1]
+    rings = [Point(v["at"]).buffer(v["size"] / 2) for p in ps for v in p["vias"]]
+    assert len(rings) > 5 and not [r.centroid.coords[0] for r in rings if r.intersects(shape) or r.intersects(letters)]
