@@ -42,22 +42,24 @@ _cloud_setup() (
       docker rm -f kc >/dev/null 2>&1
       docker run -d --init --name kc --network none --user 0 -e HOME=/tmp/kchome -v /tmp:/tmp "$IMAGE" sleep infinity >/dev/null || return 1
     fi
-    mkdir -p "$BIN" && cat > "$BIN/kicad-cli.$$" <<'WRAPPER' && chmod +x "$BIN/kicad-cli.$$" && mv -f "$BIN/kicad-cli.$$" "$BIN/kicad-cli"
+    mkdir -p "$BIN" && cat > "$BIN/wrapper.$$" <<'WRAPPER' && chmod 755 "$BIN" "$BIN/wrapper.$$" || return 1
 #!/bin/bash
-# kicad-cli in the container "kc". Killing a "docker exec" leaves its process running in the container, so KiCad
-# is tied to this process by a pipe: when this one ends, however it ends, the pipe closes and KiCad is killed.
-here=$(pwd -P)
-case "$here/" in /tmp/*) ;; *) echo "kicad-cli: KiCad sees only /tmp, but the current folder is $here" >&2; exit 2;; esac
+# Runs the program of this name (kicad-cli, or KiCad's python3) in the container "kc". Killing a "docker exec" leaves its process
+# running in the container, so it is tied to this one by a pipe: when this one ends, however it ends, the pipe closes and it is killed.
+name=$(basename "$0") here=$(pwd -P)
+case "$here/" in /tmp/*) ;; *) echo "$name: KiCad sees only /tmp, but the current folder is $here" >&2; exit 2;; esac
 exec 0<> <(:)   # a pipe held open from both ends: it closes only when this process is gone
-exec docker exec -i -w "$here" kc sh -c '
+exec docker exec -i -e KICAD_CONFIG_HOME -w "$here" kc sh -c '
   exec 3<&0
-  kicad-cli "$@" </dev/null 3<&- & kicad=$!
+  "$0" "$@" </dev/null 3<&- & kicad=$!
   { read -r _ <&3; kill -KILL $kicad; } >/dev/null 2>&1 & guard=$!
   wait $kicad; code=$?
   kill $guard 2>/dev/null
-  exit $code' kicad-cli "$@"
+  exit $code' "$name" "$@"
 WRAPPER
+    cp -p "$BIN/wrapper.$$" "$BIN/python3.$$" && mv -f "$BIN/python3.$$" "$BIN/python3" && mv -f "$BIN/wrapper.$$" "$BIN/kicad-cli" || return 1
     got=$("$BIN/kicad-cli" version) && [ "$got" = "$VERSION" ] || { echo "kicad-cli should say $VERSION but says: ${got:-nothing}"; return 1; }
+    got=$(cd /tmp && "$BIN/python3" -I -c 'import pcbnew; print(pcbnew.GetBuildVersion())') && [ "$got" = "$VERSION" ] || { echo "KiCad's python3 should say $VERSION but says: ${got:-nothing}"; return 1; }
     # one real check, since "version" works even when KiCad cannot see the files
     d=$(mktemp -d /tmp/setup-check.XXXXXX) || return 1
     echo '(kicad_pcb (version 20241229) (generator "setup") (layers (0 "F.Cu" signal) (2 "B.Cu" signal)) (net 0 ""))' > "$d/a.kicad_pcb"
@@ -79,7 +81,8 @@ WRAPPER
     tail -n 25 "$logs/$s.log" >&2
   done
   [ -z "$bad" ] || give_up "these steps:$bad (see above)"
-  printf 'export PATH="%s:%s/.venv/bin:$PATH" TMPDIR=/tmp\n' "$BIN" "$root" > .venv/cloud-env.sh || give_up ".venv/cloud-env.sh could not be written"
+  # .venv first: the python3 beside kicad-cli is KiCad's own, for boards only
+  printf 'export PATH="%s/.venv/bin:%s:$PATH" TMPDIR=/tmp\n' "$root" "$BIN" > .venv/cloud-env.sh || give_up ".venv/cloud-env.sh could not be written"
   rm -rf "$logs"
   echo "SETUP OK in $(($(date +%s) - t0)) s: KiCad $VERSION, $(.venv/bin/python --version), $(nproc) cores. In each new shell: . $root/.venv/cloud-env.sh"
 )
