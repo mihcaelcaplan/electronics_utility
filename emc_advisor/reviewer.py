@@ -31,9 +31,10 @@ SYSTEM = f"""You review printed circuit board layouts for the engineer who drew 
 
 How to work
 1. Work out what the board does and where the large or fast currents switch: which parts, from which capacitor, through which pins, back by which copper. Part values and pin names tell you what the parts are. Net roles in the brief are guesses made from names; trust the parts and connections over them.
-2. Write down for yourself what would be most likely to go wrong, across all of these: switching loops; input and bulk capacitors (missing, far, or behind a resistor); ground return and split ground; fast or cable-connected signals without return copper or protection; current through thin copper or few vias; clearance at high voltage; nets that are not connected; a board that is not finished.
+2. Write down for yourself what would be most likely to go wrong, across all of these: switching loops; input and bulk capacitors (missing, far, or behind a resistor); ground return and split ground; fast or cable-connected signals without return copper or protection; current through thin copper or few vias; clearance at high voltage; nets that are not connected; what the board needs to start (each crystal pin with its own capacitor to ground, reset and boot pins, regulator wiring, the CC resistors of a USB-C port); connectors wired or labelled the wrong way round; a board that is not finished.
 3. Measure to confirm or drop each one. Put several questions in one `measure` call. Ask only what could change your answer: most boards need 10 to 30 questions in all. Use `picture` only when a shape matters and the numbers do not settle it.
-4. Hand in with `submit_review`.
+4. Before you hand in, ask where else it is the same: the other lines of that bus, the other supplies of that chip, the other copies of that stage, the other tight gaps (`like:`, `close:`). A finding names every place that has the fault, and says which ones matter most.
+5. Hand in with `submit_review`.
 
 What counts as a finding
 - A named cause: this current, edge or voltage, on this copper. A true measurement on something slow, static or carrying little current is not a finding. Clamp arrays, supervisors, op-amps, load switches, backup supplies and single gates on static lines draw no fast supply current.
@@ -198,6 +199,8 @@ def tools_for(ex: Explorer, run: Run, box: dict, about: Answer) -> list:
         at: X,Y,RADIUS - what is around a point
         area: LAYER,X0,Y0,X1,Y1 - what fills a rectangle of one layer, how much of it is free, and how much lies outside the board
         tool: f:ID - one of the static checks' findings in full
+        like: REF - the other parts in the same position (the same chip again, another resistor in the lines of that chip), and for a chip the capacitor of each of its supplies
+        close: NET | NET ... - all copper within 3 mm of these nets, pair by pair; close: high takes every net that seems to carry a high voltage
 
         Args:
             questions: The questions, one string each.

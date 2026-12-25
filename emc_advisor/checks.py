@@ -22,6 +22,7 @@ from .findings import PIN_TO_INDUCTOR_MM, Context, Finding, Shape, line_shapes, 
 from .loops import LINK_OHM, _CONTROL_PIN, _OUTPUT_SIDE, _DCDC_WORDS, _POWER_IN, _SUPPLY_PIN, _local_returns, _own_ground, _supply_pads, _sure_bulk, asks_for_cap, find_loops, get_loop, parse_farads
 from .loops import check_hot_loop as _hot_loops
 from .joins import check_open_net, check_spacing
+from .printed import check_labels
 from .via_current import check_via_current
 from .roles import SHUNT_OHM, supply_by_its_pin, _BST_PIN, _SIGNAL_TYPES, _SW_PIN, is_thermal_pin, says_supply, _USB_PIN, _AMP_SUPPLY_PIN, _BOOT_PIN, _GATE_HIGH_PIN, _GATE_LOW_PIN, _HIGH_SUPPLY_PIN, _MOTOR_PIN, _REGULATOR_PIN, _is_rail_name, _pin_names, _transistors, is_connector, is_return_pin, is_sense_input, is_status_pin, pin_name, FAST_ROLES, OVERLAP_VICTIM_ROLES, PLANE_GAP_ROLES, SENSITIVE_ROLES, is_ic, part_kind, part_words, short_name
 from .stackup import PRIMARY_SHARE, reference_layers, reference_shares
@@ -2014,13 +2015,16 @@ def _caps_behind(ctx: Context, fp, net: str, returns: set[str]) -> tuple[str, ob
     return kind, found[0][0] if found else None, []
 
 
+_REGULATOR_PIN = re.compile(r"^(?:VI|VIN|IN|VO|VOUT|OUT|GND|EP|PAD|TAB|NC|DNC|~?\{?(?:EN|ENABLE|CE|SHDN|SD|ON)\}?|BP|BYP|BYPASS|NR|SS|ADJ|FB|SENSE|SNS|PG|POK)\d?$", re.I)  # with these alone nothing can switch a coil outside
+
+
 def _linear_regulator(ctx: Context, fp) -> bool:
     """A small regulator by its pins: an input and an output, and nothing on it that switches. A finished module switches inside."""
     if supply_need.module(fp):
         return False
     alts = {a.upper() for p in fp.pads for a in pin_name(p).split("/")}
     return (len({p.number for p in fp.pads}) <= 8 and any(re.match(r"^(?:VO|VOUT|OUT)\d?$", a) for a in alts) and any(re.match(r"^(?:VI|VIN|IN)\d?$", a) for a in alts)
-            and (any(p.pintype == "power_out" for p in fp.pads) or len({p.number for p in fp.pads}) == 3) and not any(ctx.role(p.net) == "switch_node" for p in fp.pads))
+            and (any(p.pintype == "power_out" for p in fp.pads) or len({p.number for p in fp.pads}) == 3 or all(_REGULATOR_PIN.match(a) for a in alts if a)) and not any(ctx.role(p.net) == "switch_node" for p in fp.pads))
 
 
 _GATE_PIN = re.compile(r"^(?:\d?(?:A|B|C|Y|OE|EN|IN|OUT)\d?|NC|\d*)$", re.I)  # a logic gate or buffer; a charger's STAT or a regulator's FB is not
@@ -2539,4 +2543,4 @@ def check_stitching(ctx: Context) -> list[Finding]:
     return out
 
 
-ALL_CHECKS = [barrier.check_isolation, check_return_gap, check_hot_loop, check_return_via, check_connector, check_switch_node, check_edge_decap, check_io_ground, check_stitching, check_via_current, check_open_net, check_spacing]
+ALL_CHECKS = [barrier.check_isolation, check_return_gap, check_hot_loop, check_return_via, check_connector, check_switch_node, check_edge_decap, check_io_ground, check_stitching, check_via_current, check_open_net, check_spacing, check_labels]

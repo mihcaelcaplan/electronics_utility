@@ -594,3 +594,40 @@ def test_a_finished_module_is_no_linear_regulator(tmp_path):
         b = board(far_chip(pins, value), ("J1", "12V in", "Connector_PinHeader_2.54mm:PinHeader_1x02", (30, 8), [("1", (0, 0), (1, 1), "+12V"), ("2", (0, 2.5), (1, 1), "GND")]), resistor("R2", (30, 20), "+5V", "GND", "1k"))
         (f,) = [f for f in run(b, tmp_path / value)["findings"] if f["check"] == "edge_decap" and f["subject"] == "U1.VIN"]
         assert f["folded"] is not main and ("linear" in f["explanation"]) == main
+
+
+ROW = [("VCC", "+3V3", "power_in"), ("GND", "GND", "power_in"), ("SCL", "SCL", "input"), ("SDA", "SDA", "bidirectional"), ("RES", "RES", "input"), ("CS", "CS", "input"), ("DC", "DC", "input"), ("BLK", "BLK", "input")]
+
+
+@pytest.mark.parametrize("lib, supply, places, main", [
+    ("local:ST7789_2.25inch", "VCC", [(2.54 * i, 0) for i in range(8)], False),  # a display on one row of pins
+    ("local:NODE", "VCC", [(2.54 * (i % 4), 25.4 * (i // 4)) for i in range(8)], False),  # a processor board on two rows an inch apart
+    ("local:STEPPER", "VMOT", [(2.54 * (i % 4), 12.7 * (i // 4)) for i in range(8)], True),  # its motor supply wants a large capacitor outside
+    ("Package_DIP:DIP-8_W7.62mm", "VCC", [(2.54 * (i % 4), 7.62 * (i // 4)) for i in range(8)], True),  # a chip
+    ("local:CHIP", "VCC", [(2.54 * (i % 4), 7.62 * (i // 4)) for i in range(8)], True),  # the same chip in a library of its owner's
+])
+@pytest.mark.parametrize("turn", [0, 90])
+def test_a_ready_made_board_on_pin_rows_brings_its_capacitors(tmp_path, lib, supply, places, main, turn):
+    """The same eight signals on a plugged-in board and on a chip in a DIP package, far from any capacitor."""
+    pads = [(str(i + 1), at, (1.6, 1.6), net, supply if pin == "VCC" else pin, kind, 0.8) for i, (at, (pin, net, kind)) in enumerate(zip(places, ROW))]
+    b = Pcb(w=70, h=60).part("U1", "X", lib, (25, 28), pads, turn)
+    b.part("U2", "MCU", SOIC, (60, 50), [("1", (0, 0), (.6, .6), "+3V3", "VDD", "power_in"), ("2", (0, 2), (.6, .6), "GND", "GND", "power_in"), ("3", (2, 0), (.6, .6), "SCL", "SCL", "output"), ("4", (2, 2), (.6, .6), "SDA", "SDA", "bidirectional")])
+    b.cap("C1", (60, 48.5), "GND", "+3V3")
+    for l in b.layers[1:-1]:
+        b.pour("GND", l)
+    got = [f for f in run(b, tmp_path)["findings"] if f["check"] == "edge_decap" and f["subject"] == f"U1.{supply}"]
+    assert bool([f for f in got if not f["folded"]]) == main
+
+
+@pytest.mark.parametrize("pitch, far, fast, main", [(1.27, 6, False, False), (0.5, 6, False, True), (1.27, 9, False, True), (1.27, 6, True, True)])
+def test_a_little_past_the_limit_matters_at_a_fast_part(tmp_path, pitch, far, fast, main):
+    """A capacitor 6 mm from the supply pin instead of 5: worth a change at a chip with fine pins or a clock line, not at a slow one with coarse pins."""
+    size = (min(.6, pitch / 2), 1)
+    pads = [(str(i + 1), (i * pitch, 0), size, *p) for i, p in enumerate([("+5V", "VDD", "power_in"), ("GND", "GND", "power_in"), ("CLK" if fast else "LEVEL", "SCLK" if fast else "REF", "input"), ("OUT1", "OUT", "output"), ("KEY1", "KEY1", "input"), ("KEY2", "KEY2", "input")])]
+    b = Pcb(w=50).part("U1", "DAC", "local:DAC", (20, 15), pads)
+    b.part("U2", "MCU", "local:MCU", (40, 20), [("1", (0, 0), (.6, .6), "CLK", "SPI_SCK", "output"), ("2", (0, 2), (.6, .6), "GND", "GND", "power_in"), ("3", (0, 4), (.6, .6), "LEVEL", "DAC", "output"), ("4", (2, 0), (.6, .6), "KEY1", "K1", "output"), ("5", (2, 2), (.6, .6), "KEY2", "K2", "output"), ("6", (2, 4), (.6, .6), "OUT1", "BACK", "input")])
+    b.cap("C1", (20 - size[0] / 2 - far - .4 - .8, 15), "GND", "+5V")  # its nearer pad ends ``far`` from the pin
+    for l in b.layers[1:-1]:
+        b.pour("GND", l)
+    (f,) = [f for f in run(b, tmp_path)["findings"] if f["check"] == "edge_decap" and f["subject"] == "U1.VDD"]
+    assert f["metric_value"] == pytest.approx(far, abs=0.1) and f["folded"] is not main

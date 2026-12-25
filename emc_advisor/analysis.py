@@ -301,7 +301,7 @@ UNKNOWN_POUR_MIN_MM2 = 100.0  # own choice: smaller pours on unclassified nets a
 _CHECK_NAMES = {
     "return_gap": "plane gaps", "hot_loop": "switching loops", "return_via": "return vias", "connector": "connectors",
     "switch_node": "switch nodes", "edge": "board edge", "decoupling": "decoupling", "io_ground": "I/O grounds", "stitching": "ground stitching",
-    "via_current": "vias in switching paths", "open_net": "missing connections", "spacing": "copper too close",
+    "via_current": "vias in switching paths", "open_net": "missing connections", "spacing": "copper too close", "labels": "supply labels",
 }
 
 

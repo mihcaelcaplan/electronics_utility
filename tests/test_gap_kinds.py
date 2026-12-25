@@ -42,6 +42,27 @@ def test_the_usb_pair_of_a_hub_may_run_at_480(tmp_path):
     assert f["list"] == "main" or "12 Mbit/s" not in f["list_reason"]
 
 
+@pytest.mark.parametrize("other, slow", [("STM32F072C8T6", True), ("CH340C", True), ("USB3300", False)])
+def test_a_usb_pair_is_as_fast_as_its_slower_end(tmp_path, other, slow):
+    """The same port of the same hub, with a processor behind it that can only do 12 Mbit/s, or with a part the tool does not know."""
+    b = data_line("USB_DP")
+    u1, u2 = (next(p for p in b.parts if p.ref == r) for r in ("U1", "U2"))
+    u1.value, u1.pads[0].pin, u2.pads[0].pin = other, "D+", "D1+"
+    chip(b, "U3", (36, 5), [("PORT2_DP", "D+")])
+    u2.pads.append(type(u2.pads[0])("9", (4, 0), (0.6, 0.6), "PORT2_DP", "D2+", "bidirectional"))
+    f = one(run(b, tmp_path), "USB_DP")
+    assert (f["list"] == "notes" and "12 Mbit/s" in f["list_reason"]) == slow
+
+
+@pytest.mark.parametrize("value, pin, slow", [("74HC595", "SRCLK", True), ("74HC165", "CLK", True), ("SN74LVC1G17", "CLK", False)])
+def test_the_clock_of_a_shift_register(tmp_path, value, pin, slow):
+    b = data_line("CLK_OUT")
+    u2 = next(p for p in b.parts if p.ref == "U2")
+    u2.value, u2.pads[0].pin = value, pin
+    f = one(run(b, tmp_path), "CLK_OUT")
+    assert ("shift register" in (f["list_reason"] or "")) == slow
+
+
 def test_a_driver_called_y1_is_no_crystal(tmp_path):
     """The motor driver of the Y axis, with 28 pads, and its enable line. Wrong: a static line is called a clock because of a letter."""
     b = Board()

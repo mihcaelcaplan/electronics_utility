@@ -14,6 +14,7 @@ Every rule is about circuits (derived) and was compared with the graded entries 
 
 from __future__ import annotations
 
+import math
 import re
 
 from shapely.geometry import Point
@@ -26,8 +27,11 @@ from .roles import FAST_ROLES, _SENSE_OUT_PIN, is_connector, is_return_pin, is_t
 SMALL_OHM = 2.0  # own choice: up to here a resistor in a capacitor's ground damps it and leaves it useful
 FEED_OHM = (100.0, 1000.0)  # own choice: a part fed only through a resistor in this range draws milliamps (100 mA would cost it 10 V); beyond it nothing is fed
 MODULE_FAR_MM = 10.0  # own choice: a module has its fast capacitors inside; from here on its supply line itself is long
+ROW_STEP_MM = 2.54
+DIP_WIDTHS_MM = (7.62, 10.16, 15.24, 22.86)  # between the pin rows of a chip in a DIP package
 LITTLE_PAST = 1.3  # own choice: up to this share of the limit, a pin beside a served one of the same supply is a note
 MOSTLY_SERVED = 0.8  # own choice: with this share of a large chip's pins of one supply served, one far pin decides nothing
+COARSE_MM = 1.2  # own choice: chips with pins this far apart (DIP, SOIC) add several nH of their own at the supply pin; a millimetre of trace more changes little
 SERVED_REACH = 1.6  # own choice: that holds up to this share of the limit (8 mm, the check's upper limit)
 
 ROUTED_TRACKS = 50  # own choice: with this many tracks a board is being routed, and a part without any is still to come
@@ -38,6 +42,9 @@ _GIVES_OUT = re.compile(r"^V?_?I?OUT(?:$|[_+\-\d])|^V(?:IN|DD|CC)\w*_(?:SW|LX)$|
 _IN_SIGNAL = re.compile(r"^IN(?!$|_?\d?$|PUT$|\w*V(?:CC|DD))", re.I)  # INOUT2, IN_HS1, IN_N, INL; not IN, IN1, INPUT, INTVCC
 _NET_MEASURES = re.compile(r"(?:^|[_\-])(?:V?SENSE?|V?SNS|V?MON|MEAS)(?:$|[_\-\d])", re.I)
 _DEBUG = {"jtag", "swd", "debug", "cortex", "stlink", "swdio", "tag", "programmer"}
+
+
+_CHIP_WORDS = {"dip", "pdip", "cdip", "sdip", "sip", "zip", "to", "package", "socket", "converter", "dcdc"}
 
 
 def _nets(fp) -> set[str]:
@@ -234,6 +241,28 @@ def module(fp) -> bool:
     return bool(set(part_words(f"{fp.value} {fp.lib_id}")) & _MODULE_WORDS)
 
 
+def on_pin_rows(fp) -> bool:
+    """A ready-made board by its pins: a display, a sensor or a processor board that stands on one row of at least four pins 2.54 mm apart, or on two
+    rows at a distance no chip package has. A part that hands out a supply is left out: a converter wants its capacitors outside."""
+    pins = [p for p in fp.pads if p.kind == "thru_hole" and (p.net or p.pinfunction)]
+    if len({p.number for p in pins}) < 4 or any(p.kind == "smd" and p.net for p in fp.pads) or set(part_words(fp.lib_id)) & _CHIP_WORDS or any(re.search(r"V(?:_|-)?OUT|^OUT[+\-]?$", n) for n in _names(fp)):
+        return False
+    at = sorted({p.center for p in pins})
+    step, a, b = min((math.dist(a, b), a, b) for i, a in enumerate(at) for b in at[i + 1:])
+    if abs(step - ROW_STEP_MM) > 0.05:
+        return False
+    ux, uy = (b[0] - a[0]) / step, (b[1] - a[1]) / step
+    across = sorted((x - a[0]) * uy - (y - a[1]) * ux for x, y in at)
+    rows = [v for i, v in enumerate(across) if not i or v - across[i - 1] > 0.3]
+    return len(rows) == 1 or len(rows) == 2 and rows[1] - rows[0] > 2 * ROW_STEP_MM + 0.3 and all(abs(rows[1] - rows[0] - w) > 0.3 for w in DIP_WIDTHS_MM)
+
+
+def pin_pitch(fp) -> float | None:
+    """The distance between neighbouring pins."""
+    at = sorted({p.center for p in fp.pads if p.net or p.pinfunction})
+    return min((math.dist(a, b) for i, a in enumerate(at) for b in at[i + 1:]), default=None)
+
+
 def path_input(fp, pin, loops: list) -> bool:
     """The input of a charger or power bank whose converter works behind it: a switch inside the chip hands this input on to another pin,
     and there the switched current is drawn. The board shows it: the chip has a battery pin, all its switching loops (``loops``) are found
@@ -290,6 +319,8 @@ def quiet(ctx, fp, pin, d: float | None, limit: float, siblings: list[float], ra
         return "a card holder: the card has its own capacitors, and what helps against its inrush is a few microfarads on the supply"
     if module(fp) and (d is None or d <= MODULE_FAR_MM):
         return "a module carries the capacitors for its fast currents itself"
+    if on_pin_rows(fp) and not re.match(r"^V_?M(?:OT|M|S|\d)?$", pin_name(pin), re.I):  # a plug-in motor driver asks for a large capacitor beside its motor supply
+        return "it stands on pin rows like a ready-made board (a display, a sensor or processor board), and such a board carries its own capacitors"
     if _CONTROL_SUPPLY.match(pin_name(pin)) and ({"VIN", "PVIN", "VCC"} & names):
         return "it supplies only the converter's control circuit; the switched current comes in elsewhere"
     if re.match(r"^VDD$", pin_name(pin), re.I) and {"VB", "HO", "LO"} <= names and "VCC" in names:
@@ -304,6 +335,8 @@ def quiet(ctx, fp, pin, d: float | None, limit: float, siblings: list[float], ra
     if d is not None and not any(ctx.role(n) == "switch_node" for n in _nets(fp)):  # in a power stage each supply pin carries the switched current of its own output
         if any(s <= limit for s in siblings) and d <= limit * LITTLE_PAST:
             return f"{d:.1f} mm is a little past the {limit:.0f} mm limit, and another pin of the same supply has its capacitor within it"
+        if d <= limit * LITTLE_PAST and not live and (pitch := pin_pitch(fp)) and pitch >= COARSE_MM:
+            return f"{d:.1f} mm is a little past the {limit:.0f} mm limit, no line of this chip is known to be fast, and its pins stand {pitch:.2f} mm apart, as on slow parts"
         served = [s for s in rail if s <= limit]
         if d <= limit * SERVED_REACH and len(rail) >= 5 and len(served) >= MOSTLY_SERVED * (len(rail) + 1):
             return f"{len(served)} of the chip's {len(rail) + 1} pins of this supply have a capacitor within {limit:.0f} mm"

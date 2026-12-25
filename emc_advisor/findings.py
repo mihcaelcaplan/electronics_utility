@@ -31,6 +31,7 @@ CHECKS = {
     "via_current": {"rank": 9, "weight": 0.7, "title": "Switching current through too few vias"},
     "open_net": {"rank": 10, "weight": 1.0, "title": "Pins that no copper joins to their net"},
     "spacing": {"rank": 11, "weight": 1.0, "title": "Copper of two nets that touches or nearly does"},
+    "labels": {"rank": 12, "weight": 1.0, "title": "Supply labels at the wrong pins"},
 }
 MAIN_MAX = 5  # own choice: the owner wants a handful; the list is never filled up to it
 
@@ -708,6 +709,8 @@ def _main_group(f: Finding) -> tuple[int | None, str]:
     x = f.extra
     if f.check == "open_net":  # joins.py: the board does not work, whatever else is good about it
         return BROKEN, "a pad that has to carry heat and maybe ground hangs on nothing" if x.get("bare_pad") else "a connection of the schematic is missing on the board"
+    if f.check == "labels":  # printed.py
+        return BROKEN, "wired up by its legend, the board gets its supplies the wrong way round"
     if f.check == "spacing":
         if x.get("own_rule"):
             return None, "the whole board is drawn to this gap: a question to your fab, not a slip"

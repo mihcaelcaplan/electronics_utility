@@ -350,3 +350,29 @@ def test_a_refused_key_says_so(signed, tmp_path):
 def test_what_is_no_key_is_refused(app, tmp_path, key):
     app.open(half_bridge().save(tmp_path))
     assert app.call("POST", "/api/review/key", {"key": key})[0] == 422
+
+
+# ---- where else is it the same? ------------------------------------------------------------------------------
+
+
+def lines_with_resistors(n: int = 3) -> Pcb:
+    """``n`` lines from U1 to U2, each with a resistor in it; one more resistor pulls a line of U1 up to the supply."""
+    b = Pcb().part("U1", "DSP", "Package_SO:SOIC-8", (5, 15), [(str(i), (0, 2 * i - 8), (1, 1), f"A{i}") for i in range(n)] + [("8", (0, 8), (1, 1), "GND"), ("7", (0, 10), (1, 1), "+3V3", "VDD", "power_in")])
+    b.part("U2", "DAC", "Package_SO:SOIC-8", (30, 15), [(str(i), (0, 2 * i - 8), (1, 1), f"B{i}") for i in range(n)] + [("8", (0, 8), (1, 1), "GND"), ("7", (0, 10), (1, 1), "+3V3", "VDD", "power_in")])
+    for i in range(n):
+        b.part(f"R{i}", "27", "Resistor_SMD:R_0603", (25, 7 + 2 * i), [("1", (-.8, 0), (.8, .9), f"A{i}"), ("2", (.8, 0), (.8, .9), f"B{i}")])
+        b.track(f"A{i}", "F.Cu", (5, 7 + 2 * i), (24.2, 7 + 2 * i)).track(f"B{i}", "F.Cu", (25.8, 7 + 2 * i), (30, 7 + 2 * i))
+    b.part("R9", "27", "Resistor_SMD:R_0603", (15, 2), [("1", (-.8, 0), (.8, .9), "A0"), ("2", (.8, 0), (.8, .9), "+3V3")])
+    return b.track("A0", "F.Cu", (14.2, 2), (14.2, 7)).track("+3V3", "B.Cu", (5, 25), (30, 25)).pour("GND", "In1.Cu")
+
+
+def test_parts_in_the_same_position_are_named(tmp_path):
+    """Three resistors stand in the lines between the same two chips; a fourth of the same value pulls a line up and is something else."""
+    said = look(tmp_path, lines_with_resistors()).ask("like: R0")
+    assert "R1" in said and "R2" in said and "R9" not in said
+
+
+def test_close_copper_is_told_pair_by_pair(tmp_path):
+    b = two().track("A", "F.Cu", (5, 5), (25, 5)).track("B", "F.Cu", (5, 9), (25, 9)).part("J3", "x", "Connector:X", (15, 7), [("1", (0, 0), (1, 1), "C"), ("2", (0, 12), (1, 1), "D")])
+    said = look(tmp_path, b).ask("close: A")
+    assert '"C"' in said and "1.40 mm" in said and '"D"' not in said

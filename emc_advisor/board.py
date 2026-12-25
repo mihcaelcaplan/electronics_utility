@@ -172,6 +172,7 @@ class Board:
     mask: tuple[float, float] = (0.0, 0.0)  # the narrowest strip of solder mask the board setup allows, and how far the openings reach past the pads
     area: object = None  # all that Edge.Cuts encloses, every piece of a panel, also where a gap in the drawing is too wide for ``outline``; None: nothing
     mask_open: list = field(default_factory=list)  # [(mask layer, shape, what it is)]: where the solder mask is open and no pad's copper is the reason
+    printed: list = field(default_factory=list)  # [(text, (x, y), "F" or "B")]: the texts on the silkscreen, but for references and values
 
     # --- convenience --------------------------------------------------------
 
@@ -1138,6 +1139,12 @@ def load_board(path: str | Path, data: bytes | None = None, root: list | None = 
     return board
 
 
+def _printed(root: list) -> list:
+    from .printed import read  # here: that module builds on this one
+
+    return read(root)
+
+
 def _board(path: Path, root: list) -> Board:
     """The board a parsed file describes, without what the project file says. ``path`` is for the messages."""
     if root[0] != "kicad_pcb":
@@ -1254,6 +1261,7 @@ def _board(path: Path, root: list) -> Board:
         drawn=_drawn_loose(root, copper, net_names),
         mask=tuple(fvalue(child(root, "setup") or [], k, 0.0) for k in ("solder_mask_min_width", "pad_to_mask_clearance")),
         mask_open=_mask_openings(root, copper),
+        printed=_printed(root),
     )
 
 

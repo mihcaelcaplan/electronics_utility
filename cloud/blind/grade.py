@@ -120,6 +120,12 @@ def judge(path: str, todo: list[dict], model: str, effort: str) -> dict:
         remedy: Literal["helps", "no effect", "harmful"]
         note: str = Field(description="What you measured, with numbers and coordinates, and what decided it. For FALSE the premise that failed, for UNSURE what is missing. Two or three sentences")
 
+    class Problem(Strict):
+        problem: str = Field(description="What is wrong, with the parts")
+        where: str = Field(description="Coordinates and nets")
+        measured: str = Field(description="The numbers you measured")
+        importance: Literal["must-fix", "worth-fixing"] = Field(description="must-fix: the board will not work, is unsafe or fails its purpose as drawn. worth-fixing: a competent engineer would change it before ordering")
+
     p, box = pathlib.Path(path), {}
     ex = explorer(p, analyse(p)[1])
     text = brief(ex)
@@ -129,13 +135,13 @@ def judge(path: str, todo: list[dict], model: str, effort: str) -> dict:
     text = "\n".join(text.splitlines()[: cut[0]])  # what the rules found and guessed stays out: some of it is in the list
 
     @beta_tool
-    def worst(problems: list[str]) -> str:
+    def worst(problems: list[Problem]) -> str:
         """The one or two worst problems of this board that you demonstrated by measuring, or an empty list. After this you get the findings to grade.
 
         Args:
-            problems: One string each, with place and numbers.
+            problems: The problems.
         """
-        box.setdefault("worst", problems)
+        box.setdefault("worst", [p.model_dump() for p in problems])
         return json.dumps([{"id": x["id"], **{k: v for k, v in x["text"].items() if v}} for x in todo], ensure_ascii=False, indent=1)
 
     @beta_tool

@@ -6,7 +6,8 @@ One question is one line, so that a dozen of them cost the model a few hundred t
     net: +3V3           its pads, copper and what is under  neck: J1.1 Q1.5             the narrowest copper between two pads
     rail: +3V3          every capacitor and consumer on it  gap: VBUS | GND             the closest copper of two nets (* = any other)
     under: /CLK         where its return copper is missing  at: 120.5,80,3              what is around a point (mm)
-    tool: f:ID          one of the static checks' findings
+    tool: f:ID          one of the static checks' findings  like: R16            other parts in the same position, a chip's supplies
+    close: VBUS | HV    all copper near these nets, by pair; close: high takes the nets that seem to carry a high voltage
     area: In2.Cu,100,25,160,45   what fills a rectangle of one layer, and how much of it is free
 
 Every answer gets a number (m1, m2, ...). A review may only state measurements that stand in the answers it cites (``unproven``), and send the user
@@ -24,6 +25,7 @@ import shapely
 from shapely.geometry import Point, box
 from shapely.ops import nearest_points
 
+from . import elsewhere
 from . import loops as hot
 from .board import not_fitted, parse_ohms, via_layers
 from .copper_path import Copper as Ways, loop_way
@@ -39,7 +41,7 @@ LADDER = (0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0)  # widths from which a very
 MAX_CHARS = 2600  # of one answer: a longer one is cut, and says so
 MAX_ASKED = 24  # questions in one call
 SERIES_OHMS = 10.0  # own choice: a series part up to this still lets a capacitor behind it serve the rail
-KINDS = ("part", "net", "rail", "under", "loop", "neck", "gap", "at", "area", "tool")
+KINDS = ("part", "net", "rail", "under", "loop", "neck", "gap", "at", "area", "tool", "like", "close")
 
 
 @dataclass
@@ -464,6 +466,15 @@ class Explorer:
         pieces = sorted((g for g in shapely.get_parts(free) if g.area > 1e-6), key=lambda g: -g.area)
         out.append(f"free: {share(free)}" + (", clearances not taken off; largest pieces " + some([f"{g.area:.1f} mm² within {g.bounds[0]:.1f},{g.bounds[1]:.1f} to {g.bounds[2]:.1f},{g.bounds[3]:.1f}" for g in pieces[:3]], 3) if pieces else ""))
         return "\n  ".join(out)
+
+    def _like(self, arg: str, shapes: list) -> str:
+        r = arg.strip().strip('"')
+        if r not in self.parts:
+            raise ValueError(f"{q(arg)} is not a part of this board")
+        return elsewhere.like(self, r)
+
+    def _close(self, arg: str, shapes: list) -> str:
+        return elsewhere.close(self, arg)
 
     def _tool(self, arg: str, shapes: list) -> str:
         f = self.finding(arg)
