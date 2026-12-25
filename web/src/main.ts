@@ -716,7 +716,7 @@ function renderProbNotes() {
   const el = $("probNotes"), a = analysis;
   if (!a) return void setHtml(el, "");
   if (inUse(el, renderProbNotes)) return;
-  const asks = asking.above().length + guessesBehindMain(a).length, UP = ["kicad_too_old", "possible_isolation", "not_routed", "partly_routed", "parts_outside"];
+  const asks = asking.above().length + guessesBehindMain(a).length, UP = ["kicad_too_old", "possible_isolation", "not_routed", "partly_routed", "parts_outside", "pours_outdated"];
   const all = warnings(a), more = all.filter((w) => w.severity === "warning" && !UP.includes(w.code)).length;
   const line = [asks ? `${plural(asks, "question")} could change this list` : "", more ? `${plural(more, "note")} about the file` : ""].filter(Boolean).join(", ");
   setHtml(el, notices(a, (w) => w.severity === "error" || UP.includes(w.code)) + (line ? `<button class="linkline" data-go="setup"><span>${line[0].toUpperCase()}${line.slice(1)}</span><span class="go">Setup ›</span></button>` : ""));

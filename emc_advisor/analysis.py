@@ -21,7 +21,7 @@ from .fixes import Rejected, clear_places, plan_fixes
 from .findings import Context, Finding, list_summary, rank
 from .presets import presets_for
 from .project import Setup, load_setup, refused_roles, settle, setup_notes, sidecar_path
-from . import under_line, unfinished
+from . import joins, under_line, unfinished
 from .roles import (FAST_ROLES, antenna_tracks, apply_user_roles, connector_candidates, infer_roles, is_ic, part_kind,
                     reference_nets)
 from .slots import refine
@@ -301,7 +301,7 @@ UNKNOWN_POUR_MIN_MM2 = 100.0  # own choice: smaller pours on unclassified nets a
 _CHECK_NAMES = {
     "return_gap": "plane gaps", "hot_loop": "switching loops", "return_via": "return vias", "connector": "connectors",
     "switch_node": "switch nodes", "edge": "board edge", "decoupling": "decoupling", "io_ground": "I/O grounds", "stitching": "ground stitching",
-    "via_current": "vias in switching paths",
+    "via_current": "vias in switching paths", "open_net": "missing connections", "spacing": "copper too close",
 }
 
 
@@ -393,6 +393,11 @@ def coverage(ctx: Context, no_planes: bool, missing: dict, failed: set[str]) -> 
              "Set the ground net's role in setup.")
     for code, severity, text, do, why in unfinished.notes(board):
         limit("hot_loop switch_node io_ground" + (" decoupling" if code == "parts_outside" else ""), "withheld" if code == "not_routed" else "partial", why)
+        warn(code, severity, text, do)
+    if why := joins.waits(board):
+        limit("open_net" + (" spacing" if why == "the board is not routed" else ""), "withheld", why)
+    for code, severity, text, do, why in joins.notes(board):
+        limit("spacing return_gap", "partial", why)
         warn(code, severity, text, do)
     if board.outline is None:
         limit("edge", "partial", "no closed board outline")
@@ -528,7 +533,7 @@ def analyse(
     timings["check_slots"] = round(time.perf_counter() - t, 3)
     cover, cover_warnings = coverage(ctx, no_planes, missing, {e["check"].removeprefix("check_") for e in errors})
     warnings += [*cover_warnings, *setup_notes(path)]
-    warnings.sort(key=lambda w: w["code"] not in ("not_routed", "partly_routed", "parts_outside"))  # what makes the rest of the page mean less comes first
+    warnings.sort(key=lambda w: w["code"] not in ("not_routed", "partly_routed", "parts_outside", "pours_outdated"))  # what makes the rest of the page mean less comes first
     waived = set(setup.waivers)
     rank([f for f in findings if f.id not in waived], setup.enclosure)
     for f in findings:

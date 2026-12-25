@@ -29,6 +29,8 @@ CHECKS = {
     "io_ground": {"rank": 7, "weight": 0.5, "title": "I/O ground pad far from a ground via"},
     "stitching": {"rank": 8, "weight": 0.4, "title": "Ground pours stitched too sparsely"},
     "via_current": {"rank": 9, "weight": 0.7, "title": "Switching current through too few vias"},
+    "open_net": {"rank": 10, "weight": 1.0, "title": "Pins that no copper joins to their net"},
+    "spacing": {"rank": 11, "weight": 1.0, "title": "Copper of two nets that touches or nearly does"},
 }
 MAIN_MAX = 5  # own choice: the owner wants a handful; the list is never filled up to it
 
@@ -697,13 +699,19 @@ PIN_TO_INDUCTOR_MM = 10.0  # own choice, two graded cases (both about 35 mm)
 CLAMP_VIA_MM = 5.0  # own choice, two graded cases (5.5 and 8.6 mm); all at 4.1 mm or less were minor
 
 # Order of the main list (own choice, from the owner's priority: switching loops matter most)
-ISOLATION, SUPPLY_LOOP, RETURN_PATH_GROUP, DECOUPLING, REST = -1, 0, 1, 2, 3
+BROKEN, ISOLATION, SUPPLY_LOOP, RETURN_PATH_GROUP, DECOUPLING, REST = -2, -1, 0, 1, 2, 3
 
 
 def _main_group(f: Finding) -> tuple[int | None, str]:
     """(group in the main list, why), or (None, why it is only a note). Which types may enter is measured on
     the grades; the finding itself is true either way."""
     x = f.extra
+    if f.check == "open_net":  # joins.py: the board does not work, whatever else is good about it
+        return BROKEN, "a pad that has to carry heat and maybe ground hangs on nothing" if x.get("bare_pad") else "a connection of the schematic is missing on the board"
+    if f.check == "spacing":
+        if x.get("own_rule"):
+            return None, "the whole board is drawn to this gap: a question to your fab, not a slip"
+        return BROKEN, "two nets touch" if f.key == "#touch" else "two nets are closer than most fabs can make"
     if f.check == "isolation":  # barrier.py; it comes first, as the other fixes are held back near the gap
         close = x.get("barrier", {})
         if close.get("worth") and close.get("sure"):
