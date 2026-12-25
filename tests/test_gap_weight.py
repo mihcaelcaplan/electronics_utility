@@ -18,12 +18,15 @@ def run(b: Pcb, folder, **roles) -> dict:
     return res
 
 
+FAST = "QSPI_SD0"  # a data line of a quad SPI bus: such buses run at tens of MHz
+
+
 def data_line(net="MOSI", length=20.0, chips=2, layers=4, w=40.0) -> Board:
     """``net`` runs on top from U1 at (10, 15) over ``length`` mm, to U2 if ``chips`` is 2. Ground on In1 with ``SLOT`` cut
     out of it, ground on In2. Each chip has its supply, a capacitor and ground vias, so that nothing else is wrong."""
     b = Board(layers=layers, w=w)
     for ref, x in (("U1", 10), ("U2", 10 + length))[:chips]:
-        b.part(ref, "MCU", "Package_SO:SOIC-8", (x, 15), [("1", (0, 0), (0.6, 0.6), net, "MOSI", "bidirectional"), ("2", (0, 5), (0.6, 0.6), "GND", "GND", "power_in"),
+        b.part(ref, "MCU", "Package_SO:SOIC-8", (x, 15), [("1", (0, 0), (0.6, 0.6), net, net, "bidirectional"), ("2", (0, 5), (0.6, 0.6), "GND", "GND", "power_in"),
                                                            ("3", (0, 7), (0.6, 0.6), "+3V3", "VDD", "power_in")])
         b.track("GND", "F.Cu", (x, 20), (x, 21)).via("GND", (x, 21)).cap(f"C{ref}", (x + 2, 22), "+3V3", "GND").track("+3V3", "F.Cu", (x, 22), (x + 1.2, 22))
         b.track("GND", "F.Cu", (x + 2.8, 22), (x + 4, 22)).via("GND", (x + 4, 22))
@@ -45,7 +48,7 @@ def one(res: dict, net: str) -> dict:
 def test_a_data_line_between_two_chips_over_a_slot_is_in_the_main_list(tmp_path):
     """The case to compare the others with: two chips exchange data over a line that crosses 5 mm without a plane.
     Wrong: the tests below would pass on a tool that calls every gap a note."""
-    f = one(run(data_line(), tmp_path), "MOSI")
+    f = one(run(data_line(FAST), tmp_path), FAST)
     assert f["metric_value"] == pytest.approx(SLOT[2] - SLOT[0], abs=0.1) and f["list"] == "main"
 
 
@@ -121,8 +124,8 @@ def test_ground_close_below_keeps_the_loop_low(tmp_path, heights, where):
     the loop is three times as high as over the near plane and still flat; at 1.3 mm, the far side of a common four-layer
     board, it is thirteen times as high. Without heights nobody knows. Wrong: a gap over ground a hair farther down
     crowds the main list, or one over ground at the far side of the board is waved through."""
-    b = data_line()
-    f = one(run(with_heights(b, heights) if heights else b, tmp_path), "MOSI")
+    b = data_line(FAST)
+    f = one(run(with_heights(b, heights) if heights else b, tmp_path), FAST)
     assert f["metric_value"] == pytest.approx(SLOT[2] - SLOT[0], abs=0.1) and f["list"] == where
     if where == "notes":
         assert "In2.Cu" in f["list_reason"]
@@ -219,24 +222,24 @@ def bus(net: str, pins=("SCL", "SDA"), pulled=True) -> Board:
     return b
 
 
-def test_an_spi_clock_that_reaches_a_pin_called_scl_stays_fast(tmp_path):
+def test_an_spi_clock_that_reaches_a_pin_called_scl_is_no_i2c_line(tmp_path):
     """Many SPI displays label their clock and data pins SCL and SDA. The net is called SPI_SCK and nothing pulls it up:
-    one pin's label on one part is a single witness, and the board contradicts it. Wrong: the clock of an SPI bus over a
-    slot is filed as a slow line."""
+    one pin's label on one part is a single witness, and the board contradicts it. The reason the user reads must be the true one: an SPI bus,
+    which matters again if it runs fast. Wrong: "this line is not fast" on the word of a label."""
     f = one(run(bus("SPI_SCK", pulled=False), tmp_path), "SPI_SCK")
-    assert f["list"] == "main" and "i2c" not in (f["list_reason"] + f["explanation"]).lower()
+    assert "SPI bus" in f["list_reason"] and "i2c" not in (f["list_reason"] + f["explanation"]).lower()
 
 
 def test_a_pull_up_alone_does_not_make_a_named_clock_an_i2c_line(tmp_path):
-    """Even with pull-ups on both lines, a net that calls itself an SPI clock is not overruled by the label of a pin.
+    """Even with pull-ups on both lines, a net that calls itself a clock is not overruled by the label of a pin.
     Wrong: a pulled-up clock is dropped from the main list on the word of one footprint."""
-    assert one(run(bus("SPI_SCK"), tmp_path), "SPI_SCK")["list"] == "main"
+    assert one(run(bus("QSPI_SCLK"), tmp_path), "QSPI_SCLK")["list"] == "main"
 
 
 def test_both_halves_of_a_pulled_up_bus_make_an_i2c_line(tmp_path):
     """Clock and data pins of the same two parts, each line with a pull-up to the supply, and no name that says otherwise:
     an open-drain bus that rises through 4.7 kΩ cannot be fast. Without the pull-ups the pins' labels stand alone, and
-    the line keeps its place. Wrong: either every I2C bus is in the main list, or a label decides alone."""
+    they are not given as the reason. Wrong: a label decides alone."""
     f = one(run(bus("IO5"), tmp_path), "IO5")
-    assert f["list"] == "notes" and "R1" in f["list_reason"]
-    assert one(run(bus("IO5", pulled=False), tmp_path / "bare"), "IO5")["list"] == "main"
+    assert f["list"] == "notes" and "R1" in f["list_reason"] and "I2C" in f["list_reason"]
+    assert "I2C" not in one(run(bus("IO5", pulled=False), tmp_path / "bare"), "IO5")["list_reason"]

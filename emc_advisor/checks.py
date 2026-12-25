@@ -14,7 +14,7 @@ import shapely
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
-from . import barrier
+from . import barrier, supply_need
 from .board import net_bridges, not_fitted, parse_ohms
 from .coppers import kept
 from .fixes import fence_cover
@@ -145,18 +145,23 @@ def check_hot_loop(ctx: Context) -> list[Finding]:
 
 # ---- 1. trace over a gap in its reference plane -------------------------------------
 
-from . import line_weight, under_line  # noqa: E402  (kept with the one check that uses them)
+from . import line_speed, line_weight, split_planes, under_line  # noqa: E402  (kept with the one check that uses them)
 
 
 def check_return_gap(ctx: Context) -> list[Finding]:
     """Fast traces not wholly over their reference copper (gaps, slots, plane edges, measured on
     the trace's outline), and fast nets whose reference changes between two nets (GND to 5V)."""
+    left = ctx.left_on_purpose = {"antenna": {}, "cleared": {}, "below": {}, "other": {}, "line_side": {}}  # what is not called a gap, for under_line.notes
+    if not ctx.ground_nets:
+        return []  # which copper carries the return is not known, so neither is what a gap in it is; the coverage says so
     out, bare = _missing_planes(ctx)
-    left = ctx.left_on_purpose = {"antenna": {}, "cleared": {}, "below": {}}  # what is not called a gap, for under_line.notes
     unknown_pours: dict[str, dict] = {}  # pour net -> {signal net: [(layer, piece), ...]}
     for net, tracks in ctx.tracks_by_net.items():
         role = ctx.role(net)
         if role not in PLANE_GAP_ROLES or _high_side_gate(ctx, net) or _low_side_elsewhere(ctx, net) or _bootstrap_of(ctx, net):
+            continue
+        if under_line.line_side(ctx, net):
+            left["line_side"][net] = sum(t.line.length for t in tracks)
             continue
         ignore = ctx.own_clearance_zone(net).union(ctx.antenna_conductor(net))
         # copper that is left out on purpose where this line has to run: its antenna's clearance, an area cleared on every layer around its pad
@@ -188,6 +193,10 @@ def check_return_gap(ctx: Context) -> list[Finding]:
                 for l, ps in deep.items():
                     below[(t.layer, l)] = below.get((t.layer, l), 0.0) + sum(p.length for p in ps)
             if pcs:
+                pcs, other = under_line.other_side(ctx, net, t.layer, t.width, pcs)
+                for l, mm in other.items():
+                    left["other"].setdefault(net, {})[l] = left["other"].get(net, {}).get(l, 0.0) + mm
+            if pcs:
                 gap_pieces.setdefault(t.layer, []).extend(pcs)
                 involved.append(t)
                 for l, mm in line_weight.ground_close_below(ctx, net, t.layer, t.width, pcs).items():
@@ -195,6 +204,8 @@ def check_return_gap(ctx: Context) -> list[Finding]:
         if below:
             left["below"][net] = below
         change = ctx.reference_change(net, reported=lambda *c: _at_layer_change(ctx, net, *c))
+        if change and change["layer"] and under_line.other_side_whole(ctx, net, change["layer"]) and not _from_supply_to_supply(ctx, change):
+            change = None  # it only passes a small area on the nearer side; the ground on the other side stays under it
         if not gap_pieces and not change:
             continue
         stitch, supplies, grounds = None, False, []
@@ -255,6 +266,18 @@ def check_return_gap(ctx: Context) -> list[Finding]:
         # a clock, or a line that leaves the board, is judged by its gap alone: a single opening is enough to matter there
         if not minor and gap_pieces and not change and role == "fast_digital" and not carries and total and unc_len < line_weight.MINOR_SHARE * total:
             minor = f"{100 * unc_len / total:.0f}% of this data line's {total:.0f} mm lie over gaps, and it is neither a clock nor a line to a cable"
+        lying = under_line.in_opening(ctx, net, gap_pieces)
+        to_cable = under_line.cable_in_opening(ctx, net, lying) if lying and gap_pieces else []
+        if gap_pieces:
+            supply = {n: mm for n, mm in lying.items() if n in ctx.return_nets}
+            if supply:
+                parts.append(f"A track of {' and '.join(ctx.name(n) for n in sorted(supply, key=lambda n: -supply[n])[:3])} lies in the opening, right under {min(sum(supply.values()), unc_len):.1f} mm of that. "
+                             "It carries part of the return as far as its capacitors tie it to ground.")
+            if to_cable:
+                parts.append(f"{' and '.join(ctx.name(n) for n in to_cable[:3])} in the opening lead{'s' if len(to_cable) == 1 else ''} to a cable: what crosses there couples straight into it.")
+            minor = minor or ("" if to_cable else _why_minor(ctx, net, tracks, gap_pieces, unc_len, total, sum(supply.values()), change))
+        if not minor and not to_cable:
+            minor = line_speed.modest_reason(ctx, net)
         ref_names = None
         if change:
             a, b = change["pair"]
@@ -303,7 +326,7 @@ def check_return_gap(ctx: Context) -> list[Finding]:
         apart = _apart(ctx, a_n, b_n, stitch, layers) if change and stitch and not stitch["near"] and not held else set()
         if gap_pieces:
             here = unary_union([p for ps in gap_pieces.values() for p in ps])
-            fixes.append(_gap_fix(ctx, net, here, gap_pieces))
+            fixes.append(_gap_fix(ctx, net, here, gap_pieces, lying))
             held |= fixes[-1].startswith("reroute") and ctx.barrier(net).intersects(here)
         if change and (held or apart or supplies and not stitch):
             fixes.append("keep it over one plane")
@@ -348,7 +371,8 @@ def check_return_gap(ctx: Context) -> list[Finding]:
                    "returns_in": _returns_elsewhere(ctx, net, tracks) if role in ("switch_node", "gate_drive") else None,
                    "known_cable": net in _known_cable_nets(ctx),
                    "line": carries,
-                   "reference_change": {"from": ref_names[0], "to": ref_names[1], "at": change["at"],
+                   "reference_change": {"from": ref_names[0], "to": ref_names[1], "at": change["at"], "layer": change["layer"],
+                                        "shorter_mm": r3(min(la, lb)),
                                         "grounds": set(change["pair"][0]) | set(change["pair"][1]) <= ctx.ground_nets,
                                         "stitch_spot": stitch["spot"] if stitch and not apart and (grounds or not supplies) else None,
                                         **({"to_ground": grounds} if supplies else {}),
@@ -488,7 +512,27 @@ def _openings(pieces) -> list[float]:
     return [whole.intersection(s).length for s in getattr(spots, "geoms", [spots])]
 
 
-def _gap_fix(ctx: Context, net: str, here, gap_pieces) -> str:
+def _from_supply_to_supply(ctx: Context, change: dict) -> bool:
+    """Is this line laid from one supply area over another, rather than past the corner of one?"""
+    a, b = (set(x) for x in change["pair"])
+    return not (a | b) & ctx.ground_nets and min(sum(change["lengths"].get(x, 0.0) for x in s) for s in (a, b)) >= split_planes.RUN_MM
+
+
+def _why_minor(ctx: Context, net: str, tracks, gap_pieces: dict, unc_len: float, total: float, supply_mm: float, change) -> str:
+    """What about the board, not the line, makes this gap one that no change is worth, or ''."""
+    if supply_mm >= under_line.MOSTLY * unc_len:
+        return "a supply track lies in the opening right under the trace and carries the return there"
+    if not change and under_line.beside(ctx, max(t.width for t in tracks), gap_pieces) >= under_line.MOSTLY:
+        return "ground lies close beside the trace on both sides, on its own layer, all along the gap"
+    heights = [h for l in gap_pieces for r in ctx.reference_planes(l) if (h := ctx.stackup.gaps.get(l, {}).get(r))]
+    named = net in ctx.roles and ctx.roles[net].confirmed  # the user said what this line is: its gap alone decides
+    if heights and not named and min(heights) >= under_line.FAR_PLANE_MM and unc_len < 0.5 * total:
+        return (f"the nearest plane is {min(heights):.1f} mm away, as on most two-layer boards: the return current is spread wide there and the loop is as high as the board, "
+                "so an opening under less than half of the line adds little")
+    return ""
+
+
+def _gap_fix(ctx: Context, net: str, here, gap_pieces, lying: dict | None = None) -> str:
     """How to close a gap: never by pouring towards an isolation barrier, into an antenna's clearance or into a drawn keepout."""
     if ctx.isolation.status != "none" and (ctx.isolation.domain_of(net) is None or ctx.barrier(net).intersects(here)):
         return "reroute the trace over copper of its own circuit"
@@ -503,6 +547,10 @@ def _gap_fix(ctx: Context, net: str, here, gap_pieces) -> str:
         return "reroute the trace over solid copper: a drawn keepout leaves the void there on purpose, so check why before filling it"
     if why := barrier.keeps_void(ctx, net, gap_pieces):
         return f"reroute the trace over solid copper and leave the opening as it is: {why}"
+    if lying:
+        names_ = sorted(lying, key=lambda n: (-lying[n], n))
+        listed = ", ".join(ctx.name(n) for n in names_[:3]) + (f" and {len(names_) - 3} more" if len(names_) > 3 else "")
+        return f"reroute the trace over solid copper, or move the tracks that lie in the opening under it ({listed}) to another layer: with them there it cannot be filled"
     return "fill the void on the reference layer under the trace, or reroute the trace over solid copper"
 
 
@@ -554,8 +602,13 @@ def _missing_planes(ctx: Context) -> tuple[list[Finding], set[str]]:
     for b in bare.values():
         for n, ps in b["nets"].items():
             per_net[n] = per_net.get(n, 0.0) + sum(g.length for _, g in ps)
+    modest = {n: why for n in per_net if (why := line_weight.slow_reason(ctx, n) or line_speed.modest_reason(ctx, n))}
+    poured = [l for l, b in bare.items() if ctx.fill(l, frozenset(ctx.ground_nets)).area >= BARE_COVER * _board_area(ctx.board)
+              or under_line.ground_along(ctx, [(l, t.width, g) for ps in b["nets"].values() for t, g in ps]) >= 0.5]
+    minor = ("ground is poured beside these traces, on their own layer" if len(poured) == len(bare) else
+             f"none of these lines is known to be fast: {ctx.name(max(modest, key=per_net.get))}, for one: {modest[max(modest, key=per_net.get)]}" if len(modest) == len(per_net) else "")
     # what each net adds to the problem: how long it is and how fast
-    nets = sorted(per_net, key=lambda n: -per_net[n] * ctx.aggressor(n))
+    nets = sorted(per_net, key=lambda n: (n in modest, -per_net[n] * ctx.aggressor(n)))
     listed = ", ".join(f"{ctx.name(n)} ({per_net[n]:.0f} mm)" for n in nets[:4]) + (f" and {len(nets) - 4} more" if len(nets) > 4 else "")
     layers = sorted(bare, key=ctx.board.copper_layers.index)
     where = " and ".join(layers)
@@ -565,7 +618,9 @@ def _missing_planes(ctx: Context) -> tuple[list[Finding], set[str]]:
     return [Finding(
         check="return_gap", key="#plane", title=title,
         explanation=(f"{open_mm:.0f} mm of {sum(b['total'] for b in bare.values()):.0f} mm of fast traces on {where} have no ground or power copper on the "
-                     f"next layer: {listed}. Without it the return current has no path close by, and the loop is as large as the board allows. "
+                     f"next layer: {listed}. "
+                     + ("Ground is poured on the same layer; where it runs close beside a trace it carries the return. " if poured else
+                        "The return current has to use whatever ground track or farther plane there is, so the loop is larger than it needs to be. ") +
                      "This is one property of the board, so it is reported once instead of per net."),
         metric_name="fast track with no plane next to it", metric_value=r3(open_mm), metric_unit="mm", threshold=0.0,
         severity=saturate(open_mm, 20.0), confidence=sum(ctx.net_conf(n) * mm for n, mm in per_net.items()) / weight,
@@ -576,7 +631,7 @@ def _missing_planes(ctx: Context) -> tuple[list[Finding], set[str]]:
              + (f" {ctx.barrier_note()}, and keep each pour on its own side." if ctx.isolation.status != "none" else "")),
         aggressor=max(ctx.aggressor(n) for n in per_net),
         assumptions=[f"a layer counts as having no plane when more than {BARE_SHARE:.0%} of its fast track has none next to it and that copper covers less than {BARE_COVER:.0%} of the board (own choices)"],
-        extra={"lengths": {n: round(mm, 1) for n, mm in per_net.items()}},
+        extra={"lengths": {n: round(mm, 1) for n, mm in per_net.items()}, **({"minor": minor} if minor else {})},
     )], set(bare)
 
 
@@ -974,6 +1029,10 @@ def check_connector(ctx: Context) -> list[Finding]:
             if not filt and net in said:
                 continue
             if not filt:
+                if not others:
+                    continue  # its contacts reach no other part: there is nothing here to protect or to quieten
+                if role in FAST_ROLES - {"switch_node"} and _cable_side(ctx, net):
+                    continue  # the transformer is the barrier; a clamp from this side of it to ground would bridge that
                 if role in FAST_ROLES - {"switch_node"} and _has_transformer(con):
                     continue  # the jack holds the isolation transformer and common-mode chokes
                 if role == "fast_digital" and clamp_behind(ctx, net, con):
@@ -1002,7 +1061,7 @@ def check_connector(ctx: Context) -> list[Finding]:
                             item_uuids=[pad.uuid],
                             shapes=poly_shapes(pad.poly, pad.layers[0], "problem"),
                             fix=(_OUTPUT_FIX[load].format(name=name, con=con.ref) if load else
-                                 protection_advice(role, name, con.ref)),
+                                 protection_advice(role, name, con.ref, "" if usb_sign(ctx, con, pad) and is_usb(con) else _may_be_high(ctx, net) or "unknown")),
                             aggressor=ctx.aggressor(net),
                             subject=name,
                             extra={"role": role, "exposed": None if load == "motor" else _exposed(ctx, con, role), **({"load": load} if load else {})},
@@ -1189,9 +1248,29 @@ def _say_unsure(ctx: Context, f: Finding, parts: list) -> None:
     f.extra["unknown_parts"] = [fp.ref for fp in parts]
 
 
-def protection_advice(role: str, name: str, at: str) -> str:
+def _may_be_high(ctx: Context, net: str) -> str:
+    """Why this line may stand far above a logic level, or ""."""
+    from . import barrier
+
+    return barrier.high_voltage(ctx).get(net, "")
+
+
+def _cable_side(ctx: Context, net: str) -> bool:
+    """Does this line end at an isolation transformer, with no chip before it? Not at a common-mode choke, which joins the line to the chip."""
+    on = [fp for r in sorted({p.footprint for p in ctx.pads_by_net.get(net, [])}) if (fp := ctx.board.footprint(r)) is not None]
+    wound = [fp for fp in on if part_kind(fp) == "T" and len(fp.pads) >= 6 and not _CHOKE.search(f"{fp.value} {fp.lib_id}")]
+    return bool(wound) and not any(is_ic(fp) and fp not in wound for fp in on)
+
+
+def protection_advice(role: str, name: str, at: str, high: str = "") -> str:
     """The only place that proposes a filter or protection part on a line. Never a ferrite or a capacitor to ground on a clock,
-    a fast data line or a radio line: they slow its edges or spoil its impedance (derived)."""
+    a fast data line or a radio line: they slow its edges or spoil its impedance (derived). A clamp made for less than the line carries conducts
+    all the time. ``high``: "" for a line whose level its interface sets (USB data), "unknown", or why it may be high: then no part is named."""
+    if high and high != "unknown":
+        return f"No part is named here: {name} may carry a high voltage ({high}). Find out the highest voltage between it and ground first; a protection part has to be made for more than that."
+    if high:
+        rated = " Its working voltage has to be above the highest one on the line, a supply carried over the cable included."
+        return protection_advice(role, name, at) + rated
     if role in FAST_ROLES:
         why = "they would spoil a fast differential pair" if _PAIR_NET.search(name) else "they would detune a radio line" if role == "rf" else "they would slow the edges of a fast line"
         return f"Add a low-capacitance ESD part made for this interface on {name}, right at {at}. No ferrite or capacitor to ground: {why}."
@@ -1631,6 +1710,8 @@ def _plug_in_board(fp) -> bool:
     if set(re.findall(r"[a-z]+", f"{fp.value} {fp.lib_id}".lower())) & _BOARD_WORDS:
         return True
     names = {pin_name(p).upper().lstrip("+") for p in fp.pads}
+    if {"VSYS", "3V3_EN", "RUN"} <= names:  # the pins of a Raspberry Pi Pico and of the boards built like it, also when soldered flat
+        return True
     volts = {m.group(1) for n in names if (m := _VOLTAGE_PIN.match(n))}
     return len(volts) > 1 or bool(volts) and len(names) >= 10 and bool(names & {"VBUS", "VSYS", "VBAT", "VIN"}) and 2 * len({p.number for p in fp.pads if p.kind == "thru_hole"}) > len({p.number for p in fp.pads})  # pin rows, also with a pad beside each hole; a soldered module has at most thermal holes
 
@@ -1647,7 +1728,7 @@ def _served_pins(ctx: Context, fp) -> list:
     pads = [p for p in _supply_pads(ctx, fp) if not (p.net == com and re.match(r"^COM\d?$", pin_name(p), re.I)) and p.net not in floats and not _STRAP_PIN.match(p.pinfunction or "") and not is_return_pin(p) and not is_status_pin(p)
             and (converter and _CONVERTER_IN.match(pin_name(p)) or not is_sense_input(fp, p))
             and (len(ctx.pads_by_net.get(p.net, [])) > 1 or ctx.tracks_by_net.get(p.net))
-            and not (loose and p.pinfunction and not _SUPPLY_PIN.match(p.pinfunction) and not says_supply(p))]
+            and not (loose and p.pinfunction and not _SUPPLY_PIN.match(p.pinfunction) and not says_supply(p)) and not supply_need.denies_supply(ctx, fp, p)]
     if converter:
         return pads
     others = [p for p in fp.pads if p.net in ctx.power_nets and not _VBUS_PIN.match(p.pinfunction or "") and not _CONTROL_PIN.match(p.pinfunction or "")
@@ -1909,22 +1990,36 @@ def _supply_caps(ctx: Context, net: str, returns: set[str]) -> tuple[list, list]
     """([(capacitor, its pad on ``net``)] that lead to one of ``returns``, the same for those that lead elsewhere). Also
     capacitors with more than two pads, such as large film and electrolytic ones, as long as they join two nets."""
     good, other = [], []
+    damped = returns | supply_need.ground_ends(ctx, returns)
     # the same supply on the other side of a link or a current shunt: a capacitor there still serves the pin. A larger resistor makes a filter with one on the pin's side
     nets = {net} | _through(ctx, net, "R", LINK_OHM) - returns
     for fp in ctx.board.footprints:
         if part_kind(fp) != "C" or not_fitted(fp) or not (pad := _pad_on(fp, nets)):
             continue
         ends = {q.net for q in fp.pads if q.net} - {pad.net}
-        if (parse_farads(fp.value) or 1.0) >= DECAP_MIN_F and len(ends) == 1:
-            (good if ends & returns else other).append((fp, pad))
+        if supply_need.feedthrough(fp, pad.net, returns):  # made for this, so its small value counts
+            good.append((fp, pad))
+        elif (parse_farads(fp.value) or 1.0) >= DECAP_MIN_F and len(ends) == 1:
+            (good if ends & damped else other).append((fp, pad))
     return good, other
 
 
+def _caps_behind(ctx: Context, fp, net: str, returns: set[str]) -> tuple[str, object, list]:
+    """(what stands in the supply line, that part, the capacitors behind it) for a pin whose own net has no capacitor to its return."""
+    kind, found = supply_need.behind(ctx, fp, net)
+    for part, far in found:
+        if caps := _supply_caps(ctx, far, returns)[0]:
+            return kind, part, caps
+    return kind, found[0][0] if found else None, []
+
+
 def _linear_regulator(ctx: Context, fp) -> bool:
-    """A small regulator by its pins: an input and an output, and nothing on it that switches."""
+    """A small regulator by its pins: an input and an output, and nothing on it that switches. A finished module switches inside."""
+    if supply_need.module(fp):
+        return False
     alts = {a.upper() for p in fp.pads for a in pin_name(p).split("/")}
     return (len({p.number for p in fp.pads}) <= 8 and any(re.match(r"^(?:VO|VOUT|OUT)\d?$", a) for a in alts) and any(re.match(r"^(?:VI|VIN|IN)\d?$", a) for a in alts)
-            and any(p.pintype == "power_out" for p in fp.pads) and not any(ctx.role(p.net) == "switch_node" for p in fp.pads))
+            and (any(p.pintype == "power_out" for p in fp.pads) or len({p.number for p in fp.pads}) == 3) and not any(ctx.role(p.net) == "switch_node" for p in fp.pads))
 
 
 _GATE_PIN = re.compile(r"^(?:\d?(?:A|B|C|Y|OE|EN|IN|OUT)\d?|NC|\d*)$", re.I)  # a logic gate or buffer; a charger's STAT or a regulator's FB is not
@@ -1962,6 +2057,17 @@ def _light_load(ctx: Context, fp) -> str | None:
     return None
 
 
+def _why_quiet(ctx: Context, fp, pick: tuple, on_net: list, linear: bool) -> str | None:
+    """Why the distance of this pin is only worth a note, or None. ``pick`` and ``on_net``: what _check_decoupling measured for the pin
+    and for all pins of the chip on its net."""
+    d, cap, p = pick[0], pick[1], pick[3]
+    if linear:  # it can oscillate without its capacitor: with none at all it keeps its place in the list
+        return "a linear regulator draws no switching current" if cap else None
+    rest = [x for x in on_net if x[3] is not p]
+    return _light_load(ctx, fp) or supply_need.quiet(ctx, fp, p, d if cap else None, DECAP_WARN_MM, [x[0] for x in rest if pin_name(x[3]) == pin_name(p)], [x[0] for x in rest], _into_plane(ctx, p),
+                                                    [l for l in find_loops(ctx).loops if l.owner == fp.ref])
+
+
 UNFED_CONFIDENCE = 0.5  # own choice: a supply pin that nothing feeds is a fault or a pull-up source; the board does not say which
 LOCAL_SUPPLY_CONFIDENCE = 0.5  # own choice: a capacitor that is there but far, on one part's own supply behind a diode or a switch, ranks below the same on a rail
 ASK_SUPPLY_SEVERITY = 0.3  # own choice: a question, below every measured distance
@@ -1994,7 +2100,7 @@ def _supply_questions(ctx: Context, fp) -> list[Finding]:
         return out
     for p in fp.pads:
         r = ctx.roles.get(p.net)
-        if (p.pintype != "power_in" or r is None or r.role != "other" or r.confirmed or p.net in seen or not p.pinfunction or says_supply(p) or is_thermal_pin(p)
+        if (p.pintype != "power_in" or supply_need.answers_itself(ctx, fp, p) or r is None or r.role != "other" or r.confirmed or p.net in seen or not p.pinfunction or says_supply(p) or is_thermal_pin(p)
                 or is_return_pin(p) or is_status_pin(p) or _CHIP_GND_PIN.match(pin_name(p)) or _STRAP_PIN.match(pin_name(p)) or _CONTROL_PIN.match(pin_name(p))
                 or _supply_caps(ctx, p.net, ctx.ground_nets | _own_ground(ctx, fp))[0] or not (feeds := _feeds(ctx, fp, p.net))):
             continue
@@ -2025,9 +2131,13 @@ def _check_decoupling(ctx: Context) -> list[Finding]:
     for fp in ctx.board.footprints:
         if not is_ic(fp) or fp.prefix in ("RN", "RM", "VP", "ESD") or TVS_HINT.search(f"{fp.value} {fp.lib_id}") or not_fitted(fp):
             continue  # arrays, terminals and clamps draw no switching current
-        if is_connector(fp) or fp.prefix in ("FPC", "FFC") or _plug_in_board(fp):
+        if is_connector(fp) or fp.prefix in ("FPC", "FFC") or _plug_in_board(fp) or supply_need.no_chip(fp):
             continue  # a debug header draws nothing; a plugged-in board has its own regulator and capacitors
         named = any(p.pinfunction for p in fp.pads)
+        if why := supply_need.unplaced(ctx, fp):
+            if any(p.net in ctx.power_nets for p in fp.pads):
+                ctx.not_checked.append({"check": "decoupling", "ref": fp.ref, "reason": f"{why}: not placed yet, so no distance was measured"})
+            continue
         if not named and not any(p.net in ctx.ground_nets for p in fp.pads):
             continue  # nothing says that this part has a supply: an optocoupler, a switch
         if why := _passive_network(ctx, fp):
@@ -2047,14 +2157,25 @@ def _check_decoupling(ctx: Context) -> list[Finding]:
             good, other = _supply_caps(ctx, p.net, returns)
             if not good and (more := _chip_grounds(fp) - returns):  # a capacitor to another ground pin of the same chip, such as its PLL's
                 good, other = _supply_caps(ctx, p.net, more)
+            through = None
+            if not good:
+                kind, part, more = _caps_behind(ctx, fp, p.net, returns)
+                if kind == "coil":  # a switching node, or a choke that keeps radio signals out of the supply: a capacitor here would do harm, whatever the pin is called
+                    ctx.not_checked.append({"check": "decoupling", "ref": f"{fp.ref}.{pin_name(p) or p.number}", "reason": f"behind the inductor {part.ref}, where no capacitor belongs; look at the one on its other side by eye"})
+                    continue
+                good, through = more, part if more else None
             caps = [(min(p.poly.distance(q.poly) for q in c.pads if q.net == cs.net), c, cs) for c, cs in good]
             if not caps and not named:
                 continue  # without pin names, a power net alone does not make this a supply pin
             if not caps and not (_chip_grounds(fp) | _own_ground(ctx, fp) | _own_returns(fp, p) or any(q.net in ctx.ground_nets for q in fp.pads)):
                 continue  # no ground pin either: too little is known to say that something is missing
             d, cap, cpad = min(caps, key=lambda x: x[0]) if caps else (math.inf, None, None)
-            by_net.setdefault(p.net, []).append((d, cap, cpad, p, other))
-        small, corner, picks = len(fp.pads) <= SMALL_CHIP_PADS, None if named else _corner_supply(ctx, fp), []
+            if cap and (why := supply_need.unplaced(ctx, cap)):
+                ctx.not_checked.append({"check": "decoupling", "ref": f"{fp.ref}.{pin_name(p) or p.number}", "reason": f"its nearest capacitor, {cap.ref}, is {why}: not placed yet"})
+                continue
+            by_net.setdefault(p.net, []).append((d, cap, cpad, p, other, through))
+        # pins, not pads: the holes in the pad under a chip are drawn as pads too
+        small, corner, picks = len({p.number for p in fp.pads}) <= SMALL_CHIP_PADS, None if named else _corner_supply(ctx, fp), []
         for pins in by_net.values():
             # a small chip has one supply per net and pin name, and one capacitor serves all its pins; without pin names, which of
             # them is the supply is not known. A large chip needs a capacitor near each, so there the worst one counts
@@ -2066,13 +2187,14 @@ def _check_decoupling(ctx: Context) -> list[Finding]:
             picks += [(min(g, key=lambda x: x[0]), sorted({x[3].number for x in g}, key=lambda n: (len(n), n))) for g in groups.values()]
         if picks and _pass_element(ctx, fp):
             picks = [min(picks, key=lambda x: x[0][0])]
-        worst, alike = max(picks, key=lambda x: x[0][0]) if picks else (None, [])
-        if worst is None or worst[0] <= DECAP_WARN_MM:
+        far = [x for x in picks if x[0][0] > DECAP_WARN_MM]
+        if not far:
             continue
-        d, cap, cpad, p, other = worst
         linear = _linear_regulator(ctx, fp)
-        # a linear regulator can oscillate without its capacitor: with none at all it keeps its place in the list
-        quiet = ("a linear regulator draws no switching current" if cap else None) if linear else _light_load(ctx, fp)
+        # one finding for a chip: the worst pin that matters. A far pin that does not (the backup supply) must not hide it
+        why_quiet = {id(x[0][3]): _why_quiet(ctx, fp, x[0], by_net[x[0][3].net], linear) for x in far}
+        (d, cap, cpad, p, other, through), alike = max(far, key=lambda x: (why_quiet[id(x[0][3])] is None, x[0][0]))
+        quiet = why_quiet[id(p)]
         back = _named_return(ctx, fp, p, cap)  # a floating side: a capacitor to the board's ground would bridge it
         unsure = not named and len(alike) > 1
         pin = f"{fp.ref}.{p.pinfunction or ('/'.join(alike) if unsure else p.number)}"
@@ -2092,7 +2214,7 @@ def _check_decoupling(ctx: Context) -> list[Finding]:
         unfed = [] if cap else _only_kilohms(ctx, fp, p)
         if cap:
             title = f"Nearest {what} for {pin} is {d:.1f} mm away"
-            text = (f"The closest capacitor on {ctx.name(p.net)} to {pin} is {cap.ref} ({cap.value}), {'behind a link or shunt on ' + ctx.name(cpad.net) + ', ' if cpad.net != p.net else ''}{d:.1f} mm away "
+            text = (f"The closest capacitor on {ctx.name(p.net)} to {pin} is {cap.ref} ({cap.value}), {f'behind {through.ref} ({through.value}) on ' + ctx.name(cpad.net) + ', ' if through else 'behind a link or shunt on ' + ctx.name(cpad.net) + ', ' if cpad.net != p.net else ''}{d:.1f} mm away "
                     f"(warning above {DECAP_WARN_MM:.0f} mm, error above {DECAP_ERR_MM:.0f} mm). ")
             owner = next((o.ref for o in ctx.board.footprints if o.ref != fp.ref and is_ic(o)
                           and any(q.net == p.net and q.poly.distance(cpad.poly) < d for q in o.pads)), None)
@@ -2120,7 +2242,7 @@ def _check_decoupling(ctx: Context) -> list[Finding]:
         out.append(Finding(
             check="edge_decap", key=f"decap:{fp.ref}:{p.net}", title=title,
             explanation=text + ("" if unfed else "A linear regulator draws no switching current, but without a capacitor close by it can oscillate." if linear else
-                                f"This is {quiet}: a capacitor close by is good practice, but little depends on it." if quiet else
+                                f"A capacitor close by is good practice, but little depends on it here: {quiet}." if quiet else
                                 f"{whose} then {'run through the plane that the via at the pin reaches' if _into_plane(ctx, p) else 'run through long supply copper'}, over a larger area."),
             metric_name="pin to decoupling cap", metric_value=round(d, 1) if cap else 99.0, metric_unit="mm", threshold=DECAP_WARN_MM,
             severity=min(1.0, 0.3 + 0.7 * saturate(min(d, 99.0) - DECAP_WARN_MM, DECAP_ERR_MM - DECAP_WARN_MM)),
@@ -2161,6 +2283,8 @@ def _across_two_supplies(ctx: Context, fp, pad) -> bool:
 
 
 GOOD_WAY_MM = 1.5  # own choice: a pad with a via of its ground this near, along the copper, is grounded well: another one gains too little
+POUR_WAY_MM = 3.0  # own choice: a connector's ground pad whose pour leads to a via or a plated hole within this is grounded: one more via beside it changes little
+CLAMP_WAY_MM = 2.0  # own choice: several vias count together for a clamp on a signal line only if one of them is this near
 SHARED_WAY_MM = 3.0  # own choice: vias up to here share the current; taken in parallel they count as one via at 1 / (sum of 1 / way)
 WAY_NECK_MM = 0.2  # own choice: narrower copper does not count as a way
 # a soldering tab that only holds the housing, by the pad's number or pin name
@@ -2168,6 +2292,9 @@ _TAB = re.compile(r"^(?:MP|MNT|MOUNT\w*|MECH\w*|ANCHOR\w*|HOLD\w*|TAB)[-_]?\d*$"
 _SHELL = re.compile(r"^(?:SH|SHLD|SHIELD\w*|SHELL\w*|SCREEN|CHASSIS|EARTH)[-_]?\d*$", re.I)
 # connector families whose metal shell carries on the screen of the cable
 _SCREENED = re.compile(r"(?<![A-Za-z])(?:RJ-?45|8P8C|Ethernet|HDMI|Display-?Port|DVI|VGA|D-?Sub|Mini-?DIN|FireWire|e?SATA|Q?SFP\+?|XLR|SMA|SMB|BNC|U\.?FL|Coax(?:ial)?)(?![a-z])", re.I)
+# wire-to-board families: a plastic housing, whatever the symbol calls the tabs that solder it down
+_NO_SHELL = re.compile(r"(?<![A-Za-z])(?:JST|Pico-?(?:Blade|Clasp|Lock|EZmate)|Micro-?Lock|Qwiic|STEMMA|Grove|DF13|S[HM]?\d{1,2}B-(?:PH|XH|ZH|EH|SRSS|GHS|SURS|PASS)|B[M]?\d{1,2}B-(?:PH|XH|ZH|EH|SRSS|GHS|SURS|PASS))(?![a-z])", re.I)
+_TAB_NUMBER = re.compile(r"^(?:S|M|SH|MP|MNT)[-_]?\d*$", re.I)
 SLOW_CAP_F = 2.2e-6  # own choice: from here on a capacitor on a signal line only smooths something slow; its own resistance and inductance hide its via's. 1 µF also stands at transformer centre taps
 
 
@@ -2175,6 +2302,8 @@ def _only_holds(con) -> set[str]:
     """The uuids of this connector's pads that only hold its housing: soldering tabs of a connector without a metal shell. The
     shell of a screened one takes the current of the cable's screen, whatever its pads are called."""
     says = [(p, {str(p.number or ""), pin_name(p)}) for p in con.pads]
+    if _NO_SHELL.search(f"{con.value} {con.lib_id.replace('_', ' ')}") and not is_usb(con):
+        return {p.uuid for p, ns in says if _TAB_NUMBER.match(str(p.number or "")) or any(_TAB.match(n) or _SHELL.match(n) for n in ns)}
     if is_usb(con) or any(_SHELL.match(n) for _, ns in says for n in ns) or _SCREENED.search(f"{con.value} {con.lib_id.replace('_', ' ')}"):
         return set()
     return {p.uuid for p, ns in says if any(_TAB.match(n) for n in ns)}
@@ -2232,7 +2361,7 @@ def _slow_clamp(ctx: Context, fp) -> bool:
 
 def _good_together(ways: list[float], limit: float) -> bool:
     """Are several vias together as good as one within the ``limit``? Not asked for the shell of a screened connector, which people
-    touch and discharge into, nor for a clamp on a signal line: there only a near one counts."""
+    touch and discharge into."""
     return bool(ways) and 1 / sum(1 / max(w, 0.1) for w in ways) <= limit + 1e-6
 
 
@@ -2301,9 +2430,12 @@ def check_io_ground(ctx: Context) -> list[Finding]:
                 holes = ground_holes(ctx, p.net, p.layers[0])
                 if d <= GOOD_WAY_MM and copper_ways(ctx, p, holes, GOOD_WAY_MM):
                     continue
+                shell = what == "cable connector" and _is_shell(p)
+                if what == "cable connector" and not shell and d <= POUR_WAY_MM and copper_ways(ctx, p, holes, POUR_WAY_MM, only_pour=True):
+                    continue
                 # no way is shorter than the straight line, so most pads need no closer look
-                if not on_line and not (what == "cable connector" and _is_shell(p)) and _good_together([w for w in shapely.distance(p.poly, holes).tolist() if w <= SHARED_WAY_MM], IO_GND_VIA_MM) \
-                        and _good_together(copper_ways(ctx, p, holes, SHARED_WAY_MM, only_pour=True), IO_GND_VIA_MM):
+                if not (on_line and d > CLAMP_WAY_MM) and not shell and _good_together([w for w in shapely.distance(p.poly, holes).tolist() if w <= SHARED_WAY_MM], IO_GND_VIA_MM) \
+                        and _good_together(ways := copper_ways(ctx, p, holes, SHARED_WAY_MM, only_pour=True), IO_GND_VIA_MM) and not (on_line and ways[0] > CLAMP_WAY_MM):
                     continue
                 far.append((p, d))
         if not far:

@@ -245,12 +245,15 @@ def is_connector(fp: Footprint) -> bool:
 _CRYSTAL_WORDS = {"crystal", "xtal", "osc", "oscillator", "resonator", "tcxo", "vcxo"}
 
 
+CRYSTAL_MAX_PADS = 10  # own choice: crystals and oscillators have 2 to 8
+
+
 @_once
 def is_crystal(fp: Footprint) -> bool:
     """A crystal, resonator or oscillator, by reference or by a whole word in the value or library name.
     A frequency counts only when a small chip's value starts with it ('12.288MHz'), not in '600R@100MHz'."""
     if fp.prefix in CRYSTAL_PREFIXES:
-        return True
+        return len(fp.pads) <= CRYSTAL_MAX_PADS  # a motor driver for the Y axis may be called Y1 too
     if fp.prefix in _NOT_ICS or fp.prefix in {"J", "P", "CN", "CON", "USB"} or len(fp.pads) > 10:
         return False
     return bool(_part_text_words(fp) & _CRYSTAL_WORDS) or (

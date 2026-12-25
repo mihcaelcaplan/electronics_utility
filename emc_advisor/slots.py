@@ -4,8 +4,9 @@
   it each get a gap finding of their own, but the cause is one track, and moving it cures them all.
 * ``joints``: a net that crosses from one ground to another returns through the part that joins them. How far
   away that part is decides how large the loop is.
+* ``split_planes.split``: fast lines laid across a split supply layer, one finding per signal layer.
 
-``refine`` runs after the checks and before the ranking. It adds at most one finding per board and never changes
+``refine`` runs after the checks and before the ranking. It adds at most one slot per board and one finding per split layer, and never changes
 the findings it is given: those it has something to add to are replaced by copies.
 """
 
@@ -20,6 +21,7 @@ import shapely
 from shapely.geometry import LineString, Point, box
 from shapely.ops import linemerge, substring, unary_union
 
+from . import split_planes
 from .checks import _openings
 from .findings import GAP_OPENING_MM, Context, Finding, Shape, _main_group, line_shapes, r3, saturate
 
@@ -184,7 +186,7 @@ def slot(ctx: Context, findings: list[Finding]) -> Finding | None:
             if not over:
                 continue
             serious = [c for c in over if c["kind"]]
-            taken = [c for c in over if c["only"] and _main_group(c["finding"])[0] is not None]
+            taken = [c for c in over if c["only"] and _main_group(c["finding"])[0] is not None and max(_openings([c["over"]]), default=0.0) >= GAP_OPENING_MM]
             weight = (bool(serious and taken), bool(serious), max(ctx.aggressor(c["net"]) for c in serious or over) * saturate(s["length"], 20.0), len(over), s["net"])
             if best is None or weight > best[0]:
                 best = (weight, s, over, serious)
@@ -227,7 +229,7 @@ def slot(ctx: Context, findings: list[Finding]) -> Finding | None:
         extra={"slot": {"layer": layer, "net": s["net"], "length_mm": r3(s["length"]), "beside": s["nets"][1:], "cutters": cutters,
                         "crossing": [{"net": c["net"], "kind": c["kind"], "at": [r3(c["at"].x), r3(c["at"].y)], "to_end_mm": r3(c["way"])} for c in [*first, *rest]]},
                "serious": sorted({c["kind"] for c in serious}), "covers": sorted(f.key for f in others),
-               "replaces": sorted(f.key for f in others if _main_group(f)[0] is not None)})
+               "replaces": sorted(c["finding"].key for c in over if c["only"] and _main_group(c["finding"])[0] is not None and max(_openings([c["over"]]), default=0.0) >= GAP_OPENING_MM)})
     return f
 
 
@@ -317,4 +319,4 @@ def kept_apart(ctx: Context, f: Finding) -> Finding:
 def refine(ctx: Context, findings: list[Finding]) -> list[Finding]:
     out = with_hole(ctx, [kept_apart(ctx, with_joint(ctx, f)) for f in findings])
     found = slot(ctx, out)
-    return [*out, found] if found else out
+    return [*out, *([found] if found else []), *split_planes.split(ctx, out)]

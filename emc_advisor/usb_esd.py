@@ -19,7 +19,7 @@ from . import isolation
 from .board import via_layers
 from .checks import _USB_NAME, _goes_on, _guessed, _in_line, _on_line, _settled_grounds, is_usb, line_nets, usb_sign
 from .findings import Shape
-from .fixes import NewVia, Placer, design_rules
+from .fixes import PLACE_GAP_MM, NewVia, Placer, _meets, design_rules
 from .loop_caps import LoopSpots
 from .roles import part_kind, pin_name
 from .stitch_caps import _copies
@@ -93,9 +93,10 @@ class EsdSpots(LoopSpots):
             got = self._seek(con, lines, pads, ground, size, most)
             if got and got["rank"] <= most:
                 break
-        return got
+        # nothing beside the connector: then on the other side also where only one of the lines runs, and the others are led there
+        return got or self._seek(con, lines, pads, ground, size, FAR_MM, True)
 
-    def _seek(self, con, lines, pads, ground, size: float, most: float) -> dict | None:
+    def _seek(self, con, lines, pads, ground, size: float, most: float, one_line: bool = False) -> dict | None:
         ctx, h, own = self.ctx, size / 2, {*lines, ground}
         at = unary_union([p.poly for p in pads])
         x0, y0, x1, y1 = at.bounds
@@ -117,6 +118,7 @@ class EsdSpots(LoopSpots):
         next_part = [p.poly for n in lines for p in _beyond(ctx, con, n)]
         off = isolation.forbidden(ctx, lines[0], ground or lines[0])
         foreign = [g for v in ctx.board.vias if v.net not in own and (g := Point(v.at).buffer(v.size / 2 + self.rules.clearance)).intersects(window)]
+        foreign += [g.buffer(PLACE_GAP_MM) for g, _, _ in self.new if g.intersects(window)]  # copper that is planned, of any net and on any layer
         via_tree = shapely.STRtree(foreign)
         self.near = self.new
         found = []
@@ -131,11 +133,12 @@ class EsdSpots(LoopSpots):
                 continue
             away = np.max([np.min([self._to_track(square[left], trunks[n], l) for l in ctx.board.copper_layers], axis=0) for n in lines], axis=0)
             passes = np.all([self._crosses(square[left], ways[n], f"{side}.Cu") >= CROSS * size for n in lines], axis=0)
+            some_pass = np.any([self._crosses(square[left], ways[n], f"{side}.Cu") >= CROSS * size for n in lines], axis=0) if one_line else passes
             q = h / 2
             middle = np.all([self._crosses(shapely.box(X[left] - q, Y[left] - q, X[left] + q, Y[left] + q), ways[n], f"{side}.Cu") >= CROSS * h for n in lines], axis=0)
             rank = far[left] + OTHER_SIDE * (side != con.side) + np.where(middle, 0.0, np.where(passes, SHIFT, REROUTE + away))
-            found += [(float(r), side, int(i), bool(p)) for r, i, p, d in zip(rank, left, passes, away)
-                      if d <= DETOUR_MM and (p or side == con.side)]  # on the far side only where the lines cross it: else the detour gains nothing
+            found += [(float(r), side, int(i), bool(p)) for r, i, p, s, d in zip(rank, left, passes, some_pass, away)
+                      if d <= DETOUR_MM and (s or side == con.side)]  # on the far side only where the lines cross it: else the detour gains nothing
         found.sort()
         best = None
         fills = {s: bool(ground) and any(not self.placer.ground_fill(l, ground).is_empty for l in self.placer.cu if l != f"{s}.Cu") for s in "FB"}
@@ -331,6 +334,7 @@ class EsdSpots(LoopSpots):
         poured = unary_union([g for l in self.placer.cu if l != f"{side}.Cu" and not (g := self.placer.ground_fill(l, ground).intersection(window)).is_empty])
         for size, drill in [(r.via_size, r.via_drill), *r.alternates]:
             legal = self.placer.region(centre, reach * math.sqrt(2) + VIA_MM, ground, size, drill, [], fills_give_way=True)
+            legal = legal.difference(unary_union([g.buffer(size / 2 + PLACE_GAP_MM) for g, _, _ in self.new if g.intersects(window)]))
             legal = legal.intersection(poured).intersection(square.buffer(VIA_MM)).difference(square.buffer(size / 2 + r.clearance))
             if not legal.is_empty and (spot := self._inside(legal.intersection(self._between(window, ways, f"{side}.Cu")), pin) or self._inside(legal, pin)):
                 return {"at": spot, "size": size, "drill": drill, "net": ground, "new": True}, ""
@@ -417,6 +421,34 @@ def _missing(findings: list) -> dict[str, list]:
     return out
 
 
+def settle(ctx, findings: list, places_: dict, plans: dict) -> dict[str, dict]:
+    """What is shown in the end: only entries that mark a place, or say what the user has to settle first. A place that a more important fix
+    takes (``status`` "taken") is looked for again around that fix. Where there is none, there is no entry, and the finding's fix says so."""
+    out = dict(places_)
+    lost = {}
+    if any(p["status"] == "taken" for p in out.values()):
+        spots = _spots(ctx)
+        had, spots.new = spots.new, [*spots.new, *((Point(v.at).buffer(v.size / 2), v.net, set(ctx.board.copper_layers)) for p in plans.values() for v in p.vias),
+                                     *((LineString([t.start, t.end]).buffer(t.width / 2), t.net, {t.layer}) for p in plans.values() for t in p.tracks)]
+        try:
+            for k, p in places_.items():
+                if p["status"] == "taken":
+                    new = places(ctx, [f for f in findings if f.refs and f.refs[0] == p["connector"]]).get(k)
+                    if new and new["status"] == "found" and any(_meets(plan, new) for plan in plans.values()):
+                        new = {**new, "status": "no_room", "text": f"No good place for a protection part was found at {p['connector']} beside the vias and traces of the other fixes offered here."}
+                    if new:
+                        out[k] = new
+        finally:
+            spots.new = had
+    for k, p in list(out.items()):
+        if p["status"] in ("no_room", "taken"):
+            lost[k] = out.pop(k)["text"]
+    for f in findings:
+        if f.id in lost:
+            f.fix += f" No place for it is marked: {lost[f.id][0].lower()}{lost[f.id][1:]}"
+    return {k: p for k, p in out.items() if p["status"] != "see" or p["finding"] in out}
+
+
 def places(ctx, findings: list) -> dict[str, dict]:
     """{finding: its ``esd_place``}. One place per connector, on the first of its findings; the others point to that one."""
     out, parts = {}, {f.ref: f for f in ctx.board.footprints}
@@ -470,7 +502,7 @@ def _place(ctx, con, lines: list[str], others: list[str], about: list) -> dict:
                       "nor through a via. Without a short ground such a part does little."
                       + (f" But {ctx.name(ground)} zones of this board are not filled: fill them in KiCad (B), save, and check again." if any(z.net == ground and not z.keepout and not z.fills for z in ctx.board.zones) else "")) | {"notes": [DEFAULTS]}
         top = [w for w, n in spots.why.most_common(3) if n]
-        return no("no_room", f"There is no good place for a {sizes[0][0]:g} mm square within {FAR_MM:g} mm of the data pads of {con.ref}, on either side of the board."
+        return no("no_room", f"There is no good place for a {sizes[0][0]:g} mm square within {FAR_MM:g} mm of the data pads of {con.ref}, on its side of the board or where its lines run on the other."
                   + (f" Mostly in the way: {', '.join(top)}." if top else "")
                   + (" What hangs on such a branch would stay unprotected." if any(w.startswith(BRANCH) for w in top) else "")) | {"notes": [DEFAULTS]}
     h, (x, y), layer = best["size"] / 2, best["at"], f"{best['side']}.Cu"
@@ -482,7 +514,8 @@ def _place(ctx, con, lines: list[str], others: list[str], about: list) -> dict:
     ways, square = {n: _way(ctx, con, n) for n in lines}, [box(x - h, y - h, x + h, y + h)]
     off = [ctx.name(n) for n in lines if spots._crosses(square, ways[n], layer)[0] < CROSS * best["size"]]
     if flip:
-        notes.append(f"It is on the other side of the board from {con.ref}; the lines already run on {layer} there.")
+        there = [ctx.name(n) for n in lines if ctx.name(n) not in off]
+        notes.append(f"It is on the other side of the board from {con.ref}; " + (f"the lines already run on {layer} there." if not off else f"of the lines only {' and '.join(there)} runs on {layer} there, so the other needs a via to it."))
     if off:
         notes.append(f"{' and '.join(off)} {'does' if len(off) == 1 else 'do'} not cross this place on {layer}: {'its track' if len(off) == 1 else 'their tracks'} must be rerouted through it.")
     elif any(spots._crosses([box(x - h / 2, y - h / 2, x + h / 2, y + h / 2)], ways[n], layer)[0] < CROSS * h for n in lines):

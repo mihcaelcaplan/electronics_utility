@@ -53,7 +53,8 @@ def main(argv: list[str] | None = None) -> int:
         for i, f in enumerate(shown, 1):
             fold = f" (note: {f['list_reason']})" if f["folded"] else ""
             print(f"\n{i:2d}. [{f['check']}] score {f['score']:.3f}{fold}  {f['title'] if args.all else f['group']['title']}")
-            print(f"    {f['metric_name']}: {f['metric_value']} {f['metric_unit']}  sev {f['severity']:.2f} conf {f['confidence']:.2f}")
+            size = f["extra"].get("not_measured") if f["metric_value"] >= 99.0 else None  # 99 stands for "none found" and is no distance
+            print(f"    {f['metric_name']}: {size or f'{f['metric_value']} {f['metric_unit']}'}  sev {f['severity']:.2f} conf {f['confidence']:.2f}")
             print(f"    {f['explanation']}")
             print(f"    fix: {f['fix']}")
             if args.held and (hidden := held.line(f)):
