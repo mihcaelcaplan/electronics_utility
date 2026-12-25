@@ -408,11 +408,19 @@ def _high_side_gate(ctx: Context, net: str) -> bool:
 
 
 def _through(ctx: Context, net: str, kind: str, most: float = math.inf) -> set[str]:
-    """The nets behind the two-ended parts of one kind on ``net`` (resistors up to ``most`` ohm)."""
+    """The nets behind the two-ended parts of one kind on ``net`` (resistors up to ``most`` ohm). One whose value cannot be read counts, but not
+    as a link to a chip's signal pin: a pull-up without a value does not make the reset line a supply."""
     out = set()
+
+    def unread(n: str) -> float:
+        if most > LINK_OHM or n in ctx.power_nets | ctx.ground_nets:
+            return 0.0
+        chips = {f.ref for f in ctx.board.footprints if is_ic(f)}
+        return math.inf if any(p.footprint in chips and not _SUPPLY_PIN.match(pin_name(p)) for p in ctx.pads_by_net.get(n, [])) else 0.0
+
     for fp in ctx.board.footprints:
         ends = {p.net for p in fp.pads if p.net}
-        if len(ends) == 2 and net in ends and part_kind(fp) == kind and not not_fitted(fp) and (kind != "R" or (parse_ohms(fp.value) or 0.0) <= most):
+        if len(ends) == 2 and net in ends and part_kind(fp) == kind and not not_fitted(fp) and (kind != "R" or (unread(next(iter(ends - {net}))) if (ohm := parse_ohms(fp.value)) is None else ohm) <= most):
             out |= ends - {net}
     return out
 
@@ -1715,6 +1723,8 @@ def _plug_in_board(fp) -> bool:
         return True
     names = {pin_name(p).upper().lstrip("+") for p in fp.pads}
     if {"VSYS", "3V3_EN", "RUN"} <= names:  # the pins of a Raspberry Pi Pico and of the boards built like it, also when soldered flat
+        return True
+    if {"RAW", "VCC"} <= names and len(names) >= 10:  # an Arduino Pro Mini or Pro Micro: RAW goes to its own regulator
         return True
     volts = {m.group(1) for n in names if (m := _VOLTAGE_PIN.match(n))}
     return len(volts) > 1 or bool(volts) and len(names) >= 10 and bool(names & {"VBUS", "VSYS", "VBAT", "VIN"}) and 2 * len({p.number for p in fp.pads if p.kind == "thru_hole"}) > len({p.number for p in fp.pads})  # pin rows, also with a pad beside each hole; a soldered module has at most thermal holes

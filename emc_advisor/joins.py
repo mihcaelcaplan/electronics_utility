@@ -167,7 +167,7 @@ def check_open_net(ctx: Context) -> list[Finding]:
         out.append(Finding(
             check="open_net", key="#open", title=title,
             explanation="These pins belong to a net and no copper joins them to the rest of it: " + "; ".join(say[:SHOWN]) + (f"; and {len(say) - SHOWN} more" if len(say) > SHOWN else "") + ". On the finished board they are open.",
-            metric_name="missing connections", metric_value=float(len(rows)), metric_unit="", threshold=0.0, severity=1.0, confidence=1.0,
+            metric_name="missing connection" + "s" * (len(rows) > 1), metric_value=float(len(rows)), metric_unit="", threshold=0.0, severity=1.0, confidence=1.0,
             nets=nets, refs=list(dict.fromkeys(p.footprint for r in rows for p in r[3]))[:12], shapes=shapes,
             fix=("Route " + ("this connection" if len(rows) == 1 else "these connections") + ", or fill the zones again if a pour should reach there. If one is open on purpose, take the net off that pin in the schematic. "
                  "Then run KiCad's design rule check: it lists every connection that is still missing."),
@@ -202,7 +202,7 @@ def _bare(ctx: Context) -> list[Finding]:
         check="open_net", key="#pad", title=(f"The large pad {pads[0].footprint}.{pads[0].number} of {value} has no net" if one else f"The large pads of {len(pads)} parts have no net: {', '.join(p.footprint for p in pads[:4])}" + (f" and {len(pads) - 4} more" if len(pads) > 4 else "")),
         explanation=(", ".join(names[:SHOWN]) + (f" and {len(names) - SHOWN} more" if len(names) > SHOWN else "") + f": {'this pad belongs' if one else 'these pads belong'} to no net, while the other pins of the part do. "
                      "Such a pad carries the heat away, and on most parts it is also the ground, the output or the drain."),
-        metric_name="large pads without a net", metric_value=float(len(pads)), metric_unit="", threshold=0.0, severity=0.8, confidence=0.7, refs=[p.footprint for p in pads][:12], shapes=[_spot(p) for p in pads],
+        metric_name="large pad" + "s" * (len(pads) > 1) + " without a net", metric_value=float(len(pads)), metric_unit="", threshold=0.0, severity=0.8, confidence=0.7, refs=[p.footprint for p in pads][:12], shapes=[_spot(p) for p in pads],
         fix="Look up in the datasheet whether the part has this pad and what it must be joined to. If it has one, give it that net in the schematic and join it to a pour, with vias beside or in the pad where the pour is on another layer. "
             "If it has none, the footprint is meant for another version of the part: choose the one the datasheet draws.",
         aggressor=0.8, subject=f"{pads[0].footprint}.{pads[0].number}", assumptions=["what the pad must be joined to stands in the datasheet, not in the board file", f"looked at: pads from {LARGE_PAD_MM2:g} mm²"],
@@ -282,7 +282,7 @@ def _on_nameless(ctx: Context, rows: list[tuple]) -> list[Finding]:
     return [Finding(
         check="spacing", key="#nameless", title=f"{ctx.name(net)} is drawn to {pad}, which has no net in the schematic" + (f", and {n - 1} more" if n > 1 else ""),
         explanation="; ".join(say[:SHOWN]) + (f"; and {n - SHOWN} more" if n > SHOWN else "") + ". On the finished board they are joined. If that is meant, only the schematic does not know it, and KiCad reports a short; if not, the trace is in the wrong place.",
-        metric_name="pads without a net that a trace reaches", metric_value=float(n), metric_unit="", threshold=0.0, severity=0.4, confidence=0.9, nets=list(dict.fromkeys(k[1] for k in at))[:12],
+        metric_name="pad" + "s" * (n > 1) + " without a net with a trace on it", metric_value=float(n), metric_unit="", threshold=0.0, severity=0.4, confidence=0.9, nets=list(dict.fromkeys(k[1] for k in at))[:12],
         refs=list(dict.fromkeys(k[0].partition(".")[0] for k in at if k[0] != "a pad"))[:12], layers=list(dict.fromkeys(v[0] for v in at.values())),
         shapes=[Shape("circle", l, [r3(x), r3(y)], "problem", width=0.5) for l, x, y in list(at.values())[:40]],
         fix="If the joint is meant, join the pin to that net in the schematic and update the board. If not, move the trace.", fix_kind="flag", aggressor=0.4, subject=pad, extra={"nameless": True})]
@@ -314,7 +314,7 @@ def check_spacing(ctx: Context) -> list[Finding]:
             explanation="; ".join(say[:SHOWN]) + (f"; and {len(say) - SHOWN} more" if len(say) > SHOWN else "") + (
                 ". Copper of two nets that touches is a short on the finished board." if touch else
                 f". Most fabs ask for 0.09 mm or more; at under {TIGHT_MM:g} mm the two can come out joined."),
-            metric_name="places where two nets touch" if touch else "closest copper of two nets", metric_value=float(len(spots)) if touch else d, metric_unit="" if touch else "mm",
+            metric_name=("places" if len(spots) > 1 else "place") + " where two nets touch" if touch else "closest copper of two nets", metric_value=float(len(spots)) if touch else d, metric_unit="" if touch else "mm",
             threshold=0.0 if touch else TIGHT_MM, severity=1.0 if touch else 0.9, confidence=0.9, nets=list(dict.fromkeys(n for r in spots for n in (r[4], r[6])))[:12],
             refs=list(dict.fromkeys(w.partition(".")[0] for r in spots for w in (r[5], r[7]) if w[:2] != "a " and w != "its pour"))[:12], layers=list(dict.fromkeys(r[1] for r in spots)),
             shapes=[Shape("circle", None if len({r[1] for r in spots}) > 1 else r[1], [r3(r[2]), r3(r[3])], "problem", width=0.5, text="" if touch else f"{r[0]:.3f} mm") for r in spots[:40]],

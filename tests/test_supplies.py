@@ -638,3 +638,16 @@ def test_a_pin_that_measures_a_voltage_wants_no_capacitor(tmp_path, more, pin):
     """A regulator's sense input and the pin by which a battery protector watches the pack: the chip itself runs on VDD, which has its capacitor."""
     b = board(chip(*[(str(i + 4), net, name, "passive") for i, (name, net) in enumerate(more)]), resistor("R1", (30, 20), more[0][1], "+3V3", "5k1"))
     assert not [f for f in run(b, tmp_path)["findings"] if f["check"] == "edge_decap" and f["subject"] == f"U1.{pin}"]
+
+
+@pytest.mark.parametrize("value, far, counts", [("R", "RESET", False), ("ALS-PT19", "LIGHT", False), ("0R", "RESET", True), ("WSL-SHUNT", "+3V3_B", True)])
+def test_a_resistor_without_a_readable_value_is_no_link_to_a_signal(tmp_path, value, far, counts):
+    """A capacitor behind a resistor serves the chip only if the resistor is next to nothing. A pull-up whose value nobody typed in, or a light sensor
+    called R1, says nothing of the kind, while a shunt between two supplies does."""
+    b = Pcb().part(*chip(at=(20, 15)))
+    b.part("R1", value, R0603, (24, 10), [("1", (0, 0), (.8, .8), "+3V3"), ("2", (1.6, 0), (.8, .8), far)]).cap("C1", (28, 10), far, "GND", "1u")
+    b.part("U2", "MCU", SOIC, (34, 20), [("1", (0, 0), (.6, .6), far, "VDD" if counts else "SENSE", "power_in" if counts else "input"), ("2", (0, 2), (.6, .6), "GND", "GND", "power_in")])
+    for l in b.layers[1:-1]:
+        b.pour("GND", l)
+    said = [f for f in run(b, tmp_path)["findings"] if f["check"] == "edge_decap" and f["subject"] == "U1.VDD"]
+    assert any("C1" in f["refs"] for f in said) == counts
