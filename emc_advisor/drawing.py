@@ -31,7 +31,7 @@ from .explore import Explorer, line
 from .facts import sorted_box
 from .quoting import prose, q, ref
 
-PROBLEM, CHANGE = ("bad", "way", "loop", "apart", "gap", "bare", "zone", "also", "note"), ("move", "part", "via", "pour", "widen", "remove", "trace", "cut", "clear", "keep", "note")
+PROBLEM, CHANGE = ("bad", "way", "loop", "apart", "gap", "bare", "zone", "also", "note"), ("move", "part", "via", "pour", "widen", "remove", "trace", "cut", "clear", "keep", "also", "note")
 MOST = 10  # marks of one side
 ROOM = 0.13  # mm between new copper and that of another net: less is said to be in the way. The fab's rule is checked elsewhere
 POUR_GAP = 0.2  # mm that a new pour keeps
@@ -82,6 +82,19 @@ class Desk:
             faults.append(f"{len(marks)} marks: only the first {MOST} were drawn")
         self.gone = {m.partition(":")[2].split()[0] for m in marks if side == "fix" and m.partition(":")[0].strip() in ("move", "remove") and m.partition(":")[2].split()}
         self.style = "problem" if side == "problem" else "fix"
+        self.cuts, self.lands = set(), []  # tracks and vias that go; (name, layers, land, net) of parts at their new places
+        for kind, arg in (((k.strip().lower(), a.strip()) for k, _, a in (" ".join(m.split())[:200].partition(":") for m in marks[:MOST])) if side == "fix" else ()):
+            try:  # whatever the order of the marks. What is wrong with one is said when it is drawn
+                if kind == "cut":
+                    self.cuts.add(id(self._there(arg)[0]))
+                elif kind == "move":
+                    fp, _, new = self._moved(arg)
+                    self.lands += [(f"{ref(fp.ref)}.{ref(p.number) if p.number.isalnum() else q(p.number)} at its new place", p.layers, g, p.net) for p, g in new]
+                elif kind == "part":
+                    value, _, layer, nets, pads = self._parted(arg)
+                    self.lands += [(f"pin {i} of the new {prose(value, limit=12)}", [layer], g, n) for i, (g, n) in enumerate(zip(pads, nets), 1)]
+            except Exception:
+                pass
         loose: list = []  # (mark, pin, its land, net, layer): new lands on no copper of their net
         new: list = []  # (layer, or None for all, copper that a mark adds)
         self.loose = loose
@@ -118,8 +131,9 @@ class Desk:
         for fp in self.board.footprints:
             if fp.ref not in self.gone:
                 hit += [f"{ref(fp.ref)}.{ref(p.number) if p.number.isalnum() else q(p.number)}" for p in fp.pads if (not p.net or p.net != net) and set(p.layers) & set(layers) and p.poly.distance(g) < ROOM]
-        hit += [f"a trace of {q(t.net)} on {ref(t.layer)}" for t in self.board.tracks if t.net != net and t.layer in layers and t.line.distance(g) < t.width / 2 + ROOM]
-        hit += [f"a via of {q(v.net)} at {v.at[0]:.1f},{v.at[1]:.1f}" for v in self.board.vias if v.net != net and set(via_layers(self.board, v)) & set(layers) and Point(v.at).distance(g) < v.size / 2 + ROOM]
+        hit += [f"a trace of {q(t.net)} on {ref(t.layer)}" for t in self.board.tracks if t.net != net and t.layer in layers and id(t) not in self.cuts and t.line.distance(g) < t.width / 2 + ROOM]
+        hit += [f"a via of {q(v.net)} at {v.at[0]:.1f},{v.at[1]:.1f}" for v in self.board.vias if v.net != net and id(v) not in self.cuts and set(via_layers(self.board, v)) & set(layers) and Point(v.at).distance(g) < v.size / 2 + ROOM]
+        hit += [name for name, on, land, n in self.lands if n != net and set(on) & set(layers) and land.distance(g) < ROOM]
         said = [f"in the way: {', '.join(list(dict.fromkeys(hit))[:4])}"] if hit else []
         if self.board.outline is not None and not self.board.outline.covers(g):
             said.append("it hangs over the edge of the board")
@@ -247,13 +261,17 @@ class Desk:
 
     # ---- the change --------------------------------------------------------------------------------
 
-    def _move(self, arg: str):
+    def _moved(self, arg: str):
         name, at, *turn = arg.split()
         fp, to = self._name(name), _numbers(at, 2)
         by = (float(turn[0]) if turn else fp.angle) - fp.angle
         new = [(p, affinity.translate(affinity.rotate(p.poly, -by, origin=fp.at), to[0] - fp.at[0], to[1] - fp.at[1])) for p in fp.pads]
         if not new:
             raise ValueError("it has no pads")
+        return fp, to, new
+
+    def _move(self, arg: str):
+        fp, _, new = self._moved(arg)
         self.gone.add(fp.ref)
         said = "; ".join(dict.fromkeys(filter(None, (self.blocked(g, p.layers, p.net) for p, g in new))))
         out = [s for _, g in new for s in area_of(g, "fix")]
@@ -261,7 +279,7 @@ class Desk:
         out += [line(body.exterior.coords, "", "fix", None, 0.1), line(was.exterior.coords, "", "context", None, 0.1), *arrow(was.centroid.coords[0], body.centroid.coords[0]), label(body.representative_point().coords[0], fp.ref, "fix")]
         return out, said
 
-    def _part(self, arg: str):
+    def _parted(self, arg: str):
         head, *nets = [x.strip() for x in arg.split("|")]
         words = head.split()
         if len(words) != 5 or len(nets) != 2 or words[1] not in LANDS:
@@ -271,6 +289,10 @@ class Desk:
             raise ValueError("a part sits on an outer layer")
         (x, y), (off, along, across), nets = _numbers(at, 2), LANDS[size], [self.ex.net(n) for n in nets]
         pads = [affinity.rotate(box(x + s * off - along / 2, y - across / 2, x + s * off + along / 2, y + across / 2), -float(turn), origin=(x, y)) for s in (-1, 1)]
+        return value, (x, y), layer, nets, pads
+
+    def _part(self, arg: str):
+        value, (x, y), layer, nets, pads = self._parted(arg)
         said = "; ".join(dict.fromkeys(filter(None, (self.blocked(g, [layer], n) for g, n in zip(pads, nets)))))
         self.loose += [(i, g, n, layer) for i, (g, n) in enumerate(zip(pads, nets), 1) if layer not in self.ex.copper(n) or self.ex.copper(n)[layer].distance(g) > 0.02]
         out = [s for g in pads for s in area_of(g, "fix")] + [line(self._body(pads).exterior.coords, "", "fix", None, 0.1), label((x, y), f"new {value}{' (bottom)' if layer != self.board.copper_layers[0] else ''}", "fix")]
@@ -328,11 +350,14 @@ class Desk:
             raise ValueError("a width in mm and at least two pads or points are needed")
         g = LineString(pts).buffer(w / 2)
         # the net it is to carry: that of what it ends on. The pads it starts from may be on the wrong one, which is why it is drawn
-        ends = {n for n in self.board.nets if n and layer in self.ex.copper(n) and self.ex.copper(n)[layer].distance(Point(pts[-1])) < 0.05}
-        hit = self.blocked(g.difference(shapely.union_all([p.poly.buffer(ROOM + 0.02) for p in pads] or [Point()])), [layer], next(iter(ends), pads[-1].net if pads else ""))
+        # A part that moves counts at its new place. A trace that ends in the open carries the net it starts from
+        at = lambda p: next((n for _, on, land, n in self.lands if layer in on and land.distance(p) < 0.05), "") or next((n for n in self.board.nets if n and layer in self.ex.copper(n) and self.ex.copper(n)[layer].distance(p) < 0.05), "")  # noqa: E731
+        net = at(Point(pts[-1])) or (pads[-1].net if pads else at(Point(pts[0])))
+        hit = self.blocked(g.difference(shapely.union_all([p.poly.buffer(ROOM + 0.02) for p in pads] or [Point()])), [layer], net)
         return [*area_of(g, "fix", layer), label(LineString(pts).interpolate(0.5, normalized=True).coords[0], f"new trace, {layer}", "fix")], hit
 
-    def _cut(self, arg: str):
+    def _there(self, arg: str):
+        """The via or the piece of trace at a place, and where on it that is."""
         at, layer = arg.split()
         here = Point(_numbers(at, 2))
         if layer not in self.board.copper_layers:
@@ -340,12 +365,15 @@ class Desk:
         v = min((v for v in self.board.vias if layer in via_layers(self.board, v)), key=lambda v: here.distance(Point(v.at)), default=None)
         t = min((t for t in self.board.tracks if t.layer == layer), key=lambda t: here.distance(t.line), default=None)
         if v is not None and here.distance(Point(v.at)) <= v.size / 2 + 0.1:
-            c, r, what = v.at, v.size * 0.8, "remove via"
-        elif t is not None and here.distance(t.line) <= t.width / 2 + 0.2:
+            return v, v.at
+        if t is not None and here.distance(t.line) <= t.width / 2 + 0.2:
             p = t.line.interpolate(t.line.project(here))
-            c, r, what = (p.x, p.y), max(t.width, 0.3), "cut"
-        else:
-            raise ValueError(f"no trace or via of {ref(layer)} lies there")
+            return t, (p.x, p.y)
+        raise ValueError(f"no trace or via of {ref(layer)} lies there")
+
+    def _cut(self, arg: str):
+        what, c = self._there(arg)
+        r, what = (what.size * 0.8, "remove via") if hasattr(what, "size") else (max(what.width, 0.3), "cut")
         return [line([(c[0] - r, c[1] - r), (c[0] + r, c[1] + r)], "", "fix", None, 0.12), line([(c[0] - r, c[1] + r), (c[0] + r, c[1] - r)], "", "fix", None, 0.12), label(c, what, "fix")], ""
 
     def _clear(self, arg: str):

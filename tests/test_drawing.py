@@ -123,3 +123,28 @@ def test_a_new_part_is_joined_by_what_the_same_drawing_adds(desk):
     assert len(alone) == 1 and "pin 2" in alone[0]
     assert not desk.draw([part, "via: 15,6.9 B"], "fix")[1] and not desk.draw(["trace: F.Cu 0.3 15,6.6 15,9", part], "fix")[1]
     assert desk.draw([part, "via: 30,20 B"], "fix")[1] == alone
+
+
+def test_what_the_drawing_takes_away_is_not_in_the_way(desk):
+    """The trace A at y 5 and the via of B at 15,12, in any order of the marks. What stays is in the way as before."""
+    part, trace = "part: 1u 0603 15,5 0 F.Cu | B | B", "trace: F.Cu 0.3 10,12 20,12"
+    assert "a trace of" in str(desk.draw([part], "fix")[1]) and "a via of" in str(desk.draw([trace], "fix")[1])
+    for marks in ([part, "cut: 15,5 F.Cu"], ["cut: 15,5 F.Cu", part], [trace, "cut: 15,12 F.Cu"]):
+        assert "in the way" not in str(desk.draw(marks, "fix")[1])
+    assert "a via of" in str(desk.draw([trace, "cut: 15,5 F.Cu"], "fix")[1])
+    assert "a trace of" in str(desk.draw([part], "fix")[1])  # a cut counts for its own drawing only
+
+
+def test_new_copper_has_to_fit_the_parts_where_the_drawing_puts_them(desk):
+    """Pin 1 of the new part (A) is at 29.2,20 and pin 2 (B) at 30.8,20."""
+    part = "part: 1u 0603 30,20 0 F.Cu | A | B"
+    along = lambda y: f"trace: F.Cu 0.3 27,{y} 29.2,{y}"  # noqa: E731
+    assert "in the way" not in str(desk.draw([part, along(20)], "fix")[1])  # it ends on pin 1 and carries its net
+    said = str(desk.draw([part, "trace: F.Cu 0.3 27,20 29.2,20 33,20", ], "fix")[1])
+    assert "pin 1 of the new 1u" in said and "pin 2 of the new 1u" in said
+    assert "in the way" not in str(desk.draw([part, "trace: F.Cu 0.3 27,24 33,24"], "fix")[1])
+
+
+def test_the_same_fault_elsewhere_may_be_shown_with_the_change(desk):
+    shapes, faults = desk.draw(["note: 10,10 | the same at both", "also: J2"], "fix")
+    assert not faults and sum(bool(s.get("also")) for s in shapes) == 1
