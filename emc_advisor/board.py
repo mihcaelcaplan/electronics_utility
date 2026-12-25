@@ -729,9 +729,10 @@ def _drawn_loose(root: list, copper: list[str], net_names: dict[str, str]) -> li
     board's own shapes and texts that have none. Pictures are left out: KiCad does not make them of copper."""
     out: list[Pad] = []
 
-    def add(g: list, ref: str, polys: list, layer: str) -> None:
+    def add(g: list, ref: str, polys: list, layer: str, room: str = "") -> None:
+        """``room``: "text" if this is the box of a text and not its copper."""
         out.extend(Pad(uuid=str(_uuid(g)), footprint=ref, number="", net="", kind="drawn", shape="custom", at=(p.centroid.x, p.centroid.y), angle=0.0,
-                       size=(0.0, 0.0), layers=[layer], drill=None, pinfunction="", pintype="", poly=p) for p in polys)
+                       size=(0.0, 0.0), layers=[layer], drill=None, pinfunction="", pintype=room, poly=p) for p in polys)
 
     def read(node: list, prefix: str, ref: str, val: str, at: tuple[float, float], turn: float) -> None:
         for g in node:
@@ -744,7 +745,7 @@ def _drawn_loose(root: list, copper: list[str], net_names: dict[str, str]) -> li
                 text = str(g[1] if prefix == "gr_" else g[2]).replace("${REFERENCE}", ref).replace("${VALUE}", val)
                 if room := _text_room(g, text):
                     x, y = _rot(*xy(child(g, "at")), turn)
-                    add(g, ref, [_transform(room[0], room[1], (at[0] + x, at[1] + y))], layer)
+                    add(g, ref, [_transform(room[0], room[1], (at[0] + x, at[1] + y))], layer, "text")
                 continue
             if kind == "text_box":
                 s, e = xy(child(g, "start")), xy(child(g, "end"))
@@ -754,7 +755,7 @@ def _drawn_loose(root: list, copper: list[str], net_names: dict[str, str]) -> li
             if len(pts) < (4 if filled else 2) or not filled and (width <= 0 or LineString(pts).length == 0):
                 continue
             shape = _filled_polys(pts, width) if filled else _valid_polys(LineString(pts).buffer(width / 2 + (0.005 if len(pts) > 5 else 0), quad_segs=8))  # chords lie inside a curve
-            add(g, ref, [_transform(p, turn, at) for p in shape], layer)
+            add(g, ref, [_transform(p, turn, at) for p in shape], layer, "text" if kind == "text_box" else "")
 
     read(root, "gr_", "", "", (0.0, 0.0), 0.0)
     for f in children(root, "footprint"):

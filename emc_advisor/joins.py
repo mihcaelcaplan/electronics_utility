@@ -288,13 +288,46 @@ def _on_nameless(ctx: Context, rows: list[tuple]) -> list[Finding]:
         fix="If the joint is meant, join the pin to that net in the schematic and update the board. If not, move the trace.", fix_kind="flag", aggressor=0.4, subject=pad, extra={"nameless": True})]
 
 
+DRAWN = "nets joined by a shape drawn without a net"
+
+
+def _by_drawing(ctx: Context) -> list[Finding]:
+    """A line, arc or area drawn on a copper layer has no net, but it is copper: what it touches is joined on the finished board. Pours keep clear
+    of it when they are filled, and a shape in a part (an aerial, a net tie) is meant."""
+    board, groups = ctx.board, []
+    shapes = [p for p in board.drawn if not p.footprint and p.pintype != "text"]
+    for l in dict.fromkeys(p.layers[0] for p in shapes):
+        mine = [p.poly for p in shapes if p.layers[0] == l]
+        xs = [(t.net, t.line.buffer(t.width / 2)) for t in board.tracks if t.layer == l] + [(v.net, shapely.Point(v.at).buffer(v.size / 2)) for v in board.vias if l in via_layers(board, v)]
+        xs += [(p.net, p.poly) for p in board.pads if l in p.layers]
+        xs = [x for x in xs if x[0]]
+        tree = shapely.STRtree([g for _, g in xs]) if xs else None
+        for whole in shapely.get_parts(shapely.union_all([g.buffer(TOUCH_MM) for g in mine])) if tree else ():  # lines that meet are one piece of copper
+            at: dict = {}
+            for j in tree.query(whole, predicate="intersects"):
+                p = whole.intersection(xs[j][1]).representative_point()
+                at.setdefault(xs[j][0], (l, round(p.x, 2), round(p.y, 2)))
+            if len(at) > 1:
+                groups.append(at)
+    if not groups:
+        return []
+    say = [f"on {next(iter(at.values()))[0]} it touches " + ", ".join(f"{ctx.name(n)} at ({x:.1f}, {y:.1f})" for n, (_, x, y) in list(at.items())[:SHOWN]) + (f" and {len(at) - SHOWN} more nets" if len(at) > SHOWN else "") for at in groups]
+    nets, layers = list(dict.fromkeys(n for at in groups for n in at)), list(dict.fromkeys(v[0] for at in groups for v in at.values()))
+    return [Finding(
+        check="spacing", key="#drawn", title=f"A shape drawn on {layers[0]} without a net joins {len(nets)} nets",
+        explanation="A line, arc or area drawn on a copper layer becomes copper: " + "; ".join(say[:3]) + ". On the finished board these nets are shorted.",
+        metric_name=DRAWN, metric_value=float(len(nets)), metric_unit="", threshold=0.0, severity=1.0, confidence=0.95, nets=nets[:12], layers=layers,
+        shapes=[Shape("circle", l, [r3(x), r3(y)], "problem", width=0.5) for at in groups for l, x, y in list(at.values())[:40]],
+        fix="If the shape was only a help for drawing, delete it or put it on a drawing layer such as User.Drawings.", fix_kind="flag", aggressor=1.0, subject=f"shape on {layers[0]}", extra={"drawn": True})]
+
+
 def check_spacing(ctx: Context) -> list[Finding]:
     """Copper of two nets that touches, and copper too close for a fab to make apart."""
     if waits(ctx.board) == "the board is not routed":
         return []
     rows, stale = close(ctx.board)
     touching, nameless = _sorted_touches([r for r in rows if r[0] <= TOUCH_MM])
-    out = _on_nameless(ctx, nameless)
+    out = _by_drawing(ctx) + _on_nameless(ctx, nameless)
     for key, those in (("#touch", touching), ("#tight", [r for r in rows if r[0] > TOUCH_MM and not (stale and r[7] == "its pour")])):
         best: dict = {}
         for r in those:  # one row for two nets at one place, whatever number of layers and pieces
