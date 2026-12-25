@@ -631,3 +631,10 @@ def test_a_little_past_the_limit_matters_at_a_fast_part(tmp_path, pitch, far, fa
         b.pour("GND", l)
     (f,) = [f for f in run(b, tmp_path)["findings"] if f["check"] == "edge_decap" and f["subject"] == "U1.VDD"]
     assert f["metric_value"] == pytest.approx(far, abs=0.1) and f["folded"] is not main
+
+
+@pytest.mark.parametrize("more, pin", [([("VSNS", "SENSE_NET")], "VSNS"), ([("VMP", "PACK_MINUS"), ("DOP", "GATE1"), ("COP", "GATE2")], "VMP")])
+def test_a_pin_that_measures_a_voltage_wants_no_capacitor(tmp_path, more, pin):
+    """A regulator's sense input and the pin by which a battery protector watches the pack: the chip itself runs on VDD, which has its capacitor."""
+    b = board(chip(*[(str(i + 4), net, name, "passive") for i, (name, net) in enumerate(more)]), resistor("R1", (30, 20), more[0][1], "+3V3", "5k1"))
+    assert not [f for f in run(b, tmp_path)["findings"] if f["check"] == "edge_decap" and f["subject"] == f"U1.{pin}"]

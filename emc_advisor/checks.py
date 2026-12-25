@@ -1033,6 +1033,8 @@ def check_connector(ctx: Context) -> list[Finding]:
             if not filt:
                 if not others:
                     continue  # its contacts reach no other part: there is nothing here to protect or to quieten
+                if all((fp := fps.get(p.footprint)) and part_kind(fp) == "R" and len(fp.pads) == 2 and {q.net for q in fp.pads} <= {net} | ctx.return_nets | ctx.power_nets for p in others):
+                    continue  # only a resistor to ground or to a supply hangs on it, as on the CC line of a USB-C port: no chip to protect, no edge to quieten
                 if role in FAST_ROLES - {"switch_node"} and _cable_side(ctx, net):
                     continue  # the transformer is the barrier; a clamp from this side of it to ground would bridge that
                 if role in FAST_ROLES - {"switch_node"} and _has_transformer(con):

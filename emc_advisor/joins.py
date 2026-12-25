@@ -138,6 +138,10 @@ def check_open_net(ctx: Context) -> list[Finding]:
         return out
     parts, away, rows = {f.ref: f for f in board.footprints}, set(u.outside), []
     for net, groups in missing(board).items():
+        fed = [bool(net not in ctx.ground_nets and _feeders(g)) for g in groups]
+        if sum(fed) > 1:
+            out.append(_two_rails(ctx, net, [g for g, f in zip(groups, fed) if f]))
+            groups = [[p for g, f in zip(groups, fed) if f for p in g]] + [g for g, f in zip(groups, fed) if not f]  # what no source reaches is still open
         for g in groups[1:]:
             real = [p for p in g if p.footprint not in away and not _by_the_way(parts.get(p.footprint))]
             if real:
@@ -170,6 +174,22 @@ def check_open_net(ctx: Context) -> list[Finding]:
             aggressor=1.0, subject=_pins(first[3], 1),
             assumptions=["pads of one number on one part count as joined by the part"]))
     return out
+
+
+def _feeders(pads: list) -> list[str]:
+    """The parts that put a supply on one of these pads, by the type of the pin in the schematic."""
+    return sorted({p.footprint for p in pads if p.pintype == "power_out"})
+
+
+def _two_rails(ctx: Context, net: str, groups: list[list]) -> Finding:
+    """One name, and a source of its own on each piece: nothing is open, and joining them would tie two regulators together."""
+    name, fed = ctx.name(net), [_feeders(g) for g in groups]
+    return Finding(
+        check="open_net", key=f"#rails:{net}", title=f"{name} is {len(groups)} separate supplies with one name",
+        explanation=f"No copper joins the pieces of {name}, and each has a source of its own: {'; '.join(', '.join(f) for f in fed)}. Every part on them is fed. But KiCad reports the gap as a missing connection, and a trace drawn to close it would tie the sources' outputs together.",
+        metric_name="supplies with one name", metric_value=float(len(groups)), metric_unit="", threshold=1.0, severity=0.3, confidence=0.8, nets=[net], refs=[r for f in fed for r in f][:12],
+        shapes=[_spot(p) for g in groups for p in g if p.pintype == "power_out"],
+        fix="Give each supply a name of its own in the schematic. Do not join them on the board.", fix_kind="flag", aggressor=0.3, subject=name, extra={"two_rails": True})
 
 
 def _bare(ctx: Context) -> list[Finding]:
@@ -232,13 +252,50 @@ def close(board: Board) -> tuple[list[tuple], int]:
     return kept(board, ("close copper",), lambda: _close(board))
 
 
+def _sorted_touches(rows: list[tuple]) -> tuple[list[tuple], list[tuple]]:
+    """(shorts, copper that ends on a pad the schematic joins to nothing). A trace drawn to such a pad joins one net to a pin without a name:
+    that is mostly what was meant, and no short. Where two nets meet on the pad, they are shorted through it."""
+    free = lambda n: n.startswith("unconnected-")  # noqa: E731
+    reach = defaultdict(set)
+    for _, _, _, _, a, _, b, _ in rows:
+        for x, y in ((a, b), (b, a)):
+            if free(x) and not free(y):
+                reach[x].add(y)
+    shorts, nameless = [], []
+    for r in rows:
+        a, b = r[4], r[6]
+        if free(a) and free(b):
+            continue  # KiCad gives each pad of one unused pin a net of its own
+        (nameless if any(free(x) and len(reach[x]) == 1 for x in (a, b)) else shorts).append(r)
+    return shorts, nameless
+
+
+def _on_nameless(ctx: Context, rows: list[tuple]) -> list[Finding]:
+    at = {}
+    for _, l, x, y, a, wa, b, wb in rows:
+        pad, net = (wa, b) if a.startswith("unconnected-") else (wb, a)
+        at.setdefault((pad if pad[:2] != "a " else "a pad", net), (l, x, y))
+    if not at:
+        return []
+    say = [f"{ctx.name(n)} reaches {p} on {l} at ({x:.1f}, {y:.1f})" for (p, n), (l, x, y) in at.items()]
+    (pad, net), n = next(iter(at)), len(at)
+    return [Finding(
+        check="spacing", key="#nameless", title=f"{ctx.name(net)} is drawn to {pad}, which has no net in the schematic" + (f", and {n - 1} more" if n > 1 else ""),
+        explanation="; ".join(say[:SHOWN]) + (f"; and {n - SHOWN} more" if n > SHOWN else "") + ". On the finished board they are joined. If that is meant, only the schematic does not know it, and KiCad reports a short; if not, the trace is in the wrong place.",
+        metric_name="pads without a net that a trace reaches", metric_value=float(n), metric_unit="", threshold=0.0, severity=0.4, confidence=0.9, nets=list(dict.fromkeys(k[1] for k in at))[:12],
+        refs=list(dict.fromkeys(k[0].partition(".")[0] for k in at if k[0] != "a pad"))[:12], layers=list(dict.fromkeys(v[0] for v in at.values())),
+        shapes=[Shape("circle", l, [r3(x), r3(y)], "problem", width=0.5) for l, x, y in list(at.values())[:40]],
+        fix="If the joint is meant, join the pin to that net in the schematic and update the board. If not, move the trace.", fix_kind="flag", aggressor=0.4, subject=pad, extra={"nameless": True})]
+
+
 def check_spacing(ctx: Context) -> list[Finding]:
     """Copper of two nets that touches, and copper too close for a fab to make apart."""
     if waits(ctx.board) == "the board is not routed":
         return []
     rows, stale = close(ctx.board)
-    out = []
-    for key, those in (("#touch", [r for r in rows if r[0] <= TOUCH_MM]), ("#tight", [r for r in rows if r[0] > TOUCH_MM and not (stale and r[7] == "its pour")])):
+    touching, nameless = _sorted_touches([r for r in rows if r[0] <= TOUCH_MM])
+    out = _on_nameless(ctx, nameless)
+    for key, those in (("#touch", touching), ("#tight", [r for r in rows if r[0] > TOUCH_MM and not (stale and r[7] == "its pour")])):
         best: dict = {}
         for r in those:  # one row for two nets at one place, whatever number of layers and pieces
             if not any(math.dist(r[2:4], o[2:4]) < 1.0 for o in best.get(frozenset((r[4], r[6])), [])):

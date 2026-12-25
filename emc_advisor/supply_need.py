@@ -124,6 +124,10 @@ def denies_supply(ctx, fp, pin) -> str | None:
             return "a reserved pin, tied where the data sheet says"
         if re.match(r"^V?OUT(?:$|_?[A-D\d]$)", name, re.I) or (_GIVES_OUT.match(name) or _SENSE_OUT_PIN.match(name)) and pin.pintype != "power_in":
             return "an output by its name"
+        if re.match(r"^V_?S(?:E?NS|ENSE)", name, re.I):
+            return "an input that measures a voltage, by its name"
+        if re.match(r"^VMP?$|^V-$", name, re.I) and {"VDD", "VCC"} & others.keys() and {"DOP", "COP", "DO", "CO", "DOUT", "COUT"} & others.keys():
+            return "the pin by which a battery protector watches the pack's far side"
         if _IN_SIGNAL.match(name):
             return "an input for a signal by its name"
         if re.match(r"^VIN$", name, re.I) and "VIP" in others:

@@ -707,10 +707,14 @@ def _main_group(f: Finding) -> tuple[int | None, str]:
     """(group in the main list, why), or (None, why it is only a note). Which types may enter is measured on
     the grades; the finding itself is true either way."""
     x = f.extra
+    if f.check == "open_net" and x.get("two_rails"):
+        return None, "every part is fed: only the name is wrong"
     if f.check == "open_net":  # joins.py: the board does not work, whatever else is good about it
         return BROKEN, "a pad that has to carry heat and maybe ground hangs on nothing" if x.get("bare_pad") else "a connection of the schematic is missing on the board"
     if f.check == "labels":  # printed.py
         return BROKEN, "wired up by its legend, the board gets its supplies the wrong way round"
+    if f.check == "spacing" and x.get("nameless"):
+        return None, "a trace drawn to a pin without a net is mostly meant so; only the schematic does not know it"
     if f.check == "spacing":
         if x.get("own_rule"):
             return None, "the whole board is drawn to this gap: a question to your fab, not a slip"

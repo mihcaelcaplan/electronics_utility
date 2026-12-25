@@ -95,3 +95,28 @@ def test_a_pour_older_than_the_copper_is_no_short(tmp_path):
     res = analyse(path)[1]
     assert not [f for f in res["findings"] if f["check"] == "spacing"]
     assert "pours_outdated" in [w["code"] for w in res["warnings"]]
+
+
+def test_two_regulators_on_one_name_are_two_supplies(tmp_path):
+    """+3V3 comes from U1 on the left and from U2 on the right, and no copper joins the two. Every pin is fed, and closing the gap would tie the outputs
+    together. A resistor that neither of them reaches is open all the same."""
+    b = Pcb()
+    for ref, x in (("U1", 8), ("U2", 28)):
+        b.part(ref, "AMS1117", SOT223, (x, 15), [("1", (-2.3, 3), (1.5, 2), "GND", "GND", "power_in"), ("2", (0, 3), (1.5, 2), "+3V3", "VO", "power_out"), ("3", (2.3, 3), (1.5, 2), "VIN", "VI", "power_in")])
+        b.cap(f"C{ref[1]}", (x, 22), "+3V3", "GND").track("+3V3", "F.Cu", (x, 18), (x - .8, 22))
+    b.track("VIN", "B.Cu", (10.3, 18), (30.3, 18)).via("VIN", (10.3, 18)).via("VIN", (30.3, 18)).pour("GND", "F.Cu")
+    fs = found(b, tmp_path, "open_net")[0]
+    assert [(f["key"], f["list"]) for f in fs] == [("#rails:+3V3", "notes")] and fs[0]["refs"] == ["U1", "U2"]
+    b.part("R5", "1k", R0603, (18, 5), [("1", (0, 0), (1, 1), "+3V3"), ("2", (3, 0), (1, 1), "GND")])
+    main = [f for f in found(b, tmp_path, "open_net")[0] if f["list"] == "main"]
+    assert len(main) == 1 and main[0]["refs"] == ["R5"]
+
+
+@pytest.mark.parametrize("nets,key", [(["SIG"], "#nameless"), (["SIG", "A"], "#touch")])
+def test_a_trace_to_a_pin_without_a_net(tmp_path, nets, key):
+    """One net on a pin the schematic leaves open joins nothing that should be apart; two nets on it are shorted by it."""
+    b = two().part("U7", "MCU", QFN, (20, 24), [("22", (0, 0), (1, 1), "unconnected-(U7-Pad22)"), ("1", (0, -4), (1, 1), "SIG"), ("2", (4, 0), (1, 1), "A")])
+    b.track("SIG", "F.Cu", (20, 10), (23, 10), (23, 20), (20, 20), (20, 24))
+    if "A" in nets:
+        b.track("A", "F.Cu", (20, 24), (24, 24))
+    assert key in [f["key"] for f in found(b, tmp_path, "spacing")[0]]
