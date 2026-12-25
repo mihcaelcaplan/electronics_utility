@@ -15,7 +15,7 @@ from pydantic import BaseModel
 from shapely.geometry import Point, box
 
 from . import kicad_bridge
-from .facts import _net, _shape, sorted_box
+from .facts import _net, _shape, sorted_box, zones_of
 from .items import atoms, edits
 from .quoting import prose, q, ref
 
@@ -65,8 +65,9 @@ def _bounds(shapes) -> tuple | None:
     return None if u.is_empty else u.bounds
 
 
-def resolve(to: str, board, pointed) -> dict:
-    """{kind, id, box, label, uuids, nets, parts}; ValueError says what is wrong. ``pointed``: what feed.py knows of an f:, l: or b: id."""
+def resolve(to: str, board, pointed, new=()) -> dict:
+    """{kind, id, box, label, uuids, nets, parts}; ValueError says what is wrong. ``pointed``: what feed.py knows of an f:, l: or b: id;
+    ``new``: the ids of what is not saved yet."""
     kind, _, key = to.strip().partition(":")
     if kind in ("f", "l", "b") and key:
         uuids, bbox, label, nets, refs = pointed(to.strip())
@@ -75,6 +76,10 @@ def resolve(to: str, board, pointed) -> dict:
         if bbox is None:
             raise ValueError(f"{q(to)} has no place on the board")
         return {"kind": {"f": "finding", "l": "loop", "b": "area"}[kind], "id": "" if kind == "b" else key, "box": roomy(bbox), "label": f"{to.strip()} {label}", "uuids": uuids, "nets": nets, "parts": refs}
+    if kind == "net" and "," in key and key.strip().strip('"') not in board.nets:  # several at once
+        each = [resolve(f"net:{x}", board, pointed) for x in key.split(",") if x.strip()]
+        b = shapely.union_all([box(*t["box"]) for t in each]).bounds
+        return {"kind": "net", "id": each[0]["id"], "box": b, "label": f"{len(each)} nets: {', '.join(q(t['id']) for t in each)}", "uuids": [u for t in each for u in t["uuids"]], "nets": [t["id"] for t in each], "parts": []}
     if kind == "net":
         n = _net(board, key)
         ts, vs = [t for t in board.tracks if t.net == n], [v for v in board.vias if v.net == n]
@@ -83,6 +88,18 @@ def resolve(to: str, board, pointed) -> dict:
         if b is None:
             raise ValueError(f"{q(n)} has no copper and no pad")
         return {"kind": "net", "id": n, "box": roomy(b), "label": f"net {q(n)}", "uuids": [x.uuid for x in [*ts, *vs, *ps] if not getattr(x, "graphic", False)], "nets": [n], "parts": []}
+    if kind == "zone":
+        n, layer, found = zones_of(board, key)
+        b = _bounds([z.outline for z in found])
+        what = f"{len(found)} zones of" if len(found) > 1 else "zone"
+        return {"kind": "area", "id": "", "box": roomy(b), "label": f"{what} {q(n)}{f' on {ref(layer)}' if layer else ''}", "uuids": [z.uuid for z in found], "frame": [z.uuid for z in found], "nets": [n], "parts": []}
+    if to.strip() == "unsaved":
+        if not new:
+            raise ValueError("KiCad has nothing unsaved that could be shown")
+        every = _of_items(board) | {z.uuid: z for z in board.zones} | {p.uuid: p for p in board.drawn}
+        there = [u for u in dict.fromkeys(new) if u in every]
+        b = _bounds([getattr(x, "outline", None) or getattr(x, "line", None) or getattr(x, "poly", None) or Point(x.at) for x in map(every.get, there) if not (hasattr(x, "outline") and x.outline is None)])
+        return {"kind": "area", "id": "", "box": roomy(b) if b else None, "label": "what is not saved yet", "uuids": list(dict.fromkeys(new)), "frame": list(dict.fromkeys(new)), "nets": [], "parts": []}
     if kind == "part":
         r = key.strip().strip('"')
         f = next((f for f in board.footprints if f.ref == r), None) or next((f for f in board.footprints if ref(f.ref).strip('"') == r), None)
@@ -109,7 +126,7 @@ def resolve(to: str, board, pointed) -> dict:
         return {"kind": "board", "id": "", "box": None, "label": "the whole board", "uuids": [], "nets": [], "parts": []}
     if kind == "tab" and key in TABS:
         return {"kind": "tab", "id": key, "box": None, "label": f"the tab {TABS[key]}", "uuids": [], "nets": [], "parts": []}
-    raise ValueError(f"go to f:, l:, b:, net:NAME, part:REF, at:X,Y,RADIUS, area:X0,Y0,X1,Y1, board or, on the page, tab:{'|'.join(TABS)}")
+    raise ValueError(f"go to f:, l:, b:, net:NAME, zone:NET,LAYER, part:REF, unsaved, at:X,Y,RADIUS, area:X0,Y0,X1,Y1, board or, on the page, tab:{'|'.join(TABS)}")
 
 
 # ---- what the last save changed, as shapes ----------------------------------------------------------------
@@ -255,10 +272,10 @@ class KiCadView:
             if self.path != str(path) or self.before is None or self.ours != (now["layers"], now["active"]):
                 self.path, self.before = str(path), now
             want = _layers(layers, now["layers"], board)
-            drawn = {z.uuid for z in board.zones}
+            drawn = {z.uuid for z in board.zones} - set((t or {}).get("frame", ()))
             r = kicad_bridge.show(str(path), None if t is None else [u for u in t["uuids"] if u and u not in drawn][:MAX_SELECT],
-                                  around(board, t["box"]) if t and t["box"] else [], bool(t and t["kind"] == "board"), want, active, bool(t and t["kind"] == "net"), now["selection"], front)
-            self.ours = (r["layers"], r["active"])
+                                  (t["box"] and around(board, t["box"]) or t.get("frame")) if t and (t["box"] or t.get("frame")) else [], bool(t and t["kind"] == "board"), want, active, bool(t and t["kind"] == "net"), now["selection"], front)
+            self.ours = (r["layers"], r["active"]) if not r["handles"] else (want or now["layers"], now["active"] if active == "" else kicad_bridge.layer_id(active))
             return r
 
     def back(self, path, front: bool) -> dict:
@@ -314,7 +331,7 @@ class ShownReq(BaseModel):
     now: str = ""
 
 
-def add_view_routes(app, the_state, _require, pointed) -> Pages:
+def add_view_routes(app, the_state, _require, pointed, unsaved=lambda path: None, why=lambda: "") -> Pages:
     pages, kicad = Pages(), KiCadView()
     app.state.pages = pages
 
@@ -364,6 +381,8 @@ def add_view_routes(app, the_state, _require, pointed) -> Pages:
             if not before and not after:
                 raise ValueError("the last save changed nothing that can be drawn")
         elif req.to:
+            if req.to.strip() == "unsaved":
+                raise ValueError("the page shows the saved board; what is not saved can be shown in KiCad")
             t = resolve(req.to, now.board, pointed)
             cmd |= {"label": prose(t["label"], limit=120), "to": {"kind": t["kind"], "id": t["id"], "box": t["box"] and list(t["box"])} | ({"at": t["at"]} if t.get("at") else {}), "highlight": {"nets": t["nets"][:20], "parts": t["parts"][:50]}}
             if req.show:
@@ -390,14 +409,18 @@ def add_view_routes(app, the_state, _require, pointed) -> Pages:
             r = kicad.back(path, req.front)
             return {"result": "shown", "label": "the user's own view", "now": ("the user had changed the layers since, so those were left alone; " if r["theirs"] else "layers and active layer as before; ")
                     + f"selection put back ({r['selected']} items), highlight cleared. KiCad cannot put the zoom back"}
-        board = the_state().history.current.board
-        t = resolve(req.to, board, pointed) if req.to else None
+        now = unsaved(path)
+        board = now[0].board if now else the_state().history.current.board
+        if req.to.strip() == "unsaved" and not now and not why().startswith("none"):
+            raise ValueError(f"what is not saved cannot be told just now: {why()}")
+        t = resolve(req.to, board, pointed, now[1] if now else ()) if req.to else None
         if t is None and not (req.layers or req.active or req.front):
             raise ValueError("say where to go, or which layers to show")
         r = kicad.show(path, board, t, req.layers, req.active, req.front)
         said = [f"{'zoomed there' if r['zoomed'] else 'NOT zoomed: KiCad did not take it'}"] * bool(t) + ([f"{r['selected']} of {r['asked']} items selected"] if t and t["uuids"] else ["the user's selection kept"] if t else [])
         said += ["the net highlighted"] * r["highlighted"] + ["layers set"] * r["layers_set"] + ["active layer set"] * r["active_set"] + (["KiCad brought to the front"] if r["front"] else [])
-        return {"result": "shown" if not t or r["zoomed"] else "no", "label": t["label"] if t else "", "now": "; ".join(said) + ". Places are those of the last saved board", "why": "" if not t or r["zoomed"] else "KiCad did not zoom"}
+        said += ["KiCad shows its edit handles, so it takes no other view command until the user presses Esc there"] * bool(r.get("handles"))
+        return {"result": "shown" if not t or r["zoomed"] else "no", "label": t["label"] if t else "", "now": "; ".join(said) + (". Places are those of the board as KiCad has it now, not saved" if now else ""), "why": "" if not t or r["zoomed"] else "KiCad did not zoom"}
 
     return pages
 

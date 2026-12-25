@@ -19,6 +19,7 @@ def main(argv: list[str] | None = None) -> int:
     sp.add_argument("board", nargs="?", help="board to open on start")
     sp.add_argument("--port", type=int, default=8765)
     sp.add_argument("--host", default="127.0.0.1")
+    sp.add_argument("--reload", action="store_true", help="start again by itself when the advisor's own code changes, unless something is queued")
     vp = sub.add_parser("review", help="have an AI review the board; its data goes to Anthropic")
     vp.add_argument("board", help=".kicad_pcb, .kicad_pro or project directory")
     vp.add_argument("--brief", action="store_true", help="only print the brief it would be given; nothing leaves this computer")
@@ -76,7 +77,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "serve":
         from .server import run
 
-        run(args.board, host=args.host, port=args.port)
+        run(args.board, host=args.host, port=args.port, reload=args.reload)
         return 0
 
     if args.cmd in ("mcp", "wait"):

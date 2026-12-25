@@ -2509,7 +2509,7 @@ if WEB_DIST.exists():
         return FileResponse(WEB_DIST / "index.html", headers={"Cache-Control": "no-store"})
 
 
-def run(board: str | None, host: str = "127.0.0.1", port: int = 8765) -> None:
+def run(board: str | None, host: str = "127.0.0.1", port: int = 8765, reload: bool = False) -> None:
     import uvicorn
 
     if host not in ("127.0.0.1", "localhost", "::1"):
@@ -2535,6 +2535,12 @@ def run(board: str | None, host: str = "127.0.0.1", port: int = 8765) -> None:
     server = Server(uvicorn.Config(app, host=host, port=port, log_level="warning"))
     if signal.getsignal(signal.SIGHUP) is not signal.SIG_IGN:
         signal.signal(signal.SIGHUP, server.handle_exit)  # uvicorn itself only listens to the other two
+    if reload:
+        from . import reload as again
+
+        def idle() -> bool:  # nothing of the user's would be lost
+            return not state.path or not state.writing and not list_moves()["moves"] and not json.loads(analysis().body)["batch"]["items"]
+        again.watch(idle, lambda: state.path, port, kicad_run.end_all)
     try:
         server.run()
     except KeyboardInterrupt:

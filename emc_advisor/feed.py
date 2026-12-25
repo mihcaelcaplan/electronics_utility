@@ -32,8 +32,11 @@ from .compare import NEAR_MM, STITCH_NOISE_MM2, TINY_SHARE, Baseline, _by_uuid, 
 from .copper_path import of_loops
 from .drc import rules_key
 from .facts import Facts, about, look
+from .halfway import HOLD_MOST_S, HOLD_S, halfway, torn
 from .items import SETTINGS, Edit, Items, Reader, atoms, edits, net_of, points, prop
 from .items import lines as item_lines
+from .joins import check_open_net, check_spacing
+from .live import Live
 from .loops import check_hot_loop, find_loops, loop_view
 from .orient import board_map, file_format, fills, kicad_runs, rules
 from .pace import MAX_PAUSE_S, Superseded
@@ -48,8 +51,8 @@ ANSWER_S = 1.2  # after the save: the first answer goes out then, with or withou
 MOVE_MM, FAR_MM, LENGTH_MM, LENGTH_SHARE = 0.5, 2.0, 1.0, 0.05  # own choices: what counts. MOVE_MM for a part that matters to a check and for a trace pushed aside, FAR_MM for any part
 MAX_NETS, MAX_ROWS, MAX_CHARS, KEEP, MAX_DETAIL, MAX_ABOUT = 8, 5, 4500, 60, 8000, 8  # rows and characters of a block, events and blocks kept, characters of one part of a detail
 MAX_NAMED = 3  # so many small changes are named, more are only counted
-LABELS = {"worse": "WORSE", "new": "NEW", "no_longer_checked": "NOT CHECKED ANY MORE", "better": "BETTER", "gone": "NO LONGER REPORTED"}
-LOCAL = [check_hot_loop, check_connector, check_io_ground, check_switch_node, check_return_via, _check_decoupling, check_via_current]
+LABELS = {"worse": "WORSE", "new": "NEW", "no_longer_checked": "NOT CHECKED ANY MORE", "better": "BETTER", "gone": "NO LONGER REPORTED", "open": "CANNOT BE JUDGED", "back": "BACK AGAIN"}
+LOCAL = [check_hot_loop, check_connector, check_io_ground, check_switch_node, check_return_via, _check_decoupling, check_via_current, check_open_net, check_spacing]
 
 
 @dataclass
@@ -295,7 +298,7 @@ def _row_text(kind: str, r: dict, ranks: bool = True) -> str:
     about = " ".join([ref(x) for x in r["refs"][:1]] + [q(x) for x in r["nets"][:1]])
     text = f"{LABELS[kind]} f:{r['id'] or r['before_id']} {name} {about}: " + ("was " if r["after"] is None else "") + r["change"].replace("→", "->")
     text += f", limit {r['limit']:g}" if r["limit"] else ""
-    text += f" ({prose(r['metric'], limit=60)})" if r["check"] == "edge_decap" and r.get("metric") else ""
+    text += f" ({prose(r['metric'], limit=60)})" if r["check"] in ("edge_decap", "spacing") and r.get("metric") else ""
     return text + (f" (place {r['rank']} in the list)" if ranks and r["top"] else "") + (" (waived by the user)" if r["decision"] == "waived" else "")
 
 
@@ -462,6 +465,7 @@ class Version:
     at: float
     base: Baseline | None = None  # with a full analysis
     batches: tuple = ()  # what the user had the advisor write, by its own records
+    live: bool = False  # not a file: what KiCad has and has not saved
 
 
 @dataclass
@@ -484,6 +488,7 @@ class Mark:
     open: dict = field(default_factory=dict)  # what a block is about -> Told
     last: Version | None = None  # what the agent was told about since, without a full analysis
     held: bool = False  # plane results wait for a refill
+    lost: dict = field(default_factory=dict)  # finding -> (its row, the board before its net was torn): neither there nor solved
 
     @property
     def base(self) -> Baseline:
@@ -674,14 +679,39 @@ def full_rows(m: Mark, now: Baseline, loops: dict) -> tuple[list[Row], list[dict
     d = plane = compare(m.base.result, now.result, m.base.board, now.board, m.base.stale, now.stale_fills)
     if m.good and m.good is not m.base:
         plane = compare(m.good.result, now.result, m.good.board, now.board, False, now.stale_fills)
-    rows = []
-    for kind in LABELS:
+    rows, m.losing, open_ = [], dict(m.lost), _open(m, now.board, [r for x in (d, plane) for k in ("gone", "better") for r in x[k]])
+    there = {f["id"] for f in now.result["findings"]}
+    for kind in ("worse", "new", "no_longer_checked", "better", "gone"):
         if kind == "better":
             rows += loop_rows(m.loops, loops)
         for r in [r for r in d[kind] if not _plane(r)] + [r for r in plane[kind] if _plane(r) and m.good]:
-            short = _row_text(kind, r)
+            short = _lost_text(m, kind, r, open_) or _row_text(kind, r)
+            if kind == "gone" and set(r["nets"]) & open_:
+                m.losing[r["before_id"]] = (r, m.now.board)
             rows.append(Row(short, short + (f". {prose(r['note'], r['nets'] + r['refs'], 300)}" if r["note"] else ""), set(r["refs"]), set(r["nets"]), (r["id"] or r["before_id"], kind)))
+    for i, (r, was) in m.lost.items():  # what a torn net hid: seen again, or solved now that the net is whole
+        if i in there or not torn(was, now.board, r["nets"]):
+            del m.losing[i]
+            if i not in there and not now.stale_fills:
+                short = _row_text("gone", r)
+                rows.append(Row(short, short, set(r["refs"]), set(r["nets"]), (i, "gone")))
     return rows, d["waiting_for_refill"], d["unchanged"]
+
+
+def _open(m: Mark, now: Board, rows: list[dict]) -> set[str]:
+    """The nets of these results that were whole at the mark and are torn now: nothing got better on them."""
+    ground = {n for n, r in m.base.result["roles"].items() if r["role"] == "ground"}
+    return torn(m.now.board, now, {n for r in rows for n in r["nets"]} - ground)
+
+
+def _lost_text(m: Mark, kind: str, r: dict, open_: set[str]) -> str:
+    """The line for a result that only left, or only came back, because its net was open meanwhile."""
+    if kind in ("gone", "better") and (nets := set(r["nets"]) & open_):
+        return f"{_row_text('open', r)}: {_some(sorted(map(q, nets)), 2)} is open now, so this is no repair"
+    if kind == "new" and r["id"] in m.lost:
+        was = m.lost[r["id"]][0]["change"].replace("→", "->")
+        return f"{_row_text('back', r)}, not new: it was hidden while the net was open ({was.removeprefix('was ')} before)"
+    return ""
 
 
 def evaluate(m: Mark, now: Version, loops: dict, same_setup: bool = True) -> tuple[list[Block], list[Block], str, dict[str, str]]:
@@ -714,16 +744,16 @@ def quick_checks(ctx, base: Baseline, go=lambda: True) -> tuple[dict, list[dict]
     return d, found, checks, held
 
 
-def quick_rows(m: Mark, d: dict, loops: dict) -> list[Row]:
+def quick_rows(m: Mark, d: dict, loops: dict, now: Board | None = None) -> list[Row]:
     """The same as ``full_rows`` from the quick checks: each line says that it is provisional."""
-    rows = []
+    rows, open_ = [], _open(m, now, d["gone"] + d["better"]) if now else set()
     for kind in ("worse", "new", "better", "gone"):
         if kind == "better":
             rows += [replace(r, short=f"QUICK {r.short}", full=f"QUICK {r.full}") for r in loop_rows(m.loops, loops)]
         for r in d[kind]:
             if _plane(r) and m.good is not m.base:
                 continue  # the mark's fills were outdated: only the full analysis compares with an older version
-            short = "QUICK " + _row_text(kind, r, ranks=False).replace(LABELS["gone"], "NOT SEEN ANY MORE", 1)
+            short = "QUICK " + (_lost_text(m, kind, r, open_) or _row_text(kind, r, ranks=False)).replace(LABELS["gone"], "NOT SEEN ANY MORE", 1)
             rows.append(Row(short, short, set(r["refs"]), set(r["nets"]), (r["id"] or r["before_id"], kind)))
     return rows
 
@@ -762,15 +792,17 @@ class Feed:
         self.newest: dict = {}  # path -> the last version that was read
         self.past: dict = {}  # path -> the last versions, to know one again
         self.state: dict = {}  # path -> {"counted", "note", "saves", "stage", "fills_stale", "unreadable"}
+        self.hold: dict = {}  # path -> {"sha", "first", "until", "why"}: a save in the middle of an edit, not told yet
         self.reader = Reader()
         self.reading = threading.Lock()  # one file is read at a time
         self.pointer: dict | None = None  # what an agent points at; the page shows one line for it
 
     # -- what is said --
 
-    def _event(self, path, v: Version, lines: list[str]) -> None:
+    def _event(self, path, v: Version, lines: list[str], kind: str = "") -> None:
+        """``kind``: "matters" if a result changed; "settled" for a finished edit without one, which only goes to those who ask for it."""
         self.e += 1
-        self.events.append({"e": self.e, "path": path, "sha": v.sha, "at": v.at, "lines": lines})
+        self.events.append({"e": self.e, "path": path, "sha": v.sha, "at": v.at, "live": v.live, "kind": kind, "lines": lines})
         self.news.notify_all()
 
     def _keep(self, path, v: Version, b: Block, lines: list[str], full: list[str], n: int) -> None:
@@ -793,7 +825,7 @@ class Feed:
             if new is not None:
                 new.replaces.append(t.n)
             else:
-                self._event(path, v, [f"b:{t.n} is undone: back to how it was at {_clock(m.now.at)}."])
+                self._event(path, v, [f"b:{t.n} is undone: back to how it was at {_clock(m.now.at)}."], "matters" if t.rows else "")
         for ident, b in now.items():
             rows = {r.key: r.short for r in b.rows}
             if ident in m.open:
@@ -801,10 +833,10 @@ class Feed:
                 b.about = b.about or t.about
                 _, everything = render(b, t.n, values, full)
                 news = [r.short for r in b.rows if _bare(t.rows.get(r.key, "")) != _bare(r.short)]
-                off = [f"NOT CONFIRMED by the full analysis: {x}" for k, x in t.rows.items() if k not in rows] if full else []
+                off = [f"NOT CONFIRMED by the full analysis: {x}" for k, x in t.rows.items() if k not in rows and not (b.held and _CHECK_NAMES["return_gap"] in x)] if full else []
                 if news or off:
                     more = [f"  {len(news) + len(off) - MAX_ROWS} more results: detail b:{t.n}"] * (len(news) + len(off) > MAX_ROWS)
-                    self._event(path, v, [f"b:{t.n} {'FULL ANALYSIS' if full else 'QUICK CHECKS'} of {_head(b, values)}", *(f"  {x}" for x in [*news, *off][:MAX_ROWS]), *more])
+                    self._event(path, v, [f"b:{t.n} {'FULL ANALYSIS' if full else 'QUICK CHECKS'} of {_head(b, values)}", *(f"  {x}" for x in [*news, *off][:MAX_ROWS]), *more], "matters")
                 self._keep(path, v, b, self.blocks.get(t.n, {}).get("lines") or everything[:1], everything, t.n)
                 t.rows = rows
             else:
@@ -815,7 +847,7 @@ class Feed:
                     first = f"b:{n} {note}{old}"
                     lines, everything = [first, f"  {len(b.edits)} items changed back: detail b:{n}"] if len(b.edits) > 3 else [first, *lines[1:]], [first, *everything[1:]]
                 self._keep(path, v, b, lines, everything, n)
-                self._event(path, v, lines)
+                self._event(path, v, lines, "matters" if b.rows else "")
                 m.open[ident] = Told(n, b.refs, b.nets, rows, b.about)
 
     @staticmethod
@@ -863,6 +895,9 @@ class Feed:
         blocks, filled = blocks_of(m.now, v, roles, watched)
         self.newest[path] = v
         values, quiet = _values(m.now.board, v.board), {n for n, r in roles.items() if r == "ground"}
+        open_, why = halfway(m.now.board, v.board, [b for b in blocks if not b.source], quiet) if m.now.board is not v.board else (set(), [])
+        for b in blocks:  # however small, an edit that tears a net counts
+            b.weighty |= bool(open_ & (b.nets | {n for c in b.of("part") for n in c.nets}))
         big, small = [b for b in blocks if b.big], [b for b in blocks if not b.big]
         since = blocks_of(m.last, v, roles, watched)[0] if m.last else blocks
         same = not any(b.big for b in since)  # compared with what the agent heard last
@@ -871,8 +906,11 @@ class Feed:
         with self.lock:
             if self.marks.get(path) is not m:
                 return None  # a full analysis came first
+            if self._wait_for_more(path, v, why):
+                s["counted"], s["note"], s["stage"], s["fills_stale"] = "", "", "held", stale
+                return None
             s["counted"], s["note"], s["stage"] = self._small(path, v, small, values, _counted(small, filled, None, 0)), "", "quick"
-            refilled, s["fills_stale"] = s["fills_stale"] and not stale, stale
+            refilled, s["fills_stale"] = s["fills_stale"] and not stale and m.held, stale  # news only if a result waits for it
             if same and m.last or not big and not m.open:
                 self._rename(m, big, quiet)
                 if refilled:
@@ -881,6 +919,32 @@ class Feed:
             note = f"BACK to how the whole board was at {_clock(back.at)} (version {back.sha})" if back and back is not m.now else ""
             self._ready = (path, m, v, big, values, quiet, note, refilled)
         return m, big, values, quiet, v
+
+    def _wait_for_more(self, path, v: Version, why: list[str]) -> bool:
+        """Is this save to be kept back? Every further save that is not finished either starts the wait again, up to a limit."""
+        old = self.hold.pop(path, None)
+        if not why:
+            return False
+        t = time.time()
+        first = old["first"] if old else t
+        until = min(t + HOLD_S, first + HOLD_MOST_S)
+        self.hold[path] = {"sha": v.sha, "first": first, "until": until, "why": why}
+        return until > t
+
+    def at_work(self, path) -> None:
+        """The user is busy in KiCad, so a save that is held back goes on waiting, up to the limit."""
+        if h := self.hold.get(path):
+            h["until"] = max(h["until"], min(time.time() + HOLD_S / 2, h["first"] + HOLD_MOST_S)) if h["until"] > time.time() else h["until"]
+
+    def holding(self, path, sha1: str) -> dict | None:
+        """The wait that this version of the file is under, if it is not over."""
+        h = self.hold.get(path)
+        return h if h and sha1.startswith(h["sha"]) and time.time() < h["until"] else None
+
+    def settled(self, path, v: Version, blocks: list[Block], values: dict) -> None:
+        """An edit that came to rest and changed no result."""
+        lines = [x for b in blocks for x in [_head(b, values), *(f"  {t}" for t, _ in item_lines(b.edits)[:8]), *(f"  @ {t}" for t in b.about[:3])]]
+        self._event(path, v, ["FINISHED, and no quick check says anything else because of it:", *lines[:40]], "settled")
 
     def answer(self) -> None:
         """Send the first answer: with the quick checks in it if they were done in time."""
@@ -904,10 +968,10 @@ class Feed:
             elif m.last is v:
                 self._tell(path, m, v, big, values, quiet, False)
 
-    def look(self, path, what: str) -> tuple[Version, list[str]]:
-        """What is there now, in the notation of the edits."""
+    def look(self, path, what: str, live: Version | None = None) -> tuple[Version, list[str]]:
+        """What is there now, in the notation of the edits. ``live``: the board as KiCad has it, if that is another than the file."""
         with self.lock:
-            v = self.newest.get(path)
+            v = live or self.newest.get(path)
             m = self.marks.get(path)
             v = v or m.now
         return v, look(v.items, Facts(build_context(v.board, load_setup(path))[0], m.loops if m else {"loops": []}, bool(stale_fills(v.board, 1))), what)
@@ -947,7 +1011,7 @@ class Feed:
             self._tell(path, m, v, blocks, values, quiet, True)
             if blocks or told or not same:
                 held = now.stale and (m.held or any(b.held for b in blocks))
-                self.marks[path] = Mark(v, now if not now.stale else m.good if same else None, view, key, held=held)
+                self.marks[path] = Mark(v, now if not now.stale else m.good if same else None, view, key, held=held, lost=getattr(m, "losing", {}) if same else {})
                 self._remember(path, v)
 
 
@@ -1109,6 +1173,8 @@ class Watch:
                 known = self.shas[path] = (stamp, file_fingerprint(path)["sha1"], rules_key(path))
             except OSError:
                 return None
+        if state.feed.holding(path, known[1]):
+            return None if self.did.get(path) == ("quick", known[1], known[2]) else ("quick", known[1], known[2])
         if known[1] == now_sha(now) and known[2] == gate:
             if state.reranking == "running":
                 return None
@@ -1188,7 +1254,7 @@ class Watch:
                 view = loop_view(ctx)
                 d = quick_checks(ctx, m.base, go)[0]
                 if go():
-                    state.feed.checked(path, m, v, big, values, quiet, quick_rows(m, d, view))
+                    state.feed.checked(path, m, v, big, values, quiet, quick_rows(m, d, view, v.board))
         except Exception:  # the full analysis follows and says what cannot be checked
             pass
         if turn == self.turn:  # else the look at a newer save has its own
@@ -1221,6 +1287,7 @@ def add_routes(app, the_state, _require, _loop_ctx, _loop_list, reanalyse) -> No
 
     copper = CopperLengths(the_state, _loop_ctx, _loop_list)
     watch = Watch(the_state, loops_now, reanalyse, copper)
+    live = Live(the_state, watch)
 
     def pointed(id: str) -> tuple[list, list | None, str, list, list]:
         """(uuids, box, label, nets, parts) of an f:, l: or b: id."""
@@ -1240,7 +1307,7 @@ def add_routes(app, the_state, _require, _loop_ctx, _loop_list, reanalyse) -> No
         nets, refs = (x["nets"], x["refs"]) if kind != "l" else ([x["switch_net"]] if x.get("switch_net") else [], [s["ref"] for s in x.get("steps") or []])
         return uuids, [*map(min, *pts), *map(max, *pts)] if pts and len(pts) > 1 else x.get("bbox"), prose(x["lines"][0].partition(" ")[2] if kind == "b" else x["title"], limit=160), list(nets), list(refs)
 
-    pages = add_view_routes(app, the_state, _require, pointed)
+    pages = add_view_routes(app, the_state, _require, pointed, live.current, lambda: live.said)
     add_act_routes(app, _require)
 
     @app.get("/api/loops/copper")
@@ -1249,8 +1316,8 @@ def add_routes(app, the_state, _require, _loop_ctx, _loop_list, reanalyse) -> No
         return copper.now()
 
     @app.get("/api/feed")
-    def feed(since: int = -1, detail: int = 0, part: int = 1, wait: float = 0, about: bool = False, look: str = ""):
-        """What is new after event ``since``; waits up to ``wait`` seconds for it. A save is answered in here (``Watch``)."""
+    def feed(since: int = -1, detail: int = 0, part: int = 1, wait: float = 0, about: bool = False, look: str = "", kind: str = ""):
+        """What is new after event ``since``, of one ``kind`` or all but the settled ones; waits up to ``wait`` seconds for it. A save is answered in here (``Watch``)."""
         path, _ = _require()
         state = the_state()
         f = state.feed
@@ -1266,20 +1333,26 @@ def add_routes(app, the_state, _require, _loop_ctx, _loop_list, reanalyse) -> No
             try:
                 if path not in f.marks and path not in f.newest:
                     f.newest[path] = f.of(now)
-                v, lines = f.look(path, look[:200])
+                v, lines = f.look(path, look[:200], (live.current(path) or (None,))[0])
             except ValueError as e:
                 raise HTTPException(422, str(e))
-            return {"lines": page(lines, q(look[:60]), part), "sha": v.sha, "saved_at": v.at, "path": str(path)}
+            return {"lines": page(lines, q(look[:60]), part), "sha": v.sha, "saved_at": v.at, "path": str(path), "live": v.live}
         if about:  # once, when an agent arrives
             with state.lock:
                 now, fab, asked = state.history.current, state.result.get("fab") or {}, (state.result.get("questions") or {}).get("open") or []
             return {"map": board_map(now.board, now.result, loops_now(), f.of(now).items), "fills": fills(now.board, now.stale_fills), "rules": rules(path), "format": file_format(now.board.version),
                     "fab": fab.get("name") or "", "questions": [str(x["text"]) for x in asked if x.get("text")], "kicad_runs": kicad_runs(), "page": pages.state()}
         t0 = time.monotonic()
+        if since >= 0:
+            live.ask(path)
+            while live.seen(path) is None and time.monotonic() - t0 < 3:  # the first look takes a moment
+                time.sleep(0.05)
         while True:
+            live.asked = time.monotonic() if since >= 0 else live.asked
             busy = watch.tick(path)
             with f.lock:
-                got = [e for e in f.events if e["path"] == path and e["e"] > since >= 0]
+                top = f.e
+                got = [e for e in f.events if e["path"] == path and e["e"] > since >= 0 and (e["kind"] == kind if kind else e["kind"] != "settled")]
                 if got or not busy and time.monotonic() - t0 >= min(wait, MAX_WAIT_S) or time.monotonic() - t0 > max(min(wait, MAX_WAIT_S), GRACE_S):
                     break
                 f.news.wait(0.05 if busy else 0.1)
@@ -1290,16 +1363,17 @@ def add_routes(app, the_state, _require, _loop_ctx, _loop_list, reanalyse) -> No
         with f.lock:
             s = {"counted": "", "note": "", "saves": 0, "stage": "", "unreadable": "", "fills_stale": now.stale} | f.state.get(path, {})
             f.state.get(path, {}).update(saves=0, note="") if since >= 0 else None
-            m, first = f.marks.get(path), f.events[0]["e"] if f.events else f.e + 1
+            first = f.events[0]["e"] if f.events else f.e + 1
         job = watch.job(path)
         current = bool(job and job[0] == "full")
-        v = m and (m.last or m.now)
         gone = watch.stamp(path)[0] is None
-        return {**s, "session": state.session, "path": str(path), "last": f.e, "missed": max(0, first - since - 1) if 0 <= since < f.e else 0,
-                "saved_at": got[-1]["at"] if got else v.at if v and not current else now.at, "sha": watch.shas[path][1][:8] if path in watch.shas else now_sha(now)[:8],
+        h = f.holding(path, watch.shas[path][1]) if path in watch.shas else None
+        held = {"why": h["why"][:4], "more": max(0, len(h["why"]) - 4), "left": round(h["until"] - time.time())} if h else None
+        return {**s, "session": state.session, "path": str(path), "last": top, "missed": max(0, first - since - 1) if 0 <= since < top else 0,
+                "saved_at": watch.shas[path][0][0] / 1e9 if path in watch.shas else now.at, "held": held, "sha": watch.shas[path][1][:8] if path in watch.shas else now_sha(now)[:8],
                 "current": current, "settling": busy, "stale": not current, "unreadable": "the board file is gone" if gone else (state.unreadable or {}).get("reason", "") if not current else "",
-                "writing": state.writing, "not_checked": [f"{c['name']} ({c['status']})" for c in now.result["lists"]["not_checked"]],
-                "blocks": [{k: e[k] for k in ("e", "at", "sha", "lines")} for e in got]}
+                "writing": state.writing, "kicad": live.seen(path), "not_checked": [f"{c['name']} ({c['status']})" for c in now.result["lists"]["not_checked"]],
+                "blocks": [{k: e[k] for k in ("e", "at", "sha", "live", "lines")} for e in got]}
 
     @app.post("/api/feed/local")
     def local(req: LocalReq):

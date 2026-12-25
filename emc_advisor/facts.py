@@ -312,6 +312,8 @@ def look(items, f: Facts, what: str) -> list[str]:
         mine = [c for c in canons if c[0] == "footprint" and prop(c, "Reference") == fp.ref]
         head = [f"PART {f.of_part(fp)}"] + [f"{_pin(p)}{f' {q(p.pinfunction)}' if p.pinfunction else ''}: {q(p.net) if p.net else 'no net'} at ({p.at[0]:.3f},{p.at[1]:.3f}) {'through' if len(p.layers) > 1 else ref(p.layers[0])}" for p in fp.pads]
         return [*head, *(f"= {name_line}" for name_line, _ in _plain(mine))]
+    elif kind == "zone":
+        return zones(board, arg, f.by)
     elif kind in ("at", "area"):
         xs = [x.strip() for x in arg.split(",")]
         try:
@@ -338,9 +340,45 @@ def look(items, f: Facts, what: str) -> list[str]:
                     fills[l, z.net] = fills.get((l, z.net), 0) + a / zone.area
         head.append("Filled zones there: " + (", ".join(f"{ref(l)} {q(n)} {a:.0%}" for (l, n), a in sorted(fills.items(), key=lambda x: (board.copper_layers.index(x[0][0]), -x[1]))) or "none") + f.by)
     else:
-        raise ValueError("ask for f:, l:, b:, net:NAME, part:REF, at:X,Y,RADIUS or area:LAYER,X0,Y0,X1,Y1")
+        raise ValueError("ask for f:, l:, b:, net:NAME, zone:NET,LAYER, part:REF, at:X,Y,RADIUS or area:LAYER,X0,Y0,X1,Y1")
     rows = _plain(mine)
     return [*head, f"{len(mine)} items:" if mine else "No items.", *(f"= {t}" for t, _ in rows)]
+
+
+def zones_of(board: Board, asked: str) -> tuple[str, str, list]:
+    """(net, layer or "", its zones) for ``NET`` or ``NET,LAYER``; those with the smallest outline first."""
+    name, _, layer = asked.strip().rpartition(",") if asked.strip().rpartition(",")[2].strip() in board.copper_layers else (asked, "", "")
+    net, layer = _net(board, name), layer.strip()
+    found = [z for z in board.zones if z.net == net and not z.keepout and not z.graphic and (not layer or layer in z.layers)]
+    if not found:
+        raise ValueError(f"{q(net)} has no zone" + (f" on {ref(layer)}" if layer else ""))
+    return net, layer, sorted(found, key=lambda z: z.outline.area if z.outline is not None else 0)
+
+
+def zones(board: Board, asked: str, by: str) -> list[str]:
+    """Each zone of a net: how much of it is filled, and whose outlines keep it out."""
+    net, only, found = zones_of(board, asked)
+    on = board.outline if board.outline is not None else board.area  # the hole in a ring is no room for copper
+    out = [f"ZONES of {q(net)}{f' on {ref(only)}' if only else ''}: {len(found)}{by}"]
+    for z in found:
+        if z.outline is None:
+            continue
+        b = z.outline.bounds
+        out.append(f"= zone priority {z.priority}, outline {z.outline.area:.0f} mm² between ({b[0]:.1f},{b[1]:.1f}) and ({b[2]:.1f},{b[3]:.1f})")
+        for l in z.layers if not only else [only]:
+            fill = unary_union([p for p in z.fills.get(l, ()) if p is not None])
+            pieces = len(shapely.get_parts(fill)) if not fill.is_empty else 0
+            out.append(f"  {ref(l)}: " + (f"filled {fill.area:.0f} mm² in {pieces} piece{'s' if pieces > 1 else ''}" if pieces else "EMPTY, nothing is filled"))
+            for o in sorted((o for o in board.zones if o is not z and l in o.layers and o.outline is not None and (o.keepout and "copperpour" in o.bans or not o.keepout and o.net != net and o.priority > z.priority)), key=lambda o: -o.priority):
+                room = z.outline.buffer(0).intersection(o.outline.buffer(0))
+                room = room.intersection(on) if on is not None else room
+                if room.area < 0.5:
+                    continue
+                taken = unary_union([p for x in board.zones for p in x.fills.get(l, ()) if p is not None])
+                idle = room.difference(taken.buffer(0.5)).buffer(-0.2)
+                what = "a rule area without pours" if o.keepout else f"{q(o.net)} priority {o.priority}"
+                out.append(f"    kept out by {what}: {room.area:.0f} mm²" + (f", of which {idle.area:.0f} mm² nobody fills, near ({idle.representative_point().x:.1f},{idle.representative_point().y:.1f}): that room stays empty" if idle.area >= 1 and not o.keepout else ""))
+    return out
 
 
 def sorted_box(x0: float, y0: float, x1: float, y1: float) -> tuple:

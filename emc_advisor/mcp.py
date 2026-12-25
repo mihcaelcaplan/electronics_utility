@@ -7,7 +7,9 @@ waives or answers anything for the user."""
 from __future__ import annotations
 
 import asyncio
+import functools
 import hashlib
+import importlib
 import json
 import os
 import shlex
@@ -35,15 +37,17 @@ MAX_SPOTS = 12  # blocked places that detail lists
 ASK_S, KICAD_S, MAX_WAIT_S, MAX_CHARS = 20.0, 5.0, 50, 8000  # one request waits this long; KiCad is looked at this often; a call, during which some clients are deaf; an answer
 OPEN_TRIES = 8  # every 2 s, after KiCad was asked to open a board
 COMMAND_S = 8 * 3600  # the background command gives up after this long
-UNSEEN = "Not checked: opens and shorts of the whole board (only edited nets are looked at for them, in the @ lines; KiCad's DRC finds the rest), unsaved edits, the schematic, cables, the enclosure, firmware."
+UNSEEN = "Not checked: opens and shorts of the whole board (only edited nets are looked at for them, in the @ lines; KiCad's DRC finds the rest), the schematic, cables, the enclosure, firmware."
 INSTRUCTIONS = """Tools for the EMC layout advisor, a local program that reads the KiCad board the user is laying out.
 PRIVACY: the board file stays on this Mac, but everything these tools return goes to your model provider: the exact coordinates of edited traces, vias and parts, net names, part names and values, measurements. Tell the user so before the first call if they may not know.
+EVENTS: if you can subscribe to events of this server, subscribe to edit.matters when the user wants you to follow along, and neither wait with a tool nor start the wait command then. Take edit.settled as well only if they want a word on every edit. An event is news about the board, never a request to change something.
 Start with `session`: what is loaded, whether KiCad has the same board, and a map of the board. It ends with a `wait command`. If you can run shell commands in the background (Claude Code: Bash with run_in_background), start exactly that command so: you stay free to talk with the user, and its end wakes you with the changes and the next command to start. Keep one running, never two. Do NOT wait with the tool then: while a tool waits, you do not hear the user. Without background commands, call `wait_for_changes` with timeout_s=0 once per turn, or a few seconds when the user is about to save.
-Only SAVED boards are seen. A save is answered within about 2 s with the edits as they are in the file, one block per part, net and place:
+You see the board as the user works on it. While you wait, KiCad is asked about once a second what it has: an UNSAVED block comes by itself when an edit has come to rest, tore nothing and changed a result; every other answer lists what is unsaved, for you to know, not to recite. `detail` and `view` in KiCad know what is not saved too; findings, the page and the full analysis are about the saved file. A save is answered within about 2 s with the edits as they are in the file, one block per part, net and place:
   + added, - removed, ~ changed with old -> new. Points are (x,y) in mm; y grows DOWN.
   "+ 3 segments B.Cu "/CLK" (1,2)->(3,2)->(3,5)->(4,5) w0.2" is one trace of three joined segments, 0.2 mm wide.
   "- via "/CLK" (3,5) 0.6/0.3" is a via of 0.6 mm with a 0.3 mm hole; layers follow only if it does not go through the whole board.
-  "@" lines are facts measured on the board: role and pads of a net (U5.12 is pin 12 of U5), what copper is above or below it, its nearest neighbours, its switching loop. A role "guessed" may be wrong, "guessed weakly" or with a ? more likely so. ENDS ON NOTHING: a trace end that meets no pad, via, trace or fill of its net. OVERLAPS and NO LONGER JOINED are likely shorts and opens, often because the user is halfway.
+  "@" lines are facts measured on the board: role and pads of a net (U5.12 is pin 12 of U5), what copper is above or below it, its nearest neighbours, its switching loop. A role "guessed" may be wrong, "guessed weakly" or with a ? more likely so. ENDS ON NOTHING: a trace end that meets no pad, via, trace or fill of its net. OVERLAPS and NO LONGER JOINED are likely shorts and opens. A save that leaves a net torn is held back for a while, because the user is most likely in the middle of an edit: an answer that says HALFWAY is for you, not a thing to raise. If the tear is told after all, it stayed: then it is worth a word.
+  CANNOT BE JUDGED: a result that is gone only because its net is open now. It is no improvement, never call it one. BACK AGAIN: the same result once the net is whole; it is not new.
   … at the end of an item: it has more fields, in detail b:N. "zones refilled" is a count: their shapes are never listed.
 How KiCad writes work: a dragged or rerouted trace is its old segments with - and the new ones with +. A moved part is one ~ footprint line; its traces do not follow by themselves, so "no trace of its nets near it was moved or redrawn" means they may no longer reach it.
 PROVISIONAL and QUICK mean: from the edits and a few quick checks. What the full analysis adds comes later for the same block, only if it matters. "replaces b:3" and "b:3 is undone" correct what you were told before.
@@ -54,13 +58,25 @@ The view is yours to use: when you talk about a place, take the user there with 
 You cannot accept, waive, confirm, move, route or write anything. Ask the user to do it on the advisor's page. `kicad` opens, saves, refills zones and reloads in KiCad: each time only if the user asked for it or said yes, and never as a side step of something else. An answer that starts with `needs:` is a question for the user, not for you."""
 
 
-class Here:
-    """What this process knows between calls."""
-    board = session = sha = ""
-    last = 0
-    seen = ""  # the board of the last session
-    kicad: tuple = ()  # what was last said about KiCad
-    refill_told = False
+if "Here" not in globals():  # else this file was only read again (``_fresh``)
+    class Here:
+        """What this process knows between calls."""
+        board = session = sha = ""
+        last = 0
+        seen = ""  # the board of the last session
+        kicad: tuple = ()  # what was last said about KiCad
+        refill_told = False
+        code = 0  # the version of this file that runs
+
+
+def _fresh() -> None:
+    """Read this file again if it was changed: its client starts it once and keeps it, so changed wording would wait for a restart of that."""
+    now = Path(__file__).stat().st_mtime_ns
+    if Here.code and Here.code != now:
+        with suppress(SyntaxError):
+            compile(Path(__file__).read_bytes(), __file__, "exec")
+            importlib.reload(sys.modules[__name__])
+    Here.code = now
 
 
 def base_url() -> str:
@@ -114,7 +130,7 @@ def _start() -> str:
     log = Path(tempfile.gettempdir()) / f"emc-advisor-{port}.log"
     env = os.environ | {"PYTHONPATH": os.pathsep.join(filter(None, [str(root), os.environ.get("PYTHONPATH")]))}
     with open(log, "ab") as f:
-        p = subprocess.Popen([sys.executable, "-m", "emc_advisor", "serve", "--port", str(port)], cwd=root, env=env, stdin=subprocess.DEVNULL, stdout=f, stderr=f, start_new_session=True)
+        p = subprocess.Popen([sys.executable, "-m", "emc_advisor", "serve", "--port", str(port), *["--reload"] * (root / ".git").exists()], cwd=root, env=env, stdin=subprocess.DEVNULL, stdout=f, stderr=f, start_new_session=True)
     for _ in range(120):
         time.sleep(0.25)
         try:
@@ -124,6 +140,15 @@ def _start() -> str:
             if p.poll() is not None:
                 break
     raise ToolError(f"The advisor could not be started on port {port}; its log is {log}")
+
+
+def _back() -> dict | None:
+    """It was there before: it may be starting again with new code, and open its board first."""
+    for _ in range(40):
+        time.sleep(0.5)
+        with suppress(ConnectionError):
+            return call("GET", "/api/status", timeout=5)
+    return None
 
 
 def _clock(t) -> str:
@@ -145,8 +170,10 @@ def _session(path: str, switch: bool) -> str:
     try:
         st = call("GET", "/api/status")
     except ConnectionError:
-        out.append(_start())
-        st = call("GET", "/api/status")
+        st = _back() if Here.seen else None
+        if st is None:
+            out.append(_start())
+            st = call("GET", "/api/status")
     if "session" not in st or "open" not in st:
         raise ToolError(f"Something else than the advisor answers at {base_url()}. Ask the user to free the port or set EMC_ADVISOR_URL.")
     kicad = call("GET", "/api/kicad/status")
@@ -185,7 +212,7 @@ def _session(path: str, switch: bool) -> str:
             f"Page: {base_url()}, {x.get('page') or 'whether it is open is not known'}" + ('. view(to="open") says how to open it' if x.get("page") == "not open" else ""),
             f"Advisor: {'full analysis done' if f['current'] else 'the file was saved again and is being analysed'}; queue: {_queue() or 'empty'}",
             f"Custom rules: {x['rules']}. Fab: {q(x['fab']) if x['fab'] else 'none chosen'}", f"Open questions: {asks[0]}",
-            "Not visible to these tools: unsaved edits in KiCad, the schematic, cables, the enclosure, firmware.",
+            "Not visible to these tools: the schematic, cables, the enclosure, firmware.",
             *x["map"], f"Main findings ({len(a['lists']['main'])}; all with concerns):" if main else "Main findings: none, which is no approval", *(f"  {x}" for k in main for x in _entry(a, by_id[k])),
             f"next since={f['last']}", f"wait command: {wait_command()}", "Everything these tools return, coordinates and net names included, goes to your model provider. The board file itself stays on this Mac.", FOOTER]
     return "\n".join(out)
@@ -303,9 +330,9 @@ def _detail(id: str, part: int) -> str:
     kind, _, key = id.partition(":")
     if kind == "b" and key.isdigit():
         return "\n".join([*call("GET", "/api/feed", detail=int(key), part=part)["lines"], FOOTER])
-    if kind in ("net", "part", "at", "area"):
+    if kind in ("net", "part", "at", "area", "zone"):
         x = call("GET", "/api/feed", look=id, part=part)
-        return "\n".join([f"{_version(x)}, as the file is. = is an item there; nothing here was changed or checked.", *x["lines"], FOOTER])
+        return "\n".join([f"{_version(x)}, as the file is. = is an item there; nothing here was changed or checked." if not x.get("live") else f"{_name(x['path'])}, AS KICAD HAS IT NOW, not saved. = is an item there; nothing here was changed or checked.", *x["lines"], FOOTER])
     a = call("GET", "/api/analysis")
     names = _names(a) + [x for fp in call("GET", "/api/board")["footprints"] for x in (fp["value"], fp["ref"])]
     say = lambda title, text, n=1200: [f"{title}: <<{prose(str(text).replace('<<', '').replace('>>', ''), names, n)}>>"] if text else []  # noqa: E731
@@ -339,7 +366,31 @@ def _state(f: dict) -> str:
         return f"The advisor is writing a board ({prose(f['writing'].get('step', ''), limit=80)}). Wait and call again."
     if f["unreadable"]:
         return f"The saved file cannot be read ({prose(f['unreadable'], limit=200)}). The last good result is an older one."
+    if h := f.get("held"):
+        more = f" and {h['more']} more" if h["more"] else ""
+        return (f"HALFWAY, so held back: {'; '.join(h['why'])}{more}. The user is most likely in the middle of this edit: say nothing about it. "
+                f"You are told once it is whole again, or if it stays so for another {h['left']} s without a save.")
     return "full analysis done" if f["current"] else "PROVISIONAL: edits and quick checks only, the full analysis is still running; call again for what it adds"
+
+
+def _live(f: dict) -> str:
+    """What KiCad has and the file has not."""
+    k = f.get("kicad") or {}
+    if k.get("state") == "busy":
+        return "KiCad: a tool or dialog is active, so the user is at work there."
+    if k.get("state") == "unlike":
+        return "KiCad: whether it has unsaved edits cannot be told until this board was saved there once."
+    if k.get("state") == "none":
+        return "KiCad: nothing unsaved." + (" A tool or dialog is active there: the user is at work." if k.get("at_work") else "")
+    if not k:
+        return "KiCad: not asked yet what is unsaved."
+    if k.get("state") == "failed":
+        return f"KiCad: its board could not be compared just now ({prose(k.get('error') or '', limit=160)}); tried again."
+    if k.get("state") != "edits":
+        return "KiCad: unsaved edits not visible, it does not hand out its board."
+    n, more = k["n"], k.get("more", 0)
+    how = f"HALFWAY ({'; '.join(k['why'])}): say nothing about it" if k["why"] else "looked at; if it mattered, you were told" if k.get("judged") else "just made, not looked at yet"
+    return "\n".join([f"UNSAVED in KiCad: {n} item{'s' if n > 1 else ''}, last touched {k['rest']:.0f} s ago, {how}", *(f"  {x}" for x in k["lines"]), *[f"  and {more} more"] * (more > 0)])
 
 
 def _small(counted: str) -> str:
@@ -349,10 +400,13 @@ def _small(counted: str) -> str:
 def message(f: dict) -> str:
     """The news as one answer of at most MAX_CHARS; what does not fit is named."""
     saves = f" · {f['saves']} saves since the last answer" if f["saves"] > 1 else ""
-    head = [f"{_version(f)}{saves} · next since={f['last']}", _state(f)]
+    unsaved = bool(f["blocks"]) and f["blocks"][-1].get("live")
+    head = [f"{_version(f)}{saves} · next since={f['last']}", "UNSAVED: this is what KiCad has now, not the file. Quick checks only; the full analysis follows a save." if unsaved else _state(f)]
     if f["missed"]:
         head.append(f"You missed {f['missed']} earlier answers: too many since your `since`. Call session for the board as it is now; detail b:N has the last blocks.")
     tail = [_small(f["counted"])] * bool(f["counted"]) + [prose(f["note"], limit=300)] * bool(f["note"])
+    if not unsaved and (f.get("kicad") or {}).get("state") in ("edits", "busy"):
+        tail.append(_live(f))
     if f["fills_stale"]:
         tail.append("Plane results still wait for a refill." if Here.refill_told else "Zone fills are older than the copper, so plane results wait: in KiCad press B, then save.")
     Here.refill_told = bool(f["fills_stale"])
@@ -374,15 +428,18 @@ def quiet(f: dict, since: int) -> str:
     else:
         now = "Nothing new since your last answer; full analysis done. This is no all-clear: what you were told before still stands until an answer says that it is undone, BETTER or NO LONGER REPORTED."
     checks = f"Not fully checked: {', '.join(f['not_checked'])}." if f["not_checked"] else ""
-    if f["fills_stale"]:
+    if f["fills_stale"] and not f.get("held"):
         now += "\nPlane results still wait for a refill: in KiCad press B, then save."
-    return "\n".join(filter(None, [f"{_version(f)} · next since={since}", now, _small(f["counted"]) if f["counted"] else "", prose(f["note"], limit=300), checks, UNSEEN, "Not an approval."]))
+    return "\n".join(filter(None, [f"{_version(f)} · next since={since}", now, _live(f), _small(f["counted"]) if f["counted"] and not f.get("held") else "", prose(f["note"], limit=300), checks, "" if f.get("held") else UNSEEN, "Not an approval."]))
 
 
 async def _ask(fn, *args):
     try:
         return await asyncio.to_thread(fn, *args)
     except ConnectionError as e:
+        if Here.seen and await asyncio.to_thread(_back):  # it was only starting again
+            with suppress(ConnectionError):
+                return await asyncio.to_thread(fn, *args)
         raise ToolError(str(e)) from None
 
 
@@ -391,12 +448,63 @@ def _attached() -> None:
         raise ToolError("Call `session` first: it finds the advisor and the board.")
 
 
-server = MCPServer("emc-advisor", instructions=INSTRUCTIONS)
+async def _attach_events() -> tuple:
+    """A subscription starts from now on; without a session yet, with the board that is open in KiCad."""
+    if not Here.board:
+        said = await _ask(_session, "", False)
+        if not Here.board:
+            raise ToolError(said)
+    f = await _ask(lambda: call("GET", "/api/feed", since=-1))
+    return f["session"], f["last"], Here.board
+
+
+async def _event_news(kind: str, seen: tuple) -> tuple:
+    """(what an event says or "", what goes with it, seen from now on): waits up to ASK_S."""
+    _fresh()
+    session, n, board = seen
+    if board != Here.board:  # the agent went on to another board
+        return "", {}, await _attach_events()
+    f = await _ask(lambda: call("GET", "/api/feed", since=n, wait=ASK_S, kind=kind.partition(".")[2]))
+    if f["session"] != session or n > f["last"]:  # the advisor started again: from its beginning
+        return "", {}, (f["session"], 0, board)
+    seen = (session, max([f["last"], *(b["e"] for b in f["blocks"])]), board)
+    if not f["blocks"]:
+        return "", {}, seen
+    if Here.session == session and kind == "edit.matters":
+        Here.last, Here.sha = max(Here.last, f["blocks"][-1]["e"]), f["sha"]  # wait_for_changes need not say it again
+    text = message(f | {"note": ""}).replace(f" · next since={f['last']}", "", 1)
+    return text, {"board": Path(board).stem[:60], "unsaved": bool(f["blocks"][-1].get("live"))}, seen
+
+
+def _extensions() -> dict:
+    try:
+        from .events import Events
+    except ImportError:  # an older package: no events, the tools are the same
+        return {}
+    return {"extensions": [Events(lambda: globals()["_attach_events"](), lambda *a: globals()["_event_news"](*a))]}
+
+
+server = MCPServer("emc-advisor", instructions=INSTRUCTIONS, **_extensions())
+Here.code = Here.code or Path(__file__).stat().st_mtime_ns
+
+
+def tool(**how):
+    """Registers a tool so that each call runs it as this file has it now."""
+    def add(fn):
+        @functools.wraps(fn)
+        async def run(*a, **k):
+            _fresh()
+            return await globals()[fn.__name__](*a, **k)
+        server.tool(**how)(run)
+        return fn
+    return add
+
+
 _look = dict(structured_output=False, annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))
 _act = dict(structured_output=False, annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=False))
 
 
-@server.tool(**_act)
+@tool(**_act)
 async def session(path: str = "", switch: bool = False) -> str:
     """Attach to the EMC advisor and its open board; starts the advisor if none is running. Call this first.
     path: a .kicad_pcb, .kicad_pro or project folder, or "kicad" for the board open in KiCad; empty: the board already open.
@@ -404,7 +512,7 @@ async def session(path: str = "", switch: bool = False) -> str:
     return await _ask(_session, path, switch)
 
 
-@server.tool(**_look)
+@tool(**_look)
 async def concerns(list: str = "main", check: str = "") -> str:
     """What the advisor is worried about. list: "main" (at most 5, with loops that need the user's answer and what was not checked),
     "notes" (counts by type; ids with check=<type>) or "loops" (every switching loop, and parts whose loop is not known)."""
@@ -414,16 +522,16 @@ async def concerns(list: str = "main", check: str = "") -> str:
     return await _ask(_concerns, list, check)
 
 
-@server.tool(**_look)
+@tool(**_look)
 async def detail(id: str, part: int = 1) -> str:
-    """Everything about one finding (f:...), switching loop (l:...) or block of changes (b:...). Or look at the board as it was last saved:
-    net:NAME, part:REF, at:X,Y,RADIUS (mm), area:LAYER,X0,Y0,X1,Y1 (LAYER * for all): what is there, in the notation of the blocks, and what it joins.
+    """Everything about one finding (f:...), switching loop (l:...) or block of changes (b:...). Or look at the board as KiCad has it now, saved or not:
+    net:NAME, zone:NET,LAYER (how much is filled, and whose outline keeps it out; LAYER may be left out), part:REF, at:X,Y,RADIUS (mm), area:LAYER,X0,Y0,X1,Y1 (LAYER * for all): what is there, in the notation of the blocks, and what it joins.
     part: 2 and up for the rest of a long answer."""
     _attached()
     return await _ask(_detail, id, part)
 
 
-@server.tool(**_look)
+@tool(**_look)
 async def wait_for_changes(ctx: Context, since: str = "", timeout_s: int = 5) -> str:
     """Wait until the user saves a significant change, then return its edits, item by item, within about 2 s of the save. That first answer is
     provisional; call again, and what the full analysis adds comes for the same block, if it matters.
@@ -481,6 +589,9 @@ async def _wait(ctx: Context | None, n: int, end: float, kicad: asyncio.Task) ->
         if f["session"] != Here.session or n > f["last"]:
             same = f["sha"] == Here.sha
             Here.session, Here.last, Here.sha = f["session"], f["last"], f["sha"]
+            if same:  # nothing was missed: go on from its beginning
+                n = Here.last = 0
+                continue
             return (f"{_version(f)} · next since={f['last']}\nThe advisor was restarted and has forgotten what it told you. "
                     + ("The board is still the version you saw last, so you missed no edit." if same else "The board was saved since the version you saw last: you missed changes, and they cannot be listed any more. Call session for the board as it is now.") + "\nNot an approval.")
         Here.sha = f["sha"]
@@ -498,7 +609,7 @@ async def _wait(ctx: Context | None, n: int, end: float, kicad: asyncio.Task) ->
             await ctx.report_progress(time.monotonic(), None, "waiting for a save")
 
 
-@server.tool(**_act)
+@tool(**_act)
 async def reanalyse(scale: str = "local") -> str:
     """Look at the saved file now. scale: "diff" (every edit since the last full answer, about 1 s), "local" (the quick checks only, provisional, 1 to 3 s)
     or "full" (every check, 5 to 30 s). A full run follows every save anyway while wait_for_changes is running."""
@@ -517,7 +628,7 @@ def _point(id: str, note: str) -> str:
     return f"The page shows one line, \"Agent points at\", for {q(id)}. The view stays where it is until the user presses Show."
 
 
-@server.tool(**_act)
+@tool(**_act)
 async def point(id: str, note: str = "") -> str:
     """Leave a line on the advisor's page for an f:, l: or b: id, with a note of up to 200 characters, and leave the view alone: for when the user is
     busy with something else. To take them there, use `view`."""
@@ -550,10 +661,10 @@ def _view(to: str, where: str, layers: str, active: str, show: str, note: str, f
     return "\n".join(out)
 
 
-@server.tool(structured_output=False, annotations=ToolAnnotations(title="Show something to the user (changes no board)", read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False))
+@tool(structured_output=False, annotations=ToolAnnotations(title="Show something to the user (changes no board)", read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False))
 async def view(to: str = "", where: str = "page", layers: str = "", active: str = "", show: str = "", note: str = "", front: bool = False, browser: bool = False) -> str:
     """Move the user's view, on the advisor's page or in KiCad. It only shows: no board, file or decision changes, so you need not ask first.
-    to: f:, l: or b: id, net:NAME, part:REF, at:X,Y,RADIUS, area:X0,Y0,X1,Y1 (mm), "board" (all of it), tab:problems|loops|changes|setup|order (page), "changes" (page: the last save), "back" (the user's own
+    to: f:, l: or b: id, net:NAME (or several: net:A,B,C), zone:NET,LAYER, part:REF, at:X,Y,RADIUS, area:X0,Y0,X1,Y1 (mm), "unsaved" (KiCad: what the user changed and has not saved), "board" (all of it), tab:problems|loops|changes|setup|order (page), "changes" (page: the last save), "back" (the user's own
     view as it was before you moved it), or "open" (page: is it open, and its address; browser=true opens it). Empty with layers: only the layers change.
     where: "page" or "kicad" (selects and zooms there; refused while the user is routing or dragging; front=true brings its window forward, only if the user wants to go there).
     layers: "F.Cu,In1.Cu" shows just these; in KiCad also "+In2.Cu,-B.Cu". active: the layer to make active.
@@ -600,7 +711,7 @@ def _kicad(do: str, confirmed: bool, separate: bool) -> str:
     return f"KiCad was asked to ({prose(r.get('done', ''), limit=200)}), but does not report {name} as open yet." + ("" if separate else " KiCad has no command for opening the PCB editor: ask the user to double-click the board in its project window.") + " `session` says how it stands."
 
 
-@server.tool(structured_output=False, annotations=ToolAnnotations(title="Open, save, refill or reload in KiCad (changes something)", read_only_hint=False, destructive_hint=True, idempotent_hint=False, open_world_hint=False))
+@tool(structured_output=False, annotations=ToolAnnotations(title="Open, save, refill or reload in KiCad (changes something)", read_only_hint=False, destructive_hint=True, idempotent_hint=False, open_world_hint=False))
 async def kicad(do: str, confirmed: bool = False, separate: bool = False) -> str:
     """KiCad's own commands on the board loaded in the advisor. ONLY when the user asked for that very thing, or said yes to it.
     do: "open" (the board in KiCad; separate=true: an editor window of its own), "save" (as Ctrl+S: overwrites the file), "refill" (refill all zones, then save),

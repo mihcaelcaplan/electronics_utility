@@ -1,0 +1,8 @@
+#!/bin/sh
+# A chat in this terminal that follows your edits in KiCad: Claude Code, with the advisor's events switched on (README, "Tools for an agent").
+cd "$(dirname "$0")" || exit 1
+command -v claude >/dev/null || { echo "Claude Code is not installed, or not in the PATH of this terminal."; exit 1; }
+new=$(printf '%s\n' 2.1.345 "$(claude --version | sed 's/[^0-9.].*//')" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)
+[ "$new" = 2.1.345 ] && echo "Events need Claude Code 2.1.345 or later; you have $(claude --version). Try: claude update"
+claude mcp get emc-advisor >/dev/null 2>&1 || claude mcp add --scope local emc-advisor -- "$PWD/.venv/bin/python" -m emc_advisor mcp
+CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1 CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=0 exec claude "${1:-Start an EMC advisor session for the board open in KiCad and subscribe to its edit.matters event. Then tell me in one line that you are following along, and only speak up when an event arrives. If you cannot subscribe to events, say so and run the wait command from the session in the background instead.}"

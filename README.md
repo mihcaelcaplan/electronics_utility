@@ -255,6 +255,13 @@ The line under the header says what KiCad has open. Its button brings this board
 claude mcp add --scope local emc-advisor -- "$PWD/.venv/bin/python" -m emc_advisor mcp
 ```
 
+**Follow along:** `./emc-chat` starts Claude Code in your terminal with the advisor's events switched on, and asks it to subscribe. You route; the advisor tells Claude by itself. It adds the server as above if it is not there yet. Events are a beta in Claude Code: version 2.1.345 or later, a Pro, Max or Ultra plan, a terminal session. Claude stops after 20 reactions until you write something.
+
+| Event | When |
+|---|---|
+| `edit.matters` | An edit changed a result of the quick checks, or took one back. Saved or not |
+| `edit.settled` | An edit is finished and changed no result. For a word on every edit |
+
 The desktop app's chat reads `claude_desktop_config.json` (Settings > Developer), which its Code tab loads too:
 
 ```json
@@ -265,15 +272,17 @@ The desktop app's chat reads `claude_desktop_config.json` (Settings > Developer)
 |---|---|
 | `session` | Says what is loaded (KiCad, its open board, the file, zone fills, queue, custom rules, fab) and gives a short map of the board. Attaches to the advisor on port 8765 (or `EMC_ADVISOR_URL`) and its board. Never restarts one that runs; if none does, starts one that keeps running after the agent has gone. Asks before it changes the board in the advisor |
 | `concerns` | The main list, the notes or the loops, always with what was not checked |
-| `detail` | One finding, loop or block in full (`b:3`), or what is on the board: `net:NAME`, `part:REF`, `at:X,Y,RADIUS`, `area:LAYER,X0,Y0,X1,Y1` |
+| `detail` | One finding, loop or block in full (`b:3`), or what is on the board now, saved or not: `net:NAME`, `zone:NET,LAYER` (how much is filled, and what keeps it out), `part:REF`, `at:X,Y,RADIUS`, `area:LAYER,X0,Y0,X1,Y1` |
 | `wait_for_changes` | Waits for the next significant save, or a change of what KiCad has open. While it waits, the agent cannot hear you, so at most 50 s; in Claude Code the agent runs the `wait command` from `session` in the background instead |
 | `reanalyse` | `diff` (every edit since the last full answer), `local` (the quick checks, provisional) or `full` |
 | `point` | Shows one line on the page, "Agent points at ...", and leaves the view alone |
-| `view` | Takes you to a finding, part, net, point or area, on the page or in KiCad; sets layers; shows before and after on the page; puts your view back (in KiCad not the zoom). Changes no board, and does nothing in KiCad while you route or drag. Says whether it was really shown |
+| `view` | Takes you to a finding, part, net, zone, point or area, on the page or in KiCad, there also to what is not saved yet; sets layers; shows before and after on the page; puts your view back (in KiCad not the zoom). Changes no board, and does nothing in KiCad while you route or drag. Says whether it was really shown |
 | `kicad` | Only when you asked for it or said yes: opens the advisor's board in KiCad, saves it there, refills the zones and saves, or reloads it from the disk. Switching boards and reloading say first what would happen and which unsaved edits would be lost, or that this cannot be told; they act only on a second call. Nothing happens while a tool is active in KiCad |
 
-- **Saving is the trigger.** The first answer comes from the file itself: which segments, vias, parts, zones and settings were added, removed or changed, old -> new, grouped by part, net and place. It is marked provisional. The full analysis takes longer (about 10 s on a 3 MB board); what it adds comes later for the same block, only if it matters.
-- Small edits are counted and add up. An undone edit is reported once as undone. Unsaved edits are not seen.
+- **You need not save.** While an agent listens, KiCad is asked about once a second for its board. An edit that has come to rest and changed a result of the quick checks is told at once; the rest waits for the save. The full analysis runs on saved files only.
+- **Half-finished edits are not told:** a net that an edit tore is waited for, until it is whole again or 45 s after the last save.
+- After a save the first answer comes from the file itself: which segments, vias, parts, zones and settings were added, removed or changed, old -> new, grouped by part, net and place. It is marked provisional. The full analysis takes longer (about 10 s on a 3 MB board); what it adds comes later for the same block, only if it matters.
+- Small edits are counted and add up. An undone edit is reported once as undone.
 - What KiCad rewrites without an edit is left out: ids, order, number formats. Refilled zones are only counted.
 - **Outdated fills:** the edits are sent, plane results are held until you refill (B) and save.
 - While an agent waits, it has new saves analysed even if the page does not read new saves by itself. A full analysis stops when you save again, and starts over on the newer file.
@@ -334,6 +343,8 @@ Some fixes are a new path, not a small push; for slots and reference-plane probl
 | `cloud/blind/grade.py`, `fresh.py` | Blind grading of findings by two graders; the whole tool on boards picked at random |
 | `cloud/blind/tune.py`, `tune_draw.py`, `by_code.py` | One change to the review or the drawings against what there was before; Claude Code as the reviewer |
 | `emc_advisor/server.py` | FastAPI: `/api/open`, `/api/analysis`, `/api/board`, `/api/status`, `/api/planes/pieces`, `/api/setup`, `/api/check/retry`, `/api/check/cancel`, `/api/loops*`, `/api/questions/*`, `/api/decide`, `/api/batch/*`, `/api/kicad/*` |
+| `emc_advisor/live.py`, `halfway.py` | The board as KiCad has it, saved or not, and whether an edit is finished |
+| `emc_advisor/events.py` | The MCP extension for events: an agent subscribes and is told by itself |
 | `emc_advisor/feed.py` | What changed since an agent last looked, in blocks: `/api/feed`, `/api/feed/local`, `/api/pointer` |
 | `emc_advisor/items.py`, `pace.py` | The edits of a saved file item by item; how a full analysis gives way to a newer save |
 | `emc_advisor/view.py` | Showing things for an agent, on the page and in KiCad |

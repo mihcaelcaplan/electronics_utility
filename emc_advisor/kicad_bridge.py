@@ -266,7 +266,10 @@ def show(board_path: str, select: list[str] | None, frame: list[str], whole: boo
             out["highlighted"] = _done(kicad, HIGHLIGHT_ACTIONS[0])
     if front:
         out["front"] = raise_window(board_path, "board")["app"]
-    return out | {k: v for k, v in zip(("layers", "active"), ([int(x) for x in _now(board.get_visible_layers)], int(_now(board.get_active_layer))))}
+    try:
+        return out | {"layers": [int(x) for x in _now(board.get_visible_layers)], "active": int(_now(board.get_active_layer)), "handles": False}
+    except KiCadBusy:  # one shape or zone is selected now: KiCad shows its edit handles and takes no more commands until it is let go
+        return out | {"layers": layers, "active": None, "handles": True}
 
 
 GUIDE_LAYER = "BL_Cmts_User"  # User.Comments: never fabricated
