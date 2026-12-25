@@ -5,6 +5,7 @@ __pycache__/
 .pytest_cache/
 *.egg-info/
 
-# trials of the AI review on graded boards (cloud/blind/tune.py)
+# trials of the AI review on graded boards (cloud/blind/tune.py, grade.py)
 review-results/tune/
 review-results/tune-draw/
+review-results/grades/
