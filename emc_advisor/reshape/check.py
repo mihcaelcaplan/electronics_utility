@@ -14,7 +14,7 @@ to the new outline: never too much copper, but none yet where the outline grew.
 from __future__ import annotations
 
 import shutil
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -29,7 +29,7 @@ from ..writer import _add_fill, _coords, _drop_fill, _fill_geom, _fills_of, _pts
 from .kicad_io import points, write_outline
 from .types import Context, Outline
 
-SLACK_MM = 0.01  # own choice: arcs are compared as short straight pieces, which may be this far off. KiCad's check has the last word
+SLACK_MM = 0.005  # own choice: new ground that is gone when shrunk by this is a sliver from fitting, however long. KiCad's check has the last word
 SPECK_MM2 = 1e-6
 
 
@@ -56,6 +56,14 @@ def _crossing(ring: list):
 def area(outline: Outline):
     ring = points(outline)
     return Polygon(ring).buffer(0) if len(ring) > 3 else Polygon()
+
+
+def everywhere(contexts: dict[str, Context], layer: str) -> Context:
+    """The limits of all layers of a zone at once, as it has one outline for all of them, with the neighbours of ``layer`` to follow. A fit
+    that knows of one layer only would propose what another one forbids."""
+    if len(contexts) == 1:
+        return contexts[layer]
+    return replace(contexts[layer], inside=shapely.intersection_all([c.inside for c in contexts.values()]), avoid=shapely.union_all([c.avoid for c in contexts.values()]))
 
 
 def _spot(g) -> str:

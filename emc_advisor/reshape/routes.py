@@ -9,7 +9,6 @@ from __future__ import annotations
 import math
 import threading
 import time
-from collections import OrderedDict
 from dataclasses import asdict, fields
 from pathlib import Path
 
@@ -21,10 +20,9 @@ from ..drc import DrcUnavailable, rules_key
 from ..project import load_setup, save_setup
 from ..writer import WriteRefused, make_restore_point
 from . import check, kicad_io
-from .types import Context, Options, Outline, Piece
+from .types import Options, Outline, Piece
 
 router = APIRouter()
-KEPT_CONTEXTS = 24  # one for each layer of the zones looked at last
 
 
 class ReshapeReq(BaseModel):
@@ -55,13 +53,12 @@ def outline_json(o: Outline) -> list[dict]:
 
 
 class Zones:
-    """The zones of the open board, read once for each version of its file, and the surroundings of those looked at."""
+    """The zones of the open board, read once for each version of its file."""
 
     def __init__(self) -> None:
         self.lock = threading.Lock()
         self.key: tuple | None = None
         self.zones: list[kicad_io.FileZone] = []
-        self.near: OrderedDict[tuple, Context] = OrderedDict()
 
     def of(self, path: Path, sha1: str) -> list[kicad_io.FileZone]:
         with self.lock:
@@ -72,18 +69,7 @@ class Zones:
                 if file_fingerprint(path)["sha1"] != sha1:
                     raise HTTPException(409, "the board changed on disk since the analysis; re-analyse first")
                 self.zones, self.key = kicad_io.read_zones(text), (path, sha1)
-                self.near.clear()
             return self.zones
-
-    def context(self, board, sha1: str, uuid: str, layer: str) -> Context:
-        from .around import context
-
-        key = (str(board.path), sha1, uuid, layer)
-        if key not in self.near:
-            self.near[key] = context(board, uuid, layer)
-            while len(self.near) > KEPT_CONTEXTS:
-                self.near.popitem(last=False)
-        return self.near[key]
 
 
 seen = Zones()
@@ -137,6 +123,7 @@ def _options(given: dict) -> Options:
 
 def _shape(req: ReshapeReq) -> tuple[dict, Path, str, Outline | None, kicad_io.FileZone]:
     """(the answer of a preview, the board, its version, the outline to write, the zone)."""
+    from .around import context
     from .fit import reshape
 
     path, board, sha1, found = _open(req.sha1)
@@ -153,8 +140,13 @@ def _shape(req: ReshapeReq) -> tuple[dict, Path, str, Outline | None, kicad_io.F
     if (layer := req.layer or layers[0]) not in layers:
         raise HTTPException(422, f"that zone is not on {layer}")
     with _server().state.geo:  # one geometry job at a time, as everywhere
-        near = {l: seen.context(board, sha1, z.uuid, l) for l in layers}
-        around = near[layer]
+        try:
+            near = {l: context(board, z.uuid, l) for l in layers}  # kept with the board
+        except KeyError:
+            raise HTTPException(404, "that zone is not on the board")
+        except ValueError as e:  # its outline encloses nothing
+            return {"outline": outline_json(old), "handles": [], "notes": [], "moved_mm": 0.0, "guides": [], "axes": [], "problems": [f"This zone cannot be reshaped: {e}."]}, path, sha1, None, z
+        around = check.everywhere(near, layer)
         if options.mirror is not None and not 0 <= options.mirror < len(around.axes):
             raise HTTPException(422, "there is no such axis")
         bad = ""
