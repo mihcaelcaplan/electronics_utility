@@ -28,7 +28,7 @@ CURVES = {
 
 # Own choices, all of them about looks.
 FIT_SHARE = 0.7  # a side may use this much of the tolerance, the rest is for the corner where two sides meet
-CURVE_STEP = math.radians(46)  # points that turn by more than this each are corners, not a curve
+CURVE_STEP = math.radians(40)  # points that turn by more than this each are corners, not a curve: a row of 45 degree cuts is meant as one
 SMOOTH = math.radians(15)  # an arc that meets its neighbour this straight is meant to go over into it
 FOLLOW_MM = 0.25  # a side this near to running alongside a neighbour is meant to (or twice the tolerance, if that is more)
 FOLLOW_SHARE = 0.6  # and it does so over this share of its length
@@ -39,7 +39,7 @@ SIDE_SHARE = 0.4  # a corner takes at most this share of a side, unless more was
 SPLINE_UNEVEN = 2.5  # the flowing curve reaches at most this much further along one side of a corner than along the other
 ALMOST = math.radians(0.3)  # nobody sees a kink smaller than this
 SMALLEST_MM = 0.01  # no arc or cut smaller than this
-SLACK_MM = 0.005  # areas made of short chords are off by about this much; less than that is not "outside"
+SLACK_MM = 0.002  # areas made of short chords are off by about this much; less than that is not "outside"
 
 
 class _Bad(ValueError):
@@ -471,6 +471,8 @@ def _model(d: _Drawn, opt: Options, ctx: Context | None, back: _Back, follow: bo
     if kind == "spline":
         src = _stepped(d)
         n = len(src.at)
+    if kind == "chamfer":
+        hold = hold | {k for k in range(n) if not d.arc[k] and _is_cut(*(d.at[(k + q) % n] for q in range(-1, 3)), opt.min_radius_mm)}
     tols = back.tolerances(n, tol)
     sides = _sides(src, tols, hold, kind != "spline")
     if len(sides) < 2 or len(sides) < 3 and not any(s.r for s in sides):
@@ -518,13 +520,11 @@ def _stepped(d: _Drawn) -> _Drawn:
     return _Drawn(tuple(at), (None,) * len(at), d.area)
 
 
-def _is_cut(m: _Model, k: int, size: float) -> bool:
-    """Is this side a corner that was cut off already? It then turns by the same angle at both ends and is no longer than such a cut."""
-    n = len(m.nodes)
-    a, b, c, d = (m.nodes[(k + q) % n].at for q in (-1, 0, 1, 2))
+def _is_cut(a: Pt, b: Pt, c: Pt, d: Pt, size: float) -> bool:
+    """Is the side from ``b`` to ``c`` a corner that was cut off already? It then turns by the same angle at both ends and is no longer than such a cut."""
     u, v, w = cv.sub(b, a), cv.sub(c, b), cv.sub(d, c)
     s, t = cv.turn(u, v), cv.turn(v, w)
-    return abs(s - t) < 0.01 and math.dist(b, c) <= 2 * size * math.cos(s) + 1e-3
+    return abs(s - t) < 0.01 and abs(s) > math.radians(24) and math.dist(b, c) <= 2 * size * math.cos(s) + 1e-3
 
 
 def _sizes(m: _Model, opt: Options, bent: list[Guide], near: float) -> None:
@@ -547,7 +547,8 @@ def _sizes(m: _Model, opt: Options, bent: list[Guide], near: float) -> None:
             x.size = 0.0
             continue
         if m.kind == "chamfer":
-            cut = _is_cut(m, k - 1, opt.min_radius_mm) or _is_cut(m, k, opt.min_radius_mm)
+            at = [m.nodes[(k + q) % n].at for q in range(-2, 3)]
+            cut = _is_cut(*at[:4], opt.min_radius_mm) or _is_cut(*at[1:], opt.min_radius_mm)
             x.size = max(opt.min_radius_mm, own * (1 / math.cos(t / 2) - 1) / math.sin(t / 2)) if t > math.radians(50) and not cut else 0.0
         elif m.kind == "smooth":
             room = min(math.dist(x.at, before), math.dist(x.at, after)) / 4
@@ -825,7 +826,7 @@ def _fit(d: _Drawn, drawn: Polygon, opt: Options, ctx: Context | None, mir: _Mir
         if not far:
             break
         back.finer(far)
-    for _ in range(40):
+    for _ in range(60):
         model = _model(d, opt, ctx, back, opt.follow)
         ps = _draw(model)
         out = _outline(ps)
@@ -881,6 +882,13 @@ def _crossing(new: Polygon) -> list[_Wrong]:
     return [(spot, "across itself", spot) for spot in spots]
 
 
+def _inward(m: _Model, k: int) -> bool:
+    n = len(m.nodes)
+    a, b, c = (m.nodes[(k + q) % n].at for q in (-1, 0, 1))
+    around = sum(cv.cross(m.nodes[q - 1].at, m.nodes[q].at) for q in range(n))
+    return cv.cross(cv.sub(b, a), cv.sub(c, b)) * around < 0
+
+
 def _step_back(m: _Model, ps: list[Owned], bad: list[_Wrong], back: _Back, n: int, mir: _Mirror) -> bool:
     """Make whatever draws the forbidden ground do less. False if nothing is left to undo."""
     changed = False
@@ -894,23 +902,35 @@ def _step_back(m: _Model, ps: list[Owned], bad: list[_Wrong], back: _Back, n: in
         for a, whole in spots:  # the pieces that bound the patch, and of those the ones nearest to what is wrong
             off = [(s.distance(a), (who, i)) for (_, who, i), s in zip(ps, lines) if s.distance(whole) < 0.002]
             near |= {who for far, who in off if far < min(off)[0] + 0.002}
+        at = {x.id: k for k, x in enumerate(m.nodes)}
         nodes = {i for who, i in near if who == "node" and back.shrink.get(i, 1.0) > 0}
-        for i in nodes:
-            k = back.shrink.get(i, 1.0) * 0.6
-            back.shrink[i] = k if k > 0.1 else 0.0
-            back.why[("node", i)] = why
-            changed = True
-        for k in {i for who, i in near if who == "edge"} if not nodes else ():
-            e = m.edges[k]
-            steps = {i % n for i in range(e.i, e.j + 1)}
-            if e.i in m.follows and not steps <= back.leave:
-                back.leave |= steps
-            elif not steps <= back.hold:
-                back.hold |= steps
-            else:
-                continue
-            back.why[("edge", e.i)] = why
-            changed = True
+        # Rounding off a corner that points outward takes ground away. If there is too much of it all the same, it is the sides that went too far.
+        inward = {i for i in nodes if why == "across itself" or _inward(m, at[i])}
+        edges = {i for who, i in near if who == "edge"} | {k % len(m.edges) for i in nodes - inward for k in (at[i] - 1, at[i])}
+
+        def shrink(which: set[int]) -> bool:
+            for i in which:
+                k = back.shrink.get(i, 1.0) * 0.6
+                back.shrink[i] = k if k > 0.015 else 0.0
+                back.why[("node", i)] = why
+            return bool(which)
+
+        def undo(which: set[int]) -> bool:
+            done = False
+            for k in which:
+                e = m.edges[k]
+                steps = {i % n for i in range(e.i, e.j + 1)}
+                if e.i in m.follows and not steps <= back.leave:
+                    back.leave |= steps
+                elif not steps <= back.hold:
+                    back.hold |= steps
+                else:
+                    continue
+                back.why[("edge", e.i)] = why
+                done = True
+            return done
+
+        changed |= shrink(inward) or undo(edges) or shrink(nodes)
     return changed
 
 
