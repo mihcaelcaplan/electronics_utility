@@ -115,7 +115,8 @@ def run_drc(pcb: Path, timeout: float | None = None) -> dict:
     out = pcb.with_suffix(".drc.json")
     try:
         with kicad_run.one_at_a_time("creepage") if _measures_creepage(pcb) else nullcontext():
-            proc = kicad_run.run([cli, "pcb", "drc", "--format", "json", "--units", "mm", "--severity-all", "--all-track-errors", "-o", str(out), str(pcb)],
+            # by its real path: started through a link, KiCad looks for its footprint libraries beside the link and misses them all
+            proc = kicad_run.run([os.path.realpath(cli), "pcb", "drc", "--format", "json", "--units", "mm", "--severity-all", "--all-track-errors", "-o", str(out), str(pcb)],
                                  timeout or kicad_run.limit(pcb.read_text()))
     except (kicad_run.Stopped, kicad_run.TooLong) as e:
         raise DrcUnavailable(str(e)) from e

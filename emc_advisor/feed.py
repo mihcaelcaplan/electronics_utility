@@ -44,6 +44,7 @@ from .project import load_setup
 from .quoting import prose, q, ref
 from .roles import is_ic
 from .act import add_act_routes
+from .drc_report import add_drc_route
 from .view import add_view_routes
 
 MAX_WAIT_S, GRACE_S = 25.0, 2.5  # one request waits this long at most; one that does not wait still sees out a look under way
@@ -1309,6 +1310,7 @@ def add_routes(app, the_state, _require, _loop_ctx, _loop_list, reanalyse) -> No
 
     pages = add_view_routes(app, the_state, _require, pointed, live.current, lambda: live.said)
     add_act_routes(app, _require)
+    add_drc_route(app, _require, lambda: the_state().history.current.stale)
 
     @app.get("/api/loops/copper")
     def loops_copper():
