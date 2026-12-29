@@ -1036,3 +1036,5 @@ button.qtext::before { font-size: 16px; }
 .shfield input { width: 90px; }
 .shkey { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); }
 .shkey i { display: inline-block; width: 22px; margin-right: 6px; vertical-align: middle; }
+.shmoved { display: block; font-size: 16px; }
+.shmoved.far { color: #f1cf8a; }

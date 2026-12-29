@@ -1955,8 +1955,9 @@ function renderBatch() {
 }
 
 function rollBack(id: string) {
-  if (!confirm("Undo this batch on the board (its vias, tracks, moves and zone edits)? Other changes made since are kept.")) return;
-  void write("Rolling back the batch", async () => {
+  const shape = analysis?.batch.history.find((h) => h.id === id)?.findings.find((f) => f.title.startsWith("New outline for ")); // written from the tab Shapes, always alone
+  if (!confirm(shape ? `Give the zone its old outline back? (${shape.title}.) Other changes made since are kept.` : "Undo this batch on the board (its vias, tracks, moves and zone edits)? Other changes made since are kept.")) return;
+  void write(shape ? "Putting the old outline back" : "Rolling back the batch", async () => {
     const before = analysis;
     const r = (await api.rollback(id)) as Analysis & { rollback?: Record<string, unknown> };
     await adopt(r);
@@ -1969,7 +1970,7 @@ function rollBack(id: string) {
       ].filter(Boolean);
       throw new Error(`Rolled back only partly: ${parts.join("; ")}. The restore point in the -emc-restore folder has the board from before.`);
     }
-    return `Batch rolled back: ${changed(before, analysis)}. Refill zones in KiCad (B).`;
+    return `${shape ? "The old outline is back" : "Batch rolled back"}: ${changed(before, analysis)}. Refill zones in KiCad (B).`;
   });
 }
 

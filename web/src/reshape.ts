@@ -137,6 +137,22 @@ export function halves({ direction: [dx, dy] }: Axis): { left: string; right: st
   return { left: side(dy / l, -dx / l), right: side(-dy / l, dx / l) };
 }
 
+/** Are both sides of the axis alike? Measured on the outline itself, so a mirroring that was refused is seen whatever the notes say. */
+export function symmetric(o: Piece[], a: Axis, tol = 0.02): boolean {
+  const l = Math.hypot(...a.direction) || 1, [ux, uy] = [a.direction[0] / l, a.direction[1] / l], pts = along(o);
+  const off = ([x, y]: XY) => pts.reduce((d, p, i) => {
+    const q = pts[(i + 1) % pts.length], dx = q[0] - p[0], dy = q[1] - p[1], t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.min(d, Math.hypot(x - p[0] - t * dx, y - p[1] - t * dy));
+  }, Infinity);
+  return pts.every(([x, y]) => {
+    const rx = x - a.point[0], ry = y - a.point[1], k = 2 * (rx * ux + ry * uy);
+    return off([a.point[0] + k * ux - rx, a.point[1] + k * uy - ry]) <= tol;
+  });
+}
+
+/** What the server said about mirroring; the rest of the notes is about other things. */
+export const aboutMirror = (notes: string[]) => notes.filter((n) => /mirror|\baxis\b|\bside to keep\b/i.test(n));
+
 /** What is wrong with a number typed here; "" if it can be asked about. */
 export function wrongNumber(o: Pick<Options, "tolerance_mm" | "min_radius_mm">): string {
   if (!(Number.isFinite(o.tolerance_mm) && o.tolerance_mm > 0)) return "The tolerance must be more than 0 mm.";
@@ -185,6 +201,7 @@ export interface ShapesHost {
 }
 
 const OLD = "#ff6b6b", NEW = "#46e08a", GUIDE = "#7aa7ff", AXIS = "#c3a6ff", BG = "#0b0e12"; // old and new as where a plane edge is moved
+const FAR = 1; // mm; an edge that moves further may leave a pad of its own zone
 const STEP = 0.05, LARGE = 0.5, HIT_PX = 9;
 const mm = (n: number) => `${n.toFixed(n < 0.1 && n > 0 ? 3 : 2)} mm`;
 const post = <T>(path: string, body: Body) => request<T>(path, { method: "POST", body: JSON.stringify(body) });
@@ -198,7 +215,7 @@ export class Shapes implements Overlay {
   private error = "";
   private pick: Spot | null = null;
   private layer = "";
-  private options: Options = { curve: "", tolerance_mm: 0.1, min_radius_mm: 0.2, follow: true, mirror: null, mirror_keep: "larger" };
+  private options: Options = { curve: "", tolerance_mm: 0.1, min_radius_mm: 0.5, follow: true, mirror: null, mirror_keep: "larger" };
   private nudges: Record<string, XY> = {};
   private base: { key: string; handles: Handle[]; answer: Answer } | null = null; // without any nudge: where the points were
   private shown: { body: Body; answer: Answer } | null = null;
@@ -236,7 +253,7 @@ export class Shapes implements Overlay {
   );
 
   constructor(private host: ShapesHost, private el: HTMLElement) {
-    el.innerHTML = `<h2>Shapes</h2><p class="muted small">Gives the outline of a zone smoother curves. This is for looks only: it is no check, and it says nothing about interference.</p><div data-s="pick"></div><div data-s="options"></div><div data-s="points"></div><div data-s="result"></div>`;
+    el.innerHTML = `<h2>Shapes</h2><p class="muted small">Gives the outline of a zone smoother curves. This is for looks only: it is no check, and it says nothing about interference.</p><div data-s="pick"></div><div data-s="options"></div><div data-s="mirror"></div><div data-s="points"></div><div data-s="result"></div>`;
     el.addEventListener("click", (e) => this.clicked(e.target as HTMLElement));
     el.addEventListener("input", (e) => this.changed(e.target as HTMLInputElement));
     window.addEventListener("keydown", (e) => this.key(e), true);
@@ -465,13 +482,14 @@ export class Shapes implements Overlay {
           ${!z && L.zones.some((x) => x.why_not) ? `<details class="small"><summary>Zones that cannot be changed here (${L.zones.filter((x) => x.why_not).length})</summary><ul>${L.zones.filter((x) => x.why_not).map((x) => `<li>${esc(`${name(x.net)} on ${x.layers.join(", ")}: ${x.why_not}`)}</li>`).join("")}</ul></details>` : ""}`);
 
     if (!z || !L || z.why_not) {
-      for (const p of ["options", "points"]) this.part(p, "");
+      for (const p of ["options", "mirror", "points"]) this.part(p, "");
       this.part("result", this.card());
       return this.host.view.draw();
     }
     // while the next answer is on its way there is none to read the axes from
     const axes = a?.axes ?? this.base?.answer.axes ?? [], axis = o.mirror == null ? undefined : axes[o.mirror];
     const about = L.curves.find((c) => c.name === o.curve)?.about ?? "", h = axis && halves(axis);
+    const refused = !!a && !!axis && !this.asker.waiting && !symmetric(a.outline, axis), said = refused ? aboutMirror(a.notes) : [];
     this.part("options", `<h3>Curves</h3>
       <div class="shfield"><label for="shCurve">Kind</label><select id="shCurve" data-o="curve" aria-describedby="shAbout" ${off}>${L.curves.map((c) => opt(c.name, c.name, c.name === o.curve)).join("")}</select></div>
       <p class="muted small" id="shAbout">${esc(about)}</p>
@@ -479,8 +497,10 @@ export class Shapes implements Overlay {
       <div class="shfield"><label for="shRad">Smallest radius</label><input id="shRad" data-o="radius" type="number" min="0" step="0.1" value="${Number.isFinite(o.min_radius_mm) ? o.min_radius_mm : ""}" aria-describedby="shWrong" ${off}/> mm</div>
       <label class="field"><input type="checkbox" data-o="follow" ${o.follow ? "checked" : ""} ${off}/> Follow the edges of neighbours</label>
       ${o.follow && z.layers.length > 1 ? `<div class="shfield"><label for="shLayer">Neighbours on</label><select id="shLayer" data-o="layer" ${off}>${z.layers.map((l) => opt(l, l, l === this.layer)).join("")}</select></div>` : ""}
-      ${axes.length ? `<div class="shfield"><label for="shMir">Mirror</label><select id="shMir" data-o="mirror" ${off}>${opt("", "no", o.mirror == null)}${axes.map((x, i) => opt(String(i), `about ${x.what}`, i === o.mirror)).join("")}</select></div>` : ""}
-      ${h ? `<div class="shfield"><label for="shKeep">Keep</label><select id="shKeep" data-o="keep" ${off}>${([["larger", "the larger half"], ["left", `the ${h.left}`], ["right", `the ${h.right}`]] as [Side, string][]).map(([v, t]) => opt(v, t, v === o.mirror_keep)).join("")}</select></div><p class="muted small">The half you keep is reflected onto the other side.</p>` : ""}`);
+      ${axes.length ? `<div class="shfield"><label for="shMir">Try to mirror</label><select id="shMir" data-o="mirror" ${off}>${opt("", "no", o.mirror == null)}${axes.map((x, i) => opt(String(i), `about ${x.what}`, i === o.mirror)).join("")}</select></div>` : ""}
+      ${h ? `<div class="shfield"><label for="shKeep">Keep</label><select id="shKeep" data-o="keep" ${off}>${([["larger", "the larger half"], ["left", `the ${h.left}`], ["right", `the ${h.right}`]] as [Side, string][]).map(([v, t]) => opt(v, t, v === o.mirror_keep)).join("")}</select></div><p class="muted small">If it fits, the half you keep is reflected onto the other side. Many zones cannot be mirrored: they lie on one side of the axis, or the copy would cover something else.</p>` : ""}`);
+    // apart from the fields, so that it is right while a number is being typed
+    this.part("mirror", refused ? `<div class="card need" role="status"><b>Not mirrored.</b> ${said.length ? esc(said.map((n) => n.replace(/^Not mirrored: (.)/, (_, c: string) => c.toUpperCase())).join(" ")) : "The server gave no reason; the notes below may tell."}</div>` : "");
 
     const hs = a?.handles ?? [], i = hs.findIndex((x) => x.id === this.handle), at = hs[i], moved = Object.keys(this.nudges).length;
     const from = at && this.home(at.id), p = at && this.place(at);
@@ -494,11 +514,11 @@ export class Shapes implements Overlay {
     const kept = this.host.analysis()?.board.name ?? "";
     this.part("result", `<h3>New outline</h3>
       <div class="shkey small"><span><i style="border-top:2px dashed ${OLD}"></i>as it is</span><span><i style="border-top:2px solid ${NEW}"></i>new</span>${count.size ? `<span><i style="border-top:2px dotted ${GUIDE}"></i>neighbours' edges</span>` : ""}${axes.length ? `<span><i style="border-top:2px dashed ${AXIS}"></i>axis of the board</span>` : ""}</div>
-      <p role="status">${wrong ? `<span class="warn-text" id="shWrong">${esc(wrong)}</span>` : this.asker.waiting ? `<span class="spinner tiny"></span> Working it out${a ? "; the picture still shows the outline before this change" : ""}…` : a ? (sameOutline(a.outline, this.outline!) ? "Nothing to change with these settings." : `Moves the edge by <b>${mm(a.moved_mm)}</b> at most.`) : ""}</p>
+      <p role="status">${wrong ? `<span class="warn-text" id="shWrong">${esc(wrong)}</span>` : this.asker.waiting ? `<span class="spinner tiny"></span> Working it out${a ? "; the picture still shows the outline before this change" : ""}…` : a ? (sameOutline(a.outline, this.outline!) ? "Nothing to change with these settings." : `<span class="shmoved${a.moved_mm > FAR ? " far" : ""}">Moves the edge by up to <b>${mm(a.moved_mm)}</b></span>${a.moved_mm > FAR ? `<span class="small warn-text">That is far. The copper may come off one of the zone's own pads. The check when you write looks for lost connections.</span>` : ""}`) : ""}</p>
       ${this.error ? `<div class="card bad" role="alert">${esc(this.error)} ${again}</div>` : ""}
       ${a?.problems.length ? `<div class="card bad" role="alert"><b>This stands against writing it:</b>${ul(a.problems)}</div>` : ""}
       ${this.lost ? `<p class="small warn-text">${this.lost === 1 ? "One nudge was" : `${this.lost} nudges were`} dropped: the settings gave the outline other points.</p>` : ""}
-      ${ul(a?.notes ?? [])}
+      ${ul((a?.notes ?? []).filter((n) => !said.includes(n)))}
       ${count.size ? `<details class="small"><summary>Neighbours it may run alongside (${count.size})</summary>${ul([...count].map(([t, n]) => (n > 1 ? `${t} (${n} edges)` : t)))}</details>` : ""}
       ${this.card()}
       <div class="apply"><button class="btn primary" data-s-do="apply" aria-describedby="shWhy" ${why ? "disabled" : ""}>${this.sent ? "Writing…" : `Write to ${esc(kept)}.kicad_pcb`}</button>

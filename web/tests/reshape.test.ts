@@ -9,7 +9,7 @@ registerHooks({
   load: (url, ctx, next) => (url.includes("/web/src/") ? { format: "module", shortCircuit: true, source: stripTypeScriptTypes(readFileSync(new URL(url), "utf8"), { mode: "transform" }) } : next(url, ctx)),
 });
 Object.assign(globalThis, { window: { addEventListener() {} }, document: { activeElement: null } });
-const { along, carry, circleOf, halves, Latest, outcome, outlineAt, trace, whyNot, wrongNumber } = await import("../src/reshape.ts");
+const { aboutMirror, along, carry, circleOf, halves, Latest, outcome, outlineAt, symmetric, trace, whyNot, wrongNumber } = await import("../src/reshape.ts");
 type P = [number, number];
 
 const gap = (a: P, b: P) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -87,6 +87,18 @@ test("the halves have the names they have on the screen, whichever way the axis 
   assert.deepEqual(of([1, 0]), { left: "upper half", right: "lower half" });
   assert.deepEqual(of([0, 3]), { left: "right half", right: "left half" });
   assert.deepEqual(of([1, -1]), { left: "upper left half", right: "lower right half" });
+});
+
+test("a mirroring that was refused is seen from the outline, and its reason is told apart from the other notes", () => {
+  const upright = { point: [5, 0] as P, direction: [0, -1] as P, what: "" }, r = 2, k = r * Math.SQRT1_2;
+  const round = [{ start: [2, 0] as P, end: [8, 0] as P }, { start: [8, 0] as P, mid: [8 + k, r - k] as P, end: [10, 2] as P }, { start: [10, 2] as P, end: [10, 9] as P }, { start: [10, 9] as P, end: [0, 9] as P }, { start: [0, 9] as P, end: [0, 2] as P }, { start: [0, 2] as P, mid: [2 - k, r - k] as P, end: [2, 0] as P }];
+  assert.ok(symmetric(round, upright));
+  assert.ok(symmetric(line, { ...upright, direction: [1, 1], point: [0, 0] }));
+  assert.ok(!symmetric(round, { ...upright, point: [6, 0] }));
+  assert.ok(!symmetric(round, { ...upright, point: [0, 4.5], direction: [1, 0] }));
+  assert.ok(!symmetric(line, { ...upright, point: [30, 0] })); // wholly on one side
+  const why = ["Not mirrored: the mirrored outline would lie across itself.", "The outline lies wholly on one side of this axis, so it has no symmetric form about it.", "Next to nothing of the outline lies on the side to keep. Keep the other side."];
+  assert.deepEqual(aboutMirror(["Six corners rounded.", ...why]), why);
 });
 
 test("nothing can be written but the outline that is shown, whole, wanted and free of problems", () => {
