@@ -301,6 +301,7 @@ class FixPlan:
     drc: str = "pending"  # pending | passed
     drc_notes: list[str] = field(default_factory=list)
     also: dict | None = None  # stitching: the other of its two numbers, {metric_name, before, after, unit}
+    density: dict | None = None  # stitching: what the slider needs, see ``plan_stitching``
 
     @property
     def zone_edits(self) -> list[ZoneEdit]:
@@ -332,6 +333,7 @@ class FixPlan:
             "after": round(self.after, 2),
             "unit": self.unit,
             "also": self.also,
+            "density": self.density,
             "drc": self.drc,
             "drc_notes": self.drc_notes,
         }
@@ -1696,7 +1698,8 @@ def _plan_io_ground(ctx: Context, f: Finding, placer: Placer, rejected: set[str]
 # ---- ground stitching -------------------------------------------------------------------------
 
 STITCH_MAX_MM = 5.0  # rule of thumb: no point of overlapping ground farther than this from a via
-STITCH_MAX_VIAS = 80
+STITCH_FLOOR_MM = 2.0  # own choice: the densest that can be asked for. The overlap is seen on a 1 mm grid, so finer steps would mean nothing
+STITCH_GUARD = 20_000  # no limit of the advice, only against a run that does not end: ten times what the densest plan on the largest board tried needs
 # own choices for a fix that leaves the worst spot and only makes the badly stitched area smaller. A via in the open mends up
 # to 78 mm² (5 mm around it), so one that mends less than 5 mm² is not worth its hole
 STITCH_VIA_MM2 = 5
@@ -1763,20 +1766,20 @@ def _mends(far, xs, ys) -> np.ndarray:
 
 
 def _stitch_by_area(placer: Placer, net: str, layers: list[str], pts, d, alone, cx, cy, size: float, drill: float, rejected: set[str]):
-    """Up to STITCH_MAX_VIAS vias, each where it mends the most ground that is still far from one. Returns
-    (vias, distances, distances with this fix only)."""
+    """Vias, each where it mends the most ground that is still far from one. Returns
+    (vias, distances, distances with this fix only, which centres are still free)."""
     placed: list[NewVia] = []
     d, alone = d.copy(), alone.copy()
     far = d > STITCH_MAX_MM
     if not len(cx) or not far.any():
-        return placed, d, alone
+        return placed, d, alone, np.ones(len(cx), bool)
     tree = shapely.STRtree(shapely.points(pts[far]))
     near, which = tree.query(shapely.points(np.c_[cx, cy]), predicate="dwithin", distance=STITCH_MAX_MM)
     todo, free = np.ones(int(far.sum()), bool), np.ones(len(cx), bool)
     order = np.argsort(which, kind="stable")  # the pairs by point, and where each point's begin
     by_pt, start = near[order], np.searchsorted(which[order], np.arange(len(todo) + 1))
     left = np.bincount(near, minlength=len(cx))
-    while len(placed) < STITCH_MAX_VIAS:
+    while len(placed) < STITCH_GUARD:
         gain = left * free
         j = int(np.argmax(gain))
         if gain[j] < STITCH_VIA_MM2:
@@ -1793,7 +1796,7 @@ def _stitch_by_area(placer: Placer, net: str, layers: list[str], pts, d, alone, 
         dd = _apart(pts[:, 0], pts[:, 1], v.at)
         d, alone = np.minimum(d, dd), np.minimum(alone, dd)
         free &= _apart(cx, cy, v.at) >= size + placer.rules.hole_to_hole
-    return placed, d, alone
+    return placed, d, alone, free
 
 
 def _stitch_try(placer: Placer, net: str, layers: list[str], p, size: float, drill: float) -> tuple[list[float], list[dict]]:
@@ -1828,20 +1831,38 @@ def _stitch_blocked(ctx: Context, placer: Placer, net: str, layers: list[str], p
     return out
 
 
-def plan_stitching(ctx: Context, f: Finding, placer: Placer, rejected: set[str], taken: list[NewVia]) -> FixPlan | None:
-    net = f.extra.get("net")
-    if not net:
-        return None
+def stitch_floor(rules) -> float:
+    """The densest stitching that can be asked for on this board, in mm: two vias never come near the hole-to-hole rule."""
+    least = max(STITCH_FLOOR_MM, 2 * (rules.via_size + rules.hole_to_hole))
+    return min(math.ceil(least * 4 - 1e-6) / 4, STITCH_MAX_MM)
+
+
+@dataclass
+class _Stitched:
+    placed: list[NewVia]
+    steps: list[list]  # per via, also those beyond ``placed``: [x, y, need, farthest with this fix alone, farthest, mm² beyond STITCH_MAX_MM]
+    d: np.ndarray  # distances to the nearest via, with ``placed`` and the other fixes
+    alone: np.ndarray  # and with ``placed`` only
+    left_out: dict[str, list]  # why -> the first place given up for it
+    by_area: bool
+    before: int
+    after: int
+
+
+def _stitch_run(ctx: Context, f: Finding, placer: Placer, net: str, rejected, taken: list[NewVia], last: list[dict], density: float, floor: float) -> _Stitched:
+    """Vias until no overlapping ground is farther than ``density`` from one, and on to ``floor`` for the slider.
+
+    Each via goes to the spot that is farthest from any, so a looser density takes the first vias of a tighter one: those whose ``need``,
+    the distance of that spot, is above it. Where the worst spot cannot be mended, the vias that mend the most area come first instead; they
+    are what STITCH_MAX_MM asks for, and the farthest spots follow only for a tighter density."""
     ov, layers, pts, d = stitch_grid(ctx, net)
-    if not len(pts):
-        return None
     rules = placer.rules
     size, drill = rules.via_size, rules.via_drill
-    # every legal via centre in the overlap, on a 0.25 mm grid, landing in ground on 2+ layers
+    # every legal via centre in the overlap, on a 0.3 mm grid, landing in ground on 2+ layers
     x0, y0, x1, y1 = ov.bounds
     X, Y = np.meshgrid(np.arange(x0, x1, 0.3), np.arange(y0, y1, 0.3))
     cx, cy = np.round(X.ravel(), 3), np.round(Y.ravel(), 3)
-    keep = _mends(pts[d > STITCH_MAX_MM], cx, cy)
+    keep = _mends(pts[d > floor], cx, cy)
     cx, cy = cx[keep], cy[keep]
     keep = shapely.contains_xy(ov, cx, cy)
     cx, cy = cx[keep], cy[keep]
@@ -1852,7 +1873,6 @@ def plan_stitching(ctx: Context, f: Finding, placer: Placer, rejected: set[str],
         nconn += shapely.contains_xy(placer.ground_fill(l, net), cx, cy)
     keep = nconn >= 2
     cx, cy = cx[keep], cy[keep]
-    last = [x for x in getattr(rejected, "last", []) if x["finding"] == f.id]
     if last:  # the check has used up its rounds: only vias that passed, and what failed is left out
         stay = set.intersection(*(set(x["keep"]) for x in last))
         keep = np.array([NewVia((float(x), float(y)), size, drill, net, placer.span).key in stay for x, y in zip(cx, cy)], bool)
@@ -1868,59 +1888,106 @@ def plan_stitching(ctx: Context, f: Finding, placer: Placer, rejected: set[str],
     first, spots = (d.copy(), alone.copy()), (cx, cy)
     pick_d = d.copy()
     placed: list[NewVia] = []
-    left_out: dict[str, list] = {}  # why -> the first place given up for it
-    while len(placed) < STITCH_MAX_VIAS and len(pick_d) and pick_d.max() > STITCH_MAX_MM:
-        i = int(np.argmax(pick_d))
-        p = pts[i]
-        best, near = None, _within(cx, cy, p, 1.5)
-        for j in near[_best_first(_apart(cx[near], cy[near], p))[:50]]:
-            conn = [l for l in layers if shapely.contains_xy(placer.ground_fill(l, net), cx[j], cy[j])]
-            v = NewVia((float(cx[j]), float(cy[j])), size, drill, net, placer.span, connects=conn)
-            if v.key not in rejected:
-                best = v
-                break
-        if best is None:
-            if barred := _barred_near(rejected, p, 1.5, net):
-                left_out.setdefault(barred, [round(float(p[0]), 3), round(float(p[1]), 3)])
-            pick_d[_within(pts[:, 0], pts[:, 1], p, 1.5)] = -1
-            continue
-        placed.append(best)
-        dd = _apart(pts[:, 0], pts[:, 1], best.at)
+    steps: list[list] = []
+    left_out: dict[str, list] = {}
+
+    def put(v: NewVia, need: float) -> np.ndarray:
+        nonlocal d, alone
+        placed.append(v)
+        dd = _apart(pts[:, 0], pts[:, 1], v.at)
         d, alone = np.minimum(d, dd), np.minimum(alone, dd)
-        pick_d = np.where(pick_d < 0, pick_d, np.minimum(pick_d, dd))
-        far_enough = _apart(cx, cy, best.at) >= size + rules.hole_to_hole
-        cx, cy = cx[far_enough], cy[far_enough]
+        steps.append([*v.at, min(need, 99.0), round(float(alone.max()), 2), round(float(d.max()), 2), int((alone > STITCH_MAX_MM).sum())])
+        return dd
+
+    def pick(goal: float) -> None:
+        """Mend the farthest spot, until none that can be mended is farther than ``goal``."""
+        nonlocal pick_d, cx, cy
+        while len(placed) < STITCH_GUARD and pick_d.max() > goal:
+            i = int(np.argmax(pick_d))
+            p, need = pts[i], float(pick_d[i])
+            best, near = None, _within(cx, cy, p, 1.5)
+            for j in near[_best_first(_apart(cx[near], cy[near], p))[:50]]:
+                conn = [l for l in layers if shapely.contains_xy(placer.ground_fill(l, net), cx[j], cy[j])]
+                v = NewVia((float(cx[j]), float(cy[j])), size, drill, net, placer.span, connects=conn)
+                if v.key not in rejected:
+                    best = v
+                    break
+            if best is None:
+                if barred := _barred_near(rejected, p, 1.5, net):
+                    left_out.setdefault(barred, [round(float(p[0]), 3), round(float(p[1]), 3)])
+                pick_d[_within(pts[:, 0], pts[:, 1], p, 1.5)] = -1
+                continue
+            dd = put(best, min(need, STITCH_MAX_MM) if by_area else need)
+            pick_d = np.where(pick_d < 0, pick_d, np.minimum(pick_d, dd))
+            far_enough = _apart(cx, cy, best.at) >= size + rules.hole_to_hole
+            cx, cy = cx[far_enough], cy[far_enough]
+
+    by_area = False
+    before = after = 0
+    pick(STITCH_MAX_MM)
     # where the worst spot cannot be mended, vias that mend the most area
-    by_area = not _helps(f.metric_value, float(min(alone.max(), 99.0)))
-    if by_area:
-        (d, alone), (cx, cy) = first, spots
-        before = int((alone > STITCH_MAX_MM).sum())
-        placed, d, alone = _stitch_by_area(placer, net, layers, pts, d, alone, cx, cy, size, drill, rejected)
-        after = int((alone > STITCH_MAX_MM).sum())
+    if not _helps(f.metric_value, float(min(alone.max(), 99.0))):
+        by_area = True
+        before = int((first[1] > STITCH_MAX_MM).sum())
+        vias, _, mended, free = _stitch_by_area(placer, net, layers, pts, *first, *spots, size, drill, rejected)
+        after = int((mended > STITCH_MAX_MM).sum())
+        (d, alone), placed, steps = first, [], []
         if before - after < max(STITCH_FIX_MM2, VISIBLE_SHARE * before):
-            if placed:
+            if vias:
                 f.extra["too_little"] = f"the vias that fit would mend only {before - after} of the {before} mm² more than {STITCH_MAX_MM:g} mm from one, too little to be worth them"
-            placed, d, alone = [], *first
-    unplaced = [{"uuid": "", "at": at, "reason": f"left out: {why}", "blocked_by": []} for why, at in left_out.items()]
+            return _Stitched([], [], d, alone, left_out, True, before, after)
+        for v in vias:
+            put(v, 99.0)
+        pick_d, cx, cy = d.copy(), spots[0][free], spots[1][free]
+    if density < STITCH_MAX_MM:
+        pick(density)
+    out = _Stitched(placed[:], steps, d, alone, dict(left_out), by_area, before, after)
+    if floor < density:
+        pick(floor)
+    return out
+
+
+def plan_stitching(ctx: Context, f: Finding, placer: Placer, rejected: set[str], taken: list[NewVia], wish: dict | None = None) -> FixPlan | None:
+    """``wish``: {"mm": no overlapping ground farther than this from a via, "vias": how many the page showed when that was chosen}. Without
+    one it is STITCH_MAX_MM, the check's own threshold; anything denser is the user's taste.
+
+    The plan's ``density``: {"mm", "rule", "floor", "shown", "steps"}. ``steps`` lists the vias down to the floor in their order, so the page
+    can tell what any density gives without asking: it takes those with need > mm (see ``_stitch_run``)."""
+    net = f.extra.get("net")
+    if not net:
+        return None
+    _, layers, pts, _ = stitch_grid(ctx, net)
+    if not len(pts):
+        return None
+    size, drill = placer.rules.via_size, placer.rules.via_drill
+    floor = stitch_floor(placer.rules)
+    density = min(max(float((wish or {}).get("mm", STITCH_MAX_MM)), floor), STITCH_MAX_MM)
+    last = [x for x in getattr(rejected, "last", []) if x["finding"] == f.id]
+    run = _stitch_run(ctx, f, placer, net, rejected, taken, last, density, density if last else floor)
+    placed, d, alone, by_area, before, after = run.placed, run.d, run.alone, run.by_area, run.before, run.after
+    unplaced = [{"uuid": "", "at": at, "reason": f"left out: {why}", "blocked_by": []} for why, at in run.left_out.items()]
     unplaced += [{"uuid": "", "at": list(at), "reason": f"left out: {why}", "blocked_by": []} for x in last for at, why in x["drop"]]
     n_barred = len(unplaced)
     unplaced += _stitch_blocked(ctx, placer, net, layers, pts, d, size, drill)
     if not placed:
         return FixPlan(f.id, "stitching", "No legal spot for stitching vias in the far areas.", [], unplaced,
                        f.metric_name, f.metric_value, f.metric_value, f.metric_unit)
+    # what another density would give is not held to the spots that passed at this one
+    steps = _stitch_run(ctx, f, placer, net, rejected, taken, [], density, floor).steps if last else run.steps
+    more = {"mm": density, "rule": STITCH_MAX_MM, "floor": floor, "shown": (wish or {}).get("vias"), "steps": steps}
     left, own = float(d.max()), float(alone.max())
     summary = f"Add {len(placed)} {net} stitching via(s)"
     none_fits = "no via fits near it"
-    if left > STITCH_MAX_MM and only_pours(_stitch_try(placer, net, layers, pts[int(np.argmax(d))], size, drill)[1]):
+    if left > density and only_pours(_stitch_try(placer, net, layers, pts[int(np.argmax(d))], size, drill)[1]):
         none_fits += " without cutting into another net's pour"
     if by_area:
         summary += (f": ground more than {STITCH_MAX_MM:g} mm from a via shrinks from {before} to {after} mm². The farthest spot is still {own:.1f} mm from one: "
                     + none_fits)
-    elif left > STITCH_MAX_MM:
+    elif left > density:
         summary += (f"; some overlap stays up to {left:.1f} mm from a via"
-                    + (f": this fix stops at {STITCH_MAX_VIAS} vias" if len(placed) >= STITCH_MAX_VIAS else f": {none_fits}"))
+                    + (f": this fix stopped at {STITCH_GUARD} vias, which no real board should need" if len(placed) >= STITCH_GUARD else f": {none_fits}"))
     else:
-        summary += f" so no overlapping ground is more than {STITCH_MAX_MM:g} mm from one"
+        summary += f" so no overlapping ground is more than {density:g} mm from one"
     if n_barred:
         summary += f"; {n_barred} spot{'s' if n_barred > 1 else ''} left out"
         if whys := Counter(re.sub(r"; actual:? -?[\d.]+ ?mm", "", why) for x in last for _, why in x["drop"]):
@@ -1930,10 +1997,10 @@ def plan_stitching(ctx: Context, f: Finding, placer: Placer, rejected: set[str],
     area = {"metric_name": f"ground more than {STITCH_MAX_MM:g} mm from a via", "before": f.extra["far_mm2"], "after": int((alone > STITCH_MAX_MM).sum()), "unit": "mm²"}
     worst = {"metric_name": f.metric_name, "before": f.metric_value, "after": round(own, 2), "unit": f.metric_unit}
     if by_area:
-        return FixPlan(f.id, "stitching", summary, placed, unplaced, **area, also=worst)
+        return FixPlan(f.id, "stitching", summary, placed, unplaced, **area, also=worst, density=more)
     if own > left + 0.05:
         summary += f". That counts the ground vias of the other proposed fixes; without them up to {own:.1f} mm remains"
-    return FixPlan(f.id, "stitching", summary, placed, unplaced, f.metric_name, f.metric_value, own, f.metric_unit, also=area)
+    return FixPlan(f.id, "stitching", summary, placed, unplaced, f.metric_name, f.metric_value, own, f.metric_unit, also=area, density=more)
 
 
 # ---- switch-node trim (check 5) -------------------------------------------------------------------
@@ -2308,7 +2375,7 @@ def _only_if_it_helps(f: Finding, plan: FixPlan) -> FixPlan | None:
 
 
 def plan_fixes(ctx: Context, findings: list[Finding], rejected: set[str], choices: dict[str, int] | None = None,
-               spots: dict | None = None) -> dict[str, FixPlan]:
+               spots: dict | None = None, densities: dict | None = None) -> dict[str, FixPlan]:
     """Plans for every finding a fix exists for, best-ranked first so they get first pick of space.
 
     Vias planned for one finding count as obstacles for the next, so any combination of
@@ -2332,6 +2399,8 @@ def plan_fixes(ctx: Context, findings: list[Finding], rejected: set[str], choice
             plan = plan_return_vias(ctx, f, placer, rejected, taken, spots, busy, prior)
         elif f.check == "io_ground":
             plan = PLANNERS[f.check](ctx, f, placer, rejected, taken, busy, prior)
+        elif f.check == "stitching":
+            plan = plan_stitching(ctx, f, placer, rejected, taken, (densities or {}).get(f.id))
         else:
             plan = PLANNERS[f.check](ctx, f, placer, rejected, taken)
         plan = plan and _only_if_it_helps(f, plan)

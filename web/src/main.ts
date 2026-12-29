@@ -4,6 +4,7 @@ import "./style.css";
 import { api, conn, kicadRefill, known, moveApi, partsApi, type DroppedMove, type Handoff, type PartsChoice } from "./api";
 import { inUse, setHtml, shortcutsOff } from "./live";
 import { Changes } from "./changes";
+import { densityHtml, scoreAt, scoreHtml } from "./density";
 import { fabLine, Gerbers, openFab, Ordering, ruleNotes, ruleTags } from "./fab";
 import { apart, seenLine, waitLine, type Sync } from "./kline";
 import { netTint, OTHER } from "./nettint";
@@ -366,6 +367,7 @@ let member: string | null = null; // of the open group: this one alone; null: al
 let openNoteType: string | null = null; // the type of note whose cards are listed
 let autoReanalyse = localStorage.getItem("emc.auto") !== "0";
 let reanalysing = false;
+let density: { id: string; mm: number; busy?: boolean } | null = null; // where the stitching slider stands, while that is not what is planned
 let showBefore = false; // before/after toggle for the selected finding's fix preview
 let waiving: string | null = null; // finding id with the waiver reason box open
 const waiveDraft = new Map<string, string>(); // reasons typed but not saved, by finding id
@@ -1072,6 +1074,9 @@ function drawnIds(): string[] {
 
 // ---- findings list ---------------------------------------------------------------------
 
+/** The density the slider of this fix shows. */
+const slidAt = (f: Finding): number => (density?.id === f.id ? density.mm : f.preview?.density?.mm) as number;
+
 function previewBlock(f: Finding): string {
   const p = f.preview!;
   const improved = p.after < p.before;
@@ -1114,6 +1119,7 @@ function previewBlock(f: Finding): string {
       ${!old && !fab && p.drc === "passed" ? `<div class="muted small">Not checked against a fab. <button class="linkbtn" data-act="fab">Pick one…</button></div>` : ""}
       <div>${esc(p.summary)}${viaNote}</div>
       ${variantBlock}
+      ${old ? "" : densityHtml(p, slidAt(f), !!density?.busy)}
       <div class="ba">
         <span class="muted">${esc(p.metric_name)}</span>
         <b class="before">${fmtNum(p.before)} ${esc(p.unit)}</b><span class="arrow">→</span><b class="${improved && !over ? "after" : over ? "warn-text" : ""}">${fmtNum(p.after)} ${esc(p.unit)}</b>
@@ -1123,7 +1129,7 @@ function previewBlock(f: Finding): string {
       </div>
       ${notes.length ? `<ul class="assume">${notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
       <div class="capacts">
-        ${old && !acc ? "" : `<button class="btn ${acc ? "" : "primary"}" data-act="${acc ? "unaccept" : "accept"}" ${p.drc === "passed" || acc ? "" : `disabled title="${p.drc === "unavailable" ? "It could not be checked, so it cannot be accepted" : "Waiting for the check"}"`}>${acc ? "Do not write it" : "Accept this fix"} <kbd>a</kbd></button>`}
+        ${old && !acc ? "" : `<button class="btn ${acc || slidAt(f) !== p.density?.mm ? "" : "primary"}" data-act="${acc ? "unaccept" : "accept"}" ${acc ? "" : slidAt(f) !== p.density?.mm ? `disabled title="Plan the density you picked first, or go back"` : p.drc === "passed" ? "" : `disabled title="${p.drc === "unavailable" ? "It could not be checked, so it cannot be accepted" : "Waiting for the check"}"`}>${acc ? "Do not write it" : "Accept this fix"} <kbd>a</kbd></button>`}
       </div>
     </div>`;
 }
@@ -1391,7 +1397,8 @@ function updateGhosts() {
     if (!accepted && !isSel) continue;
     if (isSel && showBefore) continue;
     const p = f.preview;
-    for (const v of p.vias) g.push({ at: v.at, size: v.size, drill: v.drill, accepted, note: v.note });
+    if (isSel && p.density && slidAt(f) !== p.density.mm) for (const v of scoreAt(p, slidAt(f)).vias) g.push({ ...v, accepted: false });
+    else for (const v of p.vias) g.push({ at: v.at, size: v.size, drill: v.drill, accepted, note: v.note });
     for (const t of p.tracks) tracks.push({ start: t.start, end: t.end, width: t.width, accepted });
     const v = p.variants[p.chosen];
     if (v) for (const e of v.edits) trims.push({ fill: e.fill, removed: e.removed, outline: e.outline, accepted });
@@ -1417,6 +1424,21 @@ async function chooseVariant(f: Finding, k: number) {
   } catch (e) {
     toast(String(e), "error");
   }
+}
+
+async function planDensity(f: Finding) {
+  if (density?.id !== f.id || density.busy) return;
+  const now = density;
+  now.busy = true;
+  renderFindings();
+  try {
+    await adopt(await api.chooseDensity(f.id, now.mm));
+    if (density === now) density = null;
+  } catch (e) {
+    now.busy = false; // the slider stays where it was put
+    toast(String(e), "error");
+  }
+  renderAll();
 }
 
 /** ``ids``: what is decided together, if that is not just this finding or its whole fault. */
@@ -1560,6 +1582,8 @@ $("probPage").addEventListener("click", (e) => {
   else if (act === "kicad") void showInKiCad(member ? f : onBoard() ?? f);
   else if (act === "reroute" || act === "ripup") void rerouteInKiCad({ finding: f, ripUp: act === "ripup" });
   else if (act === "variant") void chooseVariant(f, Number(d.v));
+  else if (act === "density") void planDensity(f);
+  else if (act === "density-back") (density = null), updateGhosts(), renderFindings();
   else if (act === "before" || act === "after") {
     showBefore = act === "before";
     updateGhosts();
@@ -1577,7 +1601,17 @@ $("probPage").addEventListener("click", (e) => {
   else if (act === "skip") void setAside(row, "skip");
   else void decideOn(f.id, act);
 });
+$("probPage").addEventListener("input", (e) => {
+  const at = e.target as HTMLInputElement, f = current(), p = f?.preview;
+  if (at.id !== "densityIn" || !f || !p?.density) return;
+  const mm = p.density.rule - Number(at.value);
+  density = mm === p.density.mm ? null : { id: f.id, mm };
+  showBefore = false;
+  $("densityScore").innerHTML = scoreHtml(p, mm); // only this while it is dragged; the rest follows on release
+  updateGhosts();
+});
 $("probPage").addEventListener("change", (e) => {
+  if ((e.target as HTMLElement).id === "densityIn") return renderFindings();
   const box = e.target as HTMLInputElement;
   if (box.dataset.part) void decideOn(box.dataset.part, box.checked ? "unskip" : "skip");
 });
@@ -2569,7 +2603,7 @@ window.addEventListener("keydown", (e) => {
     if (e.repeat) return;
     const row = analysis.findings.find((f) => f.id === selected)!;
     if (e.key === "a" && !member && partsOf(analysis, row).length) decideParts(row, wanted(partsOf(analysis, row)).some((p) => p.decision !== "accepted") ? "accept" : "unaccept");
-    else if (e.key === "a" && cur.preview && (cur.preview.drc === "passed" || cur.decision === "accepted"))
+    else if (e.key === "a" && cur.preview && (cur.decision === "accepted" || (cur.preview.drc === "passed" && slidAt(cur) === cur.preview.density?.mm)))
       decideOn(cur.id, cur.decision === "accepted" ? "unaccept" : "accept");
     else if (e.key === "x") void setAside(row, "skip");
     else if ((e.key === "r" || e.key === "t") && view.trackLayers(cur.item_uuids).length) rerouteInKiCad({ finding: cur, ripUp: e.key === "t", byKey: true });

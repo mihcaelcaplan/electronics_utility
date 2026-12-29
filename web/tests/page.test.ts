@@ -11,6 +11,7 @@ registerHooks({
   load: (url, ctx, next) => (url.includes("/web/src/") ? { format: "module", shortCircuit: true, source: stripTypeScriptTypes(readFileSync(new URL(url), "utf8"), { mode: "transform" }) } : next(url, ctx)),
 });
 Object.assign(globalThis, { window: { addEventListener() {} }, document: { activeElement: null } });
+const { densityHtml, scoreAt } = await import("../src/density.ts");
 const { ruleTags } = await import("../src/fab.ts");
 const { counts, neighbour } = await import("../src/nav.ts");
 const { seenLine } = await import("../src/kline.ts");
@@ -109,4 +110,22 @@ test("the two tools are compared only on boards that were reviewed and marked to
   assert.equal(t.boards, 1);
   assert.match(t.html, /1 of 2 \(50 %\).*0 of 2 \(0 %\).*1 of 2 \(50 %\)/s);
   assert.match(t.html, /1 of 4 \(25 %\)/);
+});
+
+test("the stitching slider shows the vias that a density needs, and the plan's own numbers where it stands", () => {
+  const via = (x: number) => ({ at: [x, 0], size: 0.6, drill: 0.3, note: "" });
+  // x, y, needed for, farthest left alone, with the others, mm² beyond 5 mm
+  const steps = [[1, 0, 9, 7, 7, 40], [2, 0, 7, 4.5, 4.5, 0], [3, 0, 4.5, 3.2, 3.2, 0], [4, 0, 3.2, 2, 2, 0]];
+  const plan = (mm: number, n: number, shown: number | null) =>
+    ({ vias: steps.slice(0, n).map((s) => via(s[0])), unit: "mm", after: steps[n - 1][3], also: { after: 0 }, density: { mm, rule: 5, floor: 2, shown, steps } }) as never;
+  for (let mm = 2; mm <= 5; mm += 0.25) {
+    const s = scoreAt(plan(5, 2, null), mm);
+    assert.ok(s.farthest <= mm, `${mm}`);
+    assert.ok(s.vias.length === 1 || steps[s.vias.length - 2][3] > mm, `${mm}`); // one fewer would not do
+  }
+  // KiCad left one via out: the page says how many there are, not how many there were to be
+  const less = plan(3, 3, 4);
+  assert.equal(scoreAt(less, 3).vias.length, 3);
+  assert.match(densityHtml(less, 3, false), /4 vias were shown.*3 are planned/);
+  assert.doesNotMatch(densityHtml(plan(3, 4, 4), 3, false), /were shown/);
 });

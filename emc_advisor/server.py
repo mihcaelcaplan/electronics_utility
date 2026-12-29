@@ -646,7 +646,7 @@ class State:
 
     def _drop_spots(self, result: dict, verdicts: dict[str, dict], bad: set[str]) -> bool:
         """No more rounds: a stitching fix keeps the vias that passed and leaves out the spots that failed. One bad spot
-        must not sink a fix with eighty good vias. The rest is still checked again, as one board, before it counts."""
+        must not sink a fix with many good vias. The rest is still checked again, as one board, before it counts."""
         any_ = False
         for f in result["findings"]:
             p = f.get("preview")
@@ -896,6 +896,7 @@ class DecideReq(BaseModel):
     action: str  # accept | unaccept | skip | unskip | waive | unwaive | choose
     reason: str = ""
     variant: int | None = None  # for fixes with variants (switch-node trim)
+    density: float | None = None  # choose, for ground stitching: no overlapping ground farther than this from a via, in mm
     ids: list[str] = []  # the others decided with it: of the same fault (skip, waive and their undoing), or the parts of one connector's entry
 
 
@@ -1114,6 +1115,25 @@ def parts_choose(req: PartsReq):
     return _reopen(path)  # also builds a new mover, whose placer holds the via size
 
 
+def _choose_density(path: Path, setup, f: dict, req: DecideReq) -> JSONResponse:
+    """Stitch denser, or back at the rule of thumb. All is planned again: the vias of one fix are in the way of the next ones."""
+    has = (f.get("preview") or {}).get("density")
+    if req.action != "choose" or not has:
+        raise HTTPException(422, "this finding has no density to choose")
+    if not has["floor"] <= req.density <= has["rule"]:
+        raise HTTPException(422, f"the density goes from {has['floor']:g} to {has['rule']:g} mm")
+    if req.density == has["rule"]:
+        setup.densities.pop(f["id"], None)
+    else:
+        setup.densities[f["id"]] = {"mm": req.density, "vias": sum(s[2] > req.density for s in has["steps"])}
+    save_setup(path, setup)
+    with state.lock:  # new spots may be tried again; what KiCad rejected stays rejected
+        for k, r in state.drc.items():
+            if (r.get("last") or {}).get("finding") == f["id"]:
+                state.drc[k] = {**r, "last": None}
+    return _reopen(path)
+
+
 @app.post("/api/decide")
 def decide_on(req: DecideReq):
     path, res = _require()
@@ -1121,6 +1141,8 @@ def decide_on(req: DecideReq):
     if f is None:
         raise HTTPException(404, "that finding is not in the current analysis")
     setup = load_setup(path)
+    if req.density is not None:
+        return _choose_density(path, setup, f, req)
     whole = [f] + [x for x in res["findings"] if x["id"] in req.ids and x["id"] != req.id]
     if req.action in ("skip", "unskip"):
         for x in whole:

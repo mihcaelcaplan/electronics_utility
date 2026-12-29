@@ -350,6 +350,12 @@ kbd { font: 10px ui-monospace, Menlo, monospace; border: 1px solid #3a4554; bord
 .preview .variants .seg-group { justify-self: start; }
 .preview ul.zones { margin: 2px 0; padding-left: 16px; font-size: 12px; }
 
+/* how dense the ground stitching is */
+.preview .density { margin: 6px 0; display: grid; gap: 4px; }
+.density input { width: 100%; margin: 0; accent-color: var(--accent); }
+.density .dends { display: flex; justify-content: space-between; gap: 8px; }
+.density .dscore { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+
 /* KiCad pill: a button that opens or switches to the analysed board */
 button.pill { font: inherit; background: none; cursor: pointer; }
 .pill.clickable:hover { filter: brightness(1.25); text-decoration: underline; text-underline-offset: 2px; }
