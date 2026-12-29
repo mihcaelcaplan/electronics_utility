@@ -547,7 +547,7 @@ def analyse(
         rejected = Rejected((k for k, r in drc.items() if not r["ok"]), (r["avoid"] for r in drc.values() if r.get("avoid")),
                             (r["last"] for r in drc.values() if r.get("last")))
         todo = sorted((f for f in findings if f.id not in waived), key=lambda f: f.turn)
-        again = lambda rejected: plan_fixes(ctx, todo, rejected, setup.choices, setup.via_spots)  # noqa: E731
+        again = lambda rejected: plan_fixes(ctx, todo, rejected, setup.choices, setup.via_spots, setup.densities)  # noqa: E731
         plans = again(rejected) if fixes else {}
     except Exception as e:
         errors.append({"check": "plan_fixes", "error": f"{type(e).__name__}: {e}", "trace": traceback.format_exc(limit=4)})

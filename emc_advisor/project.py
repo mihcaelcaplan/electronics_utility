@@ -10,6 +10,7 @@ from __future__ import annotations
 import copy
 import glob
 import json
+import math
 import os
 import re
 import tempfile
@@ -36,6 +37,7 @@ class Setup:
     waivers: dict[str, dict] = field(default_factory=dict)  # finding id -> {reason, at, title, check}
     accepted: list[str] = field(default_factory=list)  # finding ids whose fix is in the batch
     choices: dict[str, int] = field(default_factory=dict)  # finding id -> chosen variant of its fix
+    densities: dict[str, dict] = field(default_factory=dict)  # finding id -> {"mm", "vias"}: denser ground stitching than the rule of thumb asks for, and how many vias the page showed for it
     via_spots: dict[str, list] = field(default_factory=dict)  # signal via uuid -> [x, y] you dragged its ground via to
     parts: dict = field(default_factory=dict)  # "gnd_via": {size, drill}; "stitch_cap": {lib_id, value, footprint}
     fab_build: str = ""  # the fab build whose published rules every fix must pass; "": not checked against a fab
@@ -106,12 +108,14 @@ def _lost(data: dict, s: Setup) -> list[str]:
 
 def _setup(data: dict) -> Setup:
     s = Setup()
-    for k in ("roles", "stackup", "connectors", "edge_ns", "confirmed", "waivers", "choices", "via_spots", "parts", "loops", "loops_left", "stitch_caps"):
+    for k in ("roles", "stackup", "connectors", "edge_ns", "confirmed", "waivers", "choices", "densities", "via_spots", "parts", "loops", "loops_left", "stitch_caps"):
         if isinstance(data.get(k), dict):
             setattr(s, k, data[k])
     s.roles = {k: v for k, v in s.roles.items() if isinstance(v, str)}
     if isinstance(data.get("asked"), dict):
         s.asked = {k: v for k, v in data["asked"].items() if isinstance(v, dict) and all(isinstance(v.get(x), str) for x in ("kind", "answer"))}
+    number = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)  # noqa: E731
+    s.densities = {k: v for k, v in s.densities.items() if isinstance(v, dict) and number(v.get("mm")) and number(v.get("vias"))}
     if isinstance(data.get("accepted"), list):
         s.accepted = [x for x in data["accepted"] if isinstance(x, str)]
     if isinstance(data.get("guides"), list):

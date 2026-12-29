@@ -155,6 +155,7 @@ export const api = {
   kicadStatus: () => call<{ connected: boolean; message?: string; open_board?: string; open_path?: string | null; same_board?: boolean; version?: string; busy?: boolean }>("/api/kicad/status"),
   decide: (id: string, action: string, reason = "", variant: number | null = null, ids: string[] = []) =>
     call<Analysis>("/api/decide", { method: "POST", body: JSON.stringify({ id, action, reason, variant, ids }) }),
+  chooseDensity: (id: string, density: number) => call<Analysis>("/api/decide", post({ id, action: "choose", density })),
   applyBatch: (target: "board" | "copy", overwrite = false) =>
     call<{ record: BatchRecord; analysis: Analysis }>("/api/batch/apply", { method: "POST", body: JSON.stringify({ target, overwrite }) }),
   stopCheck: () => call<unknown>("/api/check/cancel", { method: "POST" }),

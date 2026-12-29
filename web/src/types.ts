@@ -110,6 +110,9 @@ export interface Preview {
   chosen: number;
   unplaced: { uuid: string; at: [number, number]; reason: string; area_mm2?: number; blocked_by?: { kind: string; layer: string; net: string; part: string; uuid: string; missing_mm: number }[]; only_pours?: boolean }[]; // only_pours: a via is possible there if those pours give way
   also?: { metric_name: string; before: number; after: number; unit: string } | null; // stitching: the other of its two numbers
+  // stitching: how dense it is planned (mm), the check's threshold, the densest there is, how many vias were shown when it was chosen, and
+  // the vias of all densities in their order: [x, y, the distance it is needed for, farthest spot with this fix alone, with the others too, mm² beyond the rule]
+  density?: { mm: number; rule: number; floor: number; shown: number | null; steps: [number, number, number, number, number, number][] } | null;
   metric_name: string;
   before: number;
   after: number;
