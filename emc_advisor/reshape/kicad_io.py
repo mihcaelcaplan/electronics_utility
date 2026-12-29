@@ -93,6 +93,9 @@ def _why_not(z: list, part: str) -> str:
         return "it is a teardrop: KiCad draws it again by itself"
     if value(z, "locked") == "yes" or "locked" in z[1:]:
         return "it is locked in KiCad"
+    on = [str(l) for l in (child(z, "layers") or child(z, "layer") or [])[1:]]
+    if not any(l.endswith(".Cu") for l in on):
+        return f"it is not on a copper layer but on {', '.join(on) or 'none'}"
     return "" if child(z, "polygon") is not None else "it has no outline in the board file"
 
 
@@ -111,6 +114,18 @@ def read_zones(text: str) -> list[FileZone]:
         out.append(FileZone(str(value(z, "uuid") or value(z, "tstamp") or ""), _net(z, names), tuple(str(l) for l in on[1:]),
                             tuple(_outline(p) for p in children(z, "polygon")), _why_not(z, part)))
     return out
+
+
+def same_curve(a: Outline, b: Outline) -> bool:
+    """The same pieces in the same order, wherever the outline begins and whichever way round it is drawn."""
+    def key(o: Outline) -> list:
+        return [(p.start, p.mid, p.end) for p in o.pieces]
+
+    if len(a.pieces) != len(b.pieces):
+        return False
+    one, back = key(a), [(e, m, s) for s, m, e in reversed(key(a))]
+    two = key(b)
+    return not two or any(k[i:] + k[:i] == two for k in (one, back) for i in range(len(k)) if k[i] == two[0])
 
 
 def points(outline: Outline) -> list[Pt]:
@@ -214,7 +229,7 @@ def write_outline(text: str, zone_uuid: str, index: int, outline: Outline) -> st
     if not 0 <= index < len(polygons):
         raise WriteRefused(f"zone {zone_uuid[:8]} has no outline number {index + 1}")
     new = as_written(outline)
-    if new == _outline(list(children(z, "polygon"))[index]):
+    if same_curve(new, _outline(list(children(z, "polygon"))[index])):
         return text
     [(c, d)] = _inner(text, *polygons[index], "pts")
     ind = re.search(r"[ \t]*$", text[:c])[0]

@@ -1,16 +1,13 @@
 """The advisor's server with a simple ``reshape`` and ``context`` in place of the real ones, so that tests of reading, writing and the API
 know every outline beforehand.
 
-    python tests/reshape_stand_in.py PORT [real]
-
-``real``: with the real ``reshape``; then only the surroundings are the simple ones.
+    python tests/reshape_stand_in.py PORT
 
 Handles are the corners, "c0", "c1", ...; a nudge puts a corner somewhere else. The curve "arc" rounds every corner with the smallest radius,
 "straight" rounds none. An outline may be anywhere on the board (40 x 30 mm) and must keep off the outlines of the other zones of its layer."""
 
 import math
 import sys
-import types
 
 from shapely.geometry import Point, box
 from shapely.ops import unary_union
@@ -51,9 +48,9 @@ def context(board, uuid, layer) -> Context:
 
 
 if __name__ == "__main__":
-    fit, around = types.ModuleType("emc_advisor.reshape.fit"), types.ModuleType("emc_advisor.reshape.around")
+    from emc_advisor.reshape import around, fit
+
     fit.reshape, fit.CURVES, around.context = reshape, {"arc": "round corners", "straight": "corners as they are"}, context
-    sys.modules |= {around.__name__: around} if sys.argv[2:] == ["real"] else {fit.__name__: fit, around.__name__: around}
     from emc_advisor.server import run
 
     run(None, port=int(sys.argv[1]))

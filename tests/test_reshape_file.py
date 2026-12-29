@@ -35,11 +35,6 @@ def wavy(seed: int) -> Outline:
     return Outline(tuple(Piece(a, pts[(k + 1) % n], at(k + .5, rng.uniform(9.5, 11)) if rng.random() < .5 else None) for k, a in enumerate(pts)))
 
 
-def turned(a: Outline, b: Outline) -> bool:
-    """The same pieces in the same order, wherever each begins."""
-    return any(a.pieces == b.pieces[k:] + b.pieces[:k] for k in range(len(b.pieces)))
-
-
 # ---- reading and writing --------------------------------------------------------------------------------
 
 
@@ -73,6 +68,17 @@ def test_what_was_written_is_read_back_and_nothing_else_has_changed(seed):
         assert write_outline(got, z.uuid, 0, there[k].outlines[0]) == got  # the same once more: not a byte
 
 
+def test_the_same_curve_drawn_another_way_is_no_change():
+    """From another corner, or the other way round. Wrong: an outline nobody changed is written, with a restore point and an entry in the history."""
+    t = Pcb(layers=2).pour("GND", "B.Cu", PLACE).text()
+    u = only(t).uuid
+    t = write_outline(t, u, 0, wavy(3))
+    ps = only(t).outlines[0].pieces
+    for other in (ps[2:] + ps[:2], tuple(Piece(p.end, p.start, p.mid) for p in reversed(ps))):
+        assert write_outline(t, u, 0, Outline(other)) == t
+    assert write_outline(t, u, 0, wavy(4)) != t
+
+
 def test_a_circle_in_one_arc_is_read_whole_and_left_alone():
     """KiCad writes a round pour as a single arc that ends where it begins. Radius 5: an area of 25 pi. Wrong: a circle is read as a point."""
     t = Pcb(layers=2).pour("GND", "B.Cu").text()
@@ -101,6 +107,13 @@ def test_what_is_no_outline_is_refused(bad):
     t = Pcb(layers=2).pour("GND", "B.Cu").text()
     with pytest.raises(WriteRefused):
         write_outline(t, only(t).uuid, 0, bad)
+
+
+def test_a_zone_on_the_solder_mask_is_no_pour():
+    """Wrong: it is offered, and there is no copper layer to judge it on."""
+    t = Pcb(layers=2).pour("GND", "B.Cu").text()
+    i = t.index("(zone")
+    assert "F.Mask" in only(t[:i] + t[i:].replace('(layer "B.Cu")', '(layer "F.Mask")', 1)).why_not
 
 
 @pytest.mark.parametrize("add, word", [("(keepout (tracks allowed) (copperpour not_allowed))", "rule area"), ("(attr (teardrop (type padvia)))", "teardrop"), ("(locked yes)", "locked"), ("", "")])
@@ -222,6 +235,32 @@ def test_a_neighbour_gives_way(tmp_path):
     c = check.candidate(p, ground, 0, straight([(2, 2), (30, 2), (30, 28), (2, 28)]))
     p.write_text(c.text)
     assert len(c.zones) == 2 and copper(p, "GND").distance(copper(p, "+5V")) >= CLEARANCE - 1e-3 and copper(p, "GND").contains(Point(27, 15))
+
+
+@needs_kicad
+@pytest.mark.kicad
+@pytest.mark.parametrize("open_already", [False, True])
+@pytest.mark.parametrize("kind", ["pad", "via"])
+def test_a_corner_pulled_back_off_what_it_connected_is_an_error(tmp_path, kind, open_already):
+    """Ground reaches the pad or via at (3.5, 3.5) by the pour alone. A corner of radius 9 turns about (11, 11) and passes 10.6 - 9 = 1.6 mm inside of
+    it: it hangs free. KiCad may only count open connections for each net, and it does not count a via as open at all; where ground
+    has a gap elsewhere already, nothing may look new. Rounded by 1 mm the corner still covers it, and nothing is wrong. Wrong: a prettier
+    corner takes the ground from a part."""
+    b = Pcb(layers=2).part("J1", "X", "Connector:P", (15, 15), [("1", (0, 0), (1.6, 1.6), "GND", "GND", "passive", 0.8)])
+    if kind == "pad":
+        b.part("J2", "X", "Connector:P", (3.5, 3.5), [("1", (0, 0), (1.2, 1.2), "GND", "GND", "passive", 0.6)])
+    else:
+        b.via("GND", (3.5, 3.5)).track("GND", "F.Cu", (3.5, 3.5), (3.5, 8)).part("J2", "X", "Connector:P", (3.5, 8.5), [("1", (0, 0), (1.2, 1.2), "GND", "GND")])
+    if open_already:
+        b.part("J3", "X", "Connector:P", (35, 15), [("1", (0, 0), (1.6, 1.6), "GND", "GND", "passive", 0.8)])
+    corners = [(2, 2), (24, 2), (24, 28), (2, 28)]
+    p = b.pour("GND", "B.Cu", corners).save(tmp_path, roles={"GND": "ground"})
+    refill(p)
+    for r, bad in ((1, False), (9, True)):
+        c = check.candidate(p, only(p.read_text()).uuid, 0, rounded(corners, r))
+        check.check(p, c)
+        assert c.filled == "kicad" and bool(c.errors) == bad and not c.by_refill, c.errors
+        assert not bad or any("onnect" in e for e in c.errors)
 
 
 def test_without_kicads_python_the_old_fill_is_only_cut(tmp_path, monkeypatch):

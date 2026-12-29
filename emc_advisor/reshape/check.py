@@ -26,6 +26,7 @@ from ..fab_export import _kicad_python
 from ..fixes import ZoneEdit, keyhole
 from ..sexpr import children, fvalue, parse, value
 from ..writer import _add_fill, _coords, _drop_fill, _fill_geom, _fills_of, _pts, zone_block
+from .fit import flatten
 from .kicad_io import points, write_outline
 from .types import Context, Outline
 
@@ -54,8 +55,7 @@ def _crossing(ring: list):
 
 
 def area(outline: Outline):
-    ring = points(outline)
-    return Polygon(ring).buffer(0) if len(ring) > 3 else Polygon()
+    return flatten(outline).buffer(0) if len(points(outline)) > 3 else Polygon()
 
 
 def everywhere(contexts: dict[str, Context], layer: str) -> Context:

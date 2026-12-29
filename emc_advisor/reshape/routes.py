@@ -89,7 +89,7 @@ def _open(sha1: str = "") -> tuple[Path, object, str, list[kicad_io.FileZone]]:
 
 def _layers(board, z: kicad_io.FileZone) -> list[str]:
     """Copper layers by name: a zone may say "F&B.Cu"."""
-    return next((list(b.layers) for b in board.zones if b.uuid == z.uuid), list(z.layers))
+    return next((list(b.layers) for b in board.zones if b.uuid == z.uuid and b.layers), list(z.layers))
 
 
 @router.get("/api/reshape/zones")
@@ -192,7 +192,7 @@ def _apply(req: ReshapeReq, step) -> dict:
     no = lambda why, **more: {**said, "written": False, "why": why, **more}  # noqa: E731
     if said["problems"] or new is None:
         return no(" ".join(said["problems"]))
-    if new == kicad_io.as_written(z.outlines[0]):
+    if kicad_io.same_curve(new, z.outlines[0]):
         return no("The outline is already like this.")
     step("Checking with KiCad what is open")
     hook = s._kicad_hook(path)
@@ -214,7 +214,8 @@ def _apply(req: ReshapeReq, step) -> dict:
         raise HTTPException(409, str(e))
     finally:
         state._write_run = None
-    found = {"errors": c.errors, "warnings": c.warnings, "filled": c.filled}
+    unsure = ["The copper was not filled again, so whether everything on this net is still connected could not be checked."] if c.filled == "cut" else []
+    found = {"errors": c.errors, "warnings": [*unsure, *c.warnings], "filled": c.filled}
     if c.errors:
         own = len(c.errors) - len(c.by_refill)
         return no("KiCad's check finds errors that the board does not have now." if own else
