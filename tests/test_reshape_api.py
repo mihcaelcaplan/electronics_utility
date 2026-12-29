@@ -112,7 +112,7 @@ def test_another_board_or_another_version_is_refused(app, tmp_path):
     assert app.call("POST", "/api/reshape/apply", b)[0] == 409
 
 
-@pytest.mark.parametrize("change, code", [({"zone": "nobody"}, 404), ({"index": 1}, 422), ({"layer": "F.Cu"}, 422), ({"options": {"curve": "ruler"}}, 422), ({"options": {"tolerance_mm": 0}}, 422),
+@pytest.mark.parametrize("change, code", [({"zone": "nobody"}, 404), ({"index": 1}, 422), ({"layer": "F.Cu"}, 422), ({"options": {"curve": "ruler"}}, 422), ({"options": {"tolerance_mm": -1}}, 422),
                                           ({"options": {"mirror": 7}}, 422), ({"options": {"colour": "red"}}, 422)])
 def test_nonsense_is_refused_in_words(app, tmp_path, change, code):
     got = app.call("POST", "/api/reshape/preview", {**body(app, ground(tmp_path)), **change})

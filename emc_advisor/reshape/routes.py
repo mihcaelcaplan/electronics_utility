@@ -126,8 +126,8 @@ def _options(given: dict) -> Options:
     if o.curve not in dict(CURVES):
         raise HTTPException(422, f"unknown curve: {o.curve}")
     number = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)  # noqa: E731
-    if not (number(o.tolerance_mm) and o.tolerance_mm > 0 and number(o.min_radius_mm) and o.min_radius_mm >= 0):
-        raise HTTPException(422, "the tolerance must be more than 0 mm and the smallest radius not less than 0 mm")
+    if not (number(o.tolerance_mm) and o.tolerance_mm >= 0 and number(o.min_radius_mm) and o.min_radius_mm >= 0):
+        raise HTTPException(422, "the tolerance and the smallest radius must be numbers of zero or more")
     if not isinstance(o.follow, bool) or not (o.mirror is None or type(o.mirror) is int):
         raise HTTPException(422, "follow is yes or no, and mirror the number of an axis")
     if getattr(o, "mirror_keep", "larger") not in ("larger", "left", "right"):
@@ -163,9 +163,9 @@ def _shape(req: ReshapeReq) -> tuple[dict, Path, str, Outline | None, kicad_io.F
             new = kicad_io.as_written(got.outline)
         except WriteRefused as e:
             bad = str(e)
-        except ValueError as e:  # PART 2's MirrorError has words for the user; anything else is a fault of ours
+        except ValueError as e:  # both have words for the user: an outline without a mirror image, or a request that makes no sense
             if type(e).__name__ != "MirrorError":
-                raise
+                raise HTTPException(422, str(e))
             bad = str(e)
         axes = [asdict(a) for a in around.axes]
         guides = [{"piece": piece_json(g.piece), "gap": g.gap, "what": g.what} for g in around.guides]
