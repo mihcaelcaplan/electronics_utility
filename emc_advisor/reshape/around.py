@@ -122,7 +122,8 @@ def _points(pieces) -> list[Pt]:
 
 
 def _area(pieces) -> Polygon:
-    return Polygon(_points(pieces))
+    pts = _points(pieces)
+    return Polygon(pts) if len(pts) > 2 else Polygon()
 
 
 def _shifted(p: Piece, by: float) -> Piece | None:
@@ -585,7 +586,7 @@ def _guides(board: Board, zone, layer: str, clear: _Clear, looks: _Looks, rings:
         ring_of(r, edge + HAIR_MM, "board edge", True)
     for z, area, gap in beside:
         if z.uuid not in drawn.teardrops and (ring := _outline_of(z, drawn)):
-            if _area(ring).exterior.is_ccw:  # its own area on the right: turned round, this zone lies there
+            if not area.is_empty and _area(ring).exterior.is_ccw:  # its own area on the right: turned round, this zone lies there
                 ring = [_back(p) for p in reversed(ring)]
             ring_of(_tidy(ring), gap + HAIR_MM, f"zone {z.net}".strip())
     near = box(*looks.line.bounds).buffer(REACH_MM + 1)
@@ -685,12 +686,13 @@ def _axes(area: Polygon) -> tuple[Axis, ...]:
 
 
 def context(board: Board, zone_uuid: str, layer: str) -> Context:
-    """What the outline of this zone has around it on ``layer``. Raises KeyError for a zone that is not there, ValueError for one without an outline."""
+    """What the outline of this zone has around it on ``layer``. Raises KeyError for a zone that is not there, ValueError for one whose
+    outline encloses nothing."""
     zone = next((z for z in board.zones if z.uuid == zone_uuid), None)
     if zone is None:
         raise KeyError(f"no zone {zone_uuid}")
     drawn = kept(board, ("reshape file",), lambda: _drawn(board))
-    if layer not in zone.layers or not _outline_of(zone, drawn):
+    if layer not in zone.layers or _area(_outline_of(zone, drawn)).area < SPECK_MM2:
         raise ValueError(f"this zone has no outline on {layer}")
     return kept(board, ("reshape", zone_uuid, layer), lambda: _context(board, zone, layer, drawn))
 

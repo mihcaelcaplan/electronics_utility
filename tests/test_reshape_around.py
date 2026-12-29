@@ -97,7 +97,7 @@ def test_inside_keeps_the_edge_clearance_from_edges_and_cut_outs(tmp_path):
     want = box(5, 5, 35, 25).buffer(5 - EDGE, quad_segs=500).difference(Point(20, 15).buffer(3 + EDGE, quad_segs=500))
     assert c.inside.difference(want).area < 5e-3  # over 130 mm of edge that is less than 0.1 µm
     assert want.difference(c.inside).area < 0.3
-    assert c.inside.distance(Point(20, 15)) >= 3 + EDGE - 1e-6
+    assert c.inside.distance(Point(20, 15)) >= 3 + EDGE - 5e-4  # what KiCad forgives
 
 
 def test_the_drawn_outline_is_always_allowed(tmp_path):
@@ -343,3 +343,19 @@ def test_a_pour_drawn_as_one_circle(tmp_path):
     assert c.avoid.intersects(Point(26.4, 15)) and not c.avoid.intersects(Point(26.4, 15 - 6 - CLEARANCE - 0.02))
     c, _ = around(board, "+5V")
     assert c.avoid.intersects(Point(19, 15)) and not c.avoid.intersects(Point(21, 15))
+
+
+def test_a_zone_without_area_is_refused_and_stops_nobody(tmp_path):
+    """Files hold outlines that enclose nothing. They have no surroundings to ask for, and the zones beside them do."""
+    b = Pcb().pour("GND", "F.Cu", [(5, 5), (20, 5), (20, 25), (5, 25)]).pour("+5V", "F.Cu", [(22, 5), (30, 5), (26, 5)], filled=False)
+    board = saved(b, tmp_path)
+    assert around(board)[0].guides is not None
+    with pytest.raises(ValueError):
+        around(board, "+5V")
+
+
+def test_teardrops_are_never_followed(tmp_path):
+    """KiCad draws them again by itself. They are copper all the same: new ground keeps clear of them."""
+    b = Pcb().pour("GND", "F.Cu", [(5, 5), (20, 5), (20, 25), (5, 25)]).pour("SIG", "F.Cu", [(20.4, 5), (23, 5), (23, 25), (20.4, 25)])
+    c, _ = around(saved(b, tmp_path, change=lambda s: ranks(0, 1)(s).replace("(priority 1)", "(priority 1) (attr (teardrop (type padvia)))")))
+    assert not [g for g in c.guides if g.what == "zone SIG"] and c.avoid.intersects(Point(22, 15))
