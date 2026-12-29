@@ -69,6 +69,7 @@ class Options:
     min_radius_mm: float = 0.2
     follow: bool = True
     mirror: int | None = None  # index into Context.axes
+    mirror_keep: str = "larger"  # "larger" | "left" | "right", seen along the axis's direction on the screen
 
 
 @dataclass(frozen=True)
