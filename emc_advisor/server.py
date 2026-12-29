@@ -2499,6 +2499,7 @@ def kicad_guides_clear(request: Request, req: GuidesReq | None = None):
 add_routes(app, lambda: state, _require, _loop_ctx, _loop_list, reanalyse)
 fab_export.add_routes(app, _require, lambda: (state.order, state.gate[0]))
 review_routes.add_routes(app, lambda: state, _require)
+from .reshape.routes import router as _reshape; app.include_router(_reshape)  # noqa: E402, E702
 
 if WEB_DIST.exists():
     app.mount("/assets", StaticFiles(directory=WEB_DIST / "assets"), name="assets")
