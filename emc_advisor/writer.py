@@ -241,7 +241,10 @@ def zone_block(text: str, zone_uuid: str) -> tuple[int, int]:
     m = _find_id(text, zone_uuid)
     if not m:
         raise WriteRefused(f"zone {zone_uuid[:8]} is not on the board any more")
-    start = text.rfind("(zone", 0, m.start())
+    start = last = text.rfind("(zone", 0, m.start())
+    while start > 0 and text[text.rfind("\n", 0, start) + 1 : start].strip():  # in the middle of a line: a net may be called "Net-(zone1-Pad1)"
+        start = text.rfind("(zone", 0, start)
+    start = start if start >= 0 else last
     if start < 0:
         raise WriteRefused("zone not found")
     start = text.rfind("\n", 0, start) + 1
