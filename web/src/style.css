@@ -1027,3 +1027,12 @@ button.qtext::before { font-size: 16px; }
 .aioff .aititle { color: var(--muted); font-weight: 500; }
 .seg:disabled { opacity: 0.45; cursor: default; }
 .lowhead { display: flex; width: 100%; align-items: center; justify-content: space-between; padding: 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+
+/* the tab Shapes */
+.shfield { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; }
+.shfield label { flex: 0 0 110px; }
+.shfield select, .shfield input { max-width: 100%; min-width: 0; min-height: 30px; background: var(--panel-2); color: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 4px 7px; font: inherit; }
+.shfield select { flex: 1 1 160px; }
+.shfield input { width: 90px; }
+.shkey { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); }
+.shkey i { display: inline-block; width: 22px; margin-right: 6px; vertical-align: middle; }

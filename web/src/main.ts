@@ -16,6 +16,7 @@ import { Pieces } from "./pieces";
 import { QuestionBlock } from "./questions";
 import { GradedTab } from "./graded";
 import { canDraw, drawn as sketchOf, ReviewTab, sides, sketchNote, type Side } from "./review";
+import { Shapes } from "./reshape";
 import { ROLE_LABEL, SetupFlow, type Step } from "./setup";
 import { moveOf } from "./step";
 import type { Analysis, BoardGeom, CheckProgress, Finding, Pointer, SetupPatch, Shape, Status, Step as NextStep } from "./types";
@@ -205,7 +206,21 @@ const graded = new GradedTab(
   },
   $("v-tests"),
 );
-const shownTabs = () => TABS.filter(([t]) => t !== "tests" || graded.there);
+const shapes = new Shapes(
+  {
+    view,
+    analysis: () => analysis,
+    esc: (x) => esc(x),
+    write: (what, run) => write(what, run),
+    writing: () => !!writing(),
+    blocked: () => tooOld() || (lastStatus.kicad_has_it_open && !lastStatus.kicad_can_reload ? "KiCad has this board open in a window the advisor cannot reach, so it could not reload it after writing. Close it there, or switch KiCad to this board with the button at the top." : ""),
+    reread: async () => adopt(await api.reanalyse()),
+    rollBack: (id) => rollBack(id),
+    onChange: () => renderTabs(),
+  },
+  $("v-shapes"),
+);
+const shownTabs = () => TABS.filter(([t]) => (t !== "tests" || graded.there) && (t !== "shapes" || shapes.there));
 
 // ---- the tabs ------------------------------------------------------------------------------
 
@@ -223,6 +238,7 @@ function goTab(t: Tab, o: Go = {}) {
     if (was === "problems") camera = view.camera();
     if (moves.tool !== "view") moves.setTool("view");
     if (was === "loops") loopScreen.close();
+    if (was === "shapes") shapes.close();
     if (was === "setup" && setupFlow.active) setupFlow.close(); // answers not saved yet are kept
     for (const [x] of TABS) $(`v-${x}`).hidden = x !== t;
     if (t === "tests") void graded.refresh(); // a review may have ended since
@@ -234,6 +250,7 @@ function goTab(t: Tab, o: Go = {}) {
     renderAll();
     $(`v-${t}`).scrollTop = tops[t] ?? 0;
   }
+  if (t === "shapes" && was !== t) shapes.open();
   if (t === "loops" && (was !== t || o.loop)) loopScreen.open(o.loop, o.move);
   if (t === "setup" && o.step) setupStep(o.step, o.net);
   renderTabs();
@@ -1981,7 +1998,8 @@ async function write(what: string, run: () => Promise<string>) {
   renderSync();
   const tick = setInterval(showProgress, 500);
   try {
-    batchResult = { ok: true, text: await run() };
+    const text = await run();
+    if (text) batchResult = { ok: true, text }; // "": nothing was written, and who asked says why
   } catch (e) {
     batchResult = { ok: false, text: (e as Error).message };
   }
@@ -1989,7 +2007,7 @@ async function write(what: string, run: () => Promise<string>) {
   await pollOnce().catch(() => {});
   clearInterval(tick);
   myWrite = null;
-  if (nav.tab !== "changes") toast(batchResult.text, batchResult.ok ? "info" : "error");
+  if (batchResult && nav.tab !== "changes") toast(batchResult.text, batchResult.ok ? "info" : "error");
   renderAll();
 }
 
@@ -2513,6 +2531,7 @@ function renderAll() {
   renderProbNotes();
   renderTabs();
   loopScreen.render();
+  void shapes.sync();
 }
 
 $("openBtn").addEventListener("click", () => showOpenDialog());
@@ -2603,6 +2622,7 @@ const KEYS: [string, [string, string][]][] = [
   ["Rule checks", [["↓ or j", "next problem"], ["↑ or k", "previous problem"], ["Esc", "back to the list"], ["a", "accept the fix, or take it back"], ["b", "before and after"], ["v", "another width of the cut"], ["x", "skip for now"], ["w", "waive with a reason"]]],
   ["In KiCad", [["s", "show in KiCad"], ["r", "reroute in KiCad"], ["t", "take up and reroute"]]],
   ["Picture", [["f", "whole board"], ["c", "colour by net, on white"], ["g", "colour the pieces of a plane"], ["m", "nudge a trace: drag, or arrow keys; Shift for larger steps"], ["p", "while nudging: push nearby traces aside"], ["u or Cmd/Ctrl+Z", "undo the last nudge"]]],
+  ["Shapes", [["← ↑ → ↓", "move the control point you picked; Shift for larger steps"], ["Esc", "let go of it"]]],
   ["Tabs", [["l", "Hot loops, which lists its own keys"], ["← →", "on the row of tabs: the next one"], ["Esc", "back to the problem"], ["?", "this list"]]],
 ];
 function showKeys() {

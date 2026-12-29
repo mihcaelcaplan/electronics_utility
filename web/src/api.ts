@@ -7,6 +7,9 @@ export const conn = {
   onSwitched: () => {}, // it has another board open
 };
 
+/** For the parts of the page that keep their own calls. */
+export const request = <T>(path: string, init?: RequestInit) => call<T>(path, init);
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const board: Record<string, string> = conn.board ? { "X-Board": encodeURIComponent(conn.board) } : {};
   let r: Response;

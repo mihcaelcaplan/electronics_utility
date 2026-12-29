@@ -1,7 +1,7 @@
 // Which kind of work is on the page, what each tab counts, and the way back to the problem you came from.
 // No page in here: web/tests runs it as it is.
-export type Tab = "review" | "problems" | "loops" | "changes" | "setup" | "order" | "tests";
-export const TABS: [Tab, string][] = [["review", "Review"], ["problems", "Rule checks"], ["loops", "Hot loops"], ["changes", "Changes"], ["setup", "Setup"], ["order", "Order"], ["tests", "Tests"]];
+export type Tab = "review" | "problems" | "loops" | "changes" | "shapes" | "setup" | "order" | "tests";
+export const TABS: [Tab, string][] = [["review", "Review"], ["problems", "Rule checks"], ["loops", "Hot loops"], ["changes", "Changes"], ["shapes", "Shapes"], ["setup", "Setup"], ["order", "Order"], ["tests", "Tests"]];
 
 /** need: waits for you (amber); bad: worse or failed (red); dash: not checked; "": only a number (grey). */
 export interface Count { n: number | string; kind: "" | "need" | "bad" | "dash"; title: string }
@@ -53,6 +53,7 @@ export function counts(c: Counted): Record<Tab, Count | null> {
   return {
     review: !r ? null : r.failed ? { n: "!", kind: "bad", title: "The last review failed" } : r.stale ? { n: "?", kind: "dash", title: "The board was saved after the review" } : r.found ? { n: r.found, kind: "", title: `${many(r.found, "finding")} of the AI review` } : null,
     tests: null,
+    shapes: null,
     problems: c.main ? { n: c.main, kind: "", title: `${many(c.main, "problem")} worth a look` } : null,
     loops: failed
       ? { n: "?", kind: "dash", title: `The hot loops could not be read: ${failed}` }
