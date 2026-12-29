@@ -225,8 +225,8 @@ def _apply(req: ReshapeReq, step) -> dict:
     found = {"errors": c.errors, "warnings": c.warnings, "filled": c.filled}
     if c.errors:
         own = len(c.errors) - len(c.by_refill)
-        return no("KiCad's check finds errors that the board does not have now. Nothing was written." if own else
-                  "The fill in the file is out of date: filled again, the board breaks rules with its old outline as well. Nothing was written. "
+        return no("KiCad's check finds errors that the board does not have now." if own else
+                  "The fill in the file is out of date: filled again, the board breaks rules with its old outline as well. "
                   "In KiCad press B to fill the zones, save, and try again.", check=found)
     if state.gate != gate or rules_key(path) != gate[1]:
         raise HTTPException(409, "the project's rules or the fab changed while the outline was being checked; nothing was written. Write again.")
